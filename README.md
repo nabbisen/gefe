@@ -40,7 +40,8 @@ The design commits to these principles:
 Full documentation is in [`docs/src`](docs/src/SUMMARY.md), as an [mdBook](https://rust-lang.github.io/mdBook/).
 
 - [Project charter](docs/src/project/charter.md): mission, scope, priorities, and how decisions are made
-- [Source materials review](docs/src/project/source-materials.md): the starting material and its critical assessment
+- [Requirements](docs/src/project/requirements.md): the proposed baseline, with [open decisions](docs/src/project/open-decisions.md) and the [risk register](docs/src/project/risk-register.md)
+- [Initial investigation](docs/src/project/investigation.md) and [source materials review](docs/src/project/source-materials.md): the starting material and its critical assessment
 - [Architecture decision records](docs/src/adr/README.md)
 - [RFCs](rfcs/README.md) and the [roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md)

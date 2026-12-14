@@ -17,6 +17,8 @@ The name joins **ge**notype and **fe**notype (phenotype): what evolution varies,
 ## Where plans and decisions live
 
 - [Roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md): stages, milestones, release policy
+- [Requirements](project/requirements.md): what gefe has to be and do. A proposed baseline for now
+- [Open decisions](project/open-decisions.md): what is still undecided, in order of priority
 - [RFCs](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md): proposals for changes of substance, and their state
 - [Architecture decision records](adr/README.md): decisions and their reasons
 - [Changelog](https://github.com/nabbisen/gefe/blob/main/CHANGELOG.md): release history

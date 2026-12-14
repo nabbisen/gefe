@@ -6,7 +6,7 @@ Last updated: 2026-12-14.
 
 ## Current position
 
-gefe is in its **startup phase**. No implementation exists. Stage S0 is complete and awaits the owner's review.
+gefe is in its **startup phase**. No implementation exists. Stages S0 and S1 are complete and await the owner's review. Stage S2 starts when the owner has taken the decisions listed [below](#decisions-awaiting-the-owner).
 
 ## Startup phase
 
@@ -15,7 +15,7 @@ Implementation does not begin until stages S1 to S4 are documented and the owner
 | Stage | Purpose | Main outputs | Status |
 |---|---|---|---|
 | S0 Project initialization | Establish mission, governance and working structure. Review all starting material | [Charter](docs/src/project/charter.md), [source materials review](docs/src/project/source-materials.md), [ADR log](docs/src/adr/README.md), [RFC lifecycle](rfcs/README.md), this roadmap | Done; awaiting owner review |
-| S1 Initial investigation | Extract and organize the requirements. Keep source-derived requirements apart from recommendations | Project inventory, requirements traceability matrix, risk register, prioritized open decisions | Not started |
+| S1 Initial investigation | Extract and organize the requirements. Keep source-derived requirements apart from recommendations | [Investigation report](docs/src/project/investigation.md), [requirements](docs/src/project/requirements.md) with their [traceability matrix](docs/src/project/traceability.md), [risk register](docs/src/project/risk-register.md), [open decisions](docs/src/project/open-decisions.md), [project inventory](docs/src/project/inventory.md) | Done; awaiting owner review |
 | S2 Architecture and technical design | Define the architecture: crate responsibilities, dependency direction, core traits, data structures, Cargo features | Architecture description, ADRs, list of deferred functionality | Not started |
 | S3 Security and quality foundations | Review security and reliability. Define fail-closed behavior, validation gates, audit trails and the testing strategy | Threat model, safety design, testing strategy with its stated limits | Not started |
 | S4 Implementation planning | Turn the approved architecture into milestones | Milestones with acceptance criteria, RFC portfolio and its order, release cycle | Not started |
@@ -31,6 +31,8 @@ Implementation does not begin until stages S1 to S4 are documented and the owner
 
 Three things belong to every step from the first one and are not added later: seeded reproducibility, bounded evaluation, and property-based tests of the invariants.
 
+Stage S1 found that the first step carries the largest share of the requirements, because these foundations start there. S4 splits the steps into milestones.
+
 ## Release policy
 
 These constraints are known now. The release cycle itself is defined in S4.
@@ -41,14 +43,18 @@ These constraints are known now. The release cycle itself is defined in S4.
 
 ## Decisions awaiting the owner
 
-| # | Decision | Proposal | Needed by |
-|---|---|---|---|
-| 1 | Which starting material prevails when two disagree | The order in the [source materials review](docs/src/project/source-materials.md#precedence) | S1 |
-| 2 | Whether `no_std` or embedded use is a goal | Not a requirement. Keep the core free of needless `std` use, so that the option stays open | S2 |
-| 3 | Crate and command names | `gefe` and `gefe-*`. Availability on crates.io is not checked yet | S2 |
-| 4 | Whether the order of the six priorities also ranks them when two conflict | Treat the order as the default tie-break | S2 |
+The full list, with options, risks and recommendations, is in [Open Decisions](docs/src/project/open-decisions.md). These six are needed before S2 starts:
 
-S1 delivers the full, prioritized list of open decisions.
+| ID | Decision | Recommendation in short |
+|---|---|---|
+| D-01 | Precedence of the source materials | Confirm the proposed order |
+| D-02 | Requirements baseline and non-goals | Approve, with any changes named |
+| D-03 | The reproducibility promise | A tiered contract |
+| D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled |
+| D-05 | The six priorities as a tie-break | The order is the default tie-break |
+| D-06 | `no_std` and embedded targets | Not a requirement. Keep the option open |
+
+Five more can wait: names (D-07) and trust in user-supplied evaluators (D-08) until S2 and S3 are under way; supported platforms (D-09), viewer technology (D-10) and public policies (D-11) until S4 or later.
 
 ## Maintenance
 

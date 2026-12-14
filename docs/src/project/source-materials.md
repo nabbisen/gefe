@@ -6,6 +6,8 @@ gefe started from a set of preliminary materials: the owner's rules and directio
 
 Requirements are baselined in stage S1 and the architecture in stage S2 of the [roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md). Where this page takes a position, the position is an input to those stages, not a decision.
 
+Stage S1 continues this review. Its report is the [Initial Investigation](investigation.md), which also records one correction to this page.
+
 Statements are marked where the difference matters:
 
 - **Stated**: the material says so.
@@ -170,6 +172,8 @@ The preliminary proposals are not adopted as written. Each row keeps the objecti
 - Is `no_std` or embedded use a goal? Only SRC-C asks for it.
 - Names: `gefe` and `gefe-*` are proposed. Their availability on crates.io has not been checked yet.
 - Does the order of the six priorities in the [charter](charter.md#priorities) also rank them when two conflict?
+
+These four are now tracked as decisions D-01, D-06, D-07 and D-05 in [Open Decisions](open-decisions.md).
 
 **To S1.** Extract the requirements against the identifiers in section 1. Record for each whether it comes from the owner's own words, from a proposal, or from the architect.
 

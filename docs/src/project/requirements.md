@@ -1,0 +1,707 @@
+# Requirements
+
+*Stage S1, initial investigation. Status: **proposed baseline**. It becomes the project baseline when the owner approves it (decision D-02 in [Open Decisions](open-decisions.md)).*
+
+This page lists every requirement found in the starting materials, together with the requirements the architect adds. Each row says who states the requirement and what the architect proposes to do with it. Where a row comes from, which decision it waits for and how it is verified is in the [Traceability Matrix](traceability.md).
+
+Nothing on this page is a design. A row says what gefe has to be or do. The architecture, in stage S2, says how.
+
+## How to read this page
+
+**Origin** says who states the requirement.
+
+| Origin | Meaning |
+|---|---|
+| Owner | The owner's rules, direction and task prompts, or the owner's own words in SRC-A |
+| A, B, C | A proposal in SRC-A (its answers), in SRC-B or in SRC-C |
+| Architect | Added by the architect. A recommendation, not a requirement from any source |
+
+"Owner, A" means that the owner states the requirement and SRC-A adds detail. The source identifiers are explained in the [Source Materials Review](source-materials.md).
+
+**Status** says what the architect proposes.
+
+| Status | Meaning |
+|---|---|
+| Binding | Owner direction. Only the owner changes it |
+| Keep | A proposal that the architect recommends adopting |
+| Add | The architect's addition, recommended for adoption |
+| Change (ID) | The objective is kept. The means is replaced by the requirement named, or settled by the question named |
+| Decide (ID) | Open. It waits for the decision named |
+| Backlog | A candidate without commitment. Stage S4 decides whether and when |
+| Decline | Recommended against. The note gives the reason |
+
+The proposed baseline is the rows marked Binding, Keep and Add: 252 of 297.
+
+| Status | Owner | Proposal | Architect | Total |
+|---|---:|---:|---:|---:|
+| Binding | 74 | – | – | 74 |
+| Keep | 3 | 148 | – | 151 |
+| Add | – | – | 27 | 27 |
+| Change | – | 5 | – | 5 |
+| Decide | – | 20 | – | 20 |
+| Backlog | – | 18 | – | 18 |
+| Decline | – | 2 | – | 2 |
+| **Total** | **77** | **193** | **27** | **297** |
+
+"Proposal" counts the rows whose origin is A, B or C alone.
+
+Three conventions:
+
+- Rows are short on purpose. A row marked Keep adopts the requirement as worded here, not every detail of the source text.
+- A row is written in the present tense, as a statement of what gefe is or does once the requirement is met.
+- An identifier is never reused. A requirement that is withdrawn keeps its number and is marked.
+
+## Users and use cases
+
+The sources name these users. Grouping them is the architect's reading.
+
+| User | Wants to | Named in |
+|---|---|---|
+| First-time user | Install gefe, run a bundled sample and read a result within minutes | A4q, A5q |
+| Rust developer | Run a GA, GP or symbolic-regression search in a few lines. Later: bring their own representation, operators or evaluator | T4, A4, A5, B8 |
+| Researcher | Compare representations, operators and strategies, and repeat any run exactly | A2, B4 |
+| Analyst with their own data | Fit formulas to a data file from the command line, and judge the candidates | A5, A8 |
+| Operator of governed jobs | Run searches under a policy: fixed limits, mandatory gates, an audit trail | A6, A7 |
+| Reviewer: field staff or domain expert | Compare candidates, check their behavior, and adopt or reject with reasons | A9q, T7 |
+| Owner of a receiving system | Take a validated artifact into an existing approval or configuration-management flow | A10q, T7 |
+| Auditor | Find out later why a candidate was adopted, from which run, and under which conditions | A10, A11 |
+| External client or agent | Start, watch and cancel jobs through an interface | A3 |
+| Maintainer or contributor | Understand the design, and change it safely | RULES-G |
+
+The citation keys are defined in the [Project Inventory](inventory.md#citation-keys). Whether and when the external client is served depends on decision D-04.
+
+## Principles and constraints
+
+### PRN: Principles
+
+Principles guide every design decision. PRN-01 to PRN-14 are the owner's; the [charter](charter.md) states them in prose.
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| PRN-01 | **Design quality.** The design ends up clean, safe and secure, robust and sophisticated. | Owner | Binding |
+| PRN-02 | **No confusion.** APIs and user interfaces do not confuse users or invite misunderstanding. | Owner | Binding |
+| PRN-03 | **Design first.** Work proceeds from requirements through external, internal and program design to implementation and testing. | Owner | Binding |
+| PRN-04 | **Data structures first.** Data structures and their relations are designed for long-term safety, maintainability and simplicity. | Owner | Binding |
+| PRN-05 | **Balance.** No rigid structure tied to one feature, and no vague definition born of over-abstraction. | Owner | Binding |
+| PRN-06 | **Tests follow the design.** Test cases are derived from design specifications, not from the code as written. | Owner | Binding |
+| PRN-07 | **Less is more.** A user interface shows limited information along a considered workflow. Advanced views come in addition. | Owner | Binding |
+| PRN-08 | **Priorities.** Correctness, safety, reproducibility, maintainability, performance, minimal dependencies. | Owner | Binding |
+| PRN-09 | **Critical evaluation.** Preliminary proposals are evaluated, their objectives preserved, and improvements and unresolved decisions documented. | Owner | Binding |
+| PRN-10 | **General purpose.** gefe is a general-purpose evolutionary computation framework. Symbolic regression is an important application, not the only one. GA and several GP representations are first-class. | Owner | Binding |
+| PRN-11 | **Lightweight core.** The core is lightweight and independent of external interfaces. | Owner | Binding |
+| PRN-12 | **No over-engineering.** The first implementation is small, and paths for expansion stay clear. | Owner | Binding |
+| PRN-13 | **Simple structure.** The project structure is simple, standard, clean and easy to understand. | Owner | Binding |
+| PRN-14 | **Quality attributes.** The workspace is high-quality, modular, secure, extensible and well documented. | Owner | Binding |
+| PRN-15 | **Order of safety work.** First "won't break, won't hang"; then "won't pass bad solutions"; then "safe to operate from outside". | A | Keep |
+| PRN-16 | **Data is the boundary.** The side that searches emits structured artifacts. The sides that visualize, verify and operate consume them. | A | Keep |
+| PRN-17 | **Start small, split later.** Begin with a simple split of core and representations. Add governance, validation and job layers when they are needed. A responsibility stays inside a crate until it has earned its own. | A, C | Keep |
+
+Notes:
+
+- **PRN-08.** Whether the order also ranks the six when two conflict is D-05.
+
+### CON: Constraints
+
+Fixed by the owner, and not open to redesign.
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| CON-01 | **Language.** Rust, 2024 edition. | Owner | Binding |
+| CON-02 | **Module style.** `foo.rs` with a `foo/` directory. No `mod.rs`. | Owner | Binding |
+| CON-03 | **Test layout.** Test modules are kept apart from implementation: `src/foo.rs` and `src/foo/tests.rs`. Large test files are split the same way, also under `tests/`. | Owner | Binding |
+| CON-04 | **License.** Apache-2.0, with `LICENSE` and `NOTICE`. Author: nabbisen. | Owner | Binding |
+| CON-05 | **Language of documents.** English for all documentation and code comments. | Owner | Binding |
+| CON-06 | **Documentation layout.** A concise `README.md` in the fixed structure. Full documentation in `docs/src` as an mdBook, organized by reader. | Owner | Binding |
+| CON-07 | **Planning records.** Plans live in `rfcs/` and `ROADMAP.md`, changes in RFCs and `CHANGELOG.md`. RFCs follow RFC 000. | Owner | Binding |
+| CON-08 | **Release tags.** `X.Y.Z`, without a `v` prefix. | Owner | Binding |
+| CON-09 | **No irreversible external action.** Nothing is published, deployed or changed irreversibly outside the repository without the owner's explicit authorization. | Owner | Binding |
+| CON-10 | **Startup gate.** Implementation starts only after investigation, architecture, security and quality design, and the implementation plan are documented and authorized. | Owner | Binding |
+| CON-11 | **Decisions on record.** Alternatives are compared and decisions documented as ADRs. Deferred functionality is identified. | Owner | Binding |
+| CON-12 | **Evidence.** Completion is shown by actual test output. No unexecuted check is reported as passed. | Owner | Binding |
+| CON-13 | **Whole snapshots.** A milestone delivers a complete, integrated project state, not a patch, with a concise report of changes, verification results, outstanding risks and next steps. | Owner | Binding |
+| CON-14 | **No silent change.** Approved architecture is not changed silently, and requirements are not weakened. Deviations and technical debt are recorded. | Owner | Binding |
+| CON-15 | **Release duties.** At each release: a security audit; the threat model is updated when data flows, integrations or authorization logic changed; documents are verified against requirements and design. | Owner | Binding |
+| CON-16 | **Traceability.** Roadmap items, RFCs, handoffs, implementation, tests and releases stay traceable to each other. | Owner | Binding |
+| CON-17 | **Release content.** A release candidate carries documentation, test evidence, known limitations and reproducible verification instructions. | Owner | Binding |
+| CON-18 | **Where tests run.** Where CI exists, it runs the full matrix. Before a push, only the checks of the changed crates run locally. Heavy local runs are throttled and run one at a time. | Owner | Binding |
+
+## Architecture and engine
+
+### ARC: Architecture
+
+What the architecture has to satisfy. The proposals themselves and their trade-offs are in [Architectural Proposals](architecture-proposals.md).
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| ARC-01 | **Defined areas.** Responsibilities and dependency boundaries are defined for: the shared engine; GA; GP in tree, linear, grammar and graph form; evaluators and symbolic regression; guardrails and validation; job execution, cancellation and resource governance; telemetry and reproducibility; artifacts, CLI, visualization and GUI; production integrations and external interfaces. | Owner | Binding |
+| ARC-02 | **Core definitions.** Core traits, data structures, APIs, Cargo features and the direction of dependencies are defined. | Owner | Binding |
+| ARC-03 | **Pure core.** The core performs no external I/O and no process management, reads no environment variable, and has no UI dependency. | A | Keep |
+| ARC-04 | **One-way dependencies.** Dependencies run one way, from consumers to the core, without cycles. | A, B, C | Keep |
+| ARC-05 | **One engine, many representations.** The same engine evolves every representation, and representations can be swapped. | A, B, C | Keep |
+| ARC-06 | **Not too fine.** The split is not so fine that it overwhelms new users. | B, C | Keep |
+| ARC-07 | **Opt-in weight.** Heavy functionality is optional through Cargo features: parallelism, serialization and schema validation, external adapters, telemetry output. | A, B | Keep |
+| ARC-08 | **Additive features.** Enabling a feature never breaks a crate that depends on gefe. | C | Keep |
+| ARC-09 | **Only needed dependencies.** Each binary carries only the dependencies it needs. Server and control dependencies stay on the governed side. | A | Keep |
+| ARC-10 | **Independent representations.** No representation crate depends on another. | C | Keep |
+| ARC-11 | **Facade crate.** One facade crate re-exports the user-facing API, with a prelude and default features. | C | Decide (Q-07) |
+
+Notes:
+
+- **ARC-08.** SRC-C itself breaks this rule: it adds `Send + Sync` bounds to public traits "when parallel execution is enabled" (NFR-CONC-01). A bound must not depend on a feature.
+
+### ENG: Evolutionary engine
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| ENG-01 | **Shared engine.** One evolutionary engine serves GA and every GP representation. | Owner | Binding |
+| ENG-02 | **Several strategies.** Several evolutionary strategies are supported. | Owner | Binding |
+| ENG-03 | **Generation loop.** The engine provides population management, selection, crossover, mutation, evaluation, replacement, elitism, stop conditions and hooks. | A, B | Keep |
+| ENG-04 | **Representation-agnostic.** The engine contains no detail of any representation. | A, B, C | Keep |
+| ENG-05 | **Stepwise execution.** A run can be advanced one generation at a time and inspected between steps, or run to a stop condition. | A, B, C | Keep |
+| ENG-06 | **Generational and steady-state.** Both replacement modes are available. | B | Decide (Q-06) |
+| ENG-07 | **Stop conditions.** Stop conditions combine: generation limit, evaluation limit, stagnation limit, fitness target, elapsed time, cancellation. | A, C | Keep |
+| ENG-08 | **Stop reason.** Every run ends with an explicit stop reason, and returns its results whether it completed, reached a limit or was cancelled. | A, C | Keep |
+| ENG-09 | **Elitism invariant.** With elitism, the best fitness never gets worse from one generation to the next, and the optimization direction is never inverted. | A | Keep |
+| ENG-10 | **Direction.** Each objective is maximized or minimized by configuration. Users do not negate values. | C | Keep |
+| ENG-11 | **Valid fitness.** A fitness value is validated. A NaN never enters an ordering. | A, C | Keep |
+| ENG-12 | **Invalid individuals.** A failed evaluation makes an invalid individual, not a failed run. Invalid individuals are counted and reported. | A | Keep |
+| ENG-13 | **Several objectives.** Fitness may have several objectives, and a Pareto front can be computed. | Owner, A, B, C | Keep |
+| ENG-14 | **Typed errors.** Public APIs return typed errors with flat, actionable variants. | C | Keep |
+| ENG-15 | **Configuration checked first.** An invalid configuration is rejected before a run starts, naming the field and the reason. | A, C | Keep |
+| ENG-16 | **Cooperative cancellation.** A cancel request takes effect at defined points, can be repeated without harm, and always ends in a terminal state with the best result so far. | A, B, C | Keep |
+| ENG-17 | **Parallel evaluation.** Fitness evaluation can run in parallel. | A, B, C | Keep |
+| ENG-18 | **Checkpoint and resume.** A run's population and random state can be saved and resumed. An incompatible resume fails cleanly. | A, B, C | Backlog |
+| ENG-19 | **Allocation discipline.** Buffer recycling, single-walk recombination, partial selection of elites, an optional fitness cache, and a threshold below which evaluation stays sequential. | C | Backlog |
+| ENG-20 | **Bounded growth.** Every collection that grows during a run (archives, histories, lineage, caches) has a bound. | Architect | Add |
+
+Notes:
+
+- **ENG-02.** Which strategies, and in what order, is Q-06 and Q-34.
+- **ENG-08.** The sources use three different sets of stop reasons (conflict X-33).
+- **ENG-12.** SRC-B aborts the run on any violation (SAF-11), and SRC-C raises an engine error on a NaN fitness. SAF-19 settles the difference.
+- **ENG-13.** The owner asks for Pareto fronts (T7). How the first front is produced is Q-14. General multi-objective engines are GA-09.
+- **ENG-16.** SRC-C also lists cancellation as an error variant (C4.1). Here it is a stop reason that carries results (conflict X-07).
+- **ENG-17.** Where it lives, and whether it is on by default, is Q-16.
+- **ENG-18.** No owner direction asks for it. A resumed run must equal an uninterrupted one, or the difference must be stated.
+- **ENG-19.** Optimizations. Each needs a measurement before it is adopted (QLT-03).
+
+## Algorithms and representations
+
+### GA: Genetic algorithms
+
+The owner asks for a working GA first. The detail below comes almost entirely from SRC-C, which was written without the requirements, so most of it is backlog.
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| GA-01 | **GA foundation first.** A working genetic algorithm on the shared engine is the first implementation goal. | Owner | Binding |
+| GA-02 | **First slice.** A fixed-length real-valued genotype with one-point crossover and random mutation, verified on a function with a known optimum. | B | Keep |
+| GA-03 | **Standard genotypes.** Binary; bounded numeric; per-gene bounds of mixed kind; finite alphabet; permutation. | C | Backlog |
+| GA-04 | **Domain mapping.** A codec maps a genotype to a domain type, and the fitness function evaluates the domain type. | C | Decide (Q-02) |
+| GA-05 | **Operator compatibility.** An operator that would break a genotype's invariants, such as uniform crossover on a permutation, is rejected at compile time. | C | Change (Q-12) |
+| GA-06 | **Selection and survival.** Parent selection: elite, tournament, roulette wheel, rank. Survivor policies: fitness, age, (μ+λ), (μ,λ), deterministic crowding. Optional elitism and parsimony pressure. | A, C | Backlog |
+| GA-07 | **Mutation modes.** Random, range, scaled range, step, scaled step, discrete. Adaptive crossover and mutation probabilities. | C | Backlog |
+| GA-08 | **Other search engines.** Exhaustive enumeration for small spaces; hill climbing; an island model with migration. | C | Backlog |
+| GA-09 | **Multi-objective engines.** NSGA-II and NSGA-III. Later: differential evolution, ALPS, MOEA/D, SPEA2, CMA-ES. | C | Backlog |
+| GA-10 | **Population resets.** Mass extinction, genesis, degeneration and deduplication when the search stagnates. | C | Backlog |
+
+Notes:
+
+- **GA-03.** The first set is chosen in S4. The architect suggests binary, real-valued, integer and permutation genotypes.
+- **GA-04.** This is the genotype-to-phenotype mapping under another name. In SRC-C it cannot fail; compare GP-05.
+- **GA-05.** The objective is kept. Whether marker traits are the right means is decided in S2.
+- **GA-06.** The first set is chosen in S4. Tournament selection with elitism is the usual minimum.
+
+### GP: Genetic programming
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| GP-01 | **Four representations.** GP is supported in tree, linear, grammar and graph form. | Owner | Binding |
+| GP-02 | **Order.** Tree-based GP follows the GA foundation. The other representations follow tree GP and symbolic regression. | Owner | Binding |
+| GP-03 | **Closure.** After any sequence of crossover and mutation, an individual stays within its limits (depth, node count, instruction count) and within its type and grammar constraints. | A, B, C | Keep |
+| GP-04 | **Bloat control.** Hard size limits and complexity penalties. Oversized individuals are rejected or removed. | A, B, C | Keep |
+| GP-05 | **Safe mapping.** Mapping any genotype to a phenotype never panics. It returns a phenotype, an explicit error or an invalid marker. | A | Keep |
+| GP-06 | **Round trip.** Saving and restoring a genotype or an expression preserves its structure and meaning. | A | Keep |
+| GP-07 | **Checkable invariants.** A representation states its invariants in a form that tests can check. | B | Keep |
+| GP-08 | **Tree GP.** Expression trees with constrained crossover and mutation, and an interpreter. | A, B | Keep |
+| GP-09 | **Tree operators.** Initialization: full, grow, ramped half-and-half. Variation: subtree crossover; subtree, point and hoist mutation. | C | Keep |
+| GP-10 | **Primitive sets.** Functions of any arity, ephemeral random constants, and built-in arithmetic and boolean sets. | C | Keep |
+| GP-11 | **Strong typing.** Terminals, argument slots and return values carry types. Initialization and variation produce only well-typed trees. | A, C | Backlog |
+| GP-12 | **Flat trees.** A tree is one contiguous postfix array, evaluated by a loop over a stack, without recursion. | C | Decide (Q-08) |
+| GP-13 | **Linear GP.** Register-based instruction sequences with a small virtual machine. | A, B | Keep |
+| GP-14 | **VM safety.** The virtual machine never reads or writes outside its registers, stack or arrays, and never exceeds its instruction limit. | A | Keep |
+| GP-15 | **Grammar GP.** A grammar constrains individuals, and operators preserve validity. | A, B | Keep |
+| GP-16 | **Grammar input.** Grammars are given in a defined format and parsed as untrusted input. | B | Decide (Q-10) |
+| GP-17 | **Graph GP.** Programs can be represented as graphs. | Owner, A, B | Keep |
+| GP-18 | **Cartesian GP.** A node grid with input, computation and output zones; active-node tracking; point, single-active, split-point and multi-n mutation; node-level crossover; (1+4) and (μ+λ) evolution strategies with neutral search. | C | Backlog |
+| GP-19 | **CGP extensions.** Acyclic connections beyond feed-forward; five reorder strategies; strongly typed CGP. | C | Backlog |
+| GP-20 | **Graph library and neural architectures.** Graph GP is built on a graph library and covers neural architectures. | B | Decide (Q-11) |
+| GP-21 | **No candidate-deep recursion.** No operation on a candidate (evaluate, copy, drop, compare, hash, save, print, simplify) recurses to a depth that depends on the candidate. | Architect | Add |
+
+Notes:
+
+- **GP-05.** SRC-B calls the mapping trivial; in SRC-C decoding cannot fail (conflict X-05).
+- **GP-11.** Tree storage is designed so that typing can be added without a redesign.
+- **GP-12.** SRC-C argues by performance and says it has no measurement. The architect's reason to adopt it is GP-21.
+- **GP-17.** The owner asks for a graph representation. Its form is Q-11.
+- **GP-18.** A candidate form for GP-17.
+- **GP-20.** Neural architectures are proposed as a non-goal (N-08).
+
+### EVL: Evaluation
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| EVL-01 | **Defined everywhere.** Evaluation is defined for every input. Division by zero, overflow, underflow, non-finite values, empty input and extreme ranges yield a defined penalty, error or fallback, never undefined behavior or a crash. | A, B | Keep |
+| EVL-02 | **Step budget.** Evaluation always stops within its step budget. Lowering a budget, even to zero, never leads to non-termination. | A | Keep |
+| EVL-03 | **Time limit per evaluation.** An evaluation is aborted when it exceeds a time limit. | A, B | Change (EVL-09) |
+| EVL-04 | **Pure evaluators.** Evaluators have no side effects and no access to the network, files or external tools. | A, B | Keep |
+| EVL-05 | **Deterministic fitness.** The same candidate and the same input give the same fitness. | B | Keep |
+| EVL-06 | **Isolation of foreign evaluators.** Evaluators that run external code run isolated: in a separate process with operating-system limits, or in a WebAssembly runtime. | A, B | Decide (D-08) |
+| EVL-07 | **User fitness functions.** A user supplies a fitness function through the Rust API with little ceremony. Closures are accepted. | B, C | Keep |
+| EVL-08 | **Common metrics.** Common fitness functions and error metrics are provided. | A, B | Keep |
+| EVL-09 | **Bounded by construction.** Built-in evaluation is total and bounded by construction: closed primitive sets, checked arithmetic, a step budget and size limits. Wall-clock limits apply to jobs. | Architect | Add |
+
+Notes:
+
+- **EVL-03.** A process cannot stop its own computation by the clock: the means SRC-B names do not interrupt anything (source materials review, section 3). Built-in evaluation is bounded by steps instead, and the clock limits the job.
+- **EVL-04.** Holds by construction for built-in evaluators. User-supplied code cannot be checked (D-08).
+- **EVL-05.** For user-supplied functions this is a documented contract, not something gefe can enforce.
+
+### SR: Symbolic regression
+
+All examples in SRC-A are symbolic regression. That makes this area the best specified, and the one most likely to bend the design toward itself (PRN-10).
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| SR-01 | **Symbolic regression.** Symbolic regression is supported, after tree GP. | Owner | Binding |
+| SR-02 | **Data input.** Features and target come from memory through the Rust API, and from CSV or JSON files through the CLI. | A | Keep |
+| SR-03 | **Several candidates.** A result lists several candidates of differing complexity, not only the most accurate. | A | Keep |
+| SR-04 | **Candidate record.** Each candidate carries a readable expression, its structure, its complexity, its training and validation error, and its validation results. | A | Keep |
+| SR-05 | **Held-out data.** Data is split into training, validation and, where used, test sets. Errors are reported per set. | A | Keep |
+| SR-06 | **Simplification.** Expressions are simplified for reading: constant folding and algebraic rules. Raw and simplified forms are both available. | A, B | Keep |
+| SR-07 | **Meaning preserved.** Simplification does not change what an expression computes. | A | Keep |
+| SR-08 | **Complexity limit.** A maximum complexity can be set, and complexity is reported. | A | Keep |
+| SR-09 | **Benchmark sets.** Symbolic regression is checked on Keijzer-6, Koza-3, Nguyen-7 and Pagie-1; boolean synthesis and classification on standard sets. | C | Backlog |
+| SR-10 | **Reproducible split.** The assignment of rows to training, validation and test sets is fixed by the seed and recorded. | Architect | Add |
+| SR-11 | **One definition.** The expression that is validated, shown and exported is one and the same. A simplified form offered for adoption is validated itself. | Architect | Add |
+
+Notes:
+
+- **SR-07.** "The same" needs a definition under floating-point arithmetic (Q-15).
+- **SR-08.** No source defines the measure. The values in SRC-A's example fit neither node count nor operator count (investigation, check 6).
+- **SR-09.** Third-party data sets need a license check before they are bundled.
+
+## Governed execution
+
+### GRD: Guardrails and validation
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| GRD-01 | **Guardrails.** Limits on complexity, depth, step count and value ranges, and safe operations. | A | Keep |
+| GRD-02 | **Gate kinds.** Syntax and safety; finiteness; output range; domain rules (ranges, signs, monotonicity, forbidden conditions); held-out error; outliers; extrapolation. | A | Keep |
+| GRD-03 | **Gate reports.** Each gate reports pass or fail, with concrete examples of violations. | A | Keep |
+| GRD-04 | **Results per candidate.** Validation results are attached to each candidate. | A | Keep |
+| GRD-05 | **Mandatory gates.** In governed execution the mandatory gates are set by policy and cannot be skipped. | Owner, A | Binding |
+| GRD-06 | **Guardrails in the result.** The guardrail settings in effect and the counts of violations are part of every result. | A | Keep |
+
+Notes:
+
+- **GRD-02.** SRC-A's fourth proposal adds that gates run in a defined order.
+- **GRD-05.** SRC-A once allows skipping "if exceptionally permitted" (A10§2). The owner's direction excludes such a switch (conflict X-16).
+
+### JOB: Job execution
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| JOB-01 | **Job states.** A job has a defined state machine, and its progress can be queried. | A | Keep |
+| JOB-02 | **Time limit and cancellation.** A whole job has a time limit and can be cancelled. Cancel and query can be repeated without harm. | A, B | Keep |
+| JOB-03 | **Parameter limits.** Limits apply to concurrency, generations, evaluations, duration, candidates and memory. | A | Keep |
+| JOB-04 | **Policy and request.** A policy declares the permitted maxima and the mandatory gates. A job request beyond the policy is rejected or reduced to the cap. | A | Keep |
+| JOB-05 | **No relaxation field.** The governed configuration has no field that disables validation or guardrails. Limits can only be tightened. | Owner, A | Binding |
+| JOB-06 | **Validated requests.** A job request is validated against its schema before it runs. | A | Keep |
+| JOB-07 | **Job records.** A job emits its state transitions, candidates, validation results and audit data. | A | Keep |
+| JOB-08 | **Worker isolation.** Evaluation runs in isolated workers or processes. | A | Decide (D-08) |
+| JOB-09 | **Consistent after interruption.** A cancelled or crashed job leaves records that are consistent and visibly incomplete, never a truncated record that reads as complete. | Architect | Add |
+
+Notes:
+
+- **JOB-03.** The owner names memory limits (T3). A process cannot cap the memory of a single evaluation; see SAF-21.
+- **JOB-04.** "Rejected or reduced" must become one rule (Q-26).
+
+## Records
+
+### REP: Reproducibility
+
+Every source asks for reproducibility and none defines it. Rows REP-09 to REP-13 are the architect's attempt to make the requirement exact.
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| REP-01 | **Reproducibility.** Runs are reproducible. Reproducibility is verified at each release review. | Owner | Binding |
+| REP-02 | **Same seed, same run.** The same seed, input and configuration give the same generations, selections, best individual and stop reason. | A | Keep |
+| REP-03 | **Explicit generator.** Every random choice draws from a seeded generator that is passed explicitly. | B, C | Keep |
+| REP-04 | **No ambient generator.** Library code never uses a thread-local or global generator. | C | Keep |
+| REP-05 | **Seed always known.** The seed is part of every result. When the user gives none, the seed actually used is reported. | A | Keep |
+| REP-06 | **Parallel determinism.** Parallel execution gives bit-identical populations and fitness histories from run to run. | C | Keep |
+| REP-07 | **Run record.** Each result records seed, configuration, versions (engine, operators, guardrail settings, data), time, stop reason and validation results. | A, B | Keep |
+| REP-08 | **Seeded standard generators.** Randomness comes from `StdRng` or `SmallRng` seeded with a 64-bit value. Results are identical "given the same seed and hardware". | B, C | Change (REP-10) |
+| REP-09 | **Written contract.** A reproducibility contract states what is promised across thread counts, platforms, toolchain versions and gefe versions. | Architect | Add |
+| REP-10 | **Named, portable generator.** The generator algorithm is named, portable and recorded in every result. Changing it is recorded as a reproducibility-breaking change. | Architect | Add |
+| REP-11 | **Streams per logical unit.** Random streams belong to logical units (an individual, an operation), never to threads. A result does not depend on the number of threads. | Architect | Add |
+| REP-12 | **Count-based replay.** A run stopped by the clock reports the generations and evaluations it completed, so that it can be repeated exactly with a count limit. | Architect | Add |
+| REP-13 | **No hidden inputs.** No result depends on hash-map iteration order, memory addresses or the clock. A stop by time limit is the one exception, and it is reported. | Architect | Add |
+
+Notes:
+
+- **REP-06.** SRC-C derives child generators "per thread or per individual". Per thread breaks this requirement; see REP-11.
+- **REP-08.** Both generators are documented as non-portable: their algorithm may change in any release (source materials review, check 2).
+- **REP-10.** A named generator is not enough: the sampling routines built on it determine results too (investigation, check 4).
+
+### TEL: Telemetry
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| TEL-01 | **Generation statistics.** Per generation: best, median, worst and average fitness; size; diversity. | Owner, A, B | Keep |
+| TEL-02 | **Run metrics.** Time per generation, number of evaluations, memory used. | B | Keep |
+| TEL-03 | **Hooks.** Lifecycle hooks with no-op defaults let a caller observe a run. | A, C | Keep |
+| TEL-04 | **Silent libraries.** Library crates emit nothing unless an observer is attached. Applications install the logger. | C | Keep |
+| TEL-05 | **Logging.** Log messages carry timestamps and optional structured fields. Sensitive information is kept out. | B | Keep |
+| TEL-06 | **Telemetry backends.** Tracing, metrics, OpenTelemetry, Prometheus. | B, C | Backlog |
+| TEL-07 | **Provenance.** Each candidate records the generation that found it, an outline of its ancestry and operators, and the counts of skipped or penalized evaluations. | A | Keep |
+| TEL-08 | **Cost of observation.** Observation costs nothing measurable when it is not used. | C | Keep |
+
+Notes:
+
+- **TEL-01.** The owner asks for fitness progression and diversity (T7). No source defines a diversity measure.
+- **TEL-03.** SRC-C lists eleven hooks. The set, and whether hooks are the right mechanism at all, is Q-17.
+- **TEL-05.** "Sensitive" is not defined by the source.
+- **TEL-08.** SRC-C says "zero". A check per hook remains; the requirement is that it cannot be measured.
+
+### ART: Artifacts and output
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| ART-01 | **Structured results.** A run's result is a structured, versioned artifact: status, stop reason, seed, generations, evaluations, elapsed time, guardrail settings, invalid counts, and ranked candidates with metrics and validation. | A | Keep |
+| ART-02 | **Two forms.** The same result is available as a summary for people and as structured data for machines. | A, B | Keep |
+| ART-03 | **Formats.** JSON for results; CSV or JSON lines for per-generation logs; binary snapshots where needed. | A, B | Keep |
+| ART-04 | **Schema as contract.** The artifact schema is the contract between producers and consumers. A consumer can be replaced without touching a producer. | A | Keep |
+| ART-05 | **Data for views.** Artifacts carry what the views need: Pareto front, generation history, evaluation points, constraint-check results. | A | Keep |
+| ART-06 | **Nothing hidden.** Stop reasons and counts of skipped or invalid candidates are always shown. | A | Keep |
+| ART-07 | **Identity by hash.** Artifacts and data sets are identified by identifiers and hashes. | A | Keep |
+| ART-08 | **Write once.** An artifact is not changed after it is written. | A | Keep |
+| ART-09 | **Standard packaging.** Candidates, Pareto fronts, provenance and review summaries are packaged in one standard form. | A | Keep |
+| ART-10 | **Format rules.** Every persistent format has a version, a rule for a reader that meets an unknown version (reject), and a canonical byte form for hashing. | Architect | Add |
+| ART-11 | **Stable machine output.** Machine-readable output uses fixed identifiers and does not depend on the locale. | Architect | Add |
+
+Notes:
+
+- **ART-03.** JSON is common to the sources. The rest is decided in S2.
+- **ART-05.** Evaluation points are rows of the user's data. What an artifact may contain is part of Q-18.
+- **ART-08.** SRC-A says "near-immutable".
+
+## Interfaces
+
+### CLI: Command line and installation
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| CLI-01 | **Quick-start CLI.** A quick-start command line exists, and it does not weaken production safety. | Owner | Binding |
+| CLI-02 | **Minutes to a first result.** A first-time user installs gefe, runs it and reads a result within minutes. | Owner | Binding |
+| CLI-03 | **Zero configuration.** A first run needs no configuration: presets supply population, generations, operators, seed and stop conditions. | A | Keep |
+| CLI-04 | **Bundled samples.** Self-contained sample problems run with one command and no external data. | A | Keep |
+| CLI-05 | **Short by default.** Default limits are small: a first run ends within seconds to tens of seconds and cannot hang for long. | A | Keep |
+| CLI-06 | **Readable result.** A run prints the best candidate, the progress of the score, the stop reason and the validation result. | A | Keep |
+| CLI-07 | **Own data.** A command fits the user's data: input file, target column, limits in seconds and generations, seed, output format, output file. | A | Keep |
+| CLI-08 | **Summary layout.** One screen: status and reason; seed, generations, evaluations and elapsed time; guardrails; ranked candidates; checks. | A | Keep |
+| CLI-09 | **All algorithms.** The CLI runs GA and each GP representation, with operators, population size, generations, seed, thread count, verbosity and output file. | B | Keep |
+| CLI-10 | **Exit status.** The CLI exits with a non-zero status when something went wrong. | B | Keep |
+| CLI-11 | **Installation.** One binary or a pure Rust crate. No Python runtime, no external service, no special system library. | A | Keep |
+| CLI-12 | **Install routes.** `cargo install`; examples in the workspace; prebuilt binaries; container images. | A | Keep |
+| CLI-13 | **Configuration files.** Runs and jobs can be configured from files (TOML or JSON). | A, B | Keep |
+| CLI-14 | **History and resume.** One command lists past runs. Another resumes a run from a state file. | B | Backlog |
+
+Notes:
+
+- **CLI-05.** Needs a measurable form; see the section on requirements that cannot be tested as written.
+- **CLI-09.** SRC-A's examples cover symbolic regression only. This row keeps GA and every GP representation reachable from the command line (PRN-10).
+- **CLI-12.** Publishing a crate, a binary or an image needs the owner's authorization (CON-09).
+
+### API: Rust API
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| API-01 | **Thin Rust API.** A thin, convenient Rust API exists. | Owner | Binding |
+| API-02 | **Facade.** A search starts in a few lines through presets and builders, apart from the detailed traits for advanced users. | A | Keep |
+| API-03 | **Promotion path.** The facade is a thin layer over the core traits and job specifications. A trial is promoted to governed execution by adding configuration, gates and job control, not by rewriting. | A | Keep |
+| API-04 | **Limits in every configuration.** A facade configuration always carries a seed and limits, with safe defaults. | A | Keep |
+| API-05 | **Examples.** Examples are provided in the README or an `examples/` directory, and as a tutorial. | B | Keep |
+| API-06 | **Composable traits.** Public traits are object-safe or generic, so that parts can be combined. | B | Decide (Q-02) |
+
+Notes:
+
+- **API-06.** Which of the two, and where, is part of the core abstraction.
+
+### VIS: Visualization and viewer
+
+The owner states that visualization matters (SRC-A, exchange 8) and names its content in task prompt 7. SRC-B treats it as optional; that reading is not followed.
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| VIS-01 | **Visualization matters.** Visualization and GUI support are part of verifying results. | Owner | Binding |
+| VIS-02 | **Independent viewer.** Visualization and human review are separate from the search engine. | Owner | Binding |
+| VIS-03 | **Views.** Pareto fronts, fitness progression, diversity, expression trees, prediction curves, residuals and extrapolation behavior. | Owner | Binding |
+| VIS-04 | **Comparison and summaries.** Candidates can be compared, and validation is summarized. | Owner | Binding |
+| VIS-05 | **Languages.** Any GUI supports several languages. | Owner | Binding |
+| VIS-06 | **Testable GUI.** GUI behavior is checked at the cheapest level that can prove it: state logic without a UI, then a headless UI, then the real UI. Layout holds for every text size, language, theme and window size. | Owner | Binding |
+| VIS-07 | **Automation hooks.** The window size is set at launch. Every directory the application reads can be redirected. Theme and locale are fixed by its own configuration file. Actions are reachable through the accessibility interface. | Owner | Binding |
+| VIS-08 | **Reviewers.** The viewer serves field staff and domain experts who compare, verify and adopt candidates. | Owner | Binding |
+| VIS-09 | **Artifacts only.** The viewer reads artifacts: candidates, Pareto fronts, validation reports, generation histories and metadata. | A | Keep |
+| VIS-10 | **Static reports.** Reports are generated without a display (SVG, HTML, Markdown or chart data) and can be used in CI and batch work. The same figures can be produced again later. | A | Keep |
+| VIS-11 | **Interaction.** Select candidates on the Pareto front, expand expression trees, explore extrapolation with sliders, and overlay several candidates. | A | Keep |
+| VIS-12 | **Layout.** A summary band (job identity, reproducibility data, guardrail and validation badges, adoption status) above three panes: Pareto front and candidate list; behavior, fit and extrapolation; validation, provenance and decision. | A | Keep |
+| VIS-13 | **Extrapolation view.** The view extends beyond the training range by a chosen amount. With several inputs, one is varied while the others are fixed. | A | Keep |
+| VIS-14 | **Two levels of detail.** The display switches between raw detail for experts and a readable form for field staff. | A | Keep |
+| VIS-15 | **Review flow.** Check the run's health; narrow candidates from the Pareto front; compare behavior and structure; examine gates and provenance; decide and export. | A | Keep |
+| VIS-16 | **Balanced candidates marked.** Candidates that balance simplicity and accuracy are marked. | A | Keep |
+| VIS-17 | **Live progress.** The viewer can load progress snapshots of a running job. | A | Backlog |
+| VIS-18 | **Viewer technology.** A native toolkit or a browser-based viewer. Either can be replaced, since the artifact schema is the contract. | A, B | Decide (D-10) |
+| VIS-19 | **External tools.** Output can be read by external tools such as notebooks and dashboards. | B | Keep |
+
+Notes:
+
+- **VIS-07.** These rules constrain the choice of toolkit (D-10).
+- **VIS-12.** To be checked against PRN-07 when the viewer is designed: the layout shows a great deal at once.
+- **VIS-16.** SRC-A calls this the elbow point and gives no definition.
+- **VIS-17.** SRC-B puts real-time interaction out of scope (conflict X-31).
+- **VIS-19.** This follows from open formats (ART-03). gefe ships no such tool.
+
+### REV: Review, adoption and handoff
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| REV-01 | **Records.** Review notes and adoption records are kept. | Owner | Binding |
+| REV-02 | **Edited means new.** A candidate modified by a person receives a new identity and is validated afresh. | Owner | Binding |
+| REV-03 | **Structured conditions.** Conditional adoption uses structured applicability conditions, fallback behavior and review deadlines. | Owner | Binding |
+| REV-04 | **No write to production.** The viewer never modifies production configuration directly. | Owner | Binding |
+| REV-05 | **Append-only audit.** Audit records are append-only. | Owner | Binding |
+| REV-06 | **Handoff artifacts.** Validated handoff artifacts are provided for existing approval and configuration-management systems. | Owner | Binding |
+| REV-07 | **Decision aid.** Recording an adoption deploys nothing. Deployment stays with the existing release and approval flow. | A | Keep |
+| REV-08 | **States and verdicts.** Review states: unreviewed, pending, adopted, sent back. Verdicts: adopted, adopted with conditions, rejected. | A | Keep |
+| REV-09 | **Decision record.** A record links the job (ID, seed, versions) and the candidate (ID, rank, raw and simplified expression, complexity). It carries hashes of the job artifact and the data set, a snapshot of validation results, and the decision: verdict, reviewer, time, rationale, caveats and comparison notes. | A | Keep |
+| REV-10 | **Edit lineage.** An edited candidate records its origin as human-modified, the candidate it derives from, the difference, the editor, the time and the reason. | A | Keep |
+| REV-11 | **Validation revoked on change.** Any change to a candidate's expression, coefficients or structure revokes its validated status at once. The same gates run again, and their result is a new snapshot. | A | Keep |
+| REV-12 | **Scores kept apart.** An edited candidate does not inherit the search metrics of the original. Reference scores and re-evaluation scores are recorded separately. | A | Keep |
+| REV-13 | **Mandatory condition fields.** Applicable range, fallback outside the range, and review deadline are mandatory structured fields. A memo for people is separate. | A | Keep |
+| REV-14 | **Gate for conditions.** All gates pass within the applicable range, and the fallback outside it is defined and tested. | A | Keep |
+| REV-15 | **Guarded handoff.** Conditions, expression, fallback and deadline are handed over as one rule definition. A receiving system that cannot interpret the guard must reject it. | A | Keep |
+| REV-16 | **Locked until validated.** Adoption and export stay locked, in the interface and behind it, until validation of the exact candidate has completed. | A, B | Keep |
+| REV-17 | **History kept.** Edits and changed conditions never overwrite earlier judgments or validation results. | A, B | Keep |
+| REV-18 | **Handoff patterns.** (A) A pull request to configuration management. (B) A change request or ticket. (C) A self-contained bundle with a checksum. | A, B | Keep |
+| REV-19 | **Re-validation on receipt.** Before deployment, the receiving side validates again: schema, basic tests and constraint checks. | A | Keep |
+| REV-20 | **Fallback handed over.** The rule or model to return to, and the conditions for retreat, are part of the handoff. | A | Keep |
+| REV-21 | **Send-back notes.** A candidate that is sent back carries notes that feed the next search. | A | Keep |
+| REV-22 | **Signatures.** Records and bundles are signed. | A, B | Decide (Q-29) |
+| REV-23 | **Reviewer identity.** Review events record who acted and when. | A, B | Keep |
+| REV-24 | **Run ledger.** Each run's configuration and results are appended to a ledger file or a database. | B | Decide (Q-29) |
+| REV-25 | **Tamper-evident records.** Audit records are hash-linked, so that a change or a removal can be detected. Documents call this tamper-evident, never tamper-proof. | Architect | Add |
+| REV-26 | **Authority stays outside.** gefe records the identity it is given. Authentication and approval authority stay with the receiving system. | Architect | Add |
+
+Notes:
+
+- **REV-08.** Two vocabularies from two exchanges. They are unified in Q-28 (conflict X-20).
+- **REV-15.** gefe cannot enforce what a receiving system does. What it can provide is a format in which the guard cannot be dropped unnoticed, and a checker (Q-30).
+- **REV-18.** The bundle needs no other system, and the other two can be built on it. The order is Q-30.
+- **REV-22.** No source says who holds the keys or how they are managed.
+- **REV-23.** In a local tool the identity is whatever is typed in; see REV-26.
+
+### INT: External interfaces
+
+Whether and when gefe gets a network listener is the owner's decision D-04. Until then, the rows that describe one wait.
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| INT-01 | **Thin adapters.** CLI, HTTP and MCP are thin adapters over the job layer. | A | Keep |
+| INT-02 | **Narrow MCP surface.** MCP tools only start jobs, read progress, fetch candidates and cancel. The search itself runs on the governed side. | A | Decide (D-04) |
+| INT-03 | **Server-side limits.** External requests are validated strictly against a schema. Limits are fixed by policy on the server side. No client can relax a guardrail. | A | Keep |
+| INT-04 | **Access control.** Authentication and authorization at the control plane. One client cannot cancel or inspect another's jobs. | A | Decide (D-04) |
+| INT-05 | **Robust to disconnects.** Timeouts and reconnects cause no duplicate job, no inconsistent state and no orphaned worker. | A | Decide (D-04) |
+| INT-06 | **No loose route.** No experiment mode can be reached from an external route. | A | Keep |
+| INT-07 | **Daemon.** A daemon accepts jobs from configuration files or a control plane, and applies policy and gates. | A | Decide (D-04) |
+| INT-08 | **Exporters and service inputs.** Metrics exporters; a web API; problem definitions read from service APIs. | B | Backlog |
+| INT-09 | **Language bindings.** Bindings for other languages. | C | Decline |
+
+Notes:
+
+- **INT-03.** Applies when a listener is built (D-04).
+- **INT-04.** Named by SRC-A, specified by no source.
+- **INT-09.** SRC-C names them only among the things it could not verify. Proposed as a non-goal (N-07).
+
+## Qualities
+
+### SAF: Safety and security
+
+The threats behind these rows are in the [Threat Inventory](threat-inventory.md).
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| SAF-01 | **Structural separation.** Casual experiments are structurally separate from governed production execution. | Owner | Binding |
+| SAF-02 | **No relaxation switch.** Production execution has no switch that relaxes a guardrail. | Owner | Binding |
+| SAF-03 | **Defined safeguards.** Fail-closed behavior, validation gates, audit trails and human-review requirements are defined. | Owner | Binding |
+| SAF-04 | **Security review topics.** The security and reliability design covers evaluator isolation, runaway computation, memory and execution limits, unsafe arithmetic, concurrency, cancellation, reproducibility and external API misuse. | Owner | Binding |
+| SAF-05 | **Untrusted candidates.** What evolution produces is treated like unverified input. | A | Keep |
+| SAF-06 | **Scope, not relaxation.** The experiment side is looser only by scope: sample or small data, short enforced time limits, output kept to local reports. | A | Keep |
+| SAF-07 | **Basics always on.** The experiment side keeps time limits, step limits, safe arithmetic and seed recording. | A | Keep |
+| SAF-08 | **No bridge.** The experiment binary never connects to a production job store or to a route with external side effects. | A | Keep |
+| SAF-09 | **Separate configuration types.** Experiment and governed execution use different configuration types. The first has no production parameter; the second has no relaxation field. | A | Keep |
+| SAF-10 | **Fail closed on governed routes.** When a constraint check, a validation gate, configuration validation or a limit setting is defective or fails, the work stops with an error. It never passes by loosening. | A | Keep |
+| SAF-11 | **Abort on violation.** On any safety violation (panic, crash, timeout) the run aborts with an error. | B | Change (SAF-19) |
+| SAF-12 | **No switch in the core.** The core has no relaxation flag and reads no environment variable. | A | Keep |
+| SAF-13 | **Experiment data.** The experiment side handles only synthetic, anonymized or small sample data, never production data. | A | Change (SAF-06) |
+| SAF-14 | **Untrusted input.** User-supplied fitness or simulation code, constraint definitions such as grammars, and data from integrations are untrusted. External input passes through safe parsers, and unexpected behavior is logged. | B | Keep |
+| SAF-15 | **Trusted operator.** The CLI user and configuration files are trusted. | B | Decide (Q-24) |
+| SAF-16 | **No unsafe code.** `unsafe` is forbidden in the core and representation crates. | C | Keep |
+| SAF-17 | **Documented boundaries.** Trust boundaries are documented. | A, B | Keep |
+| SAF-18 | **Least privilege.** Evaluators and hooks get no network or file access. | A | Keep |
+| SAF-19 | **Fault classes.** A candidate fault (invalid structure, failed mapping, evaluation error, exhausted budget) is contained, counted and reported, and the run goes on. A system fault (broken invariant, I/O failure, failed gate machinery, invalid configuration) stops the run with an error. | Architect | Add |
+| SAF-20 | **Exact guarantee.** The governed guarantee is stated exactly: governed entry points offer no relaxation, and limits only tighten. A program that calls the engine library directly is outside it. | Architect | Add |
+| SAF-21 | **Limits and their enforcement.** Each limit is guaranteed by construction, enforced cooperatively at stated points, or declared to need process isolation. The documentation lists every limit with its mechanism. | Architect | Add |
+| SAF-22 | **No panic from input.** No input through a public interface (arguments, files, artifacts, job requests) causes a panic, an abort or unbounded use of resources. | Architect | Add |
+| SAF-23 | **Escaped output.** Text that comes from data (column names, labels, notes, expressions) is escaped in every report, export and terminal output. | Architect | Add |
+| SAF-24 | **Bounded parsers.** Parsers of data, grammars, job requests, artifacts and bundles enforce limits on size and nesting. | Architect | Add |
+
+Notes:
+
+- **SAF-11.** Right for system faults. A failing candidate is routine in GP and must not end the run (ENG-12).
+- **SAF-13.** Software cannot tell what a file contains. This becomes a documented boundary plus an enforced size limit.
+- **SAF-14.** Data and definitions can be validated. Code that runs inside the process cannot; its status is D-08.
+- **SAF-15.** SRC-A treats users and their job parameters as untrusted or of limited trust (conflict X-13).
+- **SAF-18.** Built-in evaluators have no such access by construction. For external code it takes isolation (EVL-06).
+
+### VER: Verification
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| VER-01 | **Testing strategy.** Testing centers on property-based, regression, deterministic, smoke and stress tests. | Owner | Binding |
+| VER-02 | **Limits stated.** The limits of testing and the remaining risks are documented. | Owner | Binding |
+| VER-03 | **Tests over proofs.** Assurance of the engine and the evaluators rests on property-based testing and test design, not on formal verification. | Owner | Binding |
+| VER-04 | **Tests per milestone.** Every milestone adds unit, property-based and regression tests, and runs formatting, linting, tests and documentation checks. | Owner | Binding |
+| VER-05 | **Acceptance criteria.** Every milestone has acceptance criteria. | Owner | Binding |
+| VER-06 | **Release review.** A release review verifies: workspace integrity and dependency boundaries; API consistency and documentation; GA and GP correctness; operator and representation invariants; evaluator safety and resource limits; deterministic reproducibility; validation and audit functions; CLI and example usability; performance and regression behavior. | Owner | Binding |
+| VER-07 | **Properties.** Property-based tests cover: closure; safe mapping; round trip; simplification; evaluator boundaries; step budgets; seed reproducibility; elitism; cancellation. | A, B | Keep |
+| VER-08 | **Regression tests.** Fixed tests pin past defects, boundary cases, known optima and benchmark problems. | A, B | Keep |
+| VER-09 | **Smoke tests in CI.** The whole loop runs in CI with few generations and small populations. The experiment binary's samples complete quickly and normally. | A, B | Keep |
+| VER-10 | **Workspace-wide.** Property and regression tests of core and guardrails run across the whole workspace. | A | Keep |
+| VER-11 | **Stress tests.** Long runs, large populations, many threads and simulated timeouts look for leaks, performance problems and concurrency defects. | A, B, C | Keep |
+| VER-12 | **Known limits.** Tests do not prove termination for every input, the absence of rare boundary combinations, the absence of timing-dependent defects, or domain validity. | A | Keep |
+| VER-13 | **Proofs for the remainder.** Formal verification or isolation is considered only for small, stable safety boundaries where failure would be catastrophic. | A | Keep |
+| VER-14 | **Pass or fail.** Every feature has explicit pass and fail conditions. | B | Keep |
+| VER-15 | **CI matrix.** CI runs the tests on every change, with no default features and with all features, with lints treated as errors and a clean advisory check. | B, C | Keep |
+| VER-16 | **Benchmarks.** Allocation and throughput benchmarks; scaling over population sizes from 100 to 100,000; a published baseline. | C | Backlog |
+| VER-17 | **Standard problems.** GA is checked on Sphere, Rastrigin and Rosenbrock; N-Queens, knapsack and TSP; ZDT and DTLZ. | C | Backlog |
+| VER-18 | **Monotonic improvement.** Tests show that the best fitness improves monotonically and that the search converges. | B | Decline |
+| VER-19 | **Whole-run determinism tests.** Determinism tests compare complete run records, across repeated runs and across thread counts. | Architect | Add |
+| VER-20 | **Generator quality.** Property-test generators are measured (sizes, depths, special values) and produce boundary cases on purpose. | Architect | Add |
+| VER-21 | **More techniques.** Fuzzing of parsers, an interpreter that detects undefined behavior, and mutation testing of the test suite are evaluated in S3. | Architect | Add |
+
+Notes:
+
+- **VER-12.** Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated as residual risk.
+- **VER-15.** SRC-C adds a feature powerset, a WebAssembly target and a minimum-version job. These depend on D-06 and D-09.
+- **VER-18.** Neither is a property of an evolutionary run. The valid forms are ENG-09 and a seeded regression on a problem with a known optimum (VER-08).
+
+### QLT: Performance, portability and dependencies
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| QLT-01 | **Performance targets.** Performance is a priority. Targets are set in implementation planning and checked at release review. | Owner | Binding |
+| QLT-02 | **Low overhead.** Framework overhead stays low next to the cost of fitness evaluation. | C | Keep |
+| QLT-03 | **Measured claims.** Performance claims rest on benchmarks kept in the repository. Targets are set from measured baselines. | Architect | Add |
+| QLT-04 | **Minimal dependencies.** Dependencies are minimal. | Owner | Binding |
+| QLT-05 | **Pure Rust.** Pure-Rust dependencies are preferred, and no external runtime is required. | A, B | Keep |
+| QLT-06 | **Named dependencies.** The sources name rand, rayon and a logging facade for the core; thiserror, smallvec and serde; clap; petgraph; tokio; wasmtime; tracing, metrics and OpenTelemetry; proptest and criterion. | B, C | Decide (Q-20) |
+| QLT-07 | **No default features.** Dependencies of core crates are taken without their default features. | C | Keep |
+| QLT-08 | **Admission of dependencies.** A dependency is admitted by a recorded decision: need, alternatives, maintenance and license. Advisories and licenses are checked automatically. | Architect | Add |
+| QLT-09 | **`no_std`.** Core, GA and GP crates build for `no_std` with `alloc`. Timing and threads are gated for WebAssembly. CI covers a WebAssembly and an embedded target. | A, C | Decide (D-06) |
+| QLT-10 | **Toolchain.** Minimum Rust version 1.85. `resolver = "3"` is declared in the workspace root. | C | Decide (D-09) |
+| QLT-11 | **Stated support.** Supported platforms and the minimum Rust version are stated. | Architect | Add |
+
+Notes:
+
+- **QLT-02.** SRC-C reports that fitness evaluation takes over 80% of run time in typical workloads. Not checked.
+- **QLT-06.** None is admitted by being named. Each needs a decision (QLT-08).
+- **QLT-10.** The resolver statement is verified (investigation, check 1). The minimum version is D-09.
+
+### DOC: Documentation
+
+The layout of the documentation is fixed by CON-06.
+
+| ID | Requirement | Origin | Status |
+|---|---|---|---|
+| DOC-01 | **Well documented.** The workspace is well documented. | Owner | Binding |
+| DOC-02 | **Kept current.** Documentation is updated with every milestone and verified at release. | Owner | Binding |
+| DOC-03 | **Usage documentation.** Examples, a tutorial and API documentation. | B, C | Keep |
+
+## Non-goals
+
+What gefe does not plan or promise. A non-goal can be reopened, by the owner.
+
+From the owner's direction and the sources:
+
+| ID | gefe does not | Basis |
+|---|---|---|
+| N-01 | Become a tool for symbolic regression only | Owner (TP) |
+| N-02 | Adopt or deploy a result by itself. People decide, and deployment stays with the existing release flow | Owner (T7); A9§3, A10§1 |
+| N-03 | Offer a switch, mode, flag, environment variable or configuration field that relaxes a guardrail in governed execution | Owner (T3) |
+| N-04 | Rely on formal verification as its main means of assurance | Owner (A1q); A1§3 |
+| N-05 | Require an external runtime, an external service or a special system library | A4§2 |
+| N-06 | Let a user steer a running search interactively | B12 |
+
+Proposed by the architect, for approval with D-02:
+
+| ID | gefe does not | Reason |
+|---|---|---|
+| N-07 | Provide bindings for other languages | SRC-C names them only among the things it could not verify. No one asks for them |
+| N-08 | Evolve neural networks | Only SRC-B mentions neural architectures, in passing. They are a field of their own, with other evaluators and other costs |
+| N-09 | Distribute one run over several machines | No source asks for it. SRC-A names distributed control only as something a first use must not require |
+| N-10 | Manage identities, authenticate users or hold approval authority | These belong to the receiving system (REV-26) |
+| N-11 | Sandbox arbitrary user code inside its own process | A process cannot contain code that runs inside it. Isolation, where wanted, means a separate process (D-08) |
+| N-12 | Run as a hosted service | No source asks for it. A listener for local or internal use is decision D-04 |
+
+## Requirements that cannot be tested as written
+
+These rows are kept, but their source wording cannot be turned into a test. Each needs the rewording or the definition named in the last column before it enters a milestone.
+
+| Requirement | Source wording | Why it cannot be tested | Route |
+|---|---|---|---|
+| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | A scripted first-use path with a time budget, measured in CI (Q-21, S4) |
+| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | A default budget stated in evaluations, plus an enforced cap in seconds (Q-21, Q-25) |
+| EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The clock limits the job (Q-25) |
+| REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility contract (D-03, REP-09) |
+| SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Define the measure (Q-14) |
+| VIS-16 | "elbow point" | No definition | Define the rule, or drop the marker (Q-40) |
+| SAF-13 | "never production data" | Software cannot tell what a file contains | A documented boundary plus an enforced size limit (SAF-06) |
+| ART-08, REV-05 | "near-immutable", "append-only" | A file on a writable file system can always be rewritten | Test what can hold: a change is detected (REV-25, Q-29) |
+| PRN-11, QLT-04 | "lightweight", "minimal" | No measure | A budget: the dependencies the core may have, and the APIs it must not use (Q-07, Q-20) |
+| QLT-01 | Performance as a priority | No source gives a number | Targets set from measured baselines (QLT-03, Q-35) |
+| TEL-01 | "diversity" | Each representation needs its own measure, and none is defined | Define one per representation (Q-17) |
+| TEL-05 | "sensitive information" | Not defined | Define what artifacts and logs may contain (Q-18) |
+| TEL-08 | "zero overhead" | Zero cannot be shown | A benchmark with a stated tolerance (Q-17, Q-35) |
+| EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | A documented contract, and an optional check that evaluates twice and compares (D-08, Q-13) |
+| REV-15 | The receiving system "must reject" | gefe does not control the receiver | A format in which the guard cannot be dropped unnoticed, and a checker for the receiving side (Q-30) |
+| PRN-02 | Interfaces "do not confuse users" | It is a judgment | Review criteria for each interface, and first-use tests (S4) |
+
+## Acceptance criteria
+
+Acceptance is defined at three levels.
+
+1. **Requirement.** Each row names how it is verified, in the Verify column of the [Traceability Matrix](traceability.md). A row that cannot be verified as written is listed in the section above.
+2. **Milestone.** The owner asks for acceptance criteria for every milestone (VER-05). They are written in stage S4, from the rows assigned to each milestone.
+3. **Release.** The release review verifies the nine items of VER-06, and a release candidate carries what CON-17 lists.
+
+At every level, completion is accepted on actual output, never on a report alone (CON-12).
+
+## Changing this page
+
+Until the owner approves it, this page is a proposal, and the architect corrects it as the investigation is reviewed. After approval it is the baseline:
+
+- A Binding row changes only by the owner's decision.
+- Any other row changes through an ADR or an RFC that names it. An answer in [Open Decisions](open-decisions.md) moves the rows that wait for it.
+- The [Traceability Matrix](traceability.md) repeats every identifier and title, and changes together with this page.

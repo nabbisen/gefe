@@ -13,3 +13,10 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - Architecture decision records, starting with ADR-0001.
   - Documentation skeleton as an mdBook under `docs/`.
   - `NOTICE` file.
+- Initial investigation of the starting materials. No code yet.
+  - Requirements, as a proposed baseline: 297 rows with origin and proposed status, non-goals, and the requirements that cannot be tested as written.
+  - Requirements traceability matrix, forward and backward.
+  - Risk register and threat inventory.
+  - Comparison of the architectural proposals found in the starting materials.
+  - Open decisions, in order of priority.
+  - Project inventory.
