@@ -2,9 +2,9 @@
 
 *Established in stage S1, the initial investigation. The matrix covers all 298 rows of the [Requirements](requirements.md) page, with the same identifiers and titles.*
 
-The matrix traces in two directions. Forward: from each requirement to its sources, to the stage that designs it, to the decisions it depends on, to the step that delivers it, and to the way it is verified. Backward: from each section of each source to the requirements taken from it, so that nothing in the sources is dropped without a record.
+The matrix traces in two directions. Forward: from each requirement to its sources, to the stage that designs it, to the ADRs that design it, to the decisions it depends on, to the step that delivers it, and to the way it is verified. Backward: from each section of each source to the requirements taken from it, so that nothing in the sources is dropped without a record.
 
-Later stages add columns: the ADR (S2), the milestone and the RFC (S4), and the tests (implementation). The matrix is complete as far as S1 can take it, and no further.
+The ADR column was added in stage S2. Later stages add the milestone and the RFC (S4), and the tests (implementation).
 
 ## How to read the matrix
 
@@ -12,6 +12,7 @@ Later stages add columns: the ADR (S2), the milestone and the RFC (S4), and the 
 |---|---|
 | Sources | Citation keys, defined in the [Project Inventory](inventory.md#citation-keys). "from X" marks an addition by the architect that is derived from X. "S0 §n" is section n of the [Source Materials Review](source-materials.md). "—" marks an addition with no source |
 | Design | The startup stage that designs or settles the requirement: S2 architecture, S3 security and quality, S4 planning. "—" is a standing rule that applies everywhere |
+| ADR | The [architecture decision records](../adr/README.md) that design the requirement. The column is taken from the "Requirements" line of each record. "—" means that no record names the row yet: its stage has not designed it, or it is a standing rule or a backlog row |
 | Decisions | The owner decisions (D) and design questions (Q) in [Open Decisions](open-decisions.md) that the requirement depends on |
 | Step | The step of the roadmap's proposed development outline that first meets the requirement. "1+" means from step 1 on, growing with each step. "L" means later than the four steps. "—" means not tied to a step |
 | Verify | How the requirement is verified; see the codes below. "—" means there is nothing to verify until the row's status is settled |
@@ -36,411 +37,411 @@ The steps are the architect's proposal: 1 GA foundation; 2 tree-based GP and sym
 
 ### PRN: Principles
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| PRN-01 | Design quality | RULES-G | — | — | — | INS |
-| PRN-02 | No confusion | RULES-G | — | D-05 | — | INS |
-| PRN-03 | Design first | RULES-G, T0, TP | — | — | — | INS |
-| PRN-04 | Data structures first | RULES-G | S2 | — | — | INS |
-| PRN-05 | Balance | RULES-G | S2 | — | — | INS |
-| PRN-06 | Tests follow the design | RULES-G | S3 | — | — | INS |
-| PRN-07 | Less is more | RULES-G | S2 | — | — | INS |
-| PRN-08 | Priorities | T0 | — | D-05 | — | INS |
-| PRN-09 | Critical evaluation | T0 | — | — | — | INS |
-| PRN-10 | General purpose | T0, TP | — | — | — | INS |
-| PRN-11 | Lightweight core | T2 | S2 | Q-07 | 1 | STA, INS |
-| PRN-12 | No over-engineering | T4 | S4 | Q-34 | — | INS |
-| PRN-13 | Simple structure | RULES-G | — | — | — | INS |
-| PRN-14 | Quality attributes | T0 | — | — | — | INS |
-| PRN-15 | Order of safety work | A3§4 | S3 | Q-34 | — | INS |
-| PRN-16 | Data is the boundary | A8§2, A8§4 | S2 | Q-18 | — | INS |
-| PRN-17 | Start small, split later | A2§6, C1.2 | S2 | Q-07 | — | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| PRN-01 | Design quality | RULES-G | — | — | — | — | INS |
+| PRN-02 | No confusion | RULES-G | — | [0003](../adr/0003-vocabulary.md) | D-05 | — | INS |
+| PRN-03 | Design first | RULES-G, T0, TP | — | — | — | — | INS |
+| PRN-04 | Data structures first | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS |
+| PRN-05 | Balance | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS |
+| PRN-06 | Tests follow the design | RULES-G | S3 | — | — | — | INS |
+| PRN-07 | Less is more | RULES-G | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | — | — | INS |
+| PRN-08 | Priorities | T0 | — | — | D-05 | — | INS |
+| PRN-09 | Critical evaluation | T0 | — | — | — | — | INS |
+| PRN-10 | General purpose | T0, TP | — | [0014](../adr/0014-symbolic-regression.md) | — | — | INS |
+| PRN-11 | Lightweight core | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | 1 | STA, INS |
+| PRN-12 | No over-engineering | T4 | S4 | — | Q-34 | — | INS |
+| PRN-13 | Simple structure | RULES-G | — | [0002](../adr/0002-workspace-layout.md) | — | — | INS |
+| PRN-14 | Quality attributes | T0 | — | — | — | — | INS |
+| PRN-15 | Order of safety work | A3§4 | S3 | — | Q-34 | — | INS |
+| PRN-16 | Data is the boundary | A8§2, A8§4 | S2 | [0002](../adr/0002-workspace-layout.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | — | INS |
+| PRN-17 | Start small, split later | A2§6, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS |
 
 ### CON: Constraints
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| CON-01 | Language | RULES-R | — | — | 1 | STA |
-| CON-02 | Module style | RULES-R | — | — | 1 | STA |
-| CON-03 | Test layout | RULES-R | — | — | 1 | INS |
-| CON-04 | License | RULES-G | — | — | — | INS |
-| CON-05 | Language of documents | RULES-G | — | — | — | DOC |
-| CON-06 | Documentation layout | RULES-G | — | — | — | DOC |
-| CON-07 | Planning records | RULES-G, RFC-000 | — | — | — | INS |
-| CON-08 | Release tags | RULES-R, ROLES | — | — | — | INS |
-| CON-09 | No irreversible external action | T0, TP | — | — | — | INS |
-| CON-10 | Startup gate | T0, TP | — | — | — | INS |
-| CON-11 | Decisions on record | T0, T2, A2q | S2 | — | — | INS |
-| CON-12 | Evidence | T6, TP, ROLES | — | — | — | INS |
-| CON-13 | Whole snapshots | T5, T8, TP | — | — | — | INS |
-| CON-14 | No silent change | T5 | — | — | — | INS |
-| CON-15 | Release duties | RULES-G | S4 | Q-37 | — | INS |
-| CON-16 | Traceability | ROLES | — | — | — | INS |
-| CON-17 | Release content | T6 | S4 | Q-37 | — | DOC, INS |
-| CON-18 | Where tests run | RULES-R | S4 | Q-36 | — | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| CON-01 | Language | RULES-R | — | — | — | 1 | STA |
+| CON-02 | Module style | RULES-R | — | — | — | 1 | STA |
+| CON-03 | Test layout | RULES-R | — | — | — | 1 | INS |
+| CON-04 | License | RULES-G | — | — | — | — | INS |
+| CON-05 | Language of documents | RULES-G | — | — | — | — | DOC |
+| CON-06 | Documentation layout | RULES-G | — | — | — | — | DOC |
+| CON-07 | Planning records | RULES-G, RFC-000 | — | — | — | — | INS |
+| CON-08 | Release tags | RULES-R, ROLES | — | — | — | — | INS |
+| CON-09 | No irreversible external action | T0, TP | — | — | — | — | INS |
+| CON-10 | Startup gate | T0, TP | — | — | — | — | INS |
+| CON-11 | Decisions on record | T0, T2, A2q | S2 | — | — | — | INS |
+| CON-12 | Evidence | T6, TP, ROLES | — | — | — | — | INS |
+| CON-13 | Whole snapshots | T5, T8, TP | — | — | — | — | INS |
+| CON-14 | No silent change | T5 | — | — | — | — | INS |
+| CON-15 | Release duties | RULES-G | S4 | — | Q-37 | — | INS |
+| CON-16 | Traceability | ROLES | — | — | — | — | INS |
+| CON-17 | Release content | T6 | S4 | — | Q-37 | — | DOC, INS |
+| CON-18 | Where tests run | RULES-R | S4 | — | Q-36 | — | INS |
 
 ### ARC: Architecture
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| ARC-01 | Defined areas | T2 | S2 | Q-07 | — | INS |
-| ARC-02 | Core definitions | T2 | S2 | Q-02, Q-07 | — | INS |
-| ARC-03 | Pure core | A2§1, A7§1, A8§2 | S2 | Q-07 | 1 | STA, INS |
-| ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | Q-07 | 1 | STA |
-| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | Q-02 | 1 | DET, INS |
-| ARC-06 | Not too fine | B2, C1.2 | S2 | Q-07 | — | INS |
-| ARC-07 | Opt-in weight | A4§2, B2 | S2 | Q-07 | 1 | STA |
-| ARC-08 | Additive features | C1.2, C3.3 | S2 | Q-07 | 1 | STA |
-| ARC-09 | Only needed dependencies | A7§3 | S2 | Q-07, Q-20 | 2 | STA |
-| ARC-10 | Independent representations | C3.1 | S2 | Q-07 | 2 | STA |
-| ARC-11 | Facade crate | C1.2, C3.1 | S2 | Q-07 | 1 | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| ARC-01 | Defined areas | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS |
+| ARC-02 | Core definitions | T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02, Q-07 | — | INS |
+| ARC-03 | Pure core | A2§1, A7§1, A8§2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | 1 | STA, INS |
+| ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | 1 | STA |
+| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | 1 | DET, INS |
+| ARC-06 | Not too fine | B2, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS |
+| ARC-07 | Opt-in weight | A4§2, B2 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | 1 | STA |
+| ARC-08 | Additive features | C1.2, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | 1 | STA |
+| ARC-09 | Only needed dependencies | A7§3 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07, Q-20 | 2 | STA |
+| ARC-10 | Independent representations | C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-07 | 2 | STA |
+| ARC-11 | Facade crate | C1.2, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | 1 | INS |
 
 ### ENG: Evolutionary engine
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| ENG-01 | Shared engine | T2 | S2 | Q-02 | 1 | INS |
-| ENG-02 | Several strategies | T0 | S2 | Q-06 | 1+ | INS |
-| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | Q-06 | 1 | DET, PBT |
-| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | Q-02 | 1 | STA, INS |
-| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | Q-06 | 1 | DET |
-| ENG-06 | Generational and steady-state | B5 | S2 | Q-06 | 1+ | DET |
-| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | Q-06 | 1 | DET, PBT |
-| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | Q-06 | 1 | DET |
-| ENG-09 | Elitism invariant | A1§1 | S2 | Q-04 | 1 | PBT |
-| ENG-10 | Direction | C4.1 | S2 | Q-04 | 1 | DET, PBT |
-| ENG-11 | Valid fitness | A3§3, C4.1 | S2 | Q-04 | 1 | PBT |
-| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | Q-05 | 1 | PBT, DET |
-| ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | Q-04, Q-14 | 2 | PBT, DET |
-| ENG-14 | Typed errors | C4.1 | S2 | Q-05 | 1 | INS, DET |
-| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | Q-05 | 1 | PBT, DET |
-| ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | Q-06 | 1 | PBT, STR |
-| ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | Q-16 | 1+ | DET, STR |
-| ENG-18 | Checkpoint and resume | A2§3, B13, C2.3, C4.5 | S2 | Q-19 | L | DET |
-| ENG-19 | Allocation discipline | C2.4 (NFR-PERF-01, NFR-PERF-02), C3.3, C4.2 | S4 | Q-35 | L | BEN |
-| ENG-20 | Bounded growth | — | S2 | Q-25 | 1 | STR, INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| ENG-01 | Shared engine | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-02 | 1 | INS |
+| ENG-02 | Several strategies | T0 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | 1+ | INS |
+| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md) | Q-06 | 1 | DET, PBT |
+| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | 1 | STA, INS |
+| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | 1 | DET |
+| ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | 1+ | DET |
+| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | 1 | DET, PBT |
+| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | 1 | DET |
+| ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | 1 | PBT |
+| ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | 1 | DET, PBT |
+| ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | 1 | PBT |
+| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | 1 | PBT, DET |
+| ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | 2 | PBT, DET |
+| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | 1 | INS, DET |
+| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | 1 | PBT, DET |
+| ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | 1 | PBT, STR |
+| ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | 1+ | DET, STR |
+| ENG-18 | Checkpoint and resume | A2§3, B13, C2.3, C4.5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | L | DET |
+| ENG-19 | Allocation discipline | C2.4 (NFR-PERF-01, NFR-PERF-02), C3.3, C4.2 | S4 | — | Q-35 | L | BEN |
+| ENG-20 | Bounded growth | — | S2 | [0005](../adr/0005-engine-control.md), [0016](../adr/0016-observation-and-telemetry.md) | Q-25 | 1 | STR, INS |
 
 ### GA: Genetic algorithms
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| GA-01 | GA foundation first | T0, T4 | S4 | Q-34 | 1 | REG |
-| GA-02 | First slice | B10, B11 | S4 | Q-12, Q-34 | 1 | REG, PBT |
-| GA-03 | Standard genotypes | C2.1 (FR-GA-01), C4.2 | S2 | Q-12 | 1+ | PBT |
-| GA-04 | Domain mapping | C2.1 (FR-GA-02), C3.2 | S2 | Q-02 | 1 | PBT |
-| GA-05 | Operator compatibility | C2.1 (FR-GA-03), C3.3 | S2 | Q-12 | 1 | STA |
-| GA-06 | Selection and survival | A2§3, C2.1 (FR-GA-04) | S4 | Q-12, Q-34 | 1+ | PBT, DET |
-| GA-07 | Mutation modes | C2.1 (FR-GA-05) | S4 | Q-34 | L | PBT |
-| GA-08 | Other search engines | C2.1 (FR-GA-06), C4.2 | S4 | Q-06, Q-34 | L | REG |
-| GA-09 | Multi-objective engines | C2.1 (FR-GA-07) | S4 | Q-34 | L | REG |
-| GA-10 | Population resets | C2.1 (FR-GA-08) | S4 | Q-34 | L | DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| GA-01 | GA foundation first | T0, T4 | S4 | — | Q-34 | 1 | REG |
+| GA-02 | First slice | B10, B11 | S4 | — | Q-12, Q-34 | 1 | REG, PBT |
+| GA-03 | Standard genotypes | C2.1 (FR-GA-01), C4.2 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-12 | 1+ | PBT |
+| GA-04 | Domain mapping | C2.1 (FR-GA-02), C3.2 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-02 | 1 | PBT |
+| GA-05 | Operator compatibility | C2.1 (FR-GA-03), C3.3 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-12 | 1 | STA |
+| GA-06 | Selection and survival | A2§3, C2.1 (FR-GA-04) | S4 | — | Q-12, Q-34 | 1+ | PBT, DET |
+| GA-07 | Mutation modes | C2.1 (FR-GA-05) | S4 | — | Q-34 | L | PBT |
+| GA-08 | Other search engines | C2.1 (FR-GA-06), C4.2 | S4 | — | Q-06, Q-34 | L | REG |
+| GA-09 | Multi-objective engines | C2.1 (FR-GA-07) | S4 | — | Q-34 | L | REG |
+| GA-10 | Population resets | C2.1 (FR-GA-08) | S4 | — | Q-34 | L | DET |
 
 ### GP: Genetic programming
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| GP-01 | Four representations | T2, TP | S2 | Q-08, Q-09, Q-10, Q-11 | 2+ | INS |
-| GP-02 | Order | T4 | S4 | Q-34 | — | INS |
-| GP-03 | Closure | A1§1, B2, C2.2 (FR-GP-02, FR-GP-03) | S2 | Q-08 | 2 | PBT |
-| GP-04 | Bloat control | A3§3, B4, C2.2 (FR-GP-03), C1.5 (RSK-04) | S2 | Q-08, Q-25 | 2 | PBT |
-| GP-05 | Safe mapping | A1§1 | S2 | Q-02 | 1 | PBT |
-| GP-06 | Round trip | A1§1 | S2 | Q-19 | 2 | PBT |
-| GP-07 | Checkable invariants | B2 | S2 | Q-02 | 1 | PBT |
-| GP-08 | Tree GP | A2§2, B4, B11 | S2 | Q-08 | 2 | PBT, REG |
-| GP-09 | Tree operators | C2.2 (FR-GP-03) | S4 | Q-08 | 2 | PBT |
-| GP-10 | Primitive sets | C2.2 (FR-GP-01) | S2 | Q-08, Q-13 | 2 | PBT |
-| GP-11 | Strong typing | A1§1, C1.4, C2.2 (FR-GP-02), C4.3 | S2 | Q-08 | L | PBT |
-| GP-12 | Flat trees | C2.4 (NFR-PERF-01), C4.3 | S2 | Q-08 | 2 | BEN, PBT |
-| GP-13 | Linear GP | A2§2, B4, B11 | S2 | Q-09 | 3 | PBT |
-| GP-14 | VM safety | A1§1, A3§2 | S2 | Q-09, Q-13 | 3 | PBT |
-| GP-15 | Grammar GP | A1§1, A2§2, B4, B11 | S2 | Q-10 | 3 | PBT |
-| GP-16 | Grammar input | B4, B6, B12 | S2 | Q-10 | 3 | PBT, FUZ |
-| GP-17 | Graph GP | T2, A2§2, B4 | S2 | Q-11 | 3 | PBT |
-| GP-18 | Cartesian GP | C2.2 (FR-GP-04, FR-GP-05), C4.4 | S2 | Q-11 | 3 | PBT, REG |
-| GP-19 | CGP extensions | C2.2 (FR-GP-06, FR-GP-07), C4.4 | S4 | Q-11 | L | PBT |
-| GP-20 | Graph library and neural architectures | B4, B11 | S2 | Q-11, Q-20 | 3 | — |
-| GP-21 | No candidate-deep recursion | S0 §5 | S2 | Q-08 | 2 | PBT, STR |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| GP-01 | Four representations | T2, TP | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-08, Q-09, Q-10, Q-11 | 2+ | INS |
+| GP-02 | Order | T4 | S4 | — | Q-34 | — | INS |
+| GP-03 | Closure | A1§1, B2, C2.2 (FR-GP-02, FR-GP-03) | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | 2 | PBT |
+| GP-04 | Bloat control | A3§3, B4, C2.2 (FR-GP-03), C1.5 (RSK-04) | S2 | [0011](../adr/0011-tree-gp.md), [0014](../adr/0014-symbolic-regression.md) | Q-08, Q-25 | 2 | PBT |
+| GP-05 | Safe mapping | A1§1 | S2 | [0004](../adr/0004-core-abstraction.md), [0008](../adr/0008-faults-and-errors.md) | Q-02 | 1 | PBT |
+| GP-06 | Round trip | A1§1 | S2 | [0010](../adr/0010-expression-language.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | 2 | PBT |
+| GP-07 | Checkable invariants | B2 | S2 | [0011](../adr/0011-tree-gp.md) | Q-02 | 1 | PBT |
+| GP-08 | Tree GP | A2§2, B4, B11 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | 2 | PBT, REG |
+| GP-09 | Tree operators | C2.2 (FR-GP-03) | S4 | — | Q-08 | 2 | PBT |
+| GP-10 | Primitive sets | C2.2 (FR-GP-01) | S2 | [0010](../adr/0010-expression-language.md), [0011](../adr/0011-tree-gp.md) | Q-08, Q-13 | 2 | PBT |
+| GP-11 | Strong typing | A1§1, C1.4, C2.2 (FR-GP-02), C4.3 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | L | PBT |
+| GP-12 | Flat trees | C2.4 (NFR-PERF-01), C4.3 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | 2 | BEN, PBT |
+| GP-13 | Linear GP | A2§2, B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-09 | 3 | PBT |
+| GP-14 | VM safety | A1§1, A3§2 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-09, Q-13 | 3 | PBT |
+| GP-15 | Grammar GP | A1§1, A2§2, B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-10 | 3 | PBT |
+| GP-16 | Grammar input | B4, B6, B12 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-10 | 3 | PBT, FUZ |
+| GP-17 | Graph GP | T2, A2§2, B4 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11 | 3 | PBT |
+| GP-18 | Cartesian GP | C2.2 (FR-GP-04, FR-GP-05), C4.4 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11 | 3 | PBT, REG |
+| GP-19 | CGP extensions | C2.2 (FR-GP-06, FR-GP-07), C4.4 | S4 | — | Q-11 | L | PBT |
+| GP-20 | Graph library and neural architectures | B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11, Q-20 | — | — |
+| GP-21 | No candidate-deep recursion | S0 §5 | S2 | [0010](../adr/0010-expression-language.md), [0011](../adr/0011-tree-gp.md) | Q-08 | 2 | PBT, STR |
 
 ### EVL: Evaluation
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| EVL-01 | Defined everywhere | A1§1, A3§3, B6 | S2 | Q-13 | 2 | PBT |
-| EVL-02 | Step budget | A1§1, A3§3 | S3 | Q-13, Q-25 | 2 | PBT |
-| EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | Q-25 | — | — |
-| EVL-04 | Pure evaluators | A3§3, B2 | S3 | D-08 | 2 | INS |
-| EVL-05 | Deterministic fitness | B3 | S2 | Q-13 | 1 | PBT |
-| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | D-08, Q-25 | L | — |
-| EVL-07 | User fitness functions | B8, C4.1 | S2 | Q-02 | 1 | DET |
-| EVL-08 | Common metrics | A5§3, B4, B11 | S4 | Q-14 | 2 | DET |
-| EVL-09 | Bounded by construction | S0 §6 | S2 | Q-13, Q-25 | 2 | PBT |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| EVL-01 | Defined everywhere | A1§1, A3§3, B6 | S2 | [0009](../adr/0009-numerics.md), [0010](../adr/0010-expression-language.md) | Q-13 | 2 | PBT |
+| EVL-02 | Step budget | A1§1, A3§3 | S3 | [0010](../adr/0010-expression-language.md) | Q-13, Q-25 | 2 | PBT |
+| EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | — | Q-25 | — | — |
+| EVL-04 | Pure evaluators | A3§3, B2 | S3 | — | D-08 | 2 | INS |
+| EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md) | Q-13 | 1 | PBT |
+| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | — | D-08, Q-25 | L | — |
+| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-02 | 1 | DET |
+| EVL-08 | Common metrics | A5§3, B4, B11 | S4 | — | Q-14 | 2 | DET |
+| EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md) | Q-13, Q-25 | 2 | PBT |
 
 ### SR: Symbolic regression
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| SR-01 | Symbolic regression | T0, T4 | S2 | Q-14 | 2 | REG |
-| SR-02 | Data input | A5§1, A5§2 | S2 | Q-23 | 2 | DET, PBT |
-| SR-03 | Several candidates | A4§3, A5§4, A8§1 | S2 | Q-14 | 2 | DET |
-| SR-04 | Candidate record | A4§3, A5§3 | S2 | Q-18 | 2 | DET |
-| SR-05 | Held-out data | A3§3, A5§3, A9§1, A10§2 | S2 | Q-14 | 2 | DET |
-| SR-06 | Simplification | A2§2, A8§1, A9§1, B4 | S2 | Q-15 | 2 | PBT |
-| SR-07 | Meaning preserved | A1§1 | S2 | Q-15 | 2 | PBT |
-| SR-08 | Complexity limit | A5§2, A5§3 | S2 | Q-14 | 2 | PBT |
-| SR-09 | Benchmark sets | C1.4, C2.5 | S4 | Q-35 | 2+ | REG |
-| SR-10 | Reproducible split | — | S2 | Q-14 | 2 | DET |
-| SR-11 | One definition | — | S2 | Q-15 | 2 | PBT, INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| SR-01 | Symbolic regression | T0, T4 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | 2 | REG |
+| SR-02 | Data input | A5§1, A5§2 | S2 | [0020](../adr/0020-data-input.md) | Q-23 | 2 | DET, PBT |
+| SR-03 | Several candidates | A4§3, A5§4, A8§1 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | 2 | DET |
+| SR-04 | Candidate record | A4§3, A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2 | DET |
+| SR-05 | Held-out data | A3§3, A5§3, A9§1, A10§2 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | 2 | DET |
+| SR-06 | Simplification | A2§2, A8§1, A9§1, B4 | S2 | [0010](../adr/0010-expression-language.md) | Q-15 | 2 | PBT |
+| SR-07 | Meaning preserved | A1§1 | S2 | [0010](../adr/0010-expression-language.md) | Q-15 | 2 | PBT |
+| SR-08 | Complexity limit | A5§2, A5§3 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | 2 | PBT |
+| SR-09 | Benchmark sets | C1.4, C2.5 | S4 | — | Q-35 | 2+ | REG |
+| SR-10 | Reproducible split | — | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | 2 | DET |
+| SR-11 | One definition | — | S2 | [0010](../adr/0010-expression-language.md) | Q-15 | 2 | PBT, INS |
 
 ### GRD: Guardrails and validation
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| GRD-01 | Guardrails | A2§1, A7§1 | S3 | Q-25 | 2 | PBT |
-| GRD-02 | Gate kinds | A2§4, A3§3, A5§3, A9§1, A11§1 | S3 | Q-27 | 2+ | PBT, DET |
-| GRD-03 | Gate reports | A9§1 | S3 | Q-27 | 3 | DET |
-| GRD-04 | Results per candidate | A3§4, A5§3 | S2 | Q-18 | 2 | DET |
-| GRD-05 | Mandatory gates | T3, A6§2, A7§2 | S3 | Q-27 | 3 | DET, INS |
-| GRD-06 | Guardrails in the result | A5§3, A5§4 | S2 | Q-18 | 2 | DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| GRD-01 | Guardrails | A2§1, A7§1 | S3 | — | Q-25 | 2 | PBT |
+| GRD-02 | Gate kinds | A2§4, A3§3, A5§3, A9§1, A11§1 | S3 | — | Q-27 | 2+ | PBT, DET |
+| GRD-03 | Gate reports | A9§1 | S3 | — | Q-27 | 3 | DET |
+| GRD-04 | Results per candidate | A3§4, A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2 | DET |
+| GRD-05 | Mandatory gates | T3, A6§2, A7§2 | S3 | — | Q-27 | 3 | DET, INS |
+| GRD-06 | Guardrails in the result | A5§3, A5§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2 | DET |
 
 ### JOB: Job execution
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| JOB-01 | Job states | A2§1, A3§4, A7§1 | S2 | Q-22 | 3 | PBT |
-| JOB-02 | Time limit and cancellation | A1§1, A3§3, B6 | S2 | Q-22, Q-25 | 2+ | PBT, STR |
-| JOB-03 | Parameter limits | A3§3, A7§2 | S3 | Q-25 | 3 | PBT |
-| JOB-04 | Policy and request | A3§3, A7§2 | S3 | Q-26 | 3 | PBT |
-| JOB-05 | No relaxation field | T3, A6§2, A7§2 | S3 | Q-26 | 3 | STA, INS |
-| JOB-06 | Validated requests | A3§3, A7§4 | S3 | Q-22 | 3 | PBT, FUZ |
-| JOB-07 | Job records | A7§1, A7§4 | S2 | Q-18, Q-22 | 3 | DET |
-| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | D-08, Q-22 | L | — |
-| JOB-09 | Consistent after interruption | from A3§2 | S3 | Q-22 | 3 | DET, STR |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| JOB-01 | Job states | A2§1, A3§4, A7§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-22 | 3 | PBT |
+| JOB-02 | Time limit and cancellation | A1§1, A3§3, B6 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-22, Q-25 | 2+ | PBT, STR |
+| JOB-03 | Parameter limits | A3§3, A7§2 | S3 | — | Q-25 | 3 | PBT |
+| JOB-04 | Policy and request | A3§3, A7§2 | S3 | — | Q-26 | 3 | PBT |
+| JOB-05 | No relaxation field | T3, A6§2, A7§2 | S3 | — | Q-26 | 3 | STA, INS |
+| JOB-06 | Validated requests | A3§3, A7§4 | S3 | — | Q-22 | 3 | PBT, FUZ |
+| JOB-07 | Job records | A7§1, A7§4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-18, Q-22 | 3 | DET |
+| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | — | D-08, Q-22 | L | — |
+| JOB-09 | Consistent after interruption | from A3§2 | S3 | — | Q-22 | 3 | DET, STR |
 
 ### REP: Reproducibility
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| REP-01 | Reproducibility | T0, T3, T6 | S2 | D-03 | 1 | DET |
-| REP-02 | Same seed, same run | A1§1 | S2 | D-03 | 1 | DET, PBT |
-| REP-03 | Explicit generator | B5, C1.3 | S2 | Q-03 | 1 | STA, INS |
-| REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | Q-03 | 1 | STA |
-| REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | Q-21 | 1 | DET |
-| REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | Q-16 | 1+ | DET |
-| REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | Q-18 | 1 | DET |
-| REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | Q-03 | — | — |
-| REP-09 | Reproducibility promise | S0 §5 | S2 | D-03 | 1 | DOC, DET |
-| REP-10 | Named, portable generator | S0 §6 | S2 | Q-03 | 1 | DET |
-| REP-11 | Streams per logical unit | S0 §6 | S2 | Q-03, Q-16 | 1 | DET |
-| REP-12 | Count-based replay | S0 §6 | S2 | Q-06 | 1 | DET |
-| REP-13 | No hidden inputs | — | S2 | Q-03 | 1 | DET, INS |
-| REP-14 | Math functions in software | S0 §5 | S2 | D-03, Q-13 | 2 | DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| REP-01 | Reproducibility | T0, T3, T6 | S2 | [0006](../adr/0006-random-numbers.md), [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | 1 | DET |
+| REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | 1 | DET, PBT |
+| REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | 1 | STA, INS |
+| REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | 1 | STA |
+| REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 1 | DET |
+| REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | 1+ | DET |
+| REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 1 | DET |
+| REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — |
+| REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | 1 | DOC, DET |
+| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | 1 | DET |
+| REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md) | Q-03, Q-16 | 1 | DET |
+| REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | 1 | DET |
+| REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md) | Q-03 | 1 | DET, INS |
+| REP-14 | Math functions in software | S0 §5 | S2 | [0009](../adr/0009-numerics.md) | D-03, Q-13 | 2 | DET |
 
 ### TEL: Telemetry
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| TEL-01 | Generation statistics | T7, A2§1, A8§1, B7 | S2 | Q-17 | 1+ | DET |
-| TEL-02 | Run metrics | B7 | S2 | Q-17 | 1+ | DET |
-| TEL-03 | Hooks | A2§2, C2.3, C3.3 | S2 | Q-17 | 1 | DET |
-| TEL-04 | Silent libraries | C1.3 | S2 | Q-17 | 1 | INS |
-| TEL-05 | Logging | B9 | S2 | Q-17, Q-18, Q-20 | 2 | INS |
-| TEL-06 | Telemetry backends | B7, B11, C1.3, C3.3 | S4 | Q-17, Q-20 | L | — |
-| TEL-07 | Provenance | A2§1, A9§1 | S2 | Q-18 | 2+ | DET |
-| TEL-08 | Cost of observation | C2.4 (NFR-PERF-03), C3.3 | S2 | Q-17, Q-35 | 1 | BEN |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| TEL-01 | Generation statistics | T7, A2§1, A8§1, B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | 1+ | DET |
+| TEL-02 | Run metrics | B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | 1+ | DET |
+| TEL-03 | Hooks | A2§2, C2.3, C3.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | 1 | DET |
+| TEL-04 | Silent libraries | C1.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | 1 | INS |
+| TEL-05 | Logging | B9 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17, Q-18, Q-20 | 2 | INS |
+| TEL-06 | Telemetry backends | B7, B11, C1.3, C3.3 | S4 | — | Q-17, Q-20 | L | — |
+| TEL-07 | Provenance | A2§1, A9§1 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-18 | 2+ | DET |
+| TEL-08 | Cost of observation | C2.4 (NFR-PERF-03), C3.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17, Q-35 | 1 | BEN |
 
 ### ART: Artifacts and output
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| ART-01 | Structured results | A5§3 | S2 | Q-18 | 1+ | DET |
-| ART-02 | Two forms | A5§3, A8§3, B2, B7 | S2 | Q-18 | 1 | DET |
-| ART-03 | Formats | A5§3, A8§2, B7 | S2 | Q-18 | 1+ | DET |
-| ART-04 | Schema as contract | A8§2 | S2 | Q-18 | 2 | DET, INS |
-| ART-05 | Data for views | A8§2 | S2 | Q-18 | 2+ | DET |
-| ART-06 | Nothing hidden | A5§4 | S2 | Q-18 | 1 | DET |
-| ART-07 | Identity by hash | A10§2 | S2 | Q-18, Q-29 | 3 | DET |
-| ART-08 | Write once | A3§3 | S3 | Q-29 | 3 | DET |
-| ART-09 | Standard packaging | A2§4 | S2 | Q-18, Q-30 | 3 | DET |
-| ART-10 | Format rules | S0 §5 | S2 | Q-18 | 2 | DET, PBT |
-| ART-11 | Stable machine output | — | S2 | Q-18 | 1 | DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| ART-01 | Structured results | A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 1+ | DET |
+| ART-02 | Two forms | A5§3, A8§3, B2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 1 | DET |
+| ART-03 | Formats | A5§3, A8§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 1+ | DET |
+| ART-04 | Schema as contract | A8§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2 | DET, INS |
+| ART-05 | Data for views | A8§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2+ | DET |
+| ART-06 | Nothing hidden | A5§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 1 | DET |
+| ART-07 | Identity by hash | A10§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18, Q-29 | 3 | DET |
+| ART-08 | Write once | A3§3 | S3 | — | Q-29 | 3 | DET |
+| ART-09 | Standard packaging | A2§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18, Q-30 | 3 | DET |
+| ART-10 | Format rules | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2 | DET, PBT |
+| ART-11 | Stable machine output | — | S2 | [0003](../adr/0003-vocabulary.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 1 | DET |
 
 ### CLI: Command line and installation
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| CLI-01 | Quick-start CLI | T4, A4q, A5q | S2 | Q-21 | 2 | SMK |
-| CLI-02 | Minutes to a first result | A4q, A5q | S4 | Q-21 | 2 | SMK |
-| CLI-03 | Zero configuration | A4§1 | S2 | Q-21 | 2 | SMK |
-| CLI-04 | Bundled samples | A4§1, A5§1 | S4 | Q-35 | 2 | SMK |
-| CLI-05 | Short by default | A4§1, A5§1 | S4 | Q-21, Q-25 | 2 | SMK |
-| CLI-06 | Readable result | A4§1 | S2 | Q-18 | 2 | DET |
-| CLI-07 | Own data | A5§1 | S2 | Q-21, Q-23 | 2 | DET |
-| CLI-08 | Summary layout | A5§3 | S2 | Q-18 | 2 | DET |
-| CLI-09 | All algorithms | B4, B8, B13 | S2 | Q-21 | 1+ | SMK |
-| CLI-10 | Exit status | B6 | S2 | Q-21 | 1 | DET |
-| CLI-11 | Installation | A4§2 | S2 | Q-20 | 2 | STA |
-| CLI-12 | Install routes | A4§2, A5§1 | S4 | Q-39 | 2+ | — |
-| CLI-13 | Configuration files | A7§1, B11 | S2 | Q-21 | 3 | DET, PBT |
-| CLI-14 | History and resume | B9, B13 | S4 | Q-19 | L | — |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| CLI-01 | Quick-start CLI | T4, A4q, A5q | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 2 | SMK |
+| CLI-02 | Minutes to a first result | A4q, A5q | S4 | — | Q-21 | 2 | SMK |
+| CLI-03 | Zero configuration | A4§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 2 | SMK |
+| CLI-04 | Bundled samples | A4§1, A5§1 | S4 | — | Q-35 | 2 | SMK |
+| CLI-05 | Short by default | A4§1, A5§1 | S4 | — | Q-21, Q-25 | 2 | SMK |
+| CLI-06 | Readable result | A4§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2 | DET |
+| CLI-07 | Own data | A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0020](../adr/0020-data-input.md) | Q-21, Q-23 | 2 | DET |
+| CLI-08 | Summary layout | A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2 | DET |
+| CLI-09 | All algorithms | B4, B8, B13 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 1+ | SMK |
+| CLI-10 | Exit status | B6 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 1 | DET |
+| CLI-11 | Installation | A4§2 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | 2 | STA |
+| CLI-12 | Install routes | A4§2, A5§1 | S4 | — | Q-39 | 2+ | — |
+| CLI-13 | Configuration files | A7§1, B11 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 3 | DET, PBT |
+| CLI-14 | History and resume | B9, B13 | S4 | — | Q-19 | L | — |
 
 ### API: Rust API
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| API-01 | Thin Rust API | T4 | S2 | Q-21 | 1 | INS |
-| API-02 | Facade | A4§1, A5§2 | S2 | Q-21 | 2 | DET |
-| API-03 | Promotion path | A4§3 | S2 | Q-21 | 2+ | INS |
-| API-04 | Limits in every configuration | A4§3, A5§2 | S2 | Q-21, Q-25 | 2 | PBT |
-| API-05 | Examples | B2, B8, B11 | S4 | Q-34 | 1+ | SMK |
-| API-06 | Composable traits | B4 | S2 | Q-02 | 1 | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| API-01 | Thin Rust API | T4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 1 | INS |
+| API-02 | Facade | A4§1, A5§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 2 | DET |
+| API-03 | Promotion path | A4§3 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 2+ | INS |
+| API-04 | Limits in every configuration | A4§3, A5§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21, Q-25 | 2 | PBT |
+| API-05 | Examples | B2, B8, B11 | S4 | — | Q-34 | 1+ | SMK |
+| API-06 | Composable traits | B4 | S2 | [0004](../adr/0004-core-abstraction.md) | Q-02 | 1 | INS |
 
 ### VIS: Visualization and viewer
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| VIS-01 | Visualization matters | A8q, T2 | S2 | — | 4 | INS |
-| VIS-02 | Independent viewer | T7 | S2 | Q-07 | 4 | STA |
-| VIS-03 | Views | T7 | S4 | Q-40 | 4 | DEM, DET |
-| VIS-04 | Comparison and summaries | T7, A9q | S4 | Q-40 | 4 | DEM |
-| VIS-05 | Languages | RULES-U | S4 | Q-40 | 4 | DET |
-| VIS-06 | Testable GUI | RULES-U | S3 | Q-31, Q-40 | 4 | DET, DEM |
-| VIS-07 | Automation hooks | RULES-U | S4 | D-10, Q-40 | 4 | DEM |
-| VIS-08 | Reviewers | A9q | S4 | Q-40 | 4 | INS |
-| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | Q-18 | 4 | STA |
-| VIS-10 | Static reports | A8§2, A8§3 | S2 | Q-40 | 3+ | DET |
-| VIS-11 | Interaction | A8§2 | S4 | Q-40 | 4 | DEM |
-| VIS-12 | Layout | A9§1 | S4 | Q-40 | 4 | DEM |
-| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | Q-40 | 4 | DEM, DET |
-| VIS-14 | Two levels of detail | A9§3 | S4 | Q-40 | 4 | DEM |
-| VIS-15 | Review flow | A9§2 | S4 | Q-28, Q-40 | 4 | DEM |
-| VIS-16 | Balanced candidates marked | A8§1, A9§1 | S4 | Q-40 | 4 | DET |
-| VIS-17 | Live progress | A8§2 | S4 | Q-40 | L | — |
-| VIS-18 | Viewer technology | A8§2, B7, B12 | S4 | D-10 | 4 | — |
-| VIS-19 | External tools | B7, B11 | S2 | Q-18 | 2+ | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| VIS-01 | Visualization matters | A8q, T2 | S2 | [0002](../adr/0002-workspace-layout.md) | — | 4 | INS |
+| VIS-02 | Independent viewer | T7 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | 4 | STA |
+| VIS-03 | Views | T7 | S4 | — | Q-40 | 4 | DEM, DET |
+| VIS-04 | Comparison and summaries | T7, A9q | S4 | — | Q-40 | 4 | DEM |
+| VIS-05 | Languages | RULES-U | S4 | — | Q-40 | 4 | DET |
+| VIS-06 | Testable GUI | RULES-U | S3 | — | Q-31, Q-40 | 4 | DET, DEM |
+| VIS-07 | Automation hooks | RULES-U | S4 | — | D-10, Q-40 | 4 | DEM |
+| VIS-08 | Reviewers | A9q | S4 | — | Q-40 | 4 | INS |
+| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 4 | STA |
+| VIS-10 | Static reports | A8§2, A8§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-40 | 3+ | DET |
+| VIS-11 | Interaction | A8§2 | S4 | — | Q-40 | 4 | DEM |
+| VIS-12 | Layout | A9§1 | S4 | — | Q-40 | 4 | DEM |
+| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | — | Q-40 | 4 | DEM, DET |
+| VIS-14 | Two levels of detail | A9§3 | S4 | — | Q-40 | 4 | DEM |
+| VIS-15 | Review flow | A9§2 | S4 | — | Q-28, Q-40 | 4 | DEM |
+| VIS-16 | Balanced candidates marked | A8§1, A9§1 | S4 | — | Q-40 | 4 | DET |
+| VIS-17 | Live progress | A8§2 | S4 | — | Q-40 | L | — |
+| VIS-18 | Viewer technology | A8§2, B7, B12 | S4 | — | D-10 | 4 | — |
+| VIS-19 | External tools | B7, B11 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | 2+ | INS |
 
 ### REV: Review, adoption and handoff
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| REV-01 | Records | T7 | S3 | Q-28 | 4 | DET |
-| REV-02 | Edited means new | T7, A11q | S3 | Q-28 | 4 | PBT, DET |
-| REV-03 | Structured conditions | T7, A11q | S3 | Q-28 | 4 | DET |
-| REV-04 | No write to production | T7 | S3 | Q-30 | 4 | STA, INS |
-| REV-05 | Append-only audit | T7 | S3 | Q-29 | 3+ | PBT |
-| REV-06 | Handoff artifacts | T7, A10q | S3 | Q-30 | 4 | DET |
-| REV-07 | Decision aid | A9§3, A10§1 | S3 | Q-30 | 4 | INS |
-| REV-08 | States and verdicts | A9§1, A10§2 | S3 | Q-28 | 4 | PBT |
-| REV-09 | Decision record | A10§2, A11§3 | S3 | Q-28 | 4 | DET |
-| REV-10 | Edit lineage | A10§4, A11§1 | S3 | Q-28 | 4 | DET |
-| REV-11 | Validation revoked on change | A11§1 | S3 | Q-27, Q-28 | 4 | PBT |
-| REV-12 | Scores kept apart | A11§1 | S3 | Q-28 | 4 | DET |
-| REV-13 | Mandatory condition fields | A11§2, A11§4 | S3 | Q-28 | 4 | PBT |
-| REV-14 | Gate for conditions | A11§2, A11§3 | S3 | Q-27 | 4 | DET |
-| REV-15 | Guarded handoff | A11§2 | S3 | Q-30 | 4 | DET |
-| REV-16 | Locked until validated | A11§4, B9 | S3 | Q-28 | 4 | PBT |
-| REV-17 | History kept | A11§4, B9 | S3 | Q-29 | 3+ | PBT |
-| REV-18 | Handoff patterns | A10§3, B9 | S3 | Q-30 | 4 | DET |
-| REV-19 | Re-validation on receipt | A10§4 | S3 | Q-30 | 4 | DET |
-| REV-20 | Fallback handed over | A10§4 | S3 | Q-28, Q-30 | 4 | DET |
-| REV-21 | Send-back notes | A9§2, A10§2 | S3 | Q-28 | 4 | DET |
-| REV-22 | Signatures | A10§1, A10§3, B9 | S3 | Q-29 | 4 | — |
-| REV-23 | Reviewer identity | A10§2, A11§3, B9 | S3 | Q-29 | 4 | DET |
-| REV-24 | Run ledger | B9 | S3 | Q-29 | L | — |
-| REV-25 | Tamper-evident records | S0 §6 | S3 | Q-29 | 3+ | PBT |
-| REV-26 | Authority stays outside | S0 §6 | S3 | Q-29 | 4 | DOC |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| REV-01 | Records | T7 | S3 | — | Q-28 | 4 | DET |
+| REV-02 | Edited means new | T7, A11q | S3 | — | Q-28 | 4 | PBT, DET |
+| REV-03 | Structured conditions | T7, A11q | S3 | — | Q-28 | 4 | DET |
+| REV-04 | No write to production | T7 | S3 | — | Q-30 | 4 | STA, INS |
+| REV-05 | Append-only audit | T7 | S3 | — | Q-29 | 3+ | PBT |
+| REV-06 | Handoff artifacts | T7, A10q | S3 | — | Q-30 | 4 | DET |
+| REV-07 | Decision aid | A9§3, A10§1 | S3 | — | Q-30 | 4 | INS |
+| REV-08 | States and verdicts | A9§1, A10§2 | S3 | — | Q-28 | 4 | PBT |
+| REV-09 | Decision record | A10§2, A11§3 | S3 | — | Q-28 | 4 | DET |
+| REV-10 | Edit lineage | A10§4, A11§1 | S3 | — | Q-28 | 4 | DET |
+| REV-11 | Validation revoked on change | A11§1 | S3 | — | Q-27, Q-28 | 4 | PBT |
+| REV-12 | Scores kept apart | A11§1 | S3 | — | Q-28 | 4 | DET |
+| REV-13 | Mandatory condition fields | A11§2, A11§4 | S3 | — | Q-28 | 4 | PBT |
+| REV-14 | Gate for conditions | A11§2, A11§3 | S3 | — | Q-27 | 4 | DET |
+| REV-15 | Guarded handoff | A11§2 | S3 | — | Q-30 | 4 | DET |
+| REV-16 | Locked until validated | A11§4, B9 | S3 | — | Q-28 | 4 | PBT |
+| REV-17 | History kept | A11§4, B9 | S3 | — | Q-29 | 3+ | PBT |
+| REV-18 | Handoff patterns | A10§3, B9 | S3 | — | Q-30 | 4 | DET |
+| REV-19 | Re-validation on receipt | A10§4 | S3 | — | Q-30 | 4 | DET |
+| REV-20 | Fallback handed over | A10§4 | S3 | — | Q-28, Q-30 | 4 | DET |
+| REV-21 | Send-back notes | A9§2, A10§2 | S3 | — | Q-28 | 4 | DET |
+| REV-22 | Signatures | A10§1, A10§3, B9 | S3 | — | Q-29 | 4 | — |
+| REV-23 | Reviewer identity | A10§2, A11§3, B9 | S3 | — | Q-29 | 4 | DET |
+| REV-24 | Run ledger | B9 | S3 | — | Q-29 | L | — |
+| REV-25 | Tamper-evident records | S0 §6 | S3 | — | Q-29 | 3+ | PBT |
+| REV-26 | Authority stays outside | S0 §6 | S3 | — | Q-29 | 4 | DOC |
 
 ### INT: External interfaces
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| INT-01 | Thin adapters | A2§1, A2§3, A3§4, A7§5 | S2 | D-04, Q-07 | 3+ | INS |
-| INT-02 | Narrow MCP surface | A3§4 | S3 | D-04, Q-41 | L | — |
-| INT-03 | Server-side limits | A3§3, A6§2 | S3 | D-04, Q-26 | L | PBT |
-| INT-04 | Access control | A3§1, A3§2 | S3 | D-04, Q-41 | L | — |
-| INT-05 | Robust to disconnects | A3§2, A3§3 | S3 | D-04, Q-41 | L | — |
-| INT-06 | No loose route | A6§1 | S3 | Q-21 | 3 | STA, INS |
-| INT-07 | Daemon | A7§1 | S2 | D-04, Q-22 | L | — |
-| INT-08 | Exporters and service inputs | B4, B11 | S4 | D-04, Q-20 | L | — |
-| INT-09 | Language bindings | C0 | — | — | — | — |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| INT-01 | Thin adapters | A2§1, A2§3, A3§4, A7§5 | S2 | [0002](../adr/0002-workspace-layout.md) | D-04, Q-07 | 3+ | INS |
+| INT-02 | Narrow MCP surface | A3§4 | S3 | — | D-04, Q-41 | L | — |
+| INT-03 | Server-side limits | A3§3, A6§2 | S3 | — | D-04, Q-26 | L | PBT |
+| INT-04 | Access control | A3§1, A3§2 | S3 | — | D-04, Q-41 | L | — |
+| INT-05 | Robust to disconnects | A3§2, A3§3 | S3 | — | D-04, Q-41 | L | — |
+| INT-06 | No loose route | A6§1 | S3 | [0002](../adr/0002-workspace-layout.md) | Q-21 | 3 | STA, INS |
+| INT-07 | Daemon | A7§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | D-04, Q-22 | L | — |
+| INT-08 | Exporters and service inputs | B4, B11 | S4 | — | D-04, Q-20 | L | — |
+| INT-09 | Language bindings | C0 | — | — | — | — | — |
 
 ### SAF: Safety and security
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| SAF-01 | Structural separation | T3, A6q, A7q | S3 | Q-21 | 2+ | STA, INS |
-| SAF-02 | No relaxation switch | T3 | S3 | Q-26 | 2+ | STA, INS |
-| SAF-03 | Defined safeguards | T3 | S3 | Q-27, Q-28, Q-29 | — | INS |
-| SAF-04 | Security review topics | T3, A3q | S3 | Q-24, Q-25 | — | INS |
-| SAF-05 | Untrusted candidates | A3§1 | S3 | Q-24 | 2 | PBT |
-| SAF-06 | Scope, not relaxation | A6§2 | S3 | Q-21 | 2 | INS, DET |
-| SAF-07 | Basics always on | A4§3, A7§4 | S3 | Q-21, Q-25 | 2 | SMK, PBT |
-| SAF-08 | No bridge | A6§2, A7§1 | S3 | Q-21 | 3 | STA |
-| SAF-09 | Separate configuration types | A7§2 | S2 | Q-21 | 3 | STA |
-| SAF-10 | Fail closed on governed routes | A6§2 | S3 | Q-27 | 3 | DET, PBT |
-| SAF-11 | Abort on violation | B2, B6 | S3 | Q-05 | — | — |
-| SAF-12 | No switch in the core | A7§1 | S2 | Q-07 | 1 | STA |
-| SAF-13 | Experiment data | A6§2 | S3 | Q-21 | — | — |
-| SAF-14 | Untrusted input | B6, B9 | S3 | D-08, Q-24 | 2+ | PBT, FUZ |
-| SAF-15 | Trusted operator | B9 | S3 | Q-24 | — | — |
-| SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | Q-32 | 1 | STA |
-| SAF-17 | Documented boundaries | A3§1, B9 | S3 | Q-24 | — | DOC |
-| SAF-18 | Least privilege | A3§3 | S3 | D-08 | L | INS |
-| SAF-19 | Fault classes | S0 §6 | S2 | Q-05 | 1 | PBT, DET |
-| SAF-20 | Exact guarantee | S0 §6 | S3 | Q-21 | 3 | DOC |
-| SAF-21 | Limits and their enforcement | S0 §5 | S3 | Q-25 | 2+ | DOC, PBT |
-| SAF-22 | No panic from input | — | S3 | Q-32 | 1+ | PBT, FUZ |
-| SAF-23 | Escaped output | — | S3 | Q-18 | 2+ | PBT |
-| SAF-24 | Bounded parsers | — | S3 | Q-23 | 2+ | PBT, FUZ |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| SAF-01 | Structural separation | T3, A6q, A7q | S3 | [0002](../adr/0002-workspace-layout.md) | Q-21 | 2+ | STA, INS |
+| SAF-02 | No relaxation switch | T3 | S3 | — | Q-26 | 2+ | STA, INS |
+| SAF-03 | Defined safeguards | T3 | S3 | — | Q-27, Q-28, Q-29 | — | INS |
+| SAF-04 | Security review topics | T3, A3q | S3 | — | Q-24, Q-25 | — | INS |
+| SAF-05 | Untrusted candidates | A3§1 | S3 | — | Q-24 | 2 | PBT |
+| SAF-06 | Scope, not relaxation | A6§2 | S3 | — | Q-21 | 2 | INS, DET |
+| SAF-07 | Basics always on | A4§3, A7§4 | S3 | — | Q-21, Q-25 | 2 | SMK, PBT |
+| SAF-08 | No bridge | A6§2, A7§1 | S3 | [0002](../adr/0002-workspace-layout.md) | Q-21 | 3 | STA |
+| SAF-09 | Separate configuration types | A7§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | 3 | STA |
+| SAF-10 | Fail closed on governed routes | A6§2 | S3 | — | Q-27 | 3 | DET, PBT |
+| SAF-11 | Abort on violation | B2, B6 | S3 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | — | — |
+| SAF-12 | No switch in the core | A7§1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | 1 | STA |
+| SAF-13 | Experiment data | A6§2 | S3 | — | Q-21 | — | — |
+| SAF-14 | Untrusted input | B6, B9 | S3 | [0020](../adr/0020-data-input.md) | D-08, Q-24 | 2+ | PBT, FUZ |
+| SAF-15 | Trusted operator | B9 | S3 | — | Q-24 | — | — |
+| SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | — | Q-32 | 1 | STA |
+| SAF-17 | Documented boundaries | A3§1, B9 | S3 | — | Q-24 | — | DOC |
+| SAF-18 | Least privilege | A3§3 | S3 | — | D-08 | L | INS |
+| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | 1 | PBT, DET |
+| SAF-20 | Exact guarantee | S0 §6 | S3 | — | Q-21 | 3 | DOC |
+| SAF-21 | Limits and their enforcement | S0 §5 | S3 | — | Q-25 | 2+ | DOC, PBT |
+| SAF-22 | No panic from input | — | S3 | — | Q-32 | 1+ | PBT, FUZ |
+| SAF-23 | Escaped output | — | S3 | — | Q-18 | 2+ | PBT |
+| SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md) | Q-23 | 2+ | PBT, FUZ |
 
 ### VER: Verification
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| VER-01 | Testing strategy | T3 | S3 | Q-31 | — | INS |
-| VER-02 | Limits stated | T3, A1q | S3 | Q-31 | — | DOC |
-| VER-03 | Tests over proofs | A1q | S3 | Q-31 | — | INS |
-| VER-04 | Tests per milestone | T5 | S4 | Q-34 | 1+ | INS |
-| VER-05 | Acceptance criteria | T4 | S4 | Q-34 | — | INS |
-| VER-06 | Release review | T6 | S4 | Q-37 | — | INS |
-| VER-07 | Properties | A1§1, A1§4, B2, B3, B10 | S3 | Q-31 | 1+ | PBT |
-| VER-08 | Regression tests | A1§4, B10 | S3 | Q-31 | 1+ | REG |
-| VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | Q-31, Q-36 | 1+ | SMK |
-| VER-10 | Workspace-wide | A7§3 | S3 | Q-36 | 1+ | INS |
-| VER-11 | Stress tests | A1§2, B10, C2.4 (NFR-CONC-01) | S3 | Q-31 | 1+ | STR |
-| VER-12 | Known limits | A1§2 | S3 | Q-31 | — | DOC |
-| VER-13 | Proofs for the remainder | A1§3, A1§4 | S3 | Q-31 | L | INS |
-| VER-14 | Pass or fail | B10 | S4 | Q-34 | — | INS |
-| VER-15 | CI matrix | B2, B10, C1.4 | S4 | D-06, D-09, Q-36 | 1 | STA |
-| VER-16 | Benchmarks | C1.4, C2.4 (NFR-PERF-01, NFR-PERF-02), C2.5 | S4 | Q-35 | L | BEN |
-| VER-17 | Standard problems | C1.4, C2.5 | S4 | Q-35 | 1+ | REG |
-| VER-18 | Monotonic improvement | B10 | — | — | — | — |
-| VER-19 | Whole-run determinism tests | — | S3 | Q-31 | 1 | DET |
-| VER-20 | Generator quality | from A1§2 | S3 | Q-31 | 1+ | INS |
-| VER-21 | More techniques | — | S3 | Q-31 | — | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| VER-01 | Testing strategy | T3 | S3 | — | Q-31 | — | INS |
+| VER-02 | Limits stated | T3, A1q | S3 | — | Q-31 | — | DOC |
+| VER-03 | Tests over proofs | A1q | S3 | — | Q-31 | — | INS |
+| VER-04 | Tests per milestone | T5 | S4 | — | Q-34 | 1+ | INS |
+| VER-05 | Acceptance criteria | T4 | S4 | — | Q-34 | — | INS |
+| VER-06 | Release review | T6 | S4 | — | Q-37 | — | INS |
+| VER-07 | Properties | A1§1, A1§4, B2, B3, B10 | S3 | — | Q-31 | 1+ | PBT |
+| VER-08 | Regression tests | A1§4, B10 | S3 | — | Q-31 | 1+ | REG |
+| VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | — | Q-31, Q-36 | 1+ | SMK |
+| VER-10 | Workspace-wide | A7§3 | S3 | — | Q-36 | 1+ | INS |
+| VER-11 | Stress tests | A1§2, B10, C2.4 (NFR-CONC-01) | S3 | — | Q-31 | 1+ | STR |
+| VER-12 | Known limits | A1§2 | S3 | — | Q-31 | — | DOC |
+| VER-13 | Proofs for the remainder | A1§3, A1§4 | S3 | — | Q-31 | L | INS |
+| VER-14 | Pass or fail | B10 | S4 | — | Q-34 | — | INS |
+| VER-15 | CI matrix | B2, B10, C1.4 | S4 | — | D-06, D-09, Q-36 | 1 | STA |
+| VER-16 | Benchmarks | C1.4, C2.4 (NFR-PERF-01, NFR-PERF-02), C2.5 | S4 | — | Q-35 | L | BEN |
+| VER-17 | Standard problems | C1.4, C2.5 | S4 | — | Q-35 | 1+ | REG |
+| VER-18 | Monotonic improvement | B10 | — | — | — | — | — |
+| VER-19 | Whole-run determinism tests | — | S3 | — | Q-31 | 1 | DET |
+| VER-20 | Generator quality | from A1§2 | S3 | — | Q-31 | 1+ | INS |
+| VER-21 | More techniques | — | S3 | — | Q-31 | — | INS |
 
 ### QLT: Performance, portability and dependencies
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| QLT-01 | Performance targets | T0, T4, T6 | S4 | Q-35 | — | BEN |
-| QLT-02 | Low overhead | C2.4 (NFR-PERF-01), C3.3 | S4 | Q-35 | 1+ | BEN |
-| QLT-03 | Measured claims | S0 §6 | S4 | Q-35 | 1+ | BEN |
-| QLT-04 | Minimal dependencies | T0 | S2 | Q-20 | 1 | STA |
-| QLT-05 | Pure Rust | A4§2, B12 | S2 | Q-20 | 1 | STA |
-| QLT-06 | Named dependencies | B3, B4, B6, B7, B8, C1.3 | S2 | Q-20 | — | — |
-| QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | Q-20 | 1 | STA |
-| QLT-08 | Admission of dependencies | — | S2 | Q-20, Q-33 | 1 | STA, INS |
-| QLT-09 | `no_std` core layer | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | D-06 | 1+ | STA |
-| QLT-10 | Toolchain | C1.3 | S4 | D-09 | 1 | STA |
-| QLT-11 | Stated support | — | S4 | D-09 | 1 | DOC |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| QLT-01 | Performance targets | T0, T4, T6 | S4 | — | Q-35 | — | BEN |
+| QLT-02 | Low overhead | C2.4 (NFR-PERF-01), C3.3 | S4 | — | Q-35 | 1+ | BEN |
+| QLT-03 | Measured claims | S0 §6 | S4 | — | Q-35 | 1+ | BEN |
+| QLT-04 | Minimal dependencies | T0 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | 1 | STA |
+| QLT-05 | Pure Rust | A4§2, B12 | S2 | [0009](../adr/0009-numerics.md), [0018](../adr/0018-dependencies-and-features.md) | Q-20 | 1 | STA |
+| QLT-06 | Named dependencies | B3, B4, B6, B7, B8, C1.3 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | — | — |
+| QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | 1 | STA |
+| QLT-08 | Admission of dependencies | — | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20, Q-33 | 1 | STA, INS |
+| QLT-09 | `no_std` core layer | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | [0002](../adr/0002-workspace-layout.md) | D-06 | 1+ | STA |
+| QLT-10 | Toolchain | C1.3 | S4 | — | D-09 | 1 | STA |
+| QLT-11 | Stated support | — | S4 | — | D-09 | 1 | DOC |
 
 ### DOC: Documentation
 
-| ID | Requirement | Sources | Design | Decisions | Step | Verify |
-|---|---|---|---|---|---|---|
-| DOC-01 | Well documented | T0 | S4 | — | 1+ | DOC |
-| DOC-02 | Kept current | T5, RULES-G | S4 | — | 1+ | DOC |
-| DOC-03 | Usage documentation | B2, B8, B11, C1.4 | S4 | Q-34 | 1+ | DOC |
+| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |
+|---|---|---|---|---|---|---|---|
+| DOC-01 | Well documented | T0 | S4 | — | — | 1+ | DOC |
+| DOC-02 | Kept current | T5, RULES-G | S4 | — | — | 1+ | DOC |
+| DOC-03 | Usage documentation | B2, B8, B11, C1.4 | S4 | — | Q-34 | 1+ | DOC |
 
 ## Backward: from source to requirement
 
@@ -578,7 +579,7 @@ SRC-C numbers its own requirements and risks. This table maps each of them.
 | SRC-C identifier | gefe requirement | Status there | Remark |
 |---|---|---|---|
 | FR-GA-01 | GA-03 | Backlog | — |
-| FR-GA-02 | GA-04 | Decide (Q-02) | — |
+| FR-GA-02 | GA-04 | Keep | — |
 | FR-GA-03 | GA-05 | Change (Q-12) | — |
 | FR-GA-04 | GA-06 | Backlog | — |
 | FR-GA-05 | GA-07 | Backlog | — |
@@ -592,7 +593,7 @@ SRC-C numbers its own requirements and risks. This table maps each of them.
 | FR-GP-05 | GP-18 | Backlog | — |
 | FR-GP-06 | GP-19 | Backlog | — |
 | FR-GP-07 | GP-19 | Backlog | — |
-| NFR-PERF-01 | ENG-19, GP-12, VER-16, QLT-02 | Backlog, Decide (Q-08), Keep | — |
+| NFR-PERF-01 | ENG-19, GP-12, VER-16, QLT-02 | Backlog, Keep | — |
 | NFR-PERF-02 | ENG-19, VER-16 | Backlog | — |
 | NFR-PERF-03 | TEL-08 | Keep | — |
 | NFR-DET-01 | REP-06, REP-08 | Change (REP-10), Keep | — |
@@ -610,78 +611,79 @@ How many rows each step of the proposed outline carries. A row marked "1+" or "2
 
 | Step | Baseline rows (Binding, Keep, Add) | Other rows |
 |---|---:|---:|
-| 1. GA foundation | 81 | 9 |
-| 2. Tree GP and symbolic regression | 60 | 2 |
-| 3. More representations, and governance | 27 | 3 |
+| 1. GA foundation | 84 | 6 |
+| 2. Tree GP and symbolic regression | 61 | 1 |
+| 3. More representations, and governance | 28 | 1 |
 | 4. Visualization and human review | 36 | 2 |
 | Later | 5 | 18 |
-| Not tied to a step | 47 | 8 |
-| **Total** | **256** | **42** |
+| Not tied to a step | 47 | 9 |
+| **Total** | **261** | **37** |
 
 ## Decisions and the requirements behind them
 
-The reverse of the Decisions column: how many requirements depend on each decision or question.
+The reverse of the Decisions column: how many requirements depend on each decision or question, and where it stands.
 
-| Decision | Rows | Requirements that depend on it |
-|---|---:|---|
-| D-01 | 0 | — |
-| D-02 | 0 | — |
-| D-03 | 4 | REP-01, REP-02, REP-09, REP-14 |
-| D-04 | 7 | INT-01, INT-02, INT-03, INT-04, INT-05, INT-07, INT-08 |
-| D-05 | 2 | PRN-02, PRN-08 |
-| D-06 | 2 | VER-15, QLT-09 |
-| D-07 | 0 | — |
-| D-08 | 5 | EVL-04, EVL-06, JOB-08, SAF-14, SAF-18 |
-| D-09 | 3 | VER-15, QLT-10, QLT-11 |
-| D-10 | 2 | VIS-07, VIS-18 |
-| D-11 | 0 | — |
-| Q-01 | 0 | — |
-| Q-02 | 9 | ARC-02, ARC-05, ENG-01, ENG-04, GA-04, GP-05, GP-07, EVL-07, API-06 |
-| Q-03 | 6 | REP-03, REP-04, REP-08, REP-10, REP-11, REP-13 |
-| Q-04 | 4 | ENG-09, ENG-10, ENG-11, ENG-13 |
-| Q-05 | 5 | ENG-12, ENG-14, ENG-15, SAF-11, SAF-19 |
-| Q-06 | 9 | ENG-02, ENG-03, ENG-05, ENG-06, ENG-07, ENG-08, ENG-16, GA-08, REP-12 |
-| Q-07 | 15 | PRN-11, PRN-17, ARC-01, ARC-02, ARC-03, ARC-04, ARC-06, ARC-07, ARC-08, ARC-09, ARC-10, ARC-11, VIS-02, INT-01, SAF-12 |
-| Q-08 | 9 | GP-01, GP-03, GP-04, GP-08, GP-09, GP-10, GP-11, GP-12, GP-21 |
-| Q-09 | 3 | GP-01, GP-13, GP-14 |
-| Q-10 | 3 | GP-01, GP-15, GP-16 |
-| Q-11 | 5 | GP-01, GP-17, GP-18, GP-19, GP-20 |
-| Q-12 | 4 | GA-02, GA-03, GA-05, GA-06 |
-| Q-13 | 7 | GP-10, GP-14, EVL-01, EVL-02, EVL-05, EVL-09, REP-14 |
-| Q-14 | 7 | ENG-13, EVL-08, SR-01, SR-03, SR-05, SR-08, SR-10 |
-| Q-15 | 3 | SR-06, SR-07, SR-11 |
-| Q-16 | 3 | ENG-17, REP-06, REP-11 |
-| Q-17 | 7 | TEL-01, TEL-02, TEL-03, TEL-04, TEL-05, TEL-06, TEL-08 |
-| Q-18 | 23 | PRN-16, SR-04, GRD-04, GRD-06, JOB-07, REP-07, TEL-05, TEL-07, ART-01, ART-02, ART-03, ART-04, ART-05, ART-06, ART-07, ART-09, ART-10, ART-11, CLI-06, CLI-08, VIS-09, VIS-19, SAF-23 |
-| Q-19 | 3 | ENG-18, GP-06, CLI-14 |
-| Q-20 | 11 | ARC-09, GP-20, TEL-05, TEL-06, CLI-11, INT-08, QLT-04, QLT-05, QLT-06, QLT-07, QLT-08 |
-| Q-21 | 21 | REP-05, CLI-01, CLI-02, CLI-03, CLI-05, CLI-07, CLI-09, CLI-10, CLI-13, API-01, API-02, API-03, API-04, INT-06, SAF-01, SAF-06, SAF-07, SAF-08, SAF-09, SAF-13, SAF-20 |
-| Q-22 | 7 | JOB-01, JOB-02, JOB-06, JOB-07, JOB-08, JOB-09, INT-07 |
-| Q-23 | 3 | SR-02, CLI-07, SAF-24 |
-| Q-24 | 5 | SAF-04, SAF-05, SAF-14, SAF-15, SAF-17 |
-| Q-25 | 14 | ENG-20, GP-04, EVL-02, EVL-03, EVL-06, EVL-09, GRD-01, JOB-02, JOB-03, CLI-05, API-04, SAF-04, SAF-07, SAF-21 |
-| Q-26 | 4 | JOB-04, JOB-05, INT-03, SAF-02 |
-| Q-27 | 7 | GRD-02, GRD-03, GRD-05, REV-11, REV-14, SAF-03, SAF-10 |
-| Q-28 | 14 | VIS-15, REV-01, REV-02, REV-03, REV-08, REV-09, REV-10, REV-11, REV-12, REV-13, REV-16, REV-20, REV-21, SAF-03 |
-| Q-29 | 10 | ART-07, ART-08, REV-05, REV-17, REV-22, REV-23, REV-24, REV-25, REV-26, SAF-03 |
-| Q-30 | 8 | ART-09, REV-04, REV-06, REV-07, REV-15, REV-18, REV-19, REV-20 |
-| Q-31 | 13 | VIS-06, VER-01, VER-02, VER-03, VER-07, VER-08, VER-09, VER-11, VER-12, VER-13, VER-19, VER-20, VER-21 |
-| Q-32 | 2 | SAF-16, SAF-22 |
-| Q-33 | 1 | QLT-08 |
-| Q-34 | 15 | PRN-12, PRN-15, GA-01, GA-02, GA-06, GA-07, GA-08, GA-09, GA-10, GP-02, API-05, VER-04, VER-05, VER-14, DOC-03 |
-| Q-35 | 9 | ENG-19, SR-09, TEL-08, CLI-04, VER-16, VER-17, QLT-01, QLT-02, QLT-03 |
-| Q-36 | 4 | CON-18, VER-09, VER-10, VER-15 |
-| Q-37 | 3 | CON-15, CON-17, VER-06 |
-| Q-38 | 0 | — |
-| Q-39 | 1 | CLI-12 |
-| Q-40 | 14 | VIS-03, VIS-04, VIS-05, VIS-06, VIS-07, VIS-08, VIS-10, VIS-11, VIS-12, VIS-13, VIS-14, VIS-15, VIS-16, VIS-17 |
-| Q-41 | 3 | INT-02, INT-04, INT-05 |
+| Decision | State | Rows | Requirements that depend on it |
+|---|---|---:|---|
+| D-01 | Decided 2026-12-14 | 0 | — |
+| D-02 | Decided 2026-12-14 | 0 | — |
+| D-03 | Decided 2026-12-14 | 4 | REP-01, REP-02, REP-09, REP-14 |
+| D-04 | Decided 2026-12-14 | 7 | INT-01, INT-02, INT-03, INT-04, INT-05, INT-07, INT-08 |
+| D-05 | Decided 2026-12-14 | 2 | PRN-02, PRN-08 |
+| D-06 | Decided 2026-12-14 | 2 | VER-15, QLT-09 |
+| D-07 | Open | 0 | — |
+| D-08 | Open | 5 | EVL-04, EVL-06, JOB-08, SAF-14, SAF-18 |
+| D-09 | Open | 3 | VER-15, QLT-10, QLT-11 |
+| D-10 | Open | 2 | VIS-07, VIS-18 |
+| D-11 | Open | 0 | — |
+| Q-01 | Answered: [0003](../adr/0003-vocabulary.md) | 0 | — |
+| Q-02 | Answered: [0004](../adr/0004-core-abstraction.md) | 9 | ARC-02, ARC-05, ENG-01, ENG-04, GA-04, GP-05, GP-07, EVL-07, API-06 |
+| Q-03 | Answered: [0006](../adr/0006-random-numbers.md) | 6 | REP-03, REP-04, REP-08, REP-10, REP-11, REP-13 |
+| Q-04 | Answered: [0007](../adr/0007-fitness-and-ordering.md) | 4 | ENG-09, ENG-10, ENG-11, ENG-13 |
+| Q-05 | Answered: [0008](../adr/0008-faults-and-errors.md) | 5 | ENG-12, ENG-14, ENG-15, SAF-11, SAF-19 |
+| Q-06 | Answered: [0005](../adr/0005-engine-control.md) | 9 | ENG-02, ENG-03, ENG-05, ENG-06, ENG-07, ENG-08, ENG-16, GA-08, REP-12 |
+| Q-07 | Answered: [0002](../adr/0002-workspace-layout.md) | 15 | PRN-11, PRN-17, ARC-01, ARC-02, ARC-03, ARC-04, ARC-06, ARC-07, ARC-08, ARC-09, ARC-10, ARC-11, VIS-02, INT-01, SAF-12 |
+| Q-08 | Answered: [0011](../adr/0011-tree-gp.md) | 9 | GP-01, GP-03, GP-04, GP-08, GP-09, GP-10, GP-11, GP-12, GP-21 |
+| Q-09 | Answered: [0012](../adr/0012-linear-grammar-graph-gp.md) | 3 | GP-01, GP-13, GP-14 |
+| Q-10 | Answered: [0012](../adr/0012-linear-grammar-graph-gp.md) | 3 | GP-01, GP-15, GP-16 |
+| Q-11 | Answered: [0012](../adr/0012-linear-grammar-graph-gp.md) | 5 | GP-01, GP-17, GP-18, GP-19, GP-20 |
+| Q-12 | Answered: [0013](../adr/0013-ga-genotypes-and-operators.md) | 4 | GA-02, GA-03, GA-05, GA-06 |
+| Q-13 | Answered: [0009](../adr/0009-numerics.md), [0010](../adr/0010-expression-language.md) | 7 | GP-10, GP-14, EVL-01, EVL-02, EVL-05, EVL-09, REP-14 |
+| Q-14 | Answered: [0014](../adr/0014-symbolic-regression.md) | 7 | ENG-13, EVL-08, SR-01, SR-03, SR-05, SR-08, SR-10 |
+| Q-15 | Answered: [0010](../adr/0010-expression-language.md) | 3 | SR-06, SR-07, SR-11 |
+| Q-16 | Answered: [0015](../adr/0015-parallel-evaluation.md) | 3 | ENG-17, REP-06, REP-11 |
+| Q-17 | Answered: [0016](../adr/0016-observation-and-telemetry.md) | 7 | TEL-01, TEL-02, TEL-03, TEL-04, TEL-05, TEL-06, TEL-08 |
+| Q-18 | Answered: [0017](../adr/0017-artifacts-and-persistence.md) | 23 | PRN-16, SR-04, GRD-04, GRD-06, JOB-07, REP-07, TEL-05, TEL-07, ART-01, ART-02, ART-03, ART-04, ART-05, ART-06, ART-07, ART-09, ART-10, ART-11, CLI-06, CLI-08, VIS-09, VIS-19, SAF-23 |
+| Q-19 | Answered: [0017](../adr/0017-artifacts-and-persistence.md) | 3 | ENG-18, GP-06, CLI-14 |
+| Q-20 | Answered: [0018](../adr/0018-dependencies-and-features.md) | 11 | ARC-09, GP-20, TEL-05, TEL-06, CLI-11, INT-08, QLT-04, QLT-05, QLT-06, QLT-07, QLT-08 |
+| Q-21 | Answered: [0019](../adr/0019-entry-points-and-jobs.md) | 21 | REP-05, CLI-01, CLI-02, CLI-03, CLI-05, CLI-07, CLI-09, CLI-10, CLI-13, API-01, API-02, API-03, API-04, INT-06, SAF-01, SAF-06, SAF-07, SAF-08, SAF-09, SAF-13, SAF-20 |
+| Q-22 | Answered: [0019](../adr/0019-entry-points-and-jobs.md) | 7 | JOB-01, JOB-02, JOB-06, JOB-07, JOB-08, JOB-09, INT-07 |
+| Q-23 | Answered: [0020](../adr/0020-data-input.md) | 3 | SR-02, CLI-07, SAF-24 |
+| Q-24 | Open (S3) | 5 | SAF-04, SAF-05, SAF-14, SAF-15, SAF-17 |
+| Q-25 | Open (S3) | 14 | ENG-20, GP-04, EVL-02, EVL-03, EVL-06, EVL-09, GRD-01, JOB-02, JOB-03, CLI-05, API-04, SAF-04, SAF-07, SAF-21 |
+| Q-26 | Open (S3) | 4 | JOB-04, JOB-05, INT-03, SAF-02 |
+| Q-27 | Open (S3) | 7 | GRD-02, GRD-03, GRD-05, REV-11, REV-14, SAF-03, SAF-10 |
+| Q-28 | Open (S3) | 14 | VIS-15, REV-01, REV-02, REV-03, REV-08, REV-09, REV-10, REV-11, REV-12, REV-13, REV-16, REV-20, REV-21, SAF-03 |
+| Q-29 | Open (S3) | 10 | ART-07, ART-08, REV-05, REV-17, REV-22, REV-23, REV-24, REV-25, REV-26, SAF-03 |
+| Q-30 | Open (S3) | 8 | ART-09, REV-04, REV-06, REV-07, REV-15, REV-18, REV-19, REV-20 |
+| Q-31 | Open (S3) | 13 | VIS-06, VER-01, VER-02, VER-03, VER-07, VER-08, VER-09, VER-11, VER-12, VER-13, VER-19, VER-20, VER-21 |
+| Q-32 | Open (S3) | 2 | SAF-16, SAF-22 |
+| Q-33 | Open (S3) | 1 | QLT-08 |
+| Q-34 | Open (S4) | 15 | PRN-12, PRN-15, GA-01, GA-02, GA-06, GA-07, GA-08, GA-09, GA-10, GP-02, API-05, VER-04, VER-05, VER-14, DOC-03 |
+| Q-35 | Open (S4) | 9 | ENG-19, SR-09, TEL-08, CLI-04, VER-16, VER-17, QLT-01, QLT-02, QLT-03 |
+| Q-36 | Open (S4) | 4 | CON-18, VER-09, VER-10, VER-15 |
+| Q-37 | Open (S4) | 3 | CON-15, CON-17, VER-06 |
+| Q-38 | Open (S4) | 0 | — |
+| Q-39 | Open (S4) | 1 | CLI-12 |
+| Q-40 | Open (later) | 14 | VIS-03, VIS-04, VIS-05, VIS-06, VIS-07, VIS-08, VIS-10, VIS-11, VIS-12, VIS-13, VIS-14, VIS-15, VIS-16, VIS-17 |
+| Q-41 | Open (later) | 3 | INT-02, INT-04, INT-05 |
 
 D-01 and D-02 concern every row. D-07, D-11, Q-01 and Q-38 are not tied to single rows.
 
 ## Gaps
 
 - **Tests.** No test exists, so no row traces to a test yet. The Verify column states the intended method only.
+- **ADRs.** The ADR column shows which records name a row. It does not show that a record covers every part of the row.
 - **Milestones and RFCs.** The Step column is a proposal. No milestone and no RFC exists before stage S4.
 - **Granularity.** Some rows bundle several items: GRD-02 lists seven kinds of gate, and VER-06 nine items of review. They are split when a milestone needs to verify the parts separately.
 - **Sources.** SRC-A is a translation. The matrix cites the translation, and the original was not compared line by line.

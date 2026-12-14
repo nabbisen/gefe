@@ -1,10 +1,10 @@
 # Requirements
 
-*Established in stage S1, the initial investigation. Status: **baseline**, approved by the owner on 2026-12-14 (decision D-02 in [Open Decisions](open-decisions.md)).*
+*Established in stage S1, the initial investigation. Status: **baseline**, approved by the owner on 2026-12-14 (decision D-02 in [Open Decisions](open-decisions.md)). Rows that waited for a design question move when an ADR answers it; the notes name the ADR.*
 
 This page lists every requirement found in the starting materials, together with the requirements the architect adds. Each row says who states the requirement and where it stands. Where a row comes from, which decisions it depends on and how it is verified is in the [Traceability Matrix](traceability.md).
 
-Nothing on this page is a design. A row says what gefe has to be or do. The architecture, in stage S2, says how.
+Nothing on this page is a design. A row says what gefe has to be or do. The [Architecture](../design/architecture.md) says how.
 
 ## How to read this page
 
@@ -30,17 +30,17 @@ Nothing on this page is a design. A row says what gefe has to be or do. The arch
 | Backlog | A candidate without commitment. Stage S4 decides whether and when |
 | Decline | Not adopted. The note gives the reason |
 
-The baseline is the rows marked Binding, Keep and Add: 256 of 298.
+The baseline is the rows marked Binding, Keep and Add: 261 of 298.
 
 | Status | Owner | Proposal | Architect | Total |
 |---|---:|---:|---:|---:|
 | Binding | 74 | – | – | 74 |
-| Keep | 3 | 151 | – | 154 |
+| Keep | 3 | 156 | – | 159 |
 | Add | – | – | 28 | 28 |
-| Change | – | 5 | – | 5 |
-| Decide | – | 16 | – | 16 |
+| Change | – | 7 | – | 7 |
+| Decide | – | 8 | – | 8 |
 | Backlog | – | 19 | – | 19 |
-| Decline | – | 2 | – | 2 |
+| Decline | – | 3 | – | 3 |
 | **Total** | **77** | **193** | **28** | **298** |
 
 "Proposal" counts the rows whose origin is A, B or C alone.
@@ -144,11 +144,13 @@ What the architecture has to satisfy. The proposals themselves and their trade-o
 | ARC-08 | **Additive features.** Enabling a feature never breaks a crate that depends on gefe. | C | Keep |
 | ARC-09 | **Only needed dependencies.** Each binary carries only the dependencies it needs. Server and control dependencies stay on the governed side. | A | Keep |
 | ARC-10 | **Independent representations.** No representation crate depends on another. | C | Keep |
-| ARC-11 | **Facade crate.** One facade crate re-exports the user-facing API, with a prelude and default features. | C | Decide (Q-07) |
+| ARC-11 | **Facade crate.** One facade crate re-exports the user-facing API, with a prelude and default features. | C | Keep |
 
 Notes:
 
+- **ARC-07.** One feature exists: `artifact`, on the library `gefe`. Parallelism needs none, because it brings no dependency (ADR-0015, ADR-0018).
 - **ARC-08.** SRC-C itself breaks this rule: it adds `Send + Sync` bounds to public traits "when parallel execution is enabled" (NFR-CONC-01). A bound must not depend on a feature.
+- **ARC-11.** The library `gefe` is the facade, with a prelude. It has one feature, `artifact`, which is off by default, so the default build has no third-party dependency (ADR-0018). The command is a crate of its own (ADR-0002).
 
 ### ENG: Evolutionary engine
 
@@ -159,7 +161,7 @@ Notes:
 | ENG-03 | **Generation loop.** The engine provides population management, selection, crossover, mutation, evaluation, replacement, elitism, stop conditions and hooks. | A, B | Keep |
 | ENG-04 | **Representation-agnostic.** The engine contains no detail of any representation. | A, B, C | Keep |
 | ENG-05 | **Stepwise execution.** A run can be advanced one generation at a time and inspected between steps, or run to a stop condition. | A, B, C | Keep |
-| ENG-06 | **Generational and steady-state.** Both replacement modes are available. | B | Decide (Q-06) |
+| ENG-06 | **Generational and steady-state.** Both replacement modes are available. | B | Keep |
 | ENG-07 | **Stop conditions.** Stop conditions combine: generation limit, evaluation limit, stagnation limit, fitness target, elapsed time, cancellation. | A, C | Keep |
 | ENG-08 | **Stop reason.** Every run ends with an explicit stop reason, and returns its results whether it completed, reached a limit or was cancelled. | A, C | Keep |
 | ENG-09 | **Elitism invariant.** With elitism, the best fitness never gets worse from one generation to the next, and the optimization direction is never inverted. | A | Keep |
@@ -177,10 +179,11 @@ Notes:
 
 Notes:
 
-- **ENG-02.** Which strategies, and in what order, is Q-06 and Q-34.
+- **ENG-02.** Three schemes on one engine: generational with elites, parents plus offspring, and offspring only (ADR-0005). Further strategies and their order are Q-34.
+- **ENG-06.** Steady-state replacement is the scheme "parents plus offspring" with few offspring. It needs no mode of its own (ADR-0005).
 - **ENG-08.** The sources use three different sets of stop reasons (conflict X-33).
 - **ENG-12.** SRC-B aborts the run on any violation (SAF-11), and SRC-C raises an engine error on a NaN fitness. SAF-19 settles the difference.
-- **ENG-13.** The owner asks for Pareto fronts (T7). How the first front is produced is Q-14. General multi-objective engines are GA-09.
+- **ENG-13.** The owner asks for Pareto fronts (T7). The first front is the one of symbolic regression, kept by an archive beside the search (ADR-0014). The standard engine ranks objectives by priority (ADR-0007). Engines that select by dominance are GA-09.
 - **ENG-16.** SRC-C also lists cancellation as an error variant (C4.1). Here it is a stop reason that carries results (conflict X-07).
 - **ENG-17.** Where it lives, and whether it is on by default, is Q-16.
 - **ENG-18.** No owner direction asks for it. A resumed run must equal an uninterrupted one, or the difference must be stated.
@@ -197,7 +200,7 @@ The owner asks for a working GA first. The detail below comes almost entirely fr
 | GA-01 | **GA foundation first.** A working genetic algorithm on the shared engine is the first implementation goal. | Owner | Binding |
 | GA-02 | **First slice.** A fixed-length real-valued genotype with one-point crossover and random mutation, verified on a function with a known optimum. | B | Keep |
 | GA-03 | **Standard genotypes.** Binary; bounded numeric; per-gene bounds of mixed kind; finite alphabet; permutation. | C | Backlog |
-| GA-04 | **Domain mapping.** A codec maps a genotype to a domain type, and the fitness function evaluates the domain type. | C | Decide (Q-02) |
+| GA-04 | **Domain mapping.** A codec maps a genotype to a domain type, and the fitness function evaluates the domain type. | C | Keep |
 | GA-05 | **Operator compatibility.** An operator that would break a genotype's invariants, such as uniform crossover on a permutation, is rejected at compile time. | C | Change (Q-12) |
 | GA-06 | **Selection and survival.** Parent selection: elite, tournament, roulette wheel, rank. Survivor policies: fitness, age, (μ+λ), (μ,λ), deterministic crowding. Optional elitism and parsimony pressure. | A, C | Backlog |
 | GA-07 | **Mutation modes.** Random, range, scaled range, step, scaled step, discrete. Adaptive crossover and mutation probabilities. | C | Backlog |
@@ -207,9 +210,9 @@ The owner asks for a working GA first. The detail below comes almost entirely fr
 
 Notes:
 
-- **GA-03.** The first set is chosen in S4. The architect suggests binary, real-valued, integer and permutation genotypes.
-- **GA-04.** This is the genotype-to-phenotype mapping under another name. In SRC-C it cannot fail; compare GP-05.
-- **GA-05.** The objective is kept. Whether marker traits are the right means is decided in S2.
+- **GA-03.** The first set is chosen in S4. The architect suggests bit strings, real vectors, integer vectors and permutations (ADR-0013).
+- **GA-04.** It is the mapping of the core model: a step of its own, which can fail (ADR-0004). Where the genotype is already the domain type, none is written (ADR-0013).
+- **GA-05.** The objective is kept. An operator is implemented only for the genotypes it is valid for, so an invalid pairing does not compile. No marker trait is needed (ADR-0013).
 - **GA-06.** The first set is chosen in S4. Tournament selection with elitism is the usual minimum.
 
 ### GP: Genetic programming
@@ -227,25 +230,27 @@ Notes:
 | GP-09 | **Tree operators.** Initialization: full, grow, ramped half-and-half. Variation: subtree crossover; subtree, point and hoist mutation. | C | Keep |
 | GP-10 | **Primitive sets.** Functions of any arity, ephemeral random constants, and built-in arithmetic and boolean sets. | C | Keep |
 | GP-11 | **Strong typing.** Terminals, argument slots and return values carry types. Initialization and variation produce only well-typed trees. | A, C | Backlog |
-| GP-12 | **Flat trees.** A tree is one contiguous postfix array, evaluated by a loop over a stack, without recursion. | C | Decide (Q-08) |
+| GP-12 | **Flat trees.** A tree is one contiguous postfix array, evaluated by a loop over a stack, without recursion. | C | Keep |
 | GP-13 | **Linear GP.** Register-based instruction sequences with a small virtual machine. | A, B | Keep |
 | GP-14 | **VM safety.** The virtual machine never reads or writes outside its registers, stack or arrays, and never exceeds its instruction limit. | A | Keep |
 | GP-15 | **Grammar GP.** A grammar constrains individuals, and operators preserve validity. | A, B | Keep |
-| GP-16 | **Grammar input.** Grammars are given in a defined format and parsed as untrusted input. | B | Decide (Q-10) |
+| GP-16 | **Grammar input.** Grammars are given in a defined format and parsed as untrusted input. | B | Keep |
 | GP-17 | **Graph GP.** Programs can be represented as graphs. | Owner, A, B | Keep |
 | GP-18 | **Cartesian GP.** A node grid with input, computation and output zones; active-node tracking; point, single-active, split-point and multi-n mutation; node-level crossover; (1+4) and (μ+λ) evolution strategies with neutral search. | C | Backlog |
 | GP-19 | **CGP extensions.** Acyclic connections beyond feed-forward; five reorder strategies; strongly typed CGP. | C | Backlog |
-| GP-20 | **Graph library and neural architectures.** Graph GP is built on a graph library and covers neural architectures. | B | Decide (Q-11) |
+| GP-20 | **Graph library and neural architectures.** Graph GP is built on a graph library and covers neural architectures. | B | Decline |
 | GP-21 | **No candidate-deep recursion.** No operation on a candidate (evaluate, copy, drop, compare, hash, save, print, simplify) recurses to a depth that depends on the candidate. | Architect | Add |
 
 Notes:
 
 - **GP-05.** SRC-B calls the mapping trivial; in SRC-C decoding cannot fail (conflict X-05).
-- **GP-11.** Tree storage is designed so that typing can be added without a redesign.
-- **GP-12.** SRC-C argues by performance and says it has no measurement. The architect's reason to adopt it is GP-21.
-- **GP-17.** The owner asks for a graph representation. Its form is Q-11.
-- **GP-18.** A candidate form for GP-17.
-- **GP-20.** Neural architectures are proposed as a non-goal (N-08).
+- **GP-06.** Met for expressions first: a program read back from its structured form or its text is the same program (ADR-0010). Genotypes are stored when checkpoints are (ADR-0017).
+- **GP-11.** The tree storage carries sorts from the start, because grammar GP is built on them. Sorts of the user's own, as a public feature, stay in the backlog (ADR-0011).
+- **GP-12.** Adopted for safety: no operation on a tree recurses (GP-21). SRC-C argues by performance and says it has no measurement; no speed is claimed (ADR-0011).
+- **GP-16.** The format is a tree grammar in a text form of gefe's own: each alternative is an expression pattern with holes. The concrete syntax is fixed with the milestone that implements it (ADR-0012).
+- **GP-17.** The owner asks for a graph representation. Its form is the Cartesian one, which cannot contain a cycle (ADR-0012).
+- **GP-18.** The Cartesian form is adopted for GP-17, with point mutation and the engine's scheme of parents plus offspring (ADR-0012). The further operators of this row stay in the backlog.
+- **GP-20.** Declined by ADR-0012. The graph form is the Cartesian one, which needs an array and no library. Neural architectures are a non-goal (N-08).
 
 ### EVL: Evaluation
 
@@ -282,14 +287,16 @@ All examples in SRC-A are symbolic regression. That makes this area the best spe
 | SR-07 | **Meaning preserved.** Simplification does not change what an expression computes. | A | Keep |
 | SR-08 | **Complexity limit.** A maximum complexity can be set, and complexity is reported. | A | Keep |
 | SR-09 | **Benchmark sets.** Symbolic regression is checked on Keijzer-6, Koza-3, Nguyen-7 and Pagie-1; boolean synthesis and classification on standard sets. | C | Backlog |
-| SR-10 | **Reproducible split.** The assignment of rows to training, validation and test sets is fixed by the seed and recorded. | Architect | Add |
+| SR-10 | **Reproducible split.** The assignment of rows to training, validation and test sets is fixed by a seed and recorded. | Architect | Add |
 | SR-11 | **One definition.** The expression that is validated, shown and exported is one and the same. A simplified form offered for adoption is validated itself. | Architect | Add |
 
 Notes:
 
+- **SR-02.** Files are read as CSV, by a strict reader. JSON input is deferred (ADR-0020).
 - **SR-07.** "The same" needs a definition under floating-point arithmetic (Q-15).
-- **SR-08.** No source defines the measure. The values in SRC-A's example fit neither node count nor operator count (investigation, check 6).
+- **SR-08.** No source defines the measure. The values in SRC-A's example fit neither node count nor operator count (investigation, check 6). The measure is defined in ADR-0010: the number of operations, inputs and constants of the expression written out in full.
 - **SR-09.** Third-party data sets need a license check before they are bundled.
+- **SR-10.** The seed is the split's own, apart from the seed of the search, so that runs with different seeds work on the same rows (ADR-0014).
 
 ## Governed execution
 
@@ -357,6 +364,7 @@ Notes:
 - **REP-08.** Both generators are documented as non-portable: their algorithm may change in any release (source materials review, check 2).
 - **REP-09.** The owner's decision D-03, option d. The promise is published for a platform only when tests on that platform demonstrate it.
 - **REP-10.** A named generator is not enough: the sampling routines built on it determine results too (investigation, check 4).
+- **REP-12.** What is reported is the number of the last completed generation, and the repeat takes it as its generation limit (ADR-0005).
 - **REP-14.** Follows from D-03. The platform's functions gave different results in two builds on one machine (investigation, check 9).
 
 ### TEL: Telemetry
@@ -365,7 +373,7 @@ Notes:
 |---|---|---|---|
 | TEL-01 | **Generation statistics.** Per generation: best, median, worst and average fitness; size; diversity. | Owner, A, B | Keep |
 | TEL-02 | **Run metrics.** Time per generation, number of evaluations, memory used. | B | Keep |
-| TEL-03 | **Hooks.** Lifecycle hooks with no-op defaults let a caller observe a run. | A, C | Keep |
+| TEL-03 | **Hooks.** Lifecycle hooks with no-op defaults let a caller observe a run. | A, C | Change (Q-17) |
 | TEL-04 | **Silent libraries.** Library crates emit nothing unless an observer is attached. Applications install the logger. | C | Keep |
 | TEL-05 | **Logging.** Log messages carry timestamps and optional structured fields. Sensitive information is kept out. | B | Keep |
 | TEL-06 | **Telemetry backends.** Tracing, metrics, OpenTelemetry, Prometheus. | B, C | Backlog |
@@ -374,9 +382,10 @@ Notes:
 
 Notes:
 
-- **TEL-01.** The owner asks for fitness progression and diversity (T7). No source defines a diversity measure.
-- **TEL-03.** SRC-C lists eleven hooks. The set, and whether hooks are the right mechanism at all, is Q-17.
-- **TEL-05.** "Sensitive" is not defined by the source.
+- **TEL-01.** The owner asks for fitness progression and diversity (T7). No source defines a diversity measure. The first measure is the number of distinct fitness values among valid individuals (ADR-0016).
+- **TEL-02.** Time is measured by the driver, because the core layer has no clock. Memory use is not measured in the first design: the standard library has no portable way to ask for it (ADR-0016).
+- **TEL-03.** The objective is kept: a caller can observe a run. The means is the report that every generation returns, and one observer in the run driver. The engine calls no foreign code, so there are no hooks (ADR-0016).
+- **TEL-05.** The commands write progress lines and records; the libraries write nothing. Kept out of both: data rows, file contents, environment variables, and paths beyond a file name (ADR-0016, ADR-0017).
 - **TEL-08.** SRC-C says "zero". A check per hook remains; the requirement is that it cannot be measured.
 
 ### ART: Artifacts and output
@@ -397,8 +406,8 @@ Notes:
 
 Notes:
 
-- **ART-03.** JSON is common to the sources. The rest is decided in S2.
-- **ART-05.** Evaluation points are rows of the user's data. What an artifact may contain is part of Q-18.
+- **ART-03.** JSON for results; JSON Lines for progress and records. No binary format in the first design (ADR-0017).
+- **ART-05.** An artifact contains no row of the user's data. A view that needs data points reads the data file again, and checks its digest first (ADR-0017).
 - **ART-08.** SRC-A says "near-immutable".
 
 ## Interfaces
@@ -427,6 +436,7 @@ Notes:
 - **CLI-05.** Needs a measurable form; see the section on requirements that cannot be tested as written.
 - **CLI-09.** SRC-A's examples cover symbolic regression only. This row keeps GA and every GP representation reachable from the command line (PRN-10).
 - **CLI-12.** Publishing a crate, a binary or an image needs the owner's authorization (CON-09).
+- **CLI-13.** Job and policy files are JSON, read by the bounded reader that reads every artifact. The experiment command takes options, or a result file to repeat (ADR-0018, ADR-0019).
 
 ### API: Rust API
 
@@ -437,11 +447,12 @@ Notes:
 | API-03 | **Promotion path.** The facade is a thin layer over the core traits and job specifications. A trial is promoted to governed execution by adding configuration, gates and job control, not by rewriting. | A | Keep |
 | API-04 | **Limits in every configuration.** A facade configuration always carries a seed and limits, with safe defaults. | A | Keep |
 | API-05 | **Examples.** Examples are provided in the README or an `examples/` directory, and as a tutorial. | B | Keep |
-| API-06 | **Composable traits.** Public traits are object-safe or generic, so that parts can be combined. | B | Decide (Q-02) |
+| API-06 | **Composable traits.** Public traits are object-safe or generic, so that parts can be combined. | B | Keep |
 
 Notes:
 
-- **API-06.** Which of the two, and where, is part of the core abstraction.
+- **API-04.** Limits have safe defaults and cannot be removed. The seed has no default in the Rust API: it is a required argument, so that repeated runs are not identical by accident (ADR-0019).
+- **API-06.** The traits are generic, with static dispatch. Because no method is generic and the random stream is one concrete type, each trait can also be used behind a pointer (ADR-0004).
 
 ### VIS: Visualization and viewer
 
@@ -623,7 +634,7 @@ Notes:
 | QLT-03 | **Measured claims.** Performance claims rest on benchmarks kept in the repository. Targets are set from measured baselines. | Architect | Add |
 | QLT-04 | **Minimal dependencies.** Dependencies are minimal. | Owner | Binding |
 | QLT-05 | **Pure Rust.** Pure-Rust dependencies are preferred, and no external runtime is required. | A, B | Keep |
-| QLT-06 | **Named dependencies.** The sources name rand, rayon and a logging facade for the core; thiserror, smallvec and serde; clap; petgraph; tokio; wasmtime; tracing, metrics and OpenTelemetry; proptest and criterion. | B, C | Decide (Q-20) |
+| QLT-06 | **Named dependencies.** The sources name rand, rayon and a logging facade for the core; thiserror, smallvec and serde; clap; petgraph; tokio; wasmtime; tracing, metrics and OpenTelemetry; proptest and criterion. | B, C | Change (QLT-08) |
 | QLT-07 | **No default features.** Dependencies of core crates are taken without their default features. | C | Keep |
 | QLT-08 | **Admission of dependencies.** A dependency is admitted by a recorded decision: need, alternatives, maintenance and license. Advisories and licenses are checked automatically. | Architect | Add |
 | QLT-09 | **`no_std` core layer.** The core layer builds with `no_std` and `alloc`: engine, representations and built-in evaluation. One CI job builds it for a target that has no standard library. No embedded platform is promised. | A, C | Keep |
@@ -633,7 +644,7 @@ Notes:
 Notes:
 
 - **QLT-02.** SRC-C reports that fitness evaluation takes over 80% of run time in typical workloads. Not checked.
-- **QLT-06.** None is admitted by being named. Each needs a decision (QLT-08).
+- **QLT-06.** Every crate that the sources name has a recorded decision (ADR-0018). Admitted at run time: `clap`, for the commands. Admitted for tests: `proptest`. The others are not admitted.
 - **QLT-09.** The owner's decision D-06, option d. Narrower than SRC-C, which asks for WebAssembly and embedded targets as platforms.
 - **QLT-10.** The resolver statement is verified (investigation, check 1). The minimum version is D-09.
 
@@ -683,14 +694,14 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 | CLI-05 | "seconds to tens of seconds" | The time depends on the machine | A default budget stated in evaluations, plus an enforced cap in seconds (Q-21, Q-25) |
 | EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The clock limits the job (Q-25) |
 | REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility promise (D-03, REP-09) |
-| SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Define the measure (Q-14) |
+| SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Defined in stage S2: the size of the expression written out in full (ADR-0010) |
 | VIS-16 | "elbow point" | No definition | Define the rule, or drop the marker (Q-40) |
 | SAF-13 | "never production data" | Software cannot tell what a file contains | A documented boundary plus an enforced size limit (SAF-06) |
 | ART-08, REV-05 | "near-immutable", "append-only" | A file on a writable file system can always be rewritten | Test what can hold: a change is detected (REV-25, Q-29) |
-| PRN-11, QLT-04 | "lightweight", "minimal" | No measure | A budget: the dependencies the core may have, and the APIs it must not use (Q-07, Q-20) |
+| PRN-11, QLT-04 | "lightweight", "minimal" | No measure | Defined in stage S2: the core layer has no third-party dependency and no standard library, and both are checked by tools (ADR-0002, ADR-0018) |
 | QLT-01 | Performance as a priority | No source gives a number | Targets set from measured baselines (QLT-03, Q-35) |
-| TEL-01 | "diversity" | Each representation needs its own measure, and none is defined | Define one per representation (Q-17) |
-| TEL-05 | "sensitive information" | Not defined | Define what artifacts and logs may contain (Q-18) |
+| TEL-01 | "diversity" | Each representation needs its own measure, and none is defined | Defined in stage S2 for every representation: the number of distinct fitness values (ADR-0016). Measures on genotypes are deferred |
+| TEL-05 | "sensitive information" | Not defined | Defined in stage S2: what an artifact and a progress line never contain (ADR-0016, ADR-0017) |
 | TEL-08 | "zero overhead" | Zero cannot be shown | A benchmark with a stated tolerance (Q-17, Q-35) |
 | EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | A documented contract, and an optional check that evaluates twice and compares (D-08, Q-13) |
 | REV-15 | The receiving system "must reject" | gefe does not control the receiver | A format in which the guard cannot be dropped unnoticed, and a checker for the receiving side (Q-30) |
@@ -712,4 +723,4 @@ The owner approved this page as the baseline on 2026-12-14. Since then:
 
 - A Binding row changes only by the owner's decision.
 - Any other row changes through an ADR or an RFC that names it. An answer in [Open Decisions](open-decisions.md) moves the rows that wait for it.
-- The [Traceability Matrix](traceability.md) repeats every identifier and title, and changes together with this page.
+- The [Traceability Matrix](traceability.md) repeats every identifier and title, and changes together with this page. Both pages are generated from one set of records by the tools in `docs/tools`, so they cannot disagree.

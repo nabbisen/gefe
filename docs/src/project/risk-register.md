@@ -1,6 +1,6 @@
 # Risk Register
 
-*Stage S1, initial investigation. Status: the first register. It is reviewed at every stage gate and at every release.*
+*Started in stage S1, the initial investigation. Status: reviewed at the end of stage S2. It is reviewed at every stage gate and at every release.*
 
 The register lists what could make gefe fail its goals: as a product, as a design, and as a project. It differs from the [Threat Inventory](threat-inventory.md), which lists what can go wrong inside the running software. Several threats usually stand behind one product risk, and the entries name them.
 
@@ -41,6 +41,9 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 | R-20 | Simplification changes meaning | High | High | Architect |
 | R-21 | The reproducibility promise is set wrongly | Medium | High | Owner (D-03) |
 | R-22 | The GUI toolkit cannot meet the rules | Medium | Medium | Owner (D-10) |
+| R-30 | Carried code has a defect that a widely used crate would not have | Low | High | Architect, owner |
+| R-31 | The run and review layers are designed without a prototype | Medium | Medium | Architect |
+| R-32 | The first searches are weaker than users expect | Medium | Medium | Architect, owner |
 
 ### Project risks
 
@@ -59,8 +62,35 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 - **R-01.** Decision D-08 accepts, or does not accept, that a user's own evaluator can hang a run.
 - **R-17.** The scope is large. Stage S4 proposes milestones; the owner authorizes them.
 - **R-05, R-07.** Two residual risks that no design removes. They are stated openly, for the owner to accept in stage S3.
+- **R-29.** `gefe-math` carries code under the MIT license, so the license expression of that one crate is not Apache-2.0 alone ([ADR-0009](../adr/0009-numerics.md)). The owner's rules name one license.
+- **R-30.** gefe maintains four pieces of code where a crate is the usual choice: a generator, math functions, SHA-256 and a CSV reader ([ADR-0018](../adr/0018-dependencies-and-features.md)). The architect decided so within the owner's promise on reproducibility, and reports it because it departs from common practice.
 
 Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 and D-02 confirm the base that everything else stands on (R-23).
+
+### What stage S2 changed
+
+The architecture answers the design side of many risks. The table says what it does and what remains. Likelihood and impact in the tables above stay as judged before mitigation.
+
+| Risk | What the architecture does | What remains |
+|---|---|---|
+| R-01 | The cost of evaluating a program is known before it runs, and is checked against a budget. Sizes are limited when a candidate is built. Collections are bounded ([ADR-0010](../adr/0010-expression-language.md), [ADR-0011](../adr/0011-tree-gp.md), [ADR-0005](../adr/0005-engine-control.md)) | A user's own evaluator (D-08). The limits and their values are stage S3 (Q-25) |
+| R-02 | A generator and sampling routines of gefe's own, streams by label, math functions in software, a fixed order for every sum and every ranking ([ADR-0006](../adr/0006-random-numbers.md), [ADR-0007](../adr/0007-fitness-and-ordering.md), [ADR-0009](../adr/0009-numerics.md)). A prototype gave identical results on one and on several threads ([Architecture](../design/architecture.md#evidence), checks 5 and 11) | Shown on one machine. The promise is published for a platform only when tests on it pass (D-03) |
+| R-03 | Every representation is stored flat, and no operation on a candidate recurses ([ADR-0010](../adr/0010-expression-language.md) to [ADR-0012](../adr/0012-linear-grammar-graph-gp.md)). Files are read with a limit on nesting ([ADR-0017](../adr/0017-artifacts-and-persistence.md)) | The stress tests of stage S3 |
+| R-04 | A fitness value is finite or it does not exist. A result that is not finite makes the candidate invalid at the step where it arises. No operator is quietly redefined ([ADR-0007](../adr/0007-fitness-and-ordering.md), [ADR-0009](../adr/0009-numerics.md)) | A user's fitness function that returns a finite, wrong value |
+| R-06 | Experiments and governed jobs are separate commands in separate crates, and the experiment command does not depend on the job crate. Dependency rules are checked by a tool ([ADR-0002](../adr/0002-workspace-layout.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md)) | The policy and its review rule are stage S3 (Q-26) |
+| R-08 | A candidate is identified by a digest of its canonical form. A simplified or edited candidate is a different candidate ([ADR-0010](../adr/0010-expression-language.md), [ADR-0017](../adr/0017-artifacts-and-persistence.md)) | The review states are stage S3 (Q-28) |
+| R-09 | One bounded reader for every file gefe reads. Unknown content is refused. All output for people is rendered in one crate ([ADR-0017](../adr/0017-artifacts-and-persistence.md), [ADR-0020](../adr/0020-data-input.md)) | Fuzzing is stage S3 (Q-31) |
+| R-12 | Only evaluation runs in parallel, on scoped threads, and results are placed by index. No random number is drawn in a worker ([ADR-0015](../adr/0015-parallel-evaluation.md)) | Timing-dependent defects in cancellation; stage S3 |
+| R-13 | An artifact contains no row of the user's data, no path beyond a file name, and no user or host name ([ADR-0017](../adr/0017-artifacts-and-persistence.md)) | A formula and its errors reveal something of the data by their nature |
+| R-14 | One engine ran two GA genotypes and four GP forms in a sketch ([Architecture](../design/architecture.md#evidence), checks 11 to 13) | The sketch is not the implementation. Grammar and graph GP are built late |
+| R-15 | The four GP forms share the expression language and nothing else. Each is a module of one crate ([ADR-0012](../adr/0012-linear-grammar-graph-gp.md)) | — |
+| R-16 | Symbolic regression is a crate beside GA and GP, which neither the engine nor the core vocabulary knows ([ADR-0014](../adr/0014-symbolic-regression.md)). Artifacts and commands are defined for a GA result first | Review of each milestone against a GA problem |
+| R-18 | The choices that cost speed were measured before they were made: software math, the finite check, the generator ([Architecture](../design/architecture.md#evidence), checks 4 and 6 to 8). No speed is claimed for flat trees or for parallel evaluation | One machine, small programs. Benchmarks in the repository are Q-35 |
+| R-19 | Formats carry a version, readers are strict, and formats are marked unstable until a stated release ([ADR-0017](../adr/0017-artifacts-and-persistence.md)) | The formats are designed, not yet used |
+| R-20 | Only exact rules. "The same" is defined without a tolerance. An algebraic rewrite makes a new candidate, which is validated itself ([ADR-0010](../adr/0010-expression-language.md)) | The list of exact rules has to be proven rule by rule, in tests |
+| R-21 | The cost of the portable path was measured on expression evaluation: none for arithmetic, up to 1.44 times with functions ([Architecture](../design/architecture.md#evidence), check 6) | The cost on a whole run |
+| R-27 | The requirements page and the matrix are generated from one set of records, and a check compares identifiers, numbers, ADR headers and links across all pages (`docs/tools`) | Meanings can drift where identifiers match. The check is not yet in CI |
+| R-29 | See the entry: one crate carries code under a second license | The owner's view on the license expression |
 
 ## Product risks
 
@@ -165,7 +195,7 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 
 - **Description.** Artifacts, logs and reports carry rows of the user's data, and are passed on for review.
 - **Detection.** A review of the artifact schema, field by field, for where its content comes from.
-- **Mitigation.** Question Q-18 defines what an artifact may contain. TEL-05.
+- **Mitigation.** [ADR-0017](../adr/0017-artifacts-and-persistence.md) defines what an artifact may contain. TEL-05.
 - **Residual risk.** Prediction curves and residuals reveal something of the data by their nature.
 - **Related.** Architect's addition; threat TH-36.
 
@@ -174,8 +204,8 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 ### R-14: The core abstraction misses
 
 - **Description.** The core traits turn out too abstract to use, with signatures nobody can read, or too narrow, shaped by vectors of genes or by trees, so that a later representation does not fit. Everything depends on them, and they are expensive to change once published.
-- **Detection.** Before the traits are fixed, all four GP representations and two GA genotypes are sketched against them. In implementation, the second representation is the real test.
-- **Mitigation.** Question Q-02, with those sketches. A small public surface. No publication before two representations run on the engine.
+- **Detection.** Before the traits were fixed, all four GP representations and two GA genotypes were sketched against them ([Architecture](../design/architecture.md#evidence), checks 11 to 13). In implementation, the second representation is the real test.
+- **Mitigation.** [ADR-0004](../adr/0004-core-abstraction.md), made with those sketches. A small public surface. No publication before two representations run on the engine.
 - **Residual risk.** Grammar and graph GP arrive late. A mismatch found then costs a breaking change.
 - **Related.** SRC-C's RSK-02; the caveat of SRC-A's proposal 2.
 
@@ -197,10 +227,10 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 
 ### R-17: Scope exceeds capacity
 
-- **Description.** The baseline has 256 rows. Step 1 of the outline alone carries 81, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. Step 3 joins two unrelated bodies of work, three representations and governance. SRC-C adds a catalog of algorithms.
+- **Description.** The baseline has 261 rows. Step 1 of the outline alone carries 84, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. Step 3 joins two unrelated bodies of work, three representations and governance. SRC-C adds a catalog of algorithms.
 - **Detection.** Rows per milestone. Acceptance criteria per milestone.
 - **Mitigation.** S4 splits the steps into milestones (Q-34). Backlog rows stay backlog until scheduled. Non-goals are stated.
-- **Residual risk.** The first milestone stays the largest.
+- **Residual risk.** The first milestone stays the largest. The architecture adds to step 1: eight of its fifteen crates are created there ([ADR-0002](../adr/0002-workspace-layout.md)).
 - **Related.** [Traceability Matrix](traceability.md), load per step.
 
 ### R-18: Performance without measurement
@@ -208,7 +238,7 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 - **Description.** A design choice is argued by performance that nobody measured, or a target is set without a baseline. SRC-C argues for flat trees this way, and says so.
 - **Detection.** Every performance claim in an ADR cites a benchmark in the repository.
 - **Mitigation.** QLT-03; question Q-35. Where possible, a choice is made on other grounds: flat trees for stack safety.
-- **Residual risk.** No numbers exist until the first implementation does.
+- **Residual risk.** The first numbers come from prototypes on one machine ([Architecture](../design/architecture.md#evidence)). Numbers for the implementation exist only once it does.
 - **Related.** Source Materials Review, section 3.
 
 ### R-19: Persistent formats lock in early mistakes
@@ -224,7 +254,7 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 - **Description.** Rules that hold for real numbers do not hold for floating-point numbers. A simplified formula then behaves differently from the one that was validated, and the simplified one is what people read and adopt.
 - **Detection.** Property tests that compare raw and simplified forms on generated inputs, special values included.
 - **Mitigation.** SR-07, SR-11. Only exact rules, or validation of the simplified form itself.
-- **Residual risk.** "The same" may have to be defined with a tolerance (Q-15).
+- **Residual risk.** Each exact rule has to be shown exact, special values included. A rule that is wrong changes a formula silently. "The same" is defined without a tolerance ([ADR-0010](../adr/0010-expression-language.md)).
 - **Related.** A1§1 names the property; threat TH-37.
 
 ### R-21: The reproducibility promise is set wrongly
@@ -232,7 +262,7 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 - **Description.** Too strict, and every numeric routine is frozen, speed is lost and each fix is a breaking change. Too loose, and results change with the thread count or the platform, and the third priority is not met.
 - **Detection.** The cost of the portable path is measured on a prototype before the contract is published.
 - **Mitigation.** One promise that holds by construction (D-03, option d, decided by the owner). It is published for a platform only when tests on that platform demonstrate it. A dependency that takes part in computing a result is pinned to an exact version, or its code is carried, because a compatible update can change a result ([Initial Investigation](investigation.md), check 11).
-- **Residual risk.** Single math functions have been measured once ([Initial Investigation](investigation.md), check 9). The cost on a whole run is unknown until measured.
+- **Residual risk.** The cost was measured on the evaluation of expressions ([Architecture](../design/architecture.md#evidence), check 6), not on a whole run.
 - **Related.** R-02.
 
 ### R-22: The GUI toolkit cannot meet the rules
@@ -242,6 +272,30 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 - **Mitigation.** D-10, option a. Artifacts are the only interface (VIS-09), so the viewer can be replaced. Headless reports come first (VIS-10).
 - **Residual risk.** Interactive review arrives last.
 - **Related.** The owner's GUI rules (RULES-U).
+
+### R-30: Carried code has a defect that a widely used crate would not have
+
+- **Description.** gefe carries four pieces of code where a crate is the usual choice: the ChaCha8 generator, math functions, SHA-256 and a CSV reader. A widely used crate has many users who find its defects. gefe's copy has only gefe. A defect in the generator or in a math function changes results silently, and a defect in SHA-256 weakens every digest in a record.
+- **Detection.** Each piece is tested against a published specification and against the reference crate, on fixed vectors and on generated inputs. The reference crates are pinned to exact versions and used in tests only. The readers are fuzzed.
+- **Mitigation.** Each piece is small, has a fixed specification, and contains no `unsafe`. The reasons are recorded for each: results must not change with a dependency update ([ADR-0006](../adr/0006-random-numbers.md), [ADR-0009](../adr/0009-numerics.md)), and the core layer and the record formats stay free of third-party code ([ADR-0018](../adr/0018-dependencies-and-features.md), [ADR-0020](../adr/0020-data-input.md)).
+- **Residual risk.** A defect in a case that neither the tests nor the reference cover. For SHA-256, the carried code is slower than the reference crate; no claim of speed is made, and no secret is processed.
+- **Related.** R-11, R-21; [Architecture](../design/architecture.md#evidence), checks 3, 8 and 10.
+
+### R-31: The run and review layers are designed without a prototype
+
+- **Description.** The core layer was sketched and run before its ADRs were written. The crates above it were not: artifacts, gates, reports, jobs and review exist as designs only. A design that has not met code usually changes when it does.
+- **Detection.** The first milestone that implements each crate reviews its ADR first. A change found then goes through an ADR that supersedes the old one.
+- **Mitigation.** The formats are marked unstable until a stated release. The layers are behind narrow crate boundaries, so a change stays local. Stage S4 puts the artifact crate into the first milestone, where it meets a real result early.
+- **Residual risk.** Rework in step 3, where governance is built on formats that were fixed in steps 1 and 2.
+- **Related.** R-19; [ADR-0017](../adr/0017-artifacts-and-persistence.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md).
+
+### R-32: The first searches are weaker than users expect
+
+- **Description.** The first design chooses what is simple and exact over what searches best. Constants in symbolic regression are found by mutation, not fitted. The standard engine ranks objectives by priority, and engines that select by dominance are deferred. Simplification applies exact rules only. A user who compares gefe with a specialized tool may find worse formulas for the same budget, and judge the framework by that.
+- **Detection.** Benchmarks on known problems, with stated budgets (Q-35). The first-use path is tried by someone who did not write it.
+- **Mitigation.** The documentation says what the first design does not do, and [Deferred Functionality](../design/deferred.md) lists it. Each deferred part has a place in the design: a fitting step is one more operator, a dominance engine is one more implementation of the search protocol.
+- **Residual risk.** Search quality is not a correctness property and cannot be promised. It is measured, and improved when measured.
+- **Related.** PRN-10; [ADR-0014](../adr/0014-symbolic-regression.md), [ADR-0007](../adr/0007-fitness-and-ordering.md).
 
 ## Project risks
 
@@ -280,8 +334,8 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 ### R-27: Documents drift from each other
 
 - **Description.** Requirements, matrix, decisions, roadmap and ADRs refer to each other by identifier, and later RFCs and handoffs will too. The requirements page and the matrix repeat 298 identifiers and titles. Edits by hand will make them disagree.
-- **Detection.** A consistency check over identifiers and links. It was run for this stage.
-- **Mitigation.** The check becomes part of CI (Q-36). S4 considers whether requirement records should be kept as data and the pages generated.
+- **Detection.** A consistency check over identifiers, numbers, ADR headers and links. It is run before every commit of these pages.
+- **Mitigation.** Since stage S2, requirement records are kept as data, and both pages are generated from them (`docs/tools`). The check becomes part of CI (Q-36).
 - **Residual risk.** Meanings can drift even where identifiers match.
 - **Related.** CON-16.
 
@@ -295,8 +349,8 @@ Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 a
 
 ### R-29: Licenses of third-party material
 
-- **Description.** Benchmark data sets, sample data and algorithms ported from other libraries carry their own licenses. Bundling or porting without a check can conflict with Apache-2.0 or with a duty of attribution.
+- **Description.** Benchmark data sets, sample data and code ported from other libraries carry their own licenses. Bundling or porting without a check can conflict with Apache-2.0 or with a duty of attribution.
 - **Detection.** A recorded license check for each data set and each ported algorithm. An automated license check of dependencies.
-- **Mitigation.** Questions Q-33 and Q-35. Generated sample data is preferred (CLI-04). Algorithms are written from published descriptions, not from another library's code.
-- **Residual risk.** Low.
+- **Mitigation.** Questions Q-33 and Q-35. Generated sample data is preferred (CLI-04). Algorithms are written from published descriptions, not from another library's code, with one exception that is decided and recorded: the math functions of `gefe-math` are ported from the `libm` crate, which is under the MIT license ([ADR-0009](../adr/0009-numerics.md)). Every carried file keeps its notice, `NOTICE` names the origin, and the license of each file is checked when it is taken in.
+- **Residual risk.** `gefe-math` is the one crate whose license expression is not Apache-2.0 alone. The project's license does not change. The owner's rules name one license, so this is reported to the owner.
 - **Related.** SR-09.

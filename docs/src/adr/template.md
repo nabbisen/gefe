@@ -3,7 +3,9 @@
 - **Status:** Proposed
 - **Date:** YYYY-MM-DD
 - **Decision owner:** Owner or Architect
-- **Related:** RFCs, ADRs and requirements this decision touches
+- **Answers:** The design questions and conflicts of [Open Decisions](../project/open-decisions.md) that this record settles. Omit the line if there are none
+- **Requirements:** The requirement identifiers this decision designs. The [Traceability Matrix](../project/traceability.md) takes its ADR column from this line
+- **Related:** Other ADRs, owner decisions and RFCs
 
 ## Context
 
@@ -20,6 +22,10 @@ Each option with its main advantage and the reason it was or was not chosen.
 ## Consequences
 
 What becomes easier, what becomes harder, and what must now be kept true.
+
+## How it could be misread
+
+For a decision on something a user sees: how a user could misunderstand it, and what prevents that. Omit the section if no user sees the result.
 
 ## Open points
 

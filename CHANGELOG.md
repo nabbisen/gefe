@@ -20,6 +20,13 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - Comparison of the architectural proposals found in the starting materials.
   - Open decisions, in order of priority.
   - Project inventory.
+- Architecture and technical design. No code yet.
+  - Architecture description: fifteen crates in four layers, with dependency rules that tools can check.
+  - Core model, representations and evaluation, execution, and the list of deferred functionality.
+  - ADR-0002 to ADR-0020. ADR-0002, the workspace layout, is proposed for the owner's decision.
+  - Glossary: one vocabulary for the API, the commands, the artifacts and the viewer.
+  - Tools under `docs/tools` that generate the requirements page and the traceability matrix from one set of records, and check the pages against each other.
+  - A review of the architecture pages against each other, by a second reviewer: 30 findings, all corrected before the pages were first committed. The architecture description lists those that changed the design.
 
 ### Changed
 
@@ -29,3 +36,5 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - A `no_std` rule for the core layer. No embedded platform is promised.
   - Governed execution as a library and a local command line. No daemon and no listener until one is scheduled.
   - The order of the six priorities is the default tie-break. Clarity for users is a condition for every decision on something a user sees.
+- Requirements moved by the architecture: eight rows that waited for a design question are settled, which brings the baseline to 261 of 298 rows. The traceability matrix names the ADR that designs each row.
+- Risk register: what the architecture changes for each risk, and three new risks (R-30 to R-32).

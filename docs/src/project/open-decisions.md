@@ -1,6 +1,6 @@
 # Open Decisions
 
-*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Every other item on this page is open.*
+*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs. Every other item on this page is open.*
 
 The investigation left three kinds of open item.
 
@@ -10,7 +10,7 @@ The investigation left three kinds of open item.
 | Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 41 |
 | Conflicting assumption (X) | A point on which the sources disagree | The decision or question it is routed to | 38 |
 
-Six of the eleven owner decisions are taken. They stay on this page, as the record of what was asked and what was decided.
+Six of the eleven owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 41 design questions, 23 are answered: the tables below name the ADR for each.
 
 The [Traceability Matrix](traceability.md) shows which requirements depend on each decision.
 
@@ -26,7 +26,7 @@ Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is
 | 1 | D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled | Decided 2026-12-14 |
 | 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off | Decided 2026-12-14 |
 | 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Decided 2026-12-14 |
-| 2 | D-07 | Names | `gefe` and `gefe-*`. The owner has checked that the names are free | Open. Needed by the workspace ADR in S2 |
+| 2 | D-07 | Names | `gefe` and `gefe-*`. The owner has checked that the names are free | Open. ADR-0002 uses the names, and is decided together with them |
 | 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets | Open. Needed by S3 |
 | 3 | D-09 | Supported platforms and minimum Rust version | Decide with the CI design | Open. Needed by S4 |
 | 3 | D-10 | Viewer technology | Reports first. Choose the toolkit when the viewer is planned | Open. Needed before step 4 |
@@ -68,13 +68,13 @@ The order settles what was asked for. It does not settle which design is better:
 
 ### D-02: Requirements baseline and non-goals
 
-**Decided by the owner on 2026-12-14: option a.** The baseline and the non-goals are approved as proposed. The rows that waited for D-03, D-04 and D-06 moved with those decisions, and the baseline is now 256 of 298 rows:
+**Decided by the owner on 2026-12-14: option a.** The baseline and the non-goals are approved as proposed. The rows that waited for D-03, D-04 and D-06 moved with those decisions, and the baseline was 256 of 298 rows:
 
 - REP-09 states the promise of D-03, and REP-14 is added for math functions in software.
 - QLT-09 is narrowed to the core layer, and is kept.
 - Of the four rows that waited for D-04, INT-02 and INT-05 are kept as conditions on a listener, INT-04 waits for Q-41, and INT-07 goes to the backlog.
 
-[Requirements](requirements.md) carries the approved state. The numbers in the request below are those of the proposal.
+[Requirements](requirements.md) carries the current state. Since the approval, answers to design questions have moved the rows that waited for them, and each such row names the ADR. The numbers in the request below are those of the proposal.
 
 **Decision required.** Approve the proposed baseline of the [Requirements](requirements.md) page, and its non-goals, as a whole or with changes.
 
@@ -239,6 +239,8 @@ The cost is real. A `no_std` crate cannot use the standard hash map, clock, thre
 
 **Checked by the owner:** the names are free on crates.io, as the owner reported on 2026-12-14. The architect has not looked them up.
 
+**From stage S2.** [ADR-0002](../adr/0002-workspace-layout.md) makes the list concrete. Crates: the library `gefe`, and `gefe-math`, `gefe-core`, `gefe-engine`, `gefe-ga`, `gefe-expr`, `gefe-gp`, `gefe-sr`, `gefe-artifact`, `gefe-gate`, `gefe-report`, `gefe-cli`, `gefe-job`, `gefe-review` and `gefe-viewer`. Commands: `gefe`, `gefe-job` and `gefe-check`. The list of member crates is newer than the owner's check.
+
 | Option | Benefits | Drawbacks |
 |---|---|---|
 | a. `gefe` and `gefe-*` | Consistent with the project's name. The names are free | — |
@@ -250,7 +252,7 @@ A separate matter is whether to reserve the names early. Reserving means publish
 
 **Recommendation.** Option a. Decide on reserving when the first crate exists.
 
-**If delayed.** S2 can use the names provisionally.
+**If delayed.** Stage S2 used the names provisionally. ADR-0002 cannot be accepted before the names are, so the two are decided together. Every further document that uses a name raises the cost of changing it.
 
 ### D-08: Trust in user-supplied evaluators
 
@@ -287,6 +289,8 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 | a. 1.85, the floor of the edition | Widest reach | Every dependency and language feature is held to it |
 | b. A recent stable version at the first release, with a stated update policy | Freedom to use the current language | Narrower reach |
 | c. No promise before 1.0 | No constraint | Users cannot plan |
+
+**From stage S2.** The crates admitted by [ADR-0018](../adr/0018-dependencies-and-features.md) set a floor of their own. In the versions looked at, `clap` needs Rust 1.85, and the test tools `proptest` and `sha2` need 1.88. Option a can therefore hold for building gefe, but not for running its tests.
 
 **Recommendation.** Decide in S4 together with the CI design. State only what CI tests. Linux on x86-64 is the reference platform; macOS and Windows are built and tested. With option d of D-03, "supported" gains an exact meaning: a platform on which CI shows the same results as on the reference platform.
 
@@ -326,87 +330,87 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 
 ## Design questions
 
-Each question becomes one or more ADRs in the stage named. "Conflicts" lists the conflicting assumptions that the question settles.
+Each question becomes one or more ADRs in the stage named. "Conflicts" lists the conflicting assumptions that the question settles. "Answer" names the ADRs that answer the question. An answered question is closed, and the owner can reopen it.
 
 ### S2: foundations
 
-| ID | Question | Starting points in the sources | Conflicts |
-|---|---|---|---|
-| Q-01 | **Glossary.** Individual, genotype, phenotype, candidate, fitness, score, objective | The sources use the terms inconsistently. SRC-C calls the record of genotype, fitness and age a "phenotype" | — |
-| Q-02 | **Core abstraction.** Genotype, phenotype, the mapping between them, operators, evaluator | A names the parts. B has an `Individual` that varies and scores itself. C has `Gene`, `Chromosome`, `Genotype`, `Codec` | X-04, X-05 |
-| Q-03 | **Random numbers.** Generator, seed width, streams, sampling routines | B: one generator, passed around. C: child generators per worker or individual. Depends on D-03 | X-08 |
-| Q-04 | **Fitness model.** Direction, validity, one or several objectives, ordering | B: a bare `f64`. C: validated, scaled and vector types. A: error metrics and complexity | X-29 |
-| Q-05 | **Fault model and errors.** Candidate faults and system faults; error types | A contains candidate faults. B aborts. C raises an engine error | X-06 |
-| Q-06 | **Engine control.** Stepwise or to completion; strategies; replacement; stop conditions and stop reasons | A: a job with progress. B: a state machine. C: a pull-based iterator | X-07, X-09, X-30, X-33 |
-| Q-07 | **Workspace.** Crates, dependency direction, facade, features | See [Architectural Proposals](architecture-proposals.md) | X-02, X-28, X-36 |
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-01 | **Glossary.** Individual, genotype, phenotype, candidate, fitness, score, objective | The sources use the terms inconsistently. SRC-C calls the record of genotype, fitness and age a "phenotype" | — | [0003](../adr/0003-vocabulary.md) |
+| Q-02 | **Core abstraction.** Genotype, phenotype, the mapping between them, operators, evaluator | A names the parts. B has an `Individual` that varies and scores itself. C has `Gene`, `Chromosome`, `Genotype`, `Codec` | X-04, X-05 | [0004](../adr/0004-core-abstraction.md) |
+| Q-03 | **Random numbers.** Generator, seed width, streams, sampling routines | B: one generator, passed around. C: child generators per worker or individual. Depends on D-03 | X-08 | [0006](../adr/0006-random-numbers.md) |
+| Q-04 | **Fitness model.** Direction, validity, one or several objectives, ordering | B: a bare `f64`. C: validated, scaled and vector types. A: error metrics and complexity | X-29 | [0007](../adr/0007-fitness-and-ordering.md) |
+| Q-05 | **Fault model and errors.** Candidate faults and system faults; error types | A contains candidate faults. B aborts. C raises an engine error | X-06 | [0008](../adr/0008-faults-and-errors.md) |
+| Q-06 | **Engine control.** Stepwise or to completion; strategies; replacement; stop conditions and stop reasons | A: a job with progress. B: a state machine. C: a pull-based iterator | X-07, X-09, X-30, X-33 | [0005](../adr/0005-engine-control.md) |
+| Q-07 | **Workspace.** Crates, dependency direction, facade | See [Architectural Proposals](architecture-proposals.md) | X-02, X-36 | [0002](../adr/0002-workspace-layout.md). Proposed: the owner decides |
 
 ### S2: representations
 
-| ID | Question | Starting points in the sources | Conflicts |
-|---|---|---|---|
-| Q-08 | **Tree GP.** Storage, typing, limits, primitive sets | B: a boxed tree. C: a flat postfix array with type tables | X-26 |
-| Q-09 | **Linear GP.** Instruction set, registers, virtual machine | A and B name it. No source details it | — |
-| Q-10 | **Grammar GP.** Grammar format, mapping, validity | A and B name it. B leaves the format open | — |
-| Q-11 | **Graph GP.** Its form, and whether a graph library is used | B: general graphs on a graph library. C: Cartesian GP on a node grid | X-27 |
-| Q-12 | **GA genotypes and operators.** The first set; how invalid pairings are excluded | C details five genotype families and marker traits | — |
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-08 | **Tree GP.** Storage, typing, limits, primitive sets | B: a boxed tree. C: a flat postfix array with type tables | X-26 | [0011](../adr/0011-tree-gp.md) |
+| Q-09 | **Linear GP.** Instruction set, registers, virtual machine | A and B name it. No source details it | — | [0012](../adr/0012-linear-grammar-graph-gp.md) |
+| Q-10 | **Grammar GP.** Grammar format, mapping, validity | A and B name it. B leaves the format open | — | [0012](../adr/0012-linear-grammar-graph-gp.md) |
+| Q-11 | **Graph GP.** Its form, and whether a graph library is used | B: general graphs on a graph library. C: Cartesian GP on a node grid | X-27 | [0012](../adr/0012-linear-grammar-graph-gp.md) |
+| Q-12 | **GA genotypes and operators.** The first set; how invalid pairings are excluded | C details five genotype families and marker traits | — | [0013](../adr/0013-ga-genotypes-and-operators.md) |
 
 ### S2: evaluation
 
-| ID | Question | Starting points in the sources | Conflicts |
-|---|---|---|---|
-| Q-13 | **Evaluation semantics of built-in interpreters.** Protected operators or invalid results; arithmetic; math functions; budgets | A: safe arithmetic and step budgets. B: a sandbox. C: in-process evaluation | X-11 |
-| Q-14 | **Symbolic regression.** Constants, the complexity measure, the front of accuracy against complexity, data split, metrics | A shows the output it wants. No source defines the measure or the fitting of constants | — |
-| Q-15 | **Simplification.** Rules that stay correct in floating point; raw and simplified forms | A requires that meaning is preserved. No source says what "the same" means for floats | — |
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-13 | **Evaluation semantics of built-in interpreters.** Protected operators or invalid results; arithmetic; math functions; budgets | A: safe arithmetic and step budgets. B: a sandbox. C: in-process evaluation | X-11 | [0009](../adr/0009-numerics.md), [0010](../adr/0010-expression-language.md) |
+| Q-14 | **Symbolic regression.** Constants, the complexity measure, the front of accuracy against complexity, data split, metrics | A shows the output it wants. No source defines the measure or the fitting of constants | — | [0014](../adr/0014-symbolic-regression.md) |
+| Q-15 | **Simplification.** Rules that stay correct in floating point; raw and simplified forms | A requires that meaning is preserved. No source says what "the same" means for floats | — | [0010](../adr/0010-expression-language.md) |
 
 ### S2: surroundings
 
-| ID | Question | Starting points in the sources | Conflicts |
-|---|---|---|---|
-| Q-16 | **Parallel evaluation.** Where it lives, whether it is on by default, how it stays deterministic | A: in the runner, opt-in. B: in the core. C: in the engine layer, on by default | X-23 |
-| Q-17 | **Observation and telemetry.** Hooks or events; statistics; logging | A and C: hooks and observers. B: logging and metrics crates in the core | X-24 |
-| Q-18 | **Artifacts and formats.** Content, schema, versioning, canonical form, what an artifact may contain | A describes the content. No source defines versioning or a canonical form | — |
-| Q-19 | **Persistence.** Serialization, checkpoint and resume | A, B and C all name checkpoints. C details them | — |
-| Q-20 | **Dependencies.** Which, in which crate, with which features | B and C name about fifteen crates | X-35 |
-| Q-21 | **Experiment and governed entry points.** Binaries, configuration types, presets, default seed, promotion | A: separate binaries and types. B: one command line | X-15, X-34 |
-| Q-22 | **Job layer.** States, records, cancellation, synchronous or asynchronous | A: asynchronous job management. Depends on D-04 | X-25 |
-| Q-23 | **Data input.** Formats, size limits, parsing | A: CSV and JSON. No source sets limits | — |
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-16 | **Parallel evaluation.** Where it lives, whether it is on by default, how it stays deterministic | A: in the runner, opt-in. B: in the core. C: in the engine layer, on by default | X-23 | [0015](../adr/0015-parallel-evaluation.md) |
+| Q-17 | **Observation and telemetry.** Hooks or events; statistics; logging | A and C: hooks and observers. B: logging and metrics crates in the core | X-24 | [0016](../adr/0016-observation-and-telemetry.md) |
+| Q-18 | **Artifacts and formats.** Content, schema, versioning, canonical form, what an artifact may contain | A describes the content. No source defines versioning or a canonical form | — | [0017](../adr/0017-artifacts-and-persistence.md) |
+| Q-19 | **Persistence.** Serialization, checkpoint and resume | A, B and C all name checkpoints. C details them | — | [0017](../adr/0017-artifacts-and-persistence.md) |
+| Q-20 | **Dependencies and Cargo features.** Which dependencies, in which crate; which features exist | B and C name about fifteen crates | X-28, X-35 | [0018](../adr/0018-dependencies-and-features.md) |
+| Q-21 | **Experiment and governed entry points.** Binaries, configuration types, presets, default seed, promotion | A: separate binaries and types. B: one command line | X-15, X-34 | [0019](../adr/0019-entry-points-and-jobs.md) |
+| Q-22 | **Job layer.** States, records, cancellation, synchronous or asynchronous | A: asynchronous job management. Depends on D-04 | X-25 | [0019](../adr/0019-entry-points-and-jobs.md) |
+| Q-23 | **Data input.** Formats, size limits, parsing | A: CSV and JSON. No source sets limits | — | [0020](../adr/0020-data-input.md) |
 
 ### S3: security and quality
 
-| ID | Question | Starting points in the sources | Conflicts |
-|---|---|---|---|
-| Q-24 | **Trust boundaries.** Who and what is trusted | A: users and job parameters are of limited trust. B: the command-line user is trusted | X-13 |
-| Q-25 | **Limits and their enforcement.** Each limit, and the mechanism that holds it | A and B: timeouts per evaluation. Neither names a mechanism that works | X-10 |
-| Q-26 | **Policy.** Reject or reduce; where a policy lives; who may change it | A says both "rejected" and "clamped" | X-17 |
-| Q-27 | **Validation gates.** The set, the order, behavior on failure | A lists the kinds | X-16 |
-| Q-28 | **Review and adoption model.** States, records, conditions | A, exchanges 9 to 11 | X-19, X-20 |
-| Q-29 | **Audit integrity.** Hash links, signatures, identity, ledger | A: artifact files with hashes. B: a ledger with signed entries | X-32 |
-| Q-30 | **Handoff.** Bundle format, the check on receipt, the order of the patterns | A: three patterns | — |
-| Q-31 | **Testing strategy and tools.** | A, exchange 1; B; the owner's five kinds of test (T3) | — |
-| Q-32 | **Code policies.** `unsafe`, panics, lints, numeric conversions | C forbids `unsafe` in core and representation crates | — |
-| Q-33 | **Supply chain.** Advisories, licenses, review of new dependencies | C: a clean advisory check in CI | — |
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-24 | **Trust boundaries.** Who and what is trusted | A: users and job parameters are of limited trust. B: the command-line user is trusted | X-13 | Open (S3) |
+| Q-25 | **Limits and their enforcement.** Each limit, and the mechanism that holds it | A and B: timeouts per evaluation. Neither names a mechanism that works | X-10 | Open (S3) |
+| Q-26 | **Policy.** Reject or reduce; where a policy lives; who may change it | A says both "rejected" and "clamped" | X-17 | Open (S3) |
+| Q-27 | **Validation gates.** The set, the order, behavior on failure | A lists the kinds | X-16 | Open (S3) |
+| Q-28 | **Review and adoption model.** States, records, conditions | A, exchanges 9 to 11 | X-19, X-20 | Open (S3) |
+| Q-29 | **Audit integrity.** Hash links, signatures, identity, ledger | A: artifact files with hashes. B: a ledger with signed entries | X-32 | Open (S3) |
+| Q-30 | **Handoff.** Bundle format, the check on receipt, the order of the patterns | A: three patterns | — | Open (S3) |
+| Q-31 | **Testing strategy and tools.** | A, exchange 1; B; the owner's five kinds of test (T3) | — | Open (S3) |
+| Q-32 | **Code policies.** `unsafe`, panics, lints, numeric conversions | C forbids `unsafe` in core and representation crates | — | Open (S3) |
+| Q-33 | **Supply chain.** Advisories, licenses, review of new dependencies | C: a clean advisory check in CI | — | Open (S3) |
 
 ### S4: planning
 
-| ID | Question | Starting points in the sources | Conflicts |
-|---|---|---|---|
-| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 |
-| Q-35 | **Benchmarks, performance targets, sample data.** Including the licenses of third-party data | C names benchmark sets. No source gives a target | X-37 |
-| Q-36 | **CI.** Matrix, gates, what runs locally | B and C; the owner's rules on local runs | — |
-| Q-37 | **Release cycle** and versioning before 1.0 | The owner's rules on tags and release duties | — |
-| Q-38 | **Formats and locations** of handoffs and review requests | The charter defers this to S4 | — |
-| Q-39 | **Distribution routes.** | A: `cargo install`, binaries, containers. Each needs the owner's authorization | — |
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 | Open (S4) |
+| Q-35 | **Benchmarks, performance targets, sample data.** Including the licenses of third-party data | C names benchmark sets. No source gives a target | X-37 | Open (S4) |
+| Q-36 | **CI.** Matrix, gates, what runs locally | B and C; the owner's rules on local runs | — | Open (S4) |
+| Q-37 | **Release cycle** and versioning before 1.0 | The owner's rules on tags and release duties | — | Open (S4) |
+| Q-38 | **Formats and locations** of handoffs and review requests | The charter defers this to S4 | — | Open (S4) |
+| Q-39 | **Distribution routes.** | A: `cargo install`, binaries, containers. Each needs the owner's authorization | — | Open (S4) |
 
 ### Later
 
-| ID | Question | Starting points in the sources | Conflicts |
-|---|---|---|---|
-| Q-40 | **Viewer design.** Views, levels of detail, languages, reports, live progress. Follows D-10 | A, exchanges 8 and 9; the owner's GUI rules | X-31 |
-| Q-41 | **External listeners.** Surface, access control, robustness. Follows D-04 | A, exchange 3 | — |
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-40 | **Viewer design.** Views, levels of detail, languages, reports, live progress. Follows D-10 | A, exchanges 8 and 9; the owner's GUI rules | X-31 | Open |
+| Q-41 | **External listeners.** Surface, access control, robustness. Follows D-04 | A, exchange 3 | — | Open |
 
 ### Positions that follow from the design principles
 
-**Assessment.** For some questions the first two principles leave little choice: a design that ends up clean, safe and robust (PRN-01), and interfaces that do not invite misunderstanding (PRN-02). The architect will propose these positions in the ADRs of S2 and S3.
+**Assessment.** For some questions the first two principles leave little choice: a design that ends up clean, safe and robust (PRN-01), and interfaces that do not invite misunderstanding (PRN-02). Stage S2 adopted them for its questions, in the ADRs named above. The position on Q-26 and the review vocabulary of Q-28 are for stage S3.
 
 | Position | Reason | Questions |
 |---|---|---|
@@ -450,7 +454,7 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 | X-25 | Async and network | A: asynchronous jobs, later listeners. B: async timeouts, exporters. C: none | Q-22, D-04 |
 | X-26 | Tree storage | B: boxed nodes. C: a flat postfix array | Q-08 |
 | X-27 | The form of graph GP | B: general graphs, neural architectures. C: Cartesian GP | Q-11 |
-| X-28 | Cargo features | B: the core switches on representation crates. C: additive features, yet bounds that depend on a feature | Q-07 |
+| X-28 | Cargo features | B: the core switches on representation crates. C: additive features, yet bounds that depend on a feature | Q-20 |
 | X-29 | The fitness type | B: `f64`. C: validated, scaled and vector types. A: metrics and complexity | Q-04 |
 | X-30 | Engine control | A: a job with progress. B: runs to completion. C: a pull-based iterator | Q-06 |
 | X-31 | Live progress | A: progress snapshots in the viewer. B: batch only | Q-40 |

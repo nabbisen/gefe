@@ -9,6 +9,37 @@
 # Reference
 
 - [API and Functional Specifications]()
+- [Glossary](reference/glossary.md)
+
+# Design
+
+- [Architecture](design/architecture.md)
+  - [Core Model](design/core-model.md)
+  - [Representations and Evaluation](design/representations.md)
+  - [Execution](design/execution.md)
+  - [Deferred Functionality](design/deferred.md)
+- [Architecture Decision Records](adr/README.md)
+  - [ADR-0001: Record architecture decisions](adr/0001-record-architecture-decisions.md)
+  - [ADR-0002: Workspace layout and dependency direction](adr/0002-workspace-layout.md)
+  - [ADR-0003: One vocabulary](adr/0003-vocabulary.md)
+  - [ADR-0004: Core abstraction](adr/0004-core-abstraction.md)
+  - [ADR-0005: Engine control, strategies and stop reasons](adr/0005-engine-control.md)
+  - [ADR-0006: Random numbers](adr/0006-random-numbers.md)
+  - [ADR-0007: Fitness and ordering](adr/0007-fitness-and-ordering.md)
+  - [ADR-0008: Faults and errors](adr/0008-faults-and-errors.md)
+  - [ADR-0009: Numerics](adr/0009-numerics.md)
+  - [ADR-0010: Expression language, evaluation and simplification](adr/0010-expression-language.md)
+  - [ADR-0011: Tree GP](adr/0011-tree-gp.md)
+  - [ADR-0012: Linear, grammar and graph GP](adr/0012-linear-grammar-graph-gp.md)
+  - [ADR-0013: GA genotypes and operators](adr/0013-ga-genotypes-and-operators.md)
+  - [ADR-0014: Symbolic regression](adr/0014-symbolic-regression.md)
+  - [ADR-0015: Parallel evaluation](adr/0015-parallel-evaluation.md)
+  - [ADR-0016: Observation and telemetry](adr/0016-observation-and-telemetry.md)
+  - [ADR-0017: Artifacts and persistence](adr/0017-artifacts-and-persistence.md)
+  - [ADR-0018: Dependencies and Cargo features](adr/0018-dependencies-and-features.md)
+  - [ADR-0019: Entry points and the job layer](adr/0019-entry-points-and-jobs.md)
+  - [ADR-0020: Data input](adr/0020-data-input.md)
+  - [Template](adr/template.md)
 
 # Project
 
@@ -17,9 +48,6 @@
   - [Traceability Matrix](project/traceability.md)
 - [Risk Register](project/risk-register.md)
 - [Open Decisions](project/open-decisions.md)
-- [Architecture Decision Records](adr/README.md)
-  - [ADR-0001: Record architecture decisions](adr/0001-record-architecture-decisions.md)
-  - [Template](adr/template.md)
 - [Source Materials Review](project/source-materials.md)
 - [Initial Investigation](project/investigation.md)
   - [Project Inventory](project/inventory.md)

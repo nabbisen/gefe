@@ -1,0 +1,341 @@
+# Representations and Evaluation
+
+*Part of the [Architecture](architecture.md), stage S2. Status: proposed.*
+
+This page describes what is searched and how it is judged: the GA genotypes, the expression language in which built-in candidates are evaluated, the four GP forms, and symbolic regression. The crates are `gefe-ga`, `gefe-math`, `gefe-expr`, `gefe-gp` and `gefe-sr`. All of them belong to the core layer.
+
+The first sets of genotypes, operators and operations named here are the architect's suggestion. Stage S4 schedules them, and the RFC of each milestone fixes its list.
+
+## GA
+
+Decided in [ADR-0013](../adr/0013-ga-genotypes-and-operators.md).
+
+### Genotypes
+
+| Genotype | Type | Invariant |
+|---|---|---|
+| Real vector | `Vec<f64>` | None in the type |
+| Bit string | `Vec<bool>` | None |
+| Integer vector | `Vec<i64>` | None in the type |
+| Permutation | `Permutation` | Holds every index from 0 to its length, once each |
+
+`Permutation` has private fields, constructors that check, and a `check()` method that tests call.
+
+### Search spaces
+
+A space says once what the genotypes of a problem look like. It makes the parts that have to agree on it, and it is the check of what belongs to it.
+
+| Space | Declares | Makes |
+|---|---|---|
+| Real vector | Length; finite bounds for all positions or for each | An initializer that draws within the bounds; the mutations and the arithmetic crossover, which keep every value within the bounds |
+| Bit string | Length | An initializer |
+| Integer vector | Length; bounds | An initializer; the mutations, which keep every value within the bounds |
+| Permutation | Length | An initializer that shuffles |
+
+A space is checked when it is built: a length of zero or above the maximum, bounds that are not finite, or a lower bound above the upper one are refused.
+
+Every space has a method `contains`, which says whether a genotype belongs to it: it has the declared length, and every number in it is finite and within its bounds. The facade evaluates a GA genotype through its space. A genotype outside the space is not given to the evaluator: it has the fault `infeasible`. No value that is not finite can therefore be part of a valid individual, or of a result.
+
+Every operator that gefe ships keeps a genotype inside its space, and property tests check it. The fault is there for an operator of the user's own, and its count shows in the first generation report.
+
+### Operators
+
+| Operator | Kind | Implemented for |
+|---|---|---|
+| One-point, two-point, uniform | Crossover | Any `Vec<T>` |
+| Arithmetic | Crossover | `Vec<f64>`, through a space |
+| Gaussian, uniform reset | Mutation | `Vec<f64>`, through a space |
+| Bit flip | Mutation | `Vec<bool>` |
+| Uniform reset, step | Mutation | `Vec<i64>`, through a space |
+| Order | Crossover | `Permutation` |
+| Swap, inversion | Mutation | `Permutation` |
+
+An operator for vectors keeps the length. A pairing that is not in the table does not compile.
+
+### Mapping
+
+A GA problem that is stated in another type than its genotype, such as a schedule built from a permutation, supplies a `Mapping` ([Core Model](core-model.md#the-parts-of-a-search)). Where the genotype is what the problem is stated in, nothing is written.
+
+## Numbers
+
+Decided in [ADR-0009](../adr/0009-numerics.md).
+
+| What | Computed by | The same on every platform because |
+|---|---|---|
+| Addition, subtraction, multiplication, division, comparison | The processor, or the compiler's software floats | IEEE 754 fixes the result exactly |
+| Minimum and maximum | One comparison, written out | The platform's functions leave the sign of a zero open; a comparison does not |
+| Square root, rounding functions | `gefe-math`, in software | Integer and IEEE arithmetic only. The standard fixes these results exactly as well, so a later switch to the processor's instruction changes nothing |
+| Exponential, logarithm, trigonometric and hyperbolic functions, power | `gefe-math`, in software | Integer and IEEE arithmetic only, in a fixed sequence |
+| Sums over rows | A loop in row order | The order is fixed, and never split across threads |
+| Random values | `gefe-core` | Integer arithmetic, and the functions above |
+
+`gefe-math` contains only the functions that gefe uses. Their accuracy is that of the libraries they come from: close to the exact value, not always the nearest float. The crate's tests compare each function, bit for bit, with a pinned reference.
+
+## The expression language
+
+Decided in [ADR-0010](../adr/0010-expression-language.md).
+
+### Programs
+
+```rust
+pub enum Sort { Number, Truth }
+
+#[non_exhaustive]
+pub enum Op { Add, Sub, Mul, Div, /* ... */ }
+
+pub enum Arg {
+    /// An input column.
+    Input(u32),
+    /// A constant.
+    Number(f64),
+    Truth(bool),
+    /// The result of an earlier instruction.
+    Value(u32),
+}
+
+pub struct Instruction { /* an operation and its arguments */ }
+
+pub struct Program { /* the sorts of the inputs, the instructions, the output */ }
+
+impl Program {
+    pub fn new(inputs: &[Sort], instructions: Vec<Instruction>, output: Arg)
+        -> Result<Program, ProgramError>;
+}
+```
+
+`Program::new` refuses a program unless all of the following hold. The interpreter relies on them and checks none of them again.
+
+1. Every argument of every instruction, and the output, refers to an input that exists or to an instruction that comes earlier.
+2. Every argument has the sort that its operation requires in that place. A constant number is finite.
+3. Every instruction is used, directly or through others, by the output.
+4. The number of instructions is within the maximum.
+
+A program is immutable.
+
+### Operations
+
+The suggested first sets. "Undefined when" is where the result is not a finite number.
+
+| Operation | Arguments and result | Undefined when |
+|---|---|---|
+| `add`, `sub`, `mul` | Two numbers to a number | The result overflows |
+| `div` | Two numbers to a number | The divisor is zero, or the result overflows |
+| `neg`, `abs` | A number to a number | Never |
+| `min`, `max` | Two numbers to a number | Never |
+| `sqrt` | A number to a number | The argument is negative |
+| `exp` | A number to a number | The result overflows |
+| `ln` | A number to a number | The argument is zero or negative |
+| `sin`, `cos`, `tanh` | A number to a number | Never |
+| `pow` | Two numbers to a number | The result is not a real number, or overflows |
+| `less`, `less_or_equal` | Two numbers to a truth value | Never |
+| `and`, `or`, `not` | Truth values to a truth value | Never |
+| `choose` | A truth value and two values of one sort, to that sort | Never; both branches are always computed |
+
+Each operation has one identifier, the one in the table. It is used in text, in artifacts and in the documentation. The order of the table is the order of operations that the canonical form uses.
+
+`min(a, b)` is `b` where `b < a`, and `a` otherwise. `max(a, b)` is `b` where `a < b`, and `a` otherwise.
+
+### Evaluation
+
+A program is evaluated on a table of input columns.
+
+1. The cost, instructions times rows, is compared with the evaluator's budget. A program over budget is not evaluated: the fault is `budget`.
+2. The rows are taken in blocks of a fixed size. Within a block, the instructions run in order, each over the whole block.
+3. After each instruction, its results are checked. A value that is not finite ends the evaluation: the fault is `undefined`.
+4. The outputs of the blocks, in row order, are the result.
+
+The memory in use for one evaluation is at most the number of instructions times the block size. It is obtained for each evaluation; keeping it from one candidate to the next is an optimization that waits for a measurement ([Deferred Functionality](deferred.md)).
+
+### Complexity
+
+Each input and each constant counts 1. An instruction counts 1 plus the counts of its arguments. The complexity of a program is the count of its output, capped at the largest 64-bit value. It is computed in one pass.
+
+A value that is used twice is counted twice, as it would be read twice in the formula written out.
+
+### Text
+
+The text form of a program is a sequence of definitions followed by one expression:
+
+```text
+_1 = x0 * x0
+_1 + sin(_1)
+```
+
+A value that is used once is written in place. A value that is used more than once gets a name and a line of its own. The text is therefore never longer than a fixed multiple of the program. A program without shared values is a single expression.
+
+| Name in text | Stands for |
+|---|---|
+| The name of a column | An input. A data set gives every column a name; without names from the user, they are `x0`, `x1`, and so on |
+| An underscore and a number | A definition. A column name cannot start with an underscore, so the two never meet |
+| The identifier of an operation, followed by a parenthesis | A call of that operation. A column cannot have the name of an operation |
+
+The rule for column names is in [Execution](execution.md#data-input). The reader accepts the same syntax, against a list of input names. It is bounded in length and in nesting, uses explicit stacks, and refuses what it does not recognize.
+
+In the structured form, an input is a number, not a name.
+
+### Canonical form
+
+The canonical form of a program is the result of a fixed procedure. It is the form that is reported, validated, shown and exported.
+
+**The order of values.** Every value of a program, whether a constant, an input or the result of an instruction, has a place in one order. The place depends on what the value is, and never on where it stands in the program.
+
+1. Constants come first, then inputs, then results of instructions.
+2. Of two constants: a truth value comes before a number, `false` before `true`, and a smaller number before a larger one.
+3. Of two inputs: the lower index comes first.
+4. Of two results: the one of lesser height comes first. The height of a result is one more than the greatest height among its arguments, and a constant or an input has height 0. At equal height, the operation that is earlier in the table of operations comes first. For the same operation, the arguments decide, from left to right, by this same order.
+
+Two values have the same place only if they are the same expression. Comparing two values follows one path down the two expressions, so it is bounded by their height and needs no recursion.
+
+**The procedure.** The instructions are taken in their order. For each one, with its arguments already in canonical form:
+
+1. If the operation is `add`, `mul`, `min`, `max`, `and` or `or`, its two arguments are put in the order of values.
+2. If an exact rule of the table below applies, the instruction is replaced by the result of the rule, and this step is repeated on the result.
+3. If an instruction with the same operation and the same arguments is already present, that one is used in its place.
+
+Afterwards, the instructions that the output no longer needs are removed. Those that remain are put in the order of values, and numbered in that order.
+
+The rules are written for arguments that step 1 has ordered: `x + 0` is met as `0 + x`.
+
+| Exact rule | Why the result is the same |
+|---|---|
+| A constant `-0` becomes `0` | The two are equal as numbers |
+| An operation whose arguments are all constants becomes a constant, if the result is finite | It is computed by the interpreter's own code |
+| `0 + x` and `x - 0` become `x` | Adding or subtracting zero returns `x`, or a zero where `x` is a zero |
+| `1 * x` and `x / 1` become `x` | Exact in IEEE arithmetic |
+| `neg(neg(x))` becomes `x` | Negation changes the sign bit only |
+| `abs(abs(x))` and `abs(neg(x))` become `abs(x)` | By the definition of `abs` |
+| `min(x, x)` and `max(x, x)` become `x` | By their definition |
+
+The table, with the ordering of step 1 and the merging of step 3, is the whole list of what gefe changes on its own. "The same" is the sameness of [ADR-0010](../adr/0010-expression-language.md): undefined on the same rows, and equal as numbers on all others. Rule 4 of the admission of operations makes this hold through any operation that follows. Every rule yields a smaller expression, so the procedure ends.
+
+**What the canonical form promises.**
+
+| Promise | Limit of the promise |
+|---|---|
+| Two programs have the same canonical form if they differ only in the order of the arguments of the six operations of step 1, in the order or numbering of their instructions, in instructions that are repeated or not needed, or in the patterns that the rules remove | Two programs that compute the same function by different expressions, such as `x0 + x0` and `2 * x0`, are different candidates |
+| The canonical form is the same as the program it was made from | In the sense above: a result can differ in the sign of a zero |
+| Its training error is the error of the program it was made from, bit for bit | No error measure depends on the sign of a zero |
+| Its complexity is not larger | It can be smaller: a result shows the complexity of the canonical form |
+
+The third promise is checked, not assumed, each time a candidate is brought to canonical form ([ADR-0010](../adr/0010-expression-language.md)).
+
+The identity of a candidate is the digest of the canonical encoding of its canonical form ([Execution](execution.md#artifacts)).
+
+## Tree GP
+
+Decided in [ADR-0011](../adr/0011-tree-gp.md).
+
+A tree is an array of nodes in postfix order. The expression `x0 * sin(x1) + 2.5` is stored as:
+
+```text
+x0   x1   sin   *   2.5   +
+```
+
+| Part | Design |
+|---|---|
+| Node | The identifier of a symbol and, for a constant, its value |
+| Symbol set | A table: name, sorts of arguments, sort of result, and kind (operation, input, random constant). Checked when built |
+| Limits | Maximum number of nodes and maximum depth, set when the representation is configured |
+| Checked when configured | The smallest tree of the sort that is asked for fits the limits. A configuration under which no tree can exist is refused, so an initializer never fails |
+| Invariants | Well-formed postfix with one root; sorts agree; within the limits |
+| Initializers | Grow; full; a ramp over depths that mixes both |
+| Crossover | A subtree of one parent replaces a subtree of the same sort in the other |
+| Mutations | A new random subtree; another symbol of the same signature; a changed constant |
+| When limits prevent a valid child | A fixed number of tries, then a copy of the first parent |
+| Mapping | One pass with a stack of arguments. A node becomes at most one instruction |
+
+Every operation on a tree is a loop. The explicit stacks they use are bounded by the limits of the tree.
+
+## Linear GP
+
+Decided in [ADR-0012](../adr/0012-linear-grammar-graph-gp.md), as are the two forms that follow.
+
+| Part | Design |
+|---|---|
+| Genotype | A sequence of instructions, up to a maximum length. An instruction: target register, operation, arguments. An argument is a register, an input or a constant |
+| Registers | A fixed number. They start at defined values: the inputs first, then zeros |
+| Result | The value of one named register after the last instruction |
+| Invariants | Every register index is within the number of registers; the length is within the maximum |
+| Crossover | Exchange of pieces of the two sequences, within the maximum length |
+| Mutations | One field of one instruction; insertion of an instruction; removal of one |
+| Mapping | A pass from the end to the start that keeps the instructions the result depends on, then a pass forward that emits them |
+
+There is no jump and no conditional skip.
+
+## Grammar GP
+
+| Part | Design |
+|---|---|
+| Grammar | Rules with alternatives. An alternative is an expression pattern over the operations of the language, with holes that name rules. The first rule is the start |
+| Compilation | Each rule becomes a sort, each alternative a symbol whose arguments are its holes. An alternative that is one hole becomes a pass-through symbol |
+| Genotype | The derivation tree, stored as a tree of the previous section over the compiled symbols |
+| Operators | The tree operators. They exchange subtrees of the same sort, so every individual stays a sentence of the grammar |
+| Refused grammars | A pattern with an unknown operation; a rule that cannot be reached from the start; a rule without a finite derivation; a start rule whose smallest derivation does not fit the limits of the tree; a grammar beyond the parser's limits |
+| Mapping | The tree mapping, where each symbol emits the instructions of its pattern |
+
+## Graph GP
+
+| Part | Design |
+|---|---|
+| Genotype | A fixed number of nodes in a row, and one output gene. A node: a symbol and its arguments. A symbol is an operation, or a constant with its value. An argument is an input or an earlier node. The output gene names an input or a node |
+| Invariants | Every argument points to an input or to a node with a lower index |
+| Mutation | A point mutation changes a symbol, a constant, an argument or the output gene, within the invariants |
+| Search | A preset of the facade, which knows both the engine and this representation: a few parents plus offspring, with ties to the newer individual |
+| Mapping | A pass backwards from the output marks the nodes in use; a pass forward emits them |
+
+A graph in this form cannot contain a cycle.
+
+## Symbolic regression
+
+Decided in [ADR-0014](../adr/0014-symbolic-regression.md).
+
+### Data and sets
+
+| Part | Design |
+|---|---|
+| Data set | Named columns of finite `f64` values: features and one target. At least one row |
+| Split | A shuffle of the row numbers, cut by the shares that were asked for. It draws from the stream of the split seed, a setting of its own apart from the seed of the search. The assignment is recorded as the split seed, the sizes and a digest |
+| Training set | What the search sees |
+| Validation set | Used after the search, to choose within the front and by the gates |
+| Test set | Optional. Used once, to report |
+
+Two runs on the same data with the same split settings use the same rows, whatever their seeds. Runs with different seeds can therefore be compared.
+
+### The problem
+
+`Regression` implements `Evaluate<Program>`.
+
+| Part | Design |
+|---|---|
+| Objectives | The training error, minimized; then the complexity, minimized |
+| Training error | The mean squared error by default |
+| Limits it enforces | The budget of one evaluation; the maximum complexity |
+| Faults it returns | `budget`, `limit`, and `undefined` when the candidate is undefined on a training row or its error is not finite |
+
+### Metrics
+
+For a candidate with outputs `p` and a set with targets `y` of `n` rows:
+
+| Metric | Definition |
+|---|---|
+| Mean squared error | The sum of `(p - y)^2` in row order, divided by `n` |
+| Root mean squared error | The square root of the above |
+| Mean absolute error | The sum of `abs(p - y)` in row order, divided by `n` |
+| Coefficient of determination | One minus the sum of `(p - y)^2` over the sum of `(y - mean of y)^2`. Absent when the targets of the set are all equal |
+
+A metric whose value is not finite is absent, and shown as absent. A metric of a set on which the candidate is undefined on some row is absent as well. No measure depends on the sign of a zero.
+
+### The front
+
+The archive is a collector of the standard engine ([Core Model](core-model.md#the-standard-engine)), so it is fed by the engine and not by a driver.
+
+1. During the search, the archive holds at most one entry for each complexity from 1 to the maximum: the valid individual with the least training error among those it was offered at that complexity. An individual replaces an entry only with a smaller error, so of two equals the one found first stays.
+2. The engine offers every evaluated individual to the archive, in the order of identifiers.
+3. After the search, the program of each entry is brought to canonical form, and the entry takes the complexity of that form. Its error does not change.
+4. Entries that have become the same candidate are one entry: the one with the lowest identifier stays.
+5. Of the entries with the same complexity, the one with the least error stays, and of equals the one with the lowest identifier.
+6. An entry is dropped if an entry of lower complexity has an error that is not larger. What remains is the front: at most one entry for each complexity, and an error that falls as the complexity rises.
+7. The entries of the front are measured on every set.
+8. The entry with the least validation error is marked as recommended; among equals, the least complex. An entry whose validation error is absent is not recommended, and if every one is, none is.
+
+A result lists the entries of the front by complexity. Each carries the identifier, the generation of birth and the parents of the individual it came from.

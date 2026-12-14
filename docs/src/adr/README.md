@@ -20,9 +20,11 @@ An RFC cites the ADRs it relies on. An ADR never carries work status, scheduling
 
 - **File name.** `NNNN-short-title.md`, four digits, numbered in order of creation. Numbers are never reused.
 - **Status.** `Proposed`, `Accepted`, `Rejected`, or `Superseded by ADR-NNNN`.
-- **Decision owner.** Each ADR names who decides: the owner, for matters reserved to the owner; otherwise the architect.
+- **Decision owner.** Each ADR names who decides: the owner, for matters reserved to the owner; otherwise the architect. An ADR that the owner decides stays `Proposed` until the owner has decided.
+- **Answers and requirements.** An ADR names the design questions it answers and the requirements it designs. The [Traceability Matrix](../project/traceability.md) and [Open Decisions](../project/open-decisions.md) take their ADR references from these two lines.
+- **How it could be misread.** An ADR on something a user sees says how it could be misread, and what prevents that (decision D-05).
 - **No rewriting.** An accepted ADR is changed only in its status and links. A changed decision is a new ADR that supersedes the old one.
-- **Index.** The table below is updated in the same commit as any ADR.
+- **Index.** The table below is updated in the same commit as any ADR. It is rewritten from the ADR files by `docs/tools/generate.py`.
 
 New ADRs start from the [template](template.md).
 
@@ -31,3 +33,22 @@ New ADRs start from the [template](template.md).
 | ADR | Title | Status | Decision owner |
 |---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | Architect |
+| [0002](0002-workspace-layout.md) | Workspace layout and dependency direction | Proposed | Owner |
+| [0003](0003-vocabulary.md) | One vocabulary | Accepted | Architect |
+| [0004](0004-core-abstraction.md) | Core abstraction | Accepted | Architect |
+| [0005](0005-engine-control.md) | Engine control, strategies and stop reasons | Accepted | Architect |
+| [0006](0006-random-numbers.md) | Random numbers | Accepted | Architect |
+| [0007](0007-fitness-and-ordering.md) | Fitness and ordering | Accepted | Architect |
+| [0008](0008-faults-and-errors.md) | Faults and errors | Accepted | Architect |
+| [0009](0009-numerics.md) | Numerics | Accepted | Architect |
+| [0010](0010-expression-language.md) | Expression language, evaluation and simplification | Accepted | Architect |
+| [0011](0011-tree-gp.md) | Tree GP | Accepted | Architect |
+| [0012](0012-linear-grammar-graph-gp.md) | Linear, grammar and graph GP | Accepted | Architect |
+| [0013](0013-ga-genotypes-and-operators.md) | GA genotypes and operators | Accepted | Architect |
+| [0014](0014-symbolic-regression.md) | Symbolic regression | Accepted | Architect |
+| [0015](0015-parallel-evaluation.md) | Parallel evaluation | Accepted | Architect |
+| [0016](0016-observation-and-telemetry.md) | Observation and telemetry | Accepted | Architect |
+| [0017](0017-artifacts-and-persistence.md) | Artifacts and persistence | Accepted | Architect |
+| [0018](0018-dependencies-and-features.md) | Dependencies and Cargo features | Accepted | Architect |
+| [0019](0019-entry-points-and-jobs.md) | Entry points and the job layer | Accepted | Architect |
+| [0020](0020-data-input.md) | Data input | Accepted | Architect |

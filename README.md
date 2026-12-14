@@ -10,7 +10,7 @@ gefe is an evolutionary computation framework for Rust. One workspace is planned
 
 The name joins **ge**notype and **fe**notype: what evolution varies, and what gets evaluated.
 
-> **Status: design phase.** There is no released code yet. Requirements and architecture are being settled before implementation starts. See the [roadmap](ROADMAP.md).
+> **Status: design phase.** There is no released code yet. Requirements, architecture and safety design are settled before implementation starts. See the [roadmap](ROADMAP.md).
 
 ## Why / When
 
@@ -42,7 +42,7 @@ Full documentation is in [`docs/src`](docs/src/SUMMARY.md), as an [mdBook](https
 - [Project charter](docs/src/project/charter.md): mission, scope, priorities, and how decisions are made
 - [Requirements](docs/src/project/requirements.md): the approved baseline, with [open decisions](docs/src/project/open-decisions.md) and the [risk register](docs/src/project/risk-register.md)
 - [Initial investigation](docs/src/project/investigation.md) and [source materials review](docs/src/project/source-materials.md): the starting material and its critical assessment
-- [Architecture decision records](docs/src/adr/README.md)
+- [Architecture](docs/src/design/architecture.md), with the [architecture decision records](docs/src/adr/README.md) behind it and the [glossary](docs/src/reference/glossary.md)
 - [RFCs](rfcs/README.md) and the [roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
