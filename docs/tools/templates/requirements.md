@@ -94,8 +94,8 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 
 | Requirement | Source wording | Why it cannot be tested | Route |
 |---|---|---|---|
-| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | Proposed in stage S4: the first-use path of the guide as a script, within an allowance of time, measured in CI (ADR-0032) |
-| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | Defined in stage S3: caps that are compiled into the experiment command (ADR-0022). Proposed in stage S4: defaults that fit a stated allowance of time on the reference platform (ADR-0032). The values come with the milestone that introduces each limit |
+| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | Defined in stage S4: the first-use path of the guide as a script, within an allowance of time, measured in CI (ADR-0032) |
+| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | Defined in stage S3: caps that are compiled into the experiment command (ADR-0022). Defined in stage S4: defaults that fit a stated allowance of time on the reference platform (ADR-0032). The values come with the milestone that introduces each limit |
 | EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The cost of an evaluation is known before it runs, and the clock limits the search (ADR-0022) |
 | REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility promise (D-03, REP-09) |
 | SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Defined in stage S2: the size of the expression written out in full (ADR-0010) |
@@ -103,11 +103,11 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 | SAF-13 | "never production data" | Software cannot tell what a file contains | A documented boundary plus an enforced size limit (SAF-06) |
 | ART-08, REV-05 | "near-immutable", "append-only" | A file on a writable file system can always be rewritten | Defined in stage S3 as what can hold and be tested: gefe writes a file once, only adds records, and a change is detected (REV-25, ADR-0026) |
 | PRN-11, QLT-04 | "lightweight", "minimal" | No measure | Defined in stage S2: the core layer has no third-party dependency and no standard library, and both are checked by tools (ADR-0002, ADR-0018) |
-| QLT-01 | Performance as a priority | No source gives a number | Proposed in stage S4: allowances of time and memory, four targets that a measurement can miss, and for each benchmark a measured baseline with a tolerance (QLT-03, ADR-0032) |
+| QLT-01 | Performance as a priority | No source gives a number | Defined in stage S4: allowances of time and memory, four targets that a measurement can miss, and for each benchmark a measured baseline with a tolerance (QLT-03, ADR-0032) |
 | TEL-01 | "diversity" | Each representation needs its own measure, and none is defined | Defined in stage S2 for every representation: the number of distinct fitness values (ADR-0016). Measures on genotypes are deferred |
 | TEL-05 | "sensitive information" | Not defined | Defined in stage S2: what an artifact and a progress line never contain (ADR-0016, ADR-0017) |
-| TEL-08 | "zero overhead" | Zero cannot be shown | Proposed in stage S4: the pass that builds a generation report, as a share of the time that the engine itself takes, with a stated maximum (ADR-0032) |
-| EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | True by construction for built-in evaluation. For a user's own code: a documented contract, and the reported candidates are measured again (D-08, ADR-0021) |
+| TEL-08 | "zero overhead" | Zero cannot be shown | Defined in stage S4: the pass that builds a generation report, as a share of the time that the engine itself takes, with a stated maximum (ADR-0032) |
+| EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | True by construction for built-in evaluation. For a user's own code: a documented contract; for what it returns, the answers that the caller states and a sample that is evaluated twice (ADR-0037); and the reported candidates are measured again (D-08, ADR-0021) |
 | REV-15 | The receiving system "must reject" | gefe does not control the receiver | Defined in stage S3: a bundle has no form of the rule without its guard, and a checker runs on the receiving side (ADR-0027) |
 | PRN-02 | Interfaces "do not confuse users" | It is a judgment | Each ADR for something a user sees says how it could be misread and what prevents it (D-05). Review criteria for each interface, and first-use tests (S4) |
 

@@ -1,22 +1,22 @@
 # Open Decisions
 
-*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs, and stage S3 answered Q-24 to Q-33 and added decision D-12. Stage S4 answered Q-34 to Q-39, and added the decisions D-13 and D-14 and the questions Q-42 to Q-44. On 2026-12-15 the owner reviewed the design and the plan, and decided D-07, D-09, D-10, D-11, D-13 and D-14. The owner sent D-08 and D-12 back: each has a revised request below, and the questions Q-45 and Q-46 came out of the first. Every other item on this page is open.*
+*Started in stage S1, the initial investigation. Status: every owner decision on this page is taken. The owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs, and stage S3 answered Q-24 to Q-33 and added decision D-12. Stage S4 answered Q-34 to Q-39, and added the decisions D-13 and D-14 and the questions Q-42 to Q-44. On 2026-12-15 the owner reviewed the design and the plan, decided D-07, D-09, D-10, D-11, D-13 and D-14, and sent D-08 and D-12 back. Each got a revised request, and the questions Q-45 and Q-46 came out of the first. The owner decided both on the same day, as then recommended, and confirmed the cut into phases and the rules for the platforms. A reading of the change that recorded those decisions led to question Q-47. Eight design questions are open.*
 
 The investigation left three kinds of open item.
 
 | Kind | What it is | Who settles it | Count |
 |---|---|---|---:|
 | Owner decision (D) | A matter the [charter](charter.md) reserves to the owner: scope, priorities, important technology choices, acceptance of significant risk | The owner | 14 |
-| Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 46 |
+| Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 47 |
 | Conflicting assumption (X) | A point on which the sources disagree | The decision or question it is routed to | 38 |
 
-Twelve of the fourteen owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 46 design questions, 39 are answered: the tables below name the ADR for each.
+All fourteen owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 47 design questions, 39 are answered: the tables below name the ADR for each.
 
 The [Traceability Matrix](traceability.md) shows which requirements depend on each decision.
 
 ## Owner decisions at a glance
 
-Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is needed during S2 or S3. Priority 3 is needed by S4 or later. D-12, D-13 and D-14 came out of the stages themselves, and each row says when it is needed. For a decided row, the fourth column gives the decision. For an open row, it gives the architect's recommendation.
+Priority 1 was needed before stage S2 could start. Priority 2 was needed during S2 or S3. Priority 3 was needed by S4 or later. D-12, D-13 and D-14 came out of the stages themselves. The fourth column gives the decision.
 
 | Priority | ID | Subject | In short | Status |
 |---|---|---|---|---|
@@ -27,12 +27,12 @@ Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is
 | 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off | Decided 2026-12-14 |
 | 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Decided 2026-12-14 |
 | 2 | D-07 | Names | `gefe` and `gefe-*` | Decided 2026-12-15, with ADR-0002 |
-| 2 | D-08 | Trust in user-supplied evaluators | Trusted, and guarded: two checks inside the process from the first release, and evaluation in a worker process as a milestone of its own. Governed execution takes no such code before that | Open, with a revised request. ADR-0021 and ADR-0037 propose the answer, and are decided together with it. Needed before the RFC of milestone M2 is written |
-| 3 | D-09 | Supported platforms and minimum Rust version | Linux first. Through the 0.x versions, macOS and Windows equivalent, or as close as is possible. A minimum Rust version that is determined flexibly, and looked at again as things change | Decided 2026-12-15, in the owner's own terms. ADR-0036 proposes how it is carried out, and waits for the owner's confirmation |
+| 2 | D-08 | Trust in user-supplied evaluators | Trusted, and guarded: two checks inside the process from the first release, and evaluation in a worker process as a milestone of its own. Governed execution takes no such code before that | Decided 2026-12-15, on the revised request, with ADR-0021 and ADR-0037 |
+| 3 | D-09 | Supported platforms and minimum Rust version | Linux first. Through the 0.x versions, macOS and Windows equivalent, or as close as is possible. A minimum Rust version that is determined flexibly, and looked at again as things change | Decided 2026-12-15, in the owner's own terms. How it is carried out is ADR-0036, which the owner confirmed on the same day |
 | 3 | D-10 | Viewer technology | Reports first. The toolkit is chosen by a trial, when the viewer is planned | Decided 2026-12-15 |
 | 3 | D-11 | Public policies | A vulnerability-reporting policy before the first release. A contribution policy when the first crate exists | Decided 2026-12-15 |
-| 2 | D-12 | Acceptance of the residual risks | Accept eight as lasting and three for a time, and keep them in a ledger that the owner sees at every release | Open, with a revised request. ADR-0038 proposes the ledger, and is decided together with it. Needed before work on milestone M1 starts |
-| 2 | D-13 | The implementation plan | Authorized, with the allowances, the targets and the release rules. The owner suggested to break the plan down into phases a little more, and to define the phases more specifically | Decided 2026-12-15, with ADR-0032 and ADR-0034. A cut into eight phases, in ADR-0031, waits for the owner's confirmation |
+| 2 | D-12 | Acceptance of the residual risks | Eight accepted as lasting and three for a time, kept in a ledger that the owner sees at every release | Decided 2026-12-15, on the revised request, with ADR-0038 |
+| 2 | D-13 | The implementation plan | Authorized, with the allowances, the targets and the release rules. The owner suggested to break the plan down into phases a little more, and to define the phases more specifically | Decided 2026-12-15, with ADR-0032 and ADR-0034. The owner confirmed the cut into eight phases, ADR-0031, on the same day |
 | 3 | D-14 | The review from outside | Before a release that the owner names later, and before version 1.0 at the latest. Until then every release that brings governed jobs says that the review has not taken place | Decided 2026-12-15 |
 
 Each decision below follows one form: the decision required, background, options with benefits and drawbacks, risks, effect on schedule and scope, recommendation, and the consequence of delay. The recommendations are the architect's. Where a recommendation rests on something that was not verified, the text says so.
@@ -265,6 +265,8 @@ A separate matter is whether to reserve the names early. Reserving means publish
 
 ### D-08: Trust in user-supplied evaluators
 
+**Decided by the owner on 2026-12-15: option b, on the revised request below.** Code that a user supplies is trusted, and guarded. From the first release of the library, every search checks its evaluator inside the process: the answers that the caller states, and a sample of candidates that is evaluated twice, each counted and stated in every result. Evaluation in a worker process is a milestone of its own, after governed execution and review. Governed execution takes no code of the user's own before that. [ADR-0021](../adr/0021-trust-boundaries.md) and [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) are accepted with the decision. What it does not make safe is listed under "Risks" below, and is entry 1 of the ledger of [Residual Risks](residual-risks.md).
+
 *Revised on 2026-12-15. The first request recommended to say plainly that such code is trusted, and to defer isolation. The owner asked: "Is it safe enough? Guards, validation and so on sometimes work well. Human can make mistakes and we should consider to care for it." The answer is that it was not, and the first recommendation is withdrawn.*
 
 **Decision required.** How gefe treats fitness functions and observers that a user writes in Rust: what it trusts, what it checks, and whether it builds a process boundary for them.
@@ -322,7 +324,7 @@ Three points of the design are choices that the owner may want to see:
 
 ### D-09: Supported platforms and minimum Rust version
 
-**Decided by the owner on 2026-12-15, in the owner's own terms and not as recommended.** Starting with Linux is a good approach. During the development of the 0.x versions it is essential to ensure support for Windows and macOS that is equivalent, or as close to equivalent as possible. The minimum Rust version need not be set in stone: it is determined flexibly, by reassessing the situation and seeking the best answer as things evolve. This is the decision. How it is carried out is proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md), which waits for the owner's confirmation, because it goes beyond these words at four points: which three pairs of system and processor are supported; what stays on Linux alone, which is the deciding measurements and the gates that examine the code; that the minimum version starts at 1.89; and that it never changes within a version line. The recommendation below gave macOS and Windows a lesser role, and it does not stand.
+**Decided by the owner on 2026-12-15, in the owner's own terms and not as recommended.** Starting with Linux is a good approach. During the development of the 0.x versions it is essential to ensure support for Windows and macOS that is equivalent, or as close to equivalent as possible. The minimum Rust version need not be set in stone: it is determined flexibly, by reassessing the situation and seeking the best answer as things evolve. This is the decision. How it is carried out is [ADR-0036](../adr/0036-platforms-and-rust-version.md). The owner confirmed that record on the same day, with the four points at which it goes beyond these words: which three pairs of system and processor are supported; what stays on Linux alone, which is the deciding measurements and the gates that examine the code; that the minimum version starts at 1.89; and that it never changes within a version line. The recommendation below gave macOS and Windows a lesser role, and it does not stand.
 
 **Decision required.** The platforms gefe supports, and the oldest Rust version it builds with.
 
@@ -388,6 +390,8 @@ Three points of the design are choices that the owner may want to see:
 
 ### D-12: Acceptance of the residual risks
 
+**Decided by the owner on 2026-12-15: option b, on the revised request below.** The owner accepts the eleven residual risks as the ledger of [Residual Risks](residual-risks.md) holds them: eight as lasting, and three for a time, which are the risks of a user's own code, of memory that is not capped, and of a job that is lost when it is interrupted. Accepted risks are kept in that ledger, by the rules of [ADR-0038](../adr/0038-residual-risk-ledger.md), which is accepted with the decision. The terms of entry 12 are confirmed with it.
+
 *Revised on 2026-12-15. The first request recommended to accept the eleven risks as stated. The owner asked for a careful review against what the owner wants of the design, and whether accepted risks should be documented and managed in a schedule or a ledger. The first recommendation is withdrawn.*
 
 **Decision required.** Whether the owner accepts the residual risks that remain after the design, in the form in which the ledger of [Residual Risks](residual-risks.md) holds them: eight as lasting, three for a time, and every one with a point at which it is looked at again. And whether accepted risks are kept in that ledger, by the rules of [ADR-0038](../adr/0038-residual-risk-ledger.md).
@@ -435,7 +439,7 @@ The review of 2026-12-15 asked three things of each. Can a design remove it, at 
 
 ### D-13: The implementation plan
 
-**Decided by the owner on 2026-12-15: option a.** The plan is authorized, with the allowances and targets of [ADR-0032](../adr/0032-measurement-and-allowances.md) and the release rules of [ADR-0034](../adr/0034-releases-and-distribution.md), which are accepted with it as they were put. The owner added: "It's generally good, but it might be a good idea to break it down into phases a little more and define the phases more specifically." The architect proposes eight phases in the place of five, each with rules that cut it and seven points that define it ([ADR-0031](../adr/0031-milestones.md), [Implementation Plan](implementation-plan.md)). That cut is the architect's answer to the suggestion. It waits for the owner's confirmation, and [ADR-0031](../adr/0031-milestones.md) stays proposed until then. The request below is as it was put: it speaks of twelve milestones in five phases.
+**Decided by the owner on 2026-12-15: option a.** The plan is authorized, with the allowances and targets of [ADR-0032](../adr/0032-measurement-and-allowances.md) and the release rules of [ADR-0034](../adr/0034-releases-and-distribution.md), which are accepted with it as they were put. The owner added: "It's generally good, but it might be a good idea to break it down into phases a little more and define the phases more specifically." The architect proposes eight phases in the place of five, each with rules that cut it and seven points that define it ([ADR-0031](../adr/0031-milestones.md), [Implementation Plan](implementation-plan.md)). That cut is the architect's answer to the suggestion. The owner confirmed it on the same day, and [ADR-0031](../adr/0031-milestones.md) is accepted. The request below is as it was put: it speaks of twelve milestones in five phases.
 
 **Decision required.** Whether the owner authorizes the plan of work: twelve milestones in five phases, the criteria by which each is accepted, the allowances and targets, a release at the end of each phase, and what a version of gefe means. Three records are decided with it: [ADR-0031](../adr/0031-milestones.md) on the milestones, [ADR-0032](../adr/0032-measurement-and-allowances.md) on measurement, allowances and targets, and [ADR-0034](../adr/0034-releases-and-distribution.md) on releases and distribution. The decision authorizes the plan. It does not start implementation.
 
@@ -471,7 +475,7 @@ Eight parts of the plan are choices of the architect, and do not follow from an 
 
 ### D-14: The review from outside
 
-**Decided by the owner on 2026-12-15: option b.** The review from outside takes place before a release that the owner names later, and before version 1.0 at the latest. Until it has taken place, the README and the notes of every release that brings governed jobs say so. Each release review of such a release asks the owner again. The request below speaks of phase 4 and of release 0.4.0: governed jobs are first released at the end of phase 5 in the cut that is proposed today, as 0.5.0.
+**Decided by the owner on 2026-12-15: option b.** The review from outside takes place before a release that the owner names later, and before version 1.0 at the latest. Until it has taken place, the README and the notes of every release that brings governed jobs say so. Each release review of such a release asks the owner again. The request below speaks of phase 4 and of release 0.4.0: governed jobs are first released at the end of phase 5 today, as 0.5.0.
 
 **Decision required.** Before which release someone outside the project reviews the governed path, and who that is.
 
@@ -546,7 +550,7 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 | ID | Question | Starting points in the sources | Conflicts | Answer |
 |---|---|---|---|---|
-| Q-24 | **Trust boundaries.** Who and what is trusted | A: users and job parameters are of limited trust. B: the command-line user is trusted | X-13 | [0021](../adr/0021-trust-boundaries.md). Proposed: the owner decides |
+| Q-24 | **Trust boundaries.** Who and what is trusted | A: users and job parameters are of limited trust. B: the command-line user is trusted | X-13 | [0021](../adr/0021-trust-boundaries.md) |
 | Q-25 | **Limits and their enforcement.** Each limit, and the mechanism that holds it | A and B: timeouts per evaluation. Neither names a mechanism that works | X-10 | [0022](../adr/0022-limits.md) |
 | Q-26 | **Policy.** Reject or reduce; where a policy lives; who may change it | A says both "rejected" and "clamped" | X-17 | [0023](../adr/0023-policy.md) |
 | Q-27 | **Validation gates.** The set, the order, behavior on failure | A lists the kinds | X-16 | [0024](../adr/0024-validation-gates.md) |
@@ -561,7 +565,7 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 | ID | Question | Starting points in the sources | Conflicts | Answer |
 |---|---|---|---|---|
-| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 | [0031](../adr/0031-milestones.md). Proposed: it waits for the owner's confirmation of the eight phases |
+| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 | [0031](../adr/0031-milestones.md) |
 | Q-35 | **Benchmarks, performance targets, sample data.** Including the licenses of third-party data | C names benchmark sets. No source gives a target | X-37 | [0032](../adr/0032-measurement-and-allowances.md) |
 | Q-36 | **CI.** Matrix, gates, what runs locally | B and C; the owner's rules on local runs | — | [0033](../adr/0033-ci-and-gates.md) |
 | Q-37 | **Release cycle** and versioning before 1.0 | The owner's rules on tags and release duties | — | [0034](../adr/0034-releases-and-distribution.md) |
@@ -577,7 +581,7 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 ### Left open by stage S4
 
-Stage S4 found the first three, and the owner's review of 2026-12-15 led to the other two. Each is needed by a milestone, and an ADR answers it before the RFC of that milestone is written. Q-44 and Q-46 are needed first, then Q-43, then Q-45, then Q-42.
+Stage S4 found the first three, the owner's review of 2026-12-15 led to the next two, and a reading of the design pages after decision D-08 led to the last. Each is needed by a milestone, and an ADR answers it before the RFC of that milestone is written. Q-47 is needed first, then Q-44 and Q-46, then Q-43, then Q-45, then Q-42.
 
 | ID | Question | Starting points in the sources | Conflicts | Answer |
 |---|---|---|---|---|
@@ -586,6 +590,7 @@ Stage S4 found the first three, and the owner's review of 2026-12-15 led to the 
 | Q-44 | **The validation record outside a job.** What the record names as its producer, and in the place of a policy, when the experiment command or the library made it. Needed before the RFC of the milestone that builds the result format | The record knows a job or a review, and the digest of a policy ([ADR-0024](../adr/0024-validation-gates.md)). A result names the entry point that made it ([ADR-0017](../adr/0017-artifacts-and-persistence.md)). Found by a reading of the plan | — | Open |
 | Q-45 | **Isolated evaluation: the mechanism.** How a program offers its evaluator to a worker process; the protocol between the two; the limits on time and memory, what each supported platform offers for them, and how a limit on memory is set within the code policies and the dependency rules, or by which exception to them; whether the runner of a governed job runs under the same supervisor; and what a governed job with an evaluator of the user's own promises, and says about itself. Its answer changes what the trust record says governed execution takes, so the owner decides it. Needed before the RFC of the milestone that builds it | The owner's question on D-08, and [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md). A and B: timeouts per evaluation, and B a sandbox | — | Open |
 | Q-46 | **Room for isolated evaluation.** What the formats and the words have to leave room for, so that isolated evaluation adds to them later and reverses nothing that a release fixed: a stop reason and a status, what a result says about where its evaluator ran, what a policy can permit, and what a job records when code of the user's own ran. Needed before the RFC of the milestone that builds the result format, and read again before the one that builds the policy and the job file | [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), and the reading of 2026-12-15: the phase of isolation follows the releases of every format that it touches | — | Open |
+| Q-47 | **The check sample.** What the second check of an evaluator needs that the design pages do not give: how a driver comes by the seed of the run; the stream from which the sample is drawn, which is a new purpose beside those of [ADR-0006](../adr/0006-random-numbers.md); how a driver tells a fault of a mapping from a fault of the evaluator, since a candidate whose mapping gave a fault is not chosen; and the number of check evaluations that an outcome states for a run that was stopped among the stated answers. Needed before the RFC of the milestone that builds the drivers | [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), and the reading of 2026-12-15 after the owner's decision D-08 | — | Open |
 
 ### Positions that follow from the design principles
 

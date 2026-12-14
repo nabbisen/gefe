@@ -26,19 +26,19 @@ from requirements_data import REQS  # noqa: E402
 ROOT = pathlib.Path(sys.argv[1]).resolve()
 OUT = ROOT / "docs" / "src" / "project"
 
-N_D, N_Q = 14, 46
+N_D, N_Q = 14, 47
 # Owner decisions that are taken, with the date of the decision.
 DECIDED = {"D-01": "2026-12-14", "D-02": "2026-12-14", "D-03": "2026-12-14",
            "D-04": "2026-12-14", "D-05": "2026-12-14", "D-06": "2026-12-14",
-           "D-07": "2026-12-15", "D-09": "2026-12-15", "D-10": "2026-12-15", "D-11": "2026-12-15",
-           "D-13": "2026-12-15", "D-14": "2026-12-15"}
+           "D-07": "2026-12-15", "D-08": "2026-12-15", "D-09": "2026-12-15", "D-10": "2026-12-15", "D-11": "2026-12-15",
+           "D-12": "2026-12-15", "D-13": "2026-12-15", "D-14": "2026-12-15"}
 # The stage in which each design question is answered.
 Q_STAGE = {}
 for _n in range(1, N_Q + 1):
     Q_STAGE["Q-%02d" % _n] = "S2" if _n <= 23 else "S3" if _n <= 33 else "S4" if _n <= 39 else "later"
 # Questions that stage S4 left open, each with the milestone whose RFC needs the answer.
 Q_STAGE.update({"Q-42": "before the RFC of M12", "Q-43": "before the RFC of M8", "Q-44": "before the RFC of M3",
-                "Q-45": "before the RFC of M11", "Q-46": "before the RFC of M3"})
+                "Q-45": "before the RFC of M11", "Q-46": "before the RFC of M3", "Q-47": "before the RFC of M2"})
 
 AREAS = collections.OrderedDict([
     ("PRN", "Principles"),

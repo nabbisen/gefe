@@ -19,7 +19,7 @@ ROOT = pathlib.Path(sys.argv[1]).resolve()
 SRC = ROOT / "docs" / "src"
 P = SRC / "project"
 AREAS = "PRN CON ARC ENG GA GP EVL SR GRD JOB REP TEL ART CLI API VIS REV INT SAF VER QLT DOC".split()
-EXPECT = {"D": 14, "Q": 46, "X": 38, "TH": 49, "R": 37, "N": 12}
+EXPECT = {"D": 14, "Q": 47, "X": 38, "TH": 49, "R": 37, "N": 12}
 # Threats up to this number are defined in the threat inventory of stage S1; later ones in the threat model.
 TH_INVENTORY = 39
 # Design questions up to this number have to be answered by an ADR.

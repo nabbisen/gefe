@@ -6,7 +6,7 @@
 - **Answers:** Q-36
 - **Requirements:** CON-18, VER-09, VER-10, VER-15, QLT-09, QLT-10, QLT-11
 - **Related:** D-09, D-11; [ADR-0012](0012-linear-grammar-graph-gp.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0028](0028-testing-strategy.md), [ADR-0029](0029-code-policies.md), [ADR-0030](0030-supply-chain.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0034](0034-releases-and-distribution.md), [ADR-0035](0035-rfcs-handoffs-and-reviews.md), [ADR-0036](0036-platforms-and-rust-version.md); [Threat Model](../design/threat-model.md)
-- **Superseded in part by:** [ADR-0036](0036-platforms-and-rust-version.md), which is proposed: the role of a platform that is not the reference. Every supported platform gets the gates that test gefe's behavior, the stress tests among them
+- **Superseded in part by:** [ADR-0036](0036-platforms-and-rust-version.md): the role of a platform that is not the reference. Every supported platform gets the gates that test gefe's behavior, the stress tests among them
 
 ## Context
 

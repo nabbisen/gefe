@@ -1,8 +1,8 @@
 # ADR-0031: How the work is cut into milestones
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
-- **Decision owner:** Owner. The owner authorized the plan on 2026-12-15 (decision D-13), and added that it might be a good idea to break it down into phases a little more, and to define the phases more specifically. This record carries the cut that the architect proposes for that. It is accepted when the owner has confirmed the cut
+- **Decision owner:** Owner. Decided on 2026-12-15: the owner confirmed the cut into eight phases, as the record was put. The plan itself was authorized on the same day, with decision D-13
 - **Answers:** Q-34. Settles conflict X-22
 - **Requirements:** PRN-12, PRN-15, CON-13, CON-16, GA-01, GA-02, GA-03, GA-06, GP-02, GP-09, EVL-08, VIS-03, VIS-04, CLI-09, CLI-12, API-05, VER-04, VER-05, VER-14, VER-17, DOC-01, DOC-02, DOC-03
 - **Related:** D-08, D-10, D-13; [ADR-0002](0002-workspace-layout.md), [ADR-0011](0011-tree-gp.md), [ADR-0013](0013-ga-genotypes-and-operators.md), [ADR-0022](0022-limits.md), [ADR-0024](0024-validation-gates.md), [ADR-0028](0028-testing-strategy.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0034](0034-releases-and-distribution.md), [ADR-0035](0035-rfcs-handoffs-and-reviews.md), [ADR-0037](0037-evaluator-checks-and-isolation.md); [Implementation Plan](../project/implementation-plan.md)

@@ -1,8 +1,8 @@
 # ADR-0038: A ledger of residual risks
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
-- **Decision owner:** Owner. The acceptance of significant risk is reserved to the owner, and how accepted risks are kept is part of decision D-12, which is open. The record is decided together with it
+- **Decision owner:** Owner. Decided on 2026-12-15, with decision D-12, as the record was put
 - **Requirements:** CON-13, CON-17, VER-06, VER-12
 - **Related:** D-08, D-12, D-14; [ADR-0001](0001-record-architecture-decisions.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0034](0034-releases-and-distribution.md), [ADR-0035](0035-rfcs-handoffs-and-reviews.md), [ADR-0037](0037-evaluator-checks-and-isolation.md); [Residual Risks](../project/residual-risks.md), [Risk Register](../project/risk-register.md), [Threat Model](../design/threat-model.md#residual-risks)
 - **Supersedes in part:** [ADR-0034](0034-releases-and-distribution.md): what a release review looks at, and what the release report holds. The review looks at every entry of the ledger, and the report gives the state of each

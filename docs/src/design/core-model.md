@@ -248,7 +248,7 @@ Contracts that the types do not express, and that property tests check for every
 |---|---|
 | `Init`, `Crossover`, `Mutate`, `Vary` | The result satisfies the invariants of its type, and the limits and the search space of its representation. The result depends only on the arguments and on what is drawn from `rng` |
 | `Mapping` | Deterministic. Does not panic for any genotype that satisfies its invariants |
-| `Evaluate` | Deterministic: the same candidate gives the same evaluation. `objectives()` returns the same list every time |
+| `Evaluate` | Deterministic: the same candidate gives the same evaluation, on every call, on every thread and in every process. `objectives()` returns the same list every time. An evaluator that needs randomness derives it from the candidate. The two drivers of the library check a part of this contract in every run, by evaluating a sample of candidates twice ([Execution](execution.md#the-loop)) |
 | `Select` | The result depends only on the arguments and on what is drawn from `rng` |
 | `Collect` | What it keeps is bounded by a rule that it states, and depends only on the individuals it was offered and their order |
 
@@ -333,6 +333,7 @@ Rules of the protocol:
 3. Nothing but a successful `tell` changes what `population`, `champion` and `generation` return.
 4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations.
 5. A search is given its objectives when it is built, and an evaluator declares its own. `step`, and every driver, compares the two before anything is evaluated, and refuses a difference.
+6. `step` calls the evaluator once for each candidate that is evaluated, and makes no check evaluation. The checks that the drivers of the library make on an evaluator are then the caller's, and the documentation of `step` says so ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 
 ## The generation report
 
@@ -523,11 +524,11 @@ The statements below follow from the design. They are what the property tests of
 1. **Total order.** For any two different individuals of a run, exactly one ranks before the other, and the relation is transitive.
 2. **No value that is not finite.** No `Fitness` holds a NaN or an infinity, and no report field does.
 3. **Counts add up.** In every report, `batch.valid` plus the sum of `batch.faults` equals `batch.evaluated`, and `evaluations` is the sum of `batch.evaluated` over the generations so far.
-4. **Bounded evaluations.** A run never evaluates more than its evaluation limit.
+4. **Bounded evaluations.** The evaluations of the search never exceed the evaluation limit of the run. A driver of the library calls the evaluator more often, for its check evaluations. It counts them by themselves, and their number is bounded before the run starts ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 5. **Elitism.** Under `Plus`, and under `Generational` with at least one elite, the first individual of a generation never ranks after the first of the generation before. The champion is valid, and never ranks after an earlier champion, under any scheme.
 6. **State changes in `tell` only.** Any number of `ask` calls between two `tell` calls returns the same batch and changes nothing observable.
 7. **Replay.** Two runs with the same definition are identical generation by generation, as far as both go. A run stopped after generation `n` equals a run with the generation limit `n`.
-8. **Independence of the driver.** The sequence of reports does not depend on how, or on how many threads, the batch was evaluated.
+8. **Independence of the driver.** The sequence of reports does not depend on how, or on how many threads, the batch was evaluated. It is the same with and without check evaluations.
 9. **Closure.** Every genotype that an initializer or an operator of gefe returns satisfies the invariants of its type, and the limits and the search space of its representation.
 10. **Bounded state.** The memory the engine holds is a function of its configuration, not of how far the run has come. A collector states its own bound.
 11. **Identifiers.** Identifiers are unique within a run and increase in the order of creation.

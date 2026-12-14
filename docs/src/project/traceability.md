@@ -17,7 +17,7 @@ The ADR column was added in stage S2, and stage S3 filled it for the rows it des
 | Milestone | The milestone of the [Implementation Plan](implementation-plan.md) that first meets the requirement. "M3+" means from M3 on, growing with later milestones. "L" means later than the thirteen milestones: a backlog row, or a row that waits for a decision. "—" means not tied to a milestone: a standing rule, or a row that is not adopted as it stands |
 | Verify | How the requirement is verified; see the codes below. "—" means there is nothing to verify until the row's status is settled |
 
-The owner authorized the plan with decision D-13 on 2026-12-15. Milestone M11, and the place of each milestone in a phase, are proposed. A row moves only together with the plan.
+The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed its cut into phases. A row moves only together with the plan.
 
 | Code | Verified by |
 |---|---|
@@ -176,7 +176,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15. Milestone M11, a
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT |
 | EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET |
-| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET, PBT |
+| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-47 | M2 | DET, PBT |
 
 ### SR: Symbolic regression
 
@@ -631,7 +631,7 @@ How many rows each milestone carries. A row marked with a plus sign is counted o
 | Phase | Milestone | Baseline rows (Binding, Keep, Add) | Other rows |
 |---|---|---:|---:|
 | 1. GA from Rust | M1 Kernel | 71 | 1 |
-|  | M2 Library | 15 | 4 |
+|  | M2 Library | 17 | 2 |
 | 2. Experiments from the command line | M3 Results and the experiment command | 44 | 0 |
 | 3. Tree GP and symbolic regression | M4 Expression language | 11 | 0 |
 |  | M5 Tree GP and symbolic regression | 17 | 0 |
@@ -645,7 +645,7 @@ How many rows each milestone carries. A row marked with a plus sign is counted o
 | 8. Viewer | M13 Interactive viewer | 8 | 0 |
 | | Later | 5 | 17 |
 | | Not tied to a milestone | 47 | 9 |
-| | **Total** | **283** | **34** |
+| | **Total** | **285** | **32** |
 
 ## Decisions and the requirements behind them
 
@@ -660,11 +660,11 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | D-05 | Decided 2026-12-14 | 2 | PRN-02, PRN-08 |
 | D-06 | Decided 2026-12-14 | 2 | VER-15, QLT-09 |
 | D-07 | Decided 2026-12-15 | 0 | — |
-| D-08 | Open | 9 | EVL-04, EVL-06, EVL-10, EVL-11, JOB-08, SAF-14, SAF-18, SAF-25, SAF-29 |
+| D-08 | Decided 2026-12-15 | 9 | EVL-04, EVL-06, EVL-10, EVL-11, JOB-08, SAF-14, SAF-18, SAF-25, SAF-29 |
 | D-09 | Decided 2026-12-15 | 3 | VER-15, QLT-10, QLT-11 |
 | D-10 | Decided 2026-12-15 | 2 | VIS-07, VIS-18 |
 | D-11 | Decided 2026-12-15 | 0 | — |
-| D-12 | Open | 0 | — |
+| D-12 | Decided 2026-12-15 | 0 | — |
 | D-13 | Decided 2026-12-15 | 7 | GA-03, GA-06, SR-09, REP-16, CLI-09, CLI-12, VER-17 |
 | D-14 | Decided 2026-12-15 | 0 | — |
 | Q-01 | Answered: [0003](../adr/0003-vocabulary.md) | 0 | — |
@@ -690,7 +690,7 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | Q-21 | Answered: [0019](../adr/0019-entry-points-and-jobs.md) | 22 | REP-05, CLI-01, CLI-02, CLI-03, CLI-05, CLI-07, CLI-09, CLI-10, CLI-13, API-01, API-02, API-03, API-04, INT-06, SAF-01, SAF-06, SAF-07, SAF-08, SAF-09, SAF-13, SAF-20, SAF-28 |
 | Q-22 | Answered: [0019](../adr/0019-entry-points-and-jobs.md) | 7 | JOB-01, JOB-02, JOB-06, JOB-07, JOB-08, JOB-09, INT-07 |
 | Q-23 | Answered: [0020](../adr/0020-data-input.md) | 3 | SR-02, CLI-07, SAF-24 |
-| Q-24 | Answered in a proposed record: [0021](../adr/0021-trust-boundaries.md) | 8 | SAF-04, SAF-05, SAF-14, SAF-15, SAF-17, SAF-25, SAF-27, SAF-29 |
+| Q-24 | Answered: [0021](../adr/0021-trust-boundaries.md) | 8 | SAF-04, SAF-05, SAF-14, SAF-15, SAF-17, SAF-25, SAF-27, SAF-29 |
 | Q-25 | Answered: [0022](../adr/0022-limits.md) | 15 | ENG-20, GP-04, EVL-02, EVL-03, EVL-06, EVL-09, GRD-01, JOB-02, JOB-03, ART-13, CLI-05, API-04, SAF-04, SAF-07, SAF-21 |
 | Q-26 | Answered: [0023](../adr/0023-policy.md) | 7 | GRD-08, JOB-04, JOB-05, JOB-10, JOB-11, INT-03, SAF-02 |
 | Q-27 | Answered: [0024](../adr/0024-validation-gates.md) | 10 | GRD-02, GRD-03, GRD-05, GRD-07, GRD-08, ART-12, REV-11, REV-14, SAF-03, SAF-10 |
@@ -700,7 +700,7 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | Q-31 | Answered: [0028](../adr/0028-testing-strategy.md) | 14 | VIS-06, VER-01, VER-02, VER-03, VER-07, VER-08, VER-09, VER-11, VER-12, VER-13, VER-19, VER-20, VER-21, VER-22 |
 | Q-32 | Answered: [0029](../adr/0029-code-policies.md) | 5 | REP-15, SAF-16, SAF-22, SAF-26, SAF-28 |
 | Q-33 | Answered: [0030](../adr/0030-supply-chain.md) | 1 | QLT-08 |
-| Q-34 | Answered in a proposed record: [0031](../adr/0031-milestones.md) | 15 | PRN-12, PRN-15, GA-01, GA-02, GA-06, GA-07, GA-08, GA-09, GA-10, GP-02, API-05, VER-04, VER-05, VER-14, DOC-03 |
+| Q-34 | Answered: [0031](../adr/0031-milestones.md) | 15 | PRN-12, PRN-15, GA-01, GA-02, GA-06, GA-07, GA-08, GA-09, GA-10, GP-02, API-05, VER-04, VER-05, VER-14, DOC-03 |
 | Q-35 | Answered: [0032](../adr/0032-measurement-and-allowances.md) | 9 | ENG-19, SR-09, TEL-08, CLI-04, VER-16, VER-17, QLT-01, QLT-02, QLT-03 |
 | Q-36 | Answered: [0033](../adr/0033-ci-and-gates.md) | 4 | CON-18, VER-09, VER-10, VER-15 |
 | Q-37 | Answered: [0034](../adr/0034-releases-and-distribution.md) | 4 | CON-15, CON-17, REP-16, VER-06 |
@@ -713,6 +713,7 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | Q-44 | Open (before the RFC of M3) | 1 | GRD-04 |
 | Q-45 | Open (before the RFC of M11) | 2 | EVL-06, JOB-08 |
 | Q-46 | Open (before the RFC of M3) | 2 | EVL-06, JOB-08 |
+| Q-47 | Open (before the RFC of M2) | 1 | EVL-11 |
 
 D-01 and D-02 concern every row. D-07, D-11, D-12, D-14, Q-01 and Q-38 are not tied to single rows.
 
@@ -720,6 +721,6 @@ D-01 and D-02 concern every row. D-07, D-11, D-12, D-14, Q-01 and Q-38 are not t
 
 - **Tests.** No test exists, so no row traces to a test yet. The Verify column states the intended method only.
 - **ADRs.** The ADR column shows which records name a row. It does not show that a record covers every part of the row.
-- **Milestones and RFCs.** The Milestone column is a proposal until the owner authorizes the plan (D-13). No RFC exists yet, so no row traces to one.
+- **Milestones and RFCs.** The Milestone column follows the plan that the owner authorized (D-13). No RFC exists yet, so no row traces to one.
 - **Granularity.** Some rows bundle several items: GRD-02 lists seven kinds of gate, and VER-06 nine items of review. They are split when a milestone needs to verify the parts separately.
 - **Sources.** SRC-A is a translation. The matrix cites the translation, and the original was not compared line by line.

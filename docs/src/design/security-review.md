@@ -71,7 +71,7 @@ A finding says what the architecture of stage S2 would have done if it had been 
 
 ### 1. Evaluator isolation
 
-*After this review, on 2026-12-15, the owner asked whether the answer to this topic is safe enough. It was not: the review had looked at what a user's own code can do to a governed job, and not at what a user's own mistake does to a user's own run. [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) proposes the answer, with decision D-08. The findings below are as the review made them.*
+*After this review, on 2026-12-15, the owner asked whether the answer to this topic is safe enough. It was not: the review had looked at what a user's own code can do to a governed job, and not at what a user's own mistake does to a user's own run. [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) has the answer, which the owner decided with D-08 on the same day. The findings below are as the review made them.*
 
 | # | Finding | Severity | Source | Answer | Where |
 |---:|---|---|---|---|---|
@@ -356,7 +356,7 @@ Three rows that waited for a question of this stage are settled:
 
 | Row | Was | Is | By |
 |---|---|---|---|
-| SAF-15 Trusted operator | Decide | Change: trust is stated for each boundary, and not for a person | [ADR-0021](../adr/0021-trust-boundaries.md), proposed for the owner |
+| SAF-15 Trusted operator | Decide | Change: trust is stated for each boundary, and not for a person | [ADR-0021](../adr/0021-trust-boundaries.md), which the owner decided on 2026-12-15 |
 | REV-22 Signatures | Decide | Change, into REV-26: gefe signs nothing, and gives one digest that an organization signs with its own keys | [ADR-0026](../adr/0026-audit-integrity.md) |
 | REV-24 Run ledger | Decide | Backlog: a job is its directory, and a ledger across jobs waits for a daemon | [ADR-0026](../adr/0026-audit-integrity.md) |
 
@@ -378,7 +378,7 @@ Sixteen rows are added. Each is the architect's, and each is named by the record
 | SAF-26 Checked sizes | Checked operations and conversions | TH-31, finding 15 |
 | SAF-27 Evidence is a job directory | Review and handoff accept a verified directory only | TH-40, finding 34 |
 | SAF-28 Exit status fails closed | Only 0 is success, and for the command that runs a job it means a validated candidate | TH-46, finding 35 |
-| SAF-29 No code in governed execution | Governed execution runs gefe's own parts only | Finding 1. Proposed with ADR-0021 |
+| SAF-29 No code in governed execution | Governed execution runs gefe's own parts only | Finding 1. Decided with ADR-0021 on 2026-12-15 |
 | VER-22 Reference values | An expected value comes from an independent reference | The architect's own mistake in stage S2 |
 
 Fourteen rows are met more narrowly than their text, and each says so in its note. The rows of the first two bullets are the owner's:

@@ -1,8 +1,8 @@
 # ADR-0036: Supported platforms and the minimum Rust version
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
-- **Decision owner:** Owner. The owner decided D-09 on 2026-12-15, and that decision stands by itself ([Open Decisions](../project/open-decisions.md)). This record is how the architect proposes to carry it out. It goes beyond the owner's words in the points listed under "What goes beyond the decision", and it changes points of two records that the owner accepted. It is accepted when the owner has confirmed it
+- **Decision owner:** Owner. Decided on 2026-12-15: the owner confirmed how decision D-09 is carried out, as the record was put, with the four points that go beyond the decision
 - **Requirements:** VER-15, QLT-10, QLT-11
 - **Related:** D-03, D-09; [ADR-0018](0018-dependencies-and-features.md), [ADR-0026](0026-audit-integrity.md), [ADR-0028](0028-testing-strategy.md), [ADR-0029](0029-code-policies.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0034](0034-releases-and-distribution.md)
 - **Supersedes in part:** [ADR-0033](0033-ci-and-gates.md): the role of a platform that is not the reference. It gets every gate that tests gefe's behavior, the stress tests among them, and not only the tests and the comparison of results. [ADR-0032](0032-measurement-and-allowances.md): where a stress run is made and the stress allowance is held. It is each supported platform, and not the reference alone. [ADR-0034](0034-releases-and-distribution.md): rule 10 on the minimum Rust version, and what the release report says about that version and about the platforms

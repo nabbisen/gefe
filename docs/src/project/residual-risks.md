@@ -1,10 +1,10 @@
 # Residual Risks
 
-*Started on 2026-12-15, after the owner's review of the design. Status: **proposed**, with decision D-12 of [Open Decisions](open-decisions.md) and with [ADR-0038](../adr/0038-residual-risk-ledger.md). The risk of entry 12 was accepted by the owner with decision D-14. No other risk on this page is accepted, and the terms of every entry are proposed.*
+*Started on 2026-12-15, after the owner's review of the design. Status: **in force**. The owner accepted the twelve entries on 2026-12-15: the first eleven with decision D-12 of [Open Decisions](open-decisions.md), and the risk of the twelfth with decision D-14. The rules are those of [ADR-0038](../adr/0038-residual-risk-ledger.md), which is accepted. No release has been made yet, so no entry has been looked at again.*
 
 A residual risk is one that remains after the design has done what it can. Accepting it is reserved to the owner by the [charter](charter.md). This page is the ledger of those risks: what each is, what keeps it small, where a user is told, when it is looked at again, and what would end or change it.
 
-The [Risk Register](risk-register.md) holds every risk of the project, with its mitigation. The [Threat Model](../design/threat-model.md#residual-risks) shows where each of these arises in the design. This page holds only what the owner is asked to accept.
+The [Risk Register](risk-register.md) holds every risk of the project, with its mitigation. The [Threat Model](../design/threat-model.md#residual-risks) shows where each of these arises in the design. This page holds only what the owner has accepted, or is asked to accept.
 
 ## Rules of the ledger
 
@@ -20,26 +20,26 @@ The rules are those of [ADR-0038](../adr/0038-residual-risk-ledger.md), in short
 
 ## Overview
 
-| No. | What remains | Proposed as | Accepted |
+| No. | What remains | Kind | Accepted |
 |---:|---|---|---|
-| 1 | Code that a user supplies can hang, use up memory, break its contract, or do what it should not with files and the network | For a time, in part | Not yet (D-08, D-12) |
-| 2 | Memory is bounded by settings and estimated at admission. It is not capped | For a time | Not yet (D-12) |
-| 3 | A candidate that passes every gate can still be wrong for its purpose | Lasting | Not yet (D-12) |
-| 4 | Whoever starts a job names its policy. gefe cannot know who has seen the held-out rows, nor how often they were used to choose | Lasting | Not yet (D-12) |
-| 5 | A consistent rewrite of records is not found without a digest kept outside. A reviewer's name is not verified | Lasting | Not yet (D-12) |
-| 6 | A receiving system can drop a guard, skip the check, or compute the rule with another math library | Lasting | Not yet (D-12) |
-| 7 | A bundle that has left is not reached by a later verdict | Lasting | Not yet (D-12) |
-| 8 | A job that a signal, a crash or a power failure ends is lost, and is run again | For a time | Not yet (D-12) |
-| 9 | The reproducibility promise is shown only where the comparison ran, and it assumes a process whose floating-point environment nobody changed | Lasting | Not yet (D-12) |
-| 10 | Carried code can hold a defect that its reference does not reveal | Lasting | Not yet (D-12) |
-| 11 | Tests do not show the absence of defects | Lasting | Not yet (D-12) |
-| 12 | Governed jobs are released, and can be relied on, before anyone outside the project has reviewed the governed path | For a time | The risk: 2026-12-15, by decision D-14. The terms of the entry: not yet (D-12) |
+| 1 | Code that a user supplies can hang, use up memory, break its contract, or do what it should not with files and the network | For a time, in part | 2026-12-15, by decisions D-08 and D-12 |
+| 2 | Memory is bounded by settings and estimated at admission. It is not capped | For a time | 2026-12-15, by decision D-12 |
+| 3 | A candidate that passes every gate can still be wrong for its purpose | Lasting | 2026-12-15, by decision D-12 |
+| 4 | Whoever starts a job names its policy. gefe cannot know who has seen the held-out rows, nor how often they were used to choose | Lasting | 2026-12-15, by decision D-12 |
+| 5 | A consistent rewrite of records is not found without a digest kept outside. A reviewer's name is not verified | Lasting | 2026-12-15, by decision D-12 |
+| 6 | A receiving system can drop a guard, skip the check, or compute the rule with another math library | Lasting | 2026-12-15, by decision D-12 |
+| 7 | A bundle that has left is not reached by a later verdict | Lasting | 2026-12-15, by decision D-12 |
+| 8 | A job that a signal, a crash or a power failure ends is lost, and is run again | For a time | 2026-12-15, by decision D-12 |
+| 9 | The reproducibility promise is shown only where the comparison ran, and it assumes a process whose floating-point environment nobody changed | Lasting | 2026-12-15, by decision D-12 |
+| 10 | Carried code can hold a defect that its reference does not reveal | Lasting | 2026-12-15, by decision D-12 |
+| 11 | Tests do not show the absence of defects | Lasting | 2026-12-15, by decision D-12 |
+| 12 | Governed jobs are released, and can be relied on, before anyone outside the project has reviewed the governed path | For a time | 2026-12-15, by decision D-14, and the terms of the entry with decision D-12 |
 
 ## The entries
 
 ### 1. Code that a user supplies
 
-- **What keeps it small.** As proposed with decision D-08: from the first release, the values that an evaluator returns are checked, a sample of candidates is evaluated twice, and the answers that the caller states are checked before the run ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)). Governed execution takes no such code.
+- **What keeps it small.** By decision D-08: from the first release, the values that an evaluator returns are checked, a sample of candidates is evaluated twice, and the answers that the caller states are checked before the run ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)). Governed execution takes no such code.
 - **Where a user is told.** The first page about a fitness function of one's own, with the library. It lists what the checks do not find. From M2.
 - **Looked at again.** Every release. The design of isolated evaluation (questions Q-45 and Q-46).
 - **Reopened at once when** a user reports a run that could not be ended, or a wrong result that the checks let through.
@@ -141,3 +141,4 @@ The first request for D-12 proposed to accept eleven risks as stated. The owner 
 |---|---|---|
 | 2026-12-15 | 1 to 11 | Entered as proposed, with decision D-12 as revised |
 | 2026-12-15 | 12 | Entered. The owner decided D-14: the review from outside takes place before a release that the owner names later, and before version 1.0 at the latest. The terms of the entry are proposed with decision D-12 |
+| 2026-12-15 | 1 to 12 | Accepted by the owner. 1 to 11 with decision D-12, on the revised request: eight as lasting, and 1, 2 and 8 for a time. Entry 1 also rests on decision D-08, which was taken on the same day. The terms of entry 12 were confirmed with them |

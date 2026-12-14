@@ -21,7 +21,7 @@ The name joins **ge**notype and **fe**notype (phenotype): what evolution varies,
 - [Implementation plan](project/implementation-plan.md): what each milestone delivers, and how it is accepted
 - [Requirements](project/requirements.md): what gefe has to be and do. The baseline, approved by the owner
 - [Open decisions](project/open-decisions.md): what the owner has decided, and what is still open, in order of priority
-- [Residual risks](project/residual-risks.md): the risks that the owner is asked to accept, and when each is looked at again
+- [Residual risks](project/residual-risks.md): the risks that the owner has accepted, and when each is looked at again
 - [Architecture](design/architecture.md): how gefe is built, and what was checked before deciding
 - [Safety design](design/safety.md): limits, gates, records and review, with the [threat model](design/threat-model.md), the [testing strategy](design/testing.md) and the [review](design/security-review.md) behind them
 - [RFCs](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md): proposals for changes of substance, and their state

@@ -1,6 +1,6 @@
 # Architecture
 
-*Established in stage S2, architecture and technical design. Status: **proposed**. The owner authorizes the architecture at the startup gate, together with stages S3 and S4. No implementation exists.*
+*Established in stage S2, architecture and technical design. Status: **proposed**, and reviewed by the owner on 2026-12-15, who took every decision that the design put to the owner. The owner authorizes the architecture as a whole at the startup gate, which is the owner's word that work on the first milestone may start. No implementation exists.*
 
 This page describes the architecture as a whole. The decisions behind it, with the options that were compared, are in the [Architecture Decision Records](../adr/README.md). Three further pages give the detail:
 
@@ -215,7 +215,7 @@ A review of this kind finds what contradicts and what is missing. It does not sh
 
 | Topic | Record | Status |
 |---|---|---|
-| Workspace layout and dependency direction | [ADR-0002](../adr/0002-workspace-layout.md) | **Proposed: the owner decides** |
+| Workspace layout and dependency direction | [ADR-0002](../adr/0002-workspace-layout.md) | Accepted by the owner on 2026-12-15, with the names (D-07) |
 | One vocabulary | [ADR-0003](../adr/0003-vocabulary.md) | Accepted |
 | Core abstraction | [ADR-0004](../adr/0004-core-abstraction.md) | Accepted |
 | Engine control, strategies, stop reasons | [ADR-0005](../adr/0005-engine-control.md) | Accepted |
@@ -285,9 +285,9 @@ One row of the architect's own was reworded. **SR-10 Reproducible split** said t
 | Item | Who | When |
 |---|---|---|
 | The workspace layout, [ADR-0002](../adr/0002-workspace-layout.md), with the names (D-07) | The owner | Decided on 2026-12-15 |
-| Trust in user-supplied evaluators (D-08), with the trust boundaries of [ADR-0021](../adr/0021-trust-boundaries.md) and the checks and the isolation of [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) | The owner | Open, with a request that was revised on 2026-12-15. Needed before the RFC of the second milestone is written |
-| Supported platforms and minimum Rust version (D-09) | The owner | Decided on 2026-12-15: Linux first, macOS and Windows equivalent or as close as is possible through the 0.x versions, and a minimum Rust version that is looked at again as things change. How it is carried out is proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md) |
+| Trust in user-supplied evaluators (D-08), with the trust boundaries of [ADR-0021](../adr/0021-trust-boundaries.md) and the checks and the isolation of [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) | The owner | Decided on 2026-12-15, on a revised request: trusted and guarded, with isolation as a milestone of its own |
+| Supported platforms and minimum Rust version (D-09) | The owner | Decided on 2026-12-15: Linux first, macOS and Windows equivalent or as close as is possible through the 0.x versions, and a minimum Rust version that is looked at again as things change. How it is carried out is [ADR-0036](../adr/0036-platforms-and-rust-version.md), which the owner confirmed |
 | Viewer technology (D-10) | The owner | Decided on 2026-12-15: the toolkit is chosen by a trial, when the viewer is planned |
-| Trust boundaries, limits, policy, gates, review, audit, handoff, testing, code policies, supply chain | The architect | Decided in stage S3: [ADR-0021](../adr/0021-trust-boundaries.md) to [ADR-0030](../adr/0030-supply-chain.md) |
-| The residual risks that no design removes (D-12) | The owner | Open, with a request that was revised on 2026-12-15, and a ledger: [Residual Risks](../project/residual-risks.md), [ADR-0038](../adr/0038-residual-risk-ledger.md). Needed before work on the first milestone starts |
-| Milestones, first sets, allowances, CI, releases | The architect, for the owner's authorization (D-13) | Authorized on 2026-12-15. A cut into eight phases waits for the owner's confirmation. Planned in stage S4: [Implementation Plan](../project/implementation-plan.md), [ADR-0031](../adr/0031-milestones.md) to [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md). Each limit gets its value in the milestone that introduces it: its RFC names what sets the value and a provisional one, and its outcome records the result. A measurement sets it. The ceiling of a limit on an amount of work is proposed as an exception, and follows from the arithmetic |
+| Trust boundaries, limits, policy, gates, review, audit, handoff, testing, code policies, supply chain | The architect, and the owner for the trust boundaries | Decided in stage S3: [ADR-0022](../adr/0022-limits.md) to [ADR-0030](../adr/0030-supply-chain.md). [ADR-0021](../adr/0021-trust-boundaries.md) by the owner on 2026-12-15, with D-08 |
+| The residual risks that no design removes (D-12) | The owner | Decided on 2026-12-15, on a revised request: accepted, eight as lasting and three for a time, in a ledger ([Residual Risks](../project/residual-risks.md), [ADR-0038](../adr/0038-residual-risk-ledger.md)) |
+| Milestones, first sets, allowances, CI, releases | The architect, for the owner's authorization (D-13) | Authorized on 2026-12-15, with a cut into eight phases that the owner confirmed. Planned in stage S4: [Implementation Plan](../project/implementation-plan.md), [ADR-0031](../adr/0031-milestones.md) to [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md). Each limit gets its value in the milestone that introduces it: its RFC names what sets the value and a provisional one, and its outcome records the result. A measurement sets it. The ceiling of a limit on an amount of work is the exception: it follows from the arithmetic |

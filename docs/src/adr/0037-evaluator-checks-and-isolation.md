@@ -1,8 +1,8 @@
 # ADR-0037: Checks on a caller's evaluator, and isolated evaluation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
-- **Decision owner:** Owner. How far gefe guards against a mistake in code that a user supplies is part of decision D-08, which is open. The record is decided together with it and with [ADR-0021](0021-trust-boundaries.md)
+- **Decision owner:** Owner. Decided on 2026-12-15, with decision D-08 and with [ADR-0021](0021-trust-boundaries.md), as the record was put
 - **Requirements:** EVL-04, EVL-05, EVL-06, EVL-07, EVL-10, EVL-11, JOB-08
 - **Related:** D-08, D-12; [ADR-0004](0004-core-abstraction.md), [ADR-0005](0005-engine-control.md), [ADR-0006](0006-random-numbers.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0022](0022-limits.md), [ADR-0029](0029-code-policies.md), [ADR-0031](0031-milestones.md), [ADR-0036](0036-platforms-and-rust-version.md), [ADR-0038](0038-residual-risk-ledger.md); [Residual Risks](../project/residual-risks.md)
 - **Supersedes in part:** [ADR-0005](0005-engine-control.md) and [ADR-0022](0022-limits.md): what the evaluation limit bounds, and what a result states about evaluations. The limit bounds the evaluations of the search. A run calls its evaluator more often than that, by its check evaluations, which are counted and stated by themselves

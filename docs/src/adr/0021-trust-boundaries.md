@@ -1,8 +1,8 @@
 # ADR-0021: Trust boundaries and the governed guarantee
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
-- **Decision owner:** Owner. A security boundary is the owner's to authorize, and the part on code that a user supplies follows decision D-08, which is open
+- **Decision owner:** Owner. Decided on 2026-12-15, with decision D-08, as the record was put
 - **Answers:** Q-24. Settles conflict X-13
 - **Requirements:** PRN-15, EVL-04, EVL-06, JOB-08, INT-06, SAF-01, SAF-04, SAF-05, SAF-08, SAF-14, SAF-15, SAF-17, SAF-18, SAF-20, SAF-25, SAF-27, SAF-29, REV-26
 - **Related:** D-04, D-08, D-12; [ADR-0002](0002-workspace-layout.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0022](0022-limits.md), [ADR-0023](0023-policy.md), [ADR-0024](0024-validation-gates.md), [ADR-0025](0025-review-model.md), [ADR-0026](0026-audit-integrity.md), [ADR-0027](0027-handoff.md), [ADR-0029](0029-code-policies.md), [ADR-0030](0030-supply-chain.md), [ADR-0037](0037-evaluator-checks-and-isolation.md); [Threat Model](../design/threat-model.md)

@@ -368,15 +368,15 @@ r("EVL-03", "Time limit per evaluation",
 r("EVL-04", "Pure evaluators",
   "Evaluators have no side effects and no access to the network, files or external tools.",
   "A, B", "Keep", "A3§3 B2", "S3", "D-08", "M4", "INS",
-  note="Holds by construction for built-in evaluators. User-supplied code cannot be checked (D-08).")
+  note="Holds by construction for built-in evaluators. For user-supplied code it is a documented contract: the checks of ADR-0037 look at what an evaluator returns, and at nothing that it does besides (D-08).")
 r("EVL-05", "Deterministic fitness",
   "The same candidate and the same input give the same fitness.",
   "B", "Keep", "B3", "S2", "Q-13", "M1+", "PBT",
-  note="For user-supplied functions this is a documented contract, not something gefe can enforce.")
+  note="For user-supplied functions this is a documented contract, which gefe cannot enforce. The drivers of the library check a part of it in every run, by evaluating a sample of candidates twice (EVL-11, ADR-0037).")
 r("EVL-06", "Isolation of foreign evaluators",
   "Evaluators that run external code run isolated: in a separate process with operating-system limits, or in a WebAssembly runtime.",
-  "A, B", "Decide:D-08", "A3§3 B3 B6 B12", "S3", "D-08 Q-25 Q-45 Q-46", "M11", "",
-  note="Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for evaluation in a worker process (ADR-0037). Until it exists, governed execution takes no code of the user's own (SAF-29).")
+  "A, B", "Change:Q-45", "A3§3 B3 B6 B12", "S3", "D-08 Q-25 Q-45 Q-46", "M11", "",
+  note="Decided with D-08 on 2026-12-15: evaluation in a worker process is a milestone of its own (ADR-0037). The row is met more narrowly than it reads: isolation is a driver that the caller chooses, and a run inside the process stays as it is. Its design is open (Q-45, Q-46), a limit on memory is not certain, and a WebAssembly runtime stays out. Until it exists, governed execution takes no code of the user's own (SAF-29).")
 r("EVL-07", "User fitness functions",
   "A user supplies a fitness function through the Rust API with little ceremony. Closures are accepted.",
   "B, C", "Keep", "B8 C4.1", "S2", "Q-02", "M1", "DET")
@@ -389,12 +389,12 @@ r("EVL-09", "Bounded by construction",
 
 r("EVL-10", "Stated answers",
   "A caller can state what an evaluator has to give: a candidate with its value, or two candidates with their order. A run evaluates what was stated before its first generation, and does not start when an answer differs. Every result states how many answers were stated.",
-  "Architect", "Decide:D-08", "—", "S4", "D-08", "M2", "DET",
-  note="Proposed with D-08 as revised on 2026-12-15, after the owner asked for guards against a user's mistakes (ADR-0037). It is the one check on whether an evaluator is right, and it checks what the caller states.")
+  "Architect", "Add", "—", "S4", "D-08", "M2", "DET",
+  note="Decided with D-08 on 2026-12-15, after the owner asked for guards against a user's mistakes (ADR-0037). It is the one check on whether an evaluator is right, and it checks what the caller states.")
 r("EVL-11", "Asked twice",
   "The drivers evaluate a fixed, small number of candidates a second time, and compare the whole answer bit for bit. A difference ends the run as a broken contract, with no result. These check evaluations are counted by themselves, and every result states their number.",
-  "Architect", "Decide:D-08", "—", "S4", "D-08", "M2", "DET PBT",
-  note="Proposed with D-08 as revised on 2026-12-15 (ADR-0037). It finds an evaluator that keeps state or draws random numbers of its own, which would otherwise break the reproducibility promise without a sign (EVL-05).")
+  "Architect", "Add", "—", "S4", "D-08 Q-47", "M2", "DET PBT",
+  note="Decided with D-08 on 2026-12-15 (ADR-0037). It finds an evaluator that keeps state or draws random numbers of its own, which would otherwise break the reproducibility promise without a sign (EVL-05).")
 
 # ---------------------------------------------------------------- SR
 r("SR-01", "Symbolic regression",
@@ -494,8 +494,8 @@ r("JOB-07", "Job records",
   "A", "Keep", "A7§1 A7§4", "S2", "Q-18 Q-22", "M9", "DET")
 r("JOB-08", "Worker isolation",
   "Evaluation runs in isolated workers or processes.",
-  "A", "Decide:D-08", "A2§1 A3§3", "S3", "D-08 Q-22 Q-45 Q-46", "M11", "",
-  note="Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for it (ADR-0037). A job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).")
+  "A", "Change:Q-45", "A2§1 A3§3", "S3", "D-08 Q-22 Q-45 Q-46", "M11", "",
+  note="Decided with D-08 on 2026-12-15: a milestone of its own (ADR-0037), with its design open (Q-45, Q-46). Whether the runner of a governed job evaluates in worker processes is part of Q-45, so the row is not met as it reads until that is answered. A job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).")
 r("JOB-09", "Consistent after interruption",
   "A cancelled or crashed job leaves records that are consistent and visibly incomplete, never a truncated record that reads as complete.",
   "Architect", "Add", "~A3§2", "S3", "Q-22", "M9", "DET STR",
@@ -596,7 +596,7 @@ r("TEL-07", "Provenance",
 r("TEL-08", "Cost of observation",
   "Observation costs nothing measurable when it is not used.",
   "C", "Keep", "C2.4:NFR-PERF-03 C3.3", "S2", "Q-17 Q-35", "M2", "BEN",
-  note="SRC-C says \"zero\". A check per hook remains; the requirement is that it cannot be measured. The measurable form that the plan proposes: the pass that builds a generation report takes at most 5% of the engine's own time for a generation, at three sizes of population (ADR-0032).")
+  note="SRC-C says \"zero\". A check per hook remains; the requirement is that it cannot be measured. The measurable form, from the plan: the pass that builds a generation report takes at most 5% of the engine's own time for a generation, at three sizes of population (ADR-0032).")
 
 # ---------------------------------------------------------------- ART
 r("ART-01", "Structured results",
@@ -653,7 +653,7 @@ r("CLI-01", "Quick-start CLI",
 r("CLI-02", "Minutes to a first result",
   "A first-time user installs gefe, runs it and reads a result within minutes.",
   "Owner", "Binding", "A4q A5q", "S4", "Q-21", "M3+", "SMK",
-  note="The measurable form that the plan proposes: the first-use path of the guide runs as a script, from a fresh copy of the repository to the first summary, within an allowance of five minutes on the reference platform (ADR-0032).")
+  note="The measurable form, from the plan: the first-use path of the guide runs as a script, from a fresh copy of the repository to the first summary, within an allowance of five minutes on the reference platform (ADR-0032).")
 r("CLI-03", "Zero configuration",
   "A first run needs no configuration: presets supply population, generations, operators, seed and stop conditions.",
   "A", "Keep", "A4§1", "S2", "Q-21", "M3+", "SMK")
@@ -663,7 +663,7 @@ r("CLI-04", "Bundled samples",
 r("CLI-05", "Short by default",
   "Default limits are small: a first run ends within seconds to tens of seconds and cannot hang for long.",
   "A", "Keep", "A4§1 A5§1", "S4", "Q-21 Q-25", "M3+", "SMK",
-  note="The measurable form that the plan proposes: a run with default settings ends within an allowance of ten seconds on one thread of the reference platform, and the caps of the experiment command bound every other run of it (ADR-0022, ADR-0032).")
+  note="The measurable form, from the plan: a run with default settings ends within an allowance of ten seconds on one thread of the reference platform, and the caps of the experiment command bound every other run of it (ADR-0022, ADR-0032).")
 r("CLI-06", "Readable result",
   "A run prints the best candidate, the progress of the score, the stop reason and the validation result.",
   "A", "Keep", "A4§1", "S2", "Q-18", "M3+", "DET")
@@ -974,7 +974,7 @@ r("SAF-14", "Untrusted input",
 r("SAF-15", "Trusted operator",
   "The CLI user and configuration files are trusted.",
   "B", "Change:Q-24", "B9", "S3", "Q-24", "—", "",
-  note="SRC-A treats users and their job parameters as of limited trust (conflict X-13). Trust is now stated for each boundary and not for a person: the person at the experiment command is trusted, the requester of a governed job is bounded by the policy, and every file is untrusted (ADR-0021, proposed for the owner).")
+  note="SRC-A treats users and their job parameters as of limited trust (conflict X-13). Trust is now stated for each boundary and not for a person: the person at the experiment command is trusted, the requester of a governed job is bounded by the policy, and every file is untrusted (ADR-0021).")
 r("SAF-16", "No unsafe code",
   "`unsafe` is forbidden in the core and representation crates.",
   "C", "Keep", "C2.4:NFR-CONC-01", "S3", "Q-32", "M1+", "STA",
@@ -1024,7 +1024,7 @@ r("SAF-28", "Exit status fails closed",
 r("SAF-29", "No code in governed execution",
   "Governed execution runs gefe's own parts only. Neither its command nor its library accepts an evaluator, an operator, a mapping, a selection, a collector, an observer or a gate of the user's own.",
   "Architect", "Add", "—", "S3", "D-08 Q-24", "M8", "STA INS",
-  note="With one such part in its process, a job can promise none of what it promises. Proposed with ADR-0021, which the owner decides together with D-08.")
+  note="With one such part in its process, a job can promise none of what it promises. Decided with ADR-0021 and D-08 on 2026-12-15. Whether a job takes such code once evaluation in a worker process exists is part of question Q-45.")
 
 # ---------------------------------------------------------------- VER
 r("VER-01", "Testing strategy",
@@ -1105,7 +1105,7 @@ r("VER-22", "Reference values",
 r("QLT-01", "Performance targets",
   "Performance is a priority. Targets are set in implementation planning and checked at release review.",
   "Owner", "Binding", "T0 T4 T6", "S4", "Q-35", "—", "BEN",
-  note="No source gives a number. The plan proposes four allowances of time and memory, four targets that a measurement can miss, and for each benchmark a recorded baseline with a tolerance. The owner sets a target for each benchmark at the release review of its phase (ADR-0032).")
+  note="No source gives a number. The plan has four allowances of time and memory, four targets that a measurement can miss, and for each benchmark a recorded baseline with a tolerance. The owner sets a target for each benchmark at the release review of its phase (ADR-0032).")
 r("QLT-02", "Low overhead",
   "Framework overhead stays low next to the cost of fitness evaluation.",
   "C", "Keep", "C2.4:NFR-PERF-01 C3.3", "S4", "Q-35", "M1+", "BEN",
@@ -1137,7 +1137,7 @@ r("QLT-09", "`no_std` core layer",
 r("QLT-10", "Toolchain",
   "Minimum Rust version 1.85. `resolver = \"3\"` is declared in the workspace root.",
   "C", "Change:D-09", "C1.3", "S4", "D-09", "M1", "STA",
-  note="The resolver statement is verified (investigation, check 1). The number 1.85 is the source's, and it does not stand. By the owner's decision D-09 of 2026-12-15 the minimum version is not set for good: it is determined flexibly and looked at again as things change. ADR-0036 proposes how: one stated number at any time, 1.89 at the start.")
+  note="The resolver statement is verified (investigation, check 1). The number 1.85 is the source's, and it does not stand. By the owner's decision D-09 of 2026-12-15 the minimum version is not set for good: it is determined flexibly and looked at again as things change. ADR-0036 says how: one stated number at any time, 1.89 at the start.")
 r("QLT-11", "Stated support",
   "Supported platforms and the minimum Rust version are stated.",
   "Architect", "Add", "—", "S4", "D-09", "M1+", "DOC")

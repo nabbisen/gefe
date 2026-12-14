@@ -30,15 +30,15 @@ Nothing on this page is a design. A row says what gefe has to be or do. The [Arc
 | Backlog | A candidate without commitment. It is in no milestone of the [Implementation Plan](implementation-plan.md), and enters one only by a decision |
 | Decline | Not adopted. The note gives the reason |
 
-The baseline is the rows marked Binding, Keep and Add: 283 of 317.
+The baseline is the rows marked Binding, Keep and Add: 285 of 317.
 
 | Status | Owner | Proposal | Architect | Total |
 |---|---:|---:|---:|---:|
 | Binding | 74 | – | – | 74 |
 | Keep | 3 | 161 | – | 164 |
-| Add | – | – | 45 | 45 |
-| Change | – | 10 | – | 10 |
-| Decide | – | 3 | 2 | 5 |
+| Add | – | – | 47 | 47 |
+| Change | – | 12 | – | 12 |
+| Decide | – | 1 | – | 1 |
 | Backlog | – | 16 | – | 16 |
 | Decline | – | 3 | – | 3 |
 | **Total** | **77** | **193** | **47** | **317** |
@@ -261,21 +261,21 @@ Notes:
 | EVL-03 | **Time limit per evaluation.** An evaluation is aborted when it exceeds a time limit. | A, B | Change (EVL-09) |
 | EVL-04 | **Pure evaluators.** Evaluators have no side effects and no access to the network, files or external tools. | A, B | Keep |
 | EVL-05 | **Deterministic fitness.** The same candidate and the same input give the same fitness. | B | Keep |
-| EVL-06 | **Isolation of foreign evaluators.** Evaluators that run external code run isolated: in a separate process with operating-system limits, or in a WebAssembly runtime. | A, B | Decide (D-08) |
+| EVL-06 | **Isolation of foreign evaluators.** Evaluators that run external code run isolated: in a separate process with operating-system limits, or in a WebAssembly runtime. | A, B | Change (Q-45) |
 | EVL-07 | **User fitness functions.** A user supplies a fitness function through the Rust API with little ceremony. Closures are accepted. | B, C | Keep |
 | EVL-08 | **Common metrics.** Common fitness functions and error metrics are provided. | A, B | Keep |
 | EVL-09 | **Bounded by construction.** Built-in evaluation is total and bounded by construction: closed primitive sets, checked arithmetic, a step budget and size limits. Wall-clock limits apply to jobs. | Architect | Add |
-| EVL-10 | **Stated answers.** A caller can state what an evaluator has to give: a candidate with its value, or two candidates with their order. A run evaluates what was stated before its first generation, and does not start when an answer differs. Every result states how many answers were stated. | Architect | Decide (D-08) |
-| EVL-11 | **Asked twice.** The drivers evaluate a fixed, small number of candidates a second time, and compare the whole answer bit for bit. A difference ends the run as a broken contract, with no result. These check evaluations are counted by themselves, and every result states their number. | Architect | Decide (D-08) |
+| EVL-10 | **Stated answers.** A caller can state what an evaluator has to give: a candidate with its value, or two candidates with their order. A run evaluates what was stated before its first generation, and does not start when an answer differs. Every result states how many answers were stated. | Architect | Add |
+| EVL-11 | **Asked twice.** The drivers evaluate a fixed, small number of candidates a second time, and compare the whole answer bit for bit. A difference ends the run as a broken contract, with no result. These check evaluations are counted by themselves, and every result states their number. | Architect | Add |
 
 Notes:
 
 - **EVL-03.** A process cannot stop its own computation by the clock: the means SRC-B names do not interrupt anything (source materials review, section 3). Built-in evaluation is bounded by steps instead, and the clock limits the job.
-- **EVL-04.** Holds by construction for built-in evaluators. User-supplied code cannot be checked (D-08).
-- **EVL-05.** For user-supplied functions this is a documented contract, not something gefe can enforce.
-- **EVL-06.** Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for evaluation in a worker process (ADR-0037). Until it exists, governed execution takes no code of the user's own (SAF-29).
-- **EVL-10.** Proposed with D-08 as revised on 2026-12-15, after the owner asked for guards against a user's mistakes (ADR-0037). It is the one check on whether an evaluator is right, and it checks what the caller states.
-- **EVL-11.** Proposed with D-08 as revised on 2026-12-15 (ADR-0037). It finds an evaluator that keeps state or draws random numbers of its own, which would otherwise break the reproducibility promise without a sign (EVL-05).
+- **EVL-04.** Holds by construction for built-in evaluators. For user-supplied code it is a documented contract: the checks of ADR-0037 look at what an evaluator returns, and at nothing that it does besides (D-08).
+- **EVL-05.** For user-supplied functions this is a documented contract, which gefe cannot enforce. The drivers of the library check a part of it in every run, by evaluating a sample of candidates twice (EVL-11, ADR-0037).
+- **EVL-06.** Decided with D-08 on 2026-12-15: evaluation in a worker process is a milestone of its own (ADR-0037). The row is met more narrowly than it reads: isolation is a driver that the caller chooses, and a run inside the process stays as it is. Its design is open (Q-45, Q-46), a limit on memory is not certain, and a WebAssembly runtime stays out. Until it exists, governed execution takes no code of the user's own (SAF-29).
+- **EVL-10.** Decided with D-08 on 2026-12-15, after the owner asked for guards against a user's mistakes (ADR-0037). It is the one check on whether an evaluator is right, and it checks what the caller states.
+- **EVL-11.** Decided with D-08 on 2026-12-15 (ADR-0037). It finds an evaluator that keeps state or draws random numbers of its own, which would otherwise break the reproducibility promise without a sign (EVL-05).
 
 ### SR: Symbolic regression
 
@@ -337,7 +337,7 @@ Notes:
 | JOB-05 | **No relaxation field.** The governed configuration has no field that disables validation or guardrails. Limits can only be tightened. | Owner, A | Binding |
 | JOB-06 | **Validated requests.** A job request is validated against its schema before it runs. | A | Keep |
 | JOB-07 | **Job records.** A job emits its state transitions, candidates, validation results and audit data. | A | Keep |
-| JOB-08 | **Worker isolation.** Evaluation runs in isolated workers or processes. | A | Decide (D-08) |
+| JOB-08 | **Worker isolation.** Evaluation runs in isolated workers or processes. | A | Change (Q-45) |
 | JOB-09 | **Consistent after interruption.** A cancelled or crashed job leaves records that are consistent and visibly incomplete, never a truncated record that reads as complete. | Architect | Add |
 | JOB-10 | **Policy identity.** A policy is named together with the digest of its file: when a job is started or previewed, when a review is opened, and when a bundle is checked on receipt. The digest is recorded with every governed result and shown in every summary. | Architect | Add |
 | JOB-11 | **No defaults in governed files.** A job file states every setting and every limit, and says of a limit that it does not use that it is not used. A policy states every maximum. Neither has a default or an absent field, and a policy has no value that means "unlimited". | Architect | Add |
@@ -347,7 +347,7 @@ Notes:
 - **JOB-02.** The time limit bounds the search, and validation is bounded by its cost. A stop request is a file beside the job directory: the command places it only where a job is at work, and a second request changes nothing (ADR-0022, ADR-0026).
 - **JOB-03.** The owner names memory limits (T3). A process cannot cap the memory of a single evaluation. Admission computes an upper estimate of gefe's own data and refuses a job above the policy's maximum; a real cap needs the operating system (ADR-0022).
 - **JOB-04.** A request beyond the policy is rejected, with every violation listed. Nothing is reduced (ADR-0023).
-- **JOB-08.** Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for it (ADR-0037). A job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).
+- **JOB-08.** Decided with D-08 on 2026-12-15: a milestone of its own (ADR-0037), with its design open (Q-45, Q-46). Whether the runner of a governed job evaluates in worker processes is part of Q-45, so the row is not met as it reads until that is answered. A job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).
 - **JOB-09.** A directory verifies in each state in which a job can end, and holds the files of that state. A directory without a manifest is not verified, and reads as at work or as interrupted (ADR-0026).
 - **JOB-10.** Answers threat TH-35, which the investigation left open, as far as gefe can: whoever relies on a result states the policy they rely on (ADR-0023).
 - **JOB-11.** What ran can then be read from the request alone. A job always has a generation limit and a time limit (ADR-0022, ADR-0023).
@@ -407,7 +407,7 @@ Notes:
 - **TEL-02.** Time is measured by the driver, because the core layer has no clock. Memory use is not measured in the first design: the standard library has no portable way to ask for it (ADR-0016).
 - **TEL-03.** The objective is kept: a caller can observe a run. The means is the report that every generation returns, and one observer in the run driver. The engine calls no foreign code, so there are no hooks (ADR-0016).
 - **TEL-05.** The commands write progress lines and records; the libraries write nothing. Kept out of both: data rows, file contents, environment variables, and paths beyond a file name (ADR-0016, ADR-0017).
-- **TEL-08.** SRC-C says "zero". A check per hook remains; the requirement is that it cannot be measured. The measurable form that the plan proposes: the pass that builds a generation report takes at most 5% of the engine's own time for a generation, at three sizes of population (ADR-0032).
+- **TEL-08.** SRC-C says "zero". A check per hook remains; the requirement is that it cannot be measured. The measurable form, from the plan: the pass that builds a generation report takes at most 5% of the engine's own time for a generation, at three sizes of population (ADR-0032).
 
 ### ART: Artifacts and output
 
@@ -458,8 +458,8 @@ Notes:
 
 Notes:
 
-- **CLI-02.** The measurable form that the plan proposes: the first-use path of the guide runs as a script, from a fresh copy of the repository to the first summary, within an allowance of five minutes on the reference platform (ADR-0032).
-- **CLI-05.** The measurable form that the plan proposes: a run with default settings ends within an allowance of ten seconds on one thread of the reference platform, and the caps of the experiment command bound every other run of it (ADR-0022, ADR-0032).
+- **CLI-02.** The measurable form, from the plan: the first-use path of the guide runs as a script, from a fresh copy of the repository to the first summary, within an allowance of five minutes on the reference platform (ADR-0032).
+- **CLI-05.** The measurable form, from the plan: a run with default settings ends within an allowance of ten seconds on one thread of the reference platform, and the caps of the experiment command bound every other run of it (ADR-0022, ADR-0032).
 - **CLI-09.** SRC-A's examples cover symbolic regression only. This row keeps GA and every GP representation reachable from the command line (PRN-10). The plan schedules a part of it: a sample for each GA genotype and each GP form, a fit with each GP form, and options for the seed, the population, the limits, the threads, the result file and the form of the output. A choice of operators and levels of verbosity are not scheduled: the Rust API offers every operator. The owner decides that with the plan (D-13, ADR-0031).
 - **CLI-12.** Publishing a crate, a binary or an image needs the owner's authorization (CON-09). The plan schedules a part of this row: the repository at a tag, and the package registry on an authorization of its own. Prebuilt programs and container images are not scheduled. The owner decides that with the plan (D-13, ADR-0031, ADR-0034).
 - **CLI-13.** Job and policy files are JSON, read by the bounded reader that reads every artifact. The experiment command takes options, or a result file to repeat (ADR-0018, ADR-0019).
@@ -639,7 +639,7 @@ Notes:
 - **SAF-12.** No code of gefe reads one. Each command installs a panic hook of its own, because the hook of the standard library reads one. One read stays in the standard library, when memory cannot be allocated: it changes what is printed while the process ends, and nothing else (ADR-0029).
 - **SAF-13.** Software cannot tell what a file contains. This becomes a documented boundary plus an enforced size limit.
 - **SAF-14.** Data and definitions can be validated. Code that runs inside the process cannot; its status is D-08.
-- **SAF-15.** SRC-A treats users and their job parameters as of limited trust (conflict X-13). Trust is now stated for each boundary and not for a person: the person at the experiment command is trusted, the requester of a governed job is bounded by the policy, and every file is untrusted (ADR-0021, proposed for the owner).
+- **SAF-15.** SRC-A treats users and their job parameters as of limited trust (conflict X-13). Trust is now stated for each boundary and not for a person: the person at the experiment command is trusted, the requester of a governed job is bounded by the policy, and every file is untrusted (ADR-0021).
 - **SAF-16.** Extended to every crate of gefe (ADR-0029).
 - **SAF-18.** Built-in evaluators have no such access by construction. For external code it takes isolation (EVL-06).
 - **SAF-21.** Four kinds in the end: by construction, at a check, at admission, and outside gefe (ADR-0022).
@@ -647,7 +647,7 @@ Notes:
 - **SAF-26.** Answers threat TH-31, which the investigation left open (ADR-0029).
 - **SAF-27.** Otherwise an experiment's result, or a file made by hand, could pass for a governed one (ADR-0021, ADR-0025).
 - **SAF-28.** A script that reads the status cannot take a job without a validated candidate for a success. The commands that report on a job directory say by their status that they could report, and print the state in their first line (threat TH-46; ADR-0019, ADR-0024, ADR-0029).
-- **SAF-29.** With one such part in its process, a job can promise none of what it promises. Proposed with ADR-0021, which the owner decides together with D-08.
+- **SAF-29.** With one such part in its process, a job can promise none of what it promises. Decided with ADR-0021 and D-08 on 2026-12-15. Whether a job takes such code once evaluation in a worker process exists is part of question Q-45.
 
 ### VER: Verification
 
@@ -704,12 +704,12 @@ Notes:
 
 Notes:
 
-- **QLT-01.** No source gives a number. The plan proposes four allowances of time and memory, four targets that a measurement can miss, and for each benchmark a recorded baseline with a tolerance. The owner sets a target for each benchmark at the release review of its phase (ADR-0032).
+- **QLT-01.** No source gives a number. The plan has four allowances of time and memory, four targets that a measurement can miss, and for each benchmark a recorded baseline with a tolerance. The owner sets a target for each benchmark at the release review of its phase (ADR-0032).
 - **QLT-02.** SRC-C reports that fitness evaluation takes over 80% of run time in typical workloads. Not checked. The time of the engine and the driver for each individual and generation is measured and published, and the guide says for which cost of an evaluation it stays below 5% of a run (ADR-0032).
 - **QLT-03.** The benchmarks are programs in the repository, with a harness of gefe's own. Their results are recorded with the machine they were taken on (ADR-0032).
 - **QLT-06.** Every crate that the sources name has a recorded decision (ADR-0018). Admitted at run time: `clap`, for the commands. Admitted for tests: `proptest`. The others are not admitted.
 - **QLT-09.** The owner's decision D-06, option d. Narrower than SRC-C, which asks for WebAssembly and embedded targets as platforms.
-- **QLT-10.** The resolver statement is verified (investigation, check 1). The number 1.85 is the source's, and it does not stand. By the owner's decision D-09 of 2026-12-15 the minimum version is not set for good: it is determined flexibly and looked at again as things change. ADR-0036 proposes how: one stated number at any time, 1.89 at the start.
+- **QLT-10.** The resolver statement is verified (investigation, check 1). The number 1.85 is the source's, and it does not stand. By the owner's decision D-09 of 2026-12-15 the minimum version is not set for good: it is determined flexibly and looked at again as things change. ADR-0036 says how: one stated number at any time, 1.89 at the start.
 
 ### DOC: Documentation
 
@@ -753,8 +753,8 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 
 | Requirement | Source wording | Why it cannot be tested | Route |
 |---|---|---|---|
-| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | Proposed in stage S4: the first-use path of the guide as a script, within an allowance of time, measured in CI (ADR-0032) |
-| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | Defined in stage S3: caps that are compiled into the experiment command (ADR-0022). Proposed in stage S4: defaults that fit a stated allowance of time on the reference platform (ADR-0032). The values come with the milestone that introduces each limit |
+| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | Defined in stage S4: the first-use path of the guide as a script, within an allowance of time, measured in CI (ADR-0032) |
+| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | Defined in stage S3: caps that are compiled into the experiment command (ADR-0022). Defined in stage S4: defaults that fit a stated allowance of time on the reference platform (ADR-0032). The values come with the milestone that introduces each limit |
 | EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The cost of an evaluation is known before it runs, and the clock limits the search (ADR-0022) |
 | REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility promise (D-03, REP-09) |
 | SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Defined in stage S2: the size of the expression written out in full (ADR-0010) |
@@ -762,11 +762,11 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 | SAF-13 | "never production data" | Software cannot tell what a file contains | A documented boundary plus an enforced size limit (SAF-06) |
 | ART-08, REV-05 | "near-immutable", "append-only" | A file on a writable file system can always be rewritten | Defined in stage S3 as what can hold and be tested: gefe writes a file once, only adds records, and a change is detected (REV-25, ADR-0026) |
 | PRN-11, QLT-04 | "lightweight", "minimal" | No measure | Defined in stage S2: the core layer has no third-party dependency and no standard library, and both are checked by tools (ADR-0002, ADR-0018) |
-| QLT-01 | Performance as a priority | No source gives a number | Proposed in stage S4: allowances of time and memory, four targets that a measurement can miss, and for each benchmark a measured baseline with a tolerance (QLT-03, ADR-0032) |
+| QLT-01 | Performance as a priority | No source gives a number | Defined in stage S4: allowances of time and memory, four targets that a measurement can miss, and for each benchmark a measured baseline with a tolerance (QLT-03, ADR-0032) |
 | TEL-01 | "diversity" | Each representation needs its own measure, and none is defined | Defined in stage S2 for every representation: the number of distinct fitness values (ADR-0016). Measures on genotypes are deferred |
 | TEL-05 | "sensitive information" | Not defined | Defined in stage S2: what an artifact and a progress line never contain (ADR-0016, ADR-0017) |
-| TEL-08 | "zero overhead" | Zero cannot be shown | Proposed in stage S4: the pass that builds a generation report, as a share of the time that the engine itself takes, with a stated maximum (ADR-0032) |
-| EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | True by construction for built-in evaluation. For a user's own code: a documented contract, and the reported candidates are measured again (D-08, ADR-0021) |
+| TEL-08 | "zero overhead" | Zero cannot be shown | Defined in stage S4: the pass that builds a generation report, as a share of the time that the engine itself takes, with a stated maximum (ADR-0032) |
+| EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | True by construction for built-in evaluation. For a user's own code: a documented contract; for what it returns, the answers that the caller states and a sample that is evaluated twice (ADR-0037); and the reported candidates are measured again (D-08, ADR-0021) |
 | REV-15 | The receiving system "must reject" | gefe does not control the receiver | Defined in stage S3: a bundle has no form of the rule without its guard, and a checker runs on the receiving side (ADR-0027) |
 | PRN-02 | Interfaces "do not confuse users" | It is a judgment | Each ADR for something a user sees says how it could be misread and what prevents it (D-05). Review criteria for each interface, and first-use tests (S4) |
 

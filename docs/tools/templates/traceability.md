@@ -17,7 +17,7 @@ The ADR column was added in stage S2, and stage S3 filled it for the rows it des
 | Milestone | The milestone of the [Implementation Plan](implementation-plan.md) that first meets the requirement. "M3+" means from M3 on, growing with later milestones. "L" means later than the thirteen milestones: a backlog row, or a row that waits for a decision. "—" means not tied to a milestone: a standing rule, or a row that is not adopted as it stands |
 | Verify | How the requirement is verified; see the codes below. "—" means there is nothing to verify until the row's status is settled |
 
-The owner authorized the plan with decision D-13 on 2026-12-15. Milestone M11, and the place of each milestone in a phase, are proposed. A row moves only together with the plan.
+The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed its cut into phases. A row moves only together with the plan.
 
 <<VERIFY>>
 
@@ -53,6 +53,6 @@ D-01 and D-02 concern every row. D-07, D-11, D-12, D-14, Q-01 and Q-38 are not t
 
 - **Tests.** No test exists, so no row traces to a test yet. The Verify column states the intended method only.
 - **ADRs.** The ADR column shows which records name a row. It does not show that a record covers every part of the row.
-- **Milestones and RFCs.** The Milestone column is a proposal until the owner authorizes the plan (D-13). No RFC exists yet, so no row traces to one.
+- **Milestones and RFCs.** The Milestone column follows the plan that the owner authorized (D-13). No RFC exists yet, so no row traces to one.
 - **Granularity.** Some rows bundle several items: GRD-02 lists seven kinds of gate, and VER-06 nine items of review. They are split when a milestone needs to verify the parts separately.
 - **Sources.** SRC-A is a translation. The matrix cites the translation, and the original was not compared line by line.

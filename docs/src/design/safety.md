@@ -1,6 +1,6 @@
 # Safety Design
 
-*Stage S3, security and quality foundations. Status: decided by the architect in [ADR-0022](../adr/0022-limits.md) to [ADR-0030](../adr/0030-supply-chain.md), except the trust boundaries of [ADR-0021](../adr/0021-trust-boundaries.md), which are proposed for the owner's decision. Nothing on this page is built yet.*
+*Stage S3, security and quality foundations. Status: decided by the architect in [ADR-0022](../adr/0022-limits.md) to [ADR-0030](../adr/0030-supply-chain.md), and by the owner on 2026-12-15 in [ADR-0021](../adr/0021-trust-boundaries.md), on the trust boundaries, and [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), on the checks of an evaluator and on isolated evaluation. Nothing on this page is built yet.*
 
 This page says how gefe behaves when something is wrong, too large, too slow, or not allowed. The [Threat Model](threat-model.md) says what it defends against. The [Security and Reliability Review](security-review.md) says how the architecture of stage S2 was examined, and what was found.
 
@@ -38,7 +38,7 @@ This page says how gefe behaves when something is wrong, too large, too slow, or
 | A digest does not match | A file that a command was given is refused. A directory or a bundle does not verify | Use of the content |
 | A job directory has no manifest | It is not verified, shown, compared or reviewed. The command says that a job is at work there, or was interrupted | A reading of what is there so far as a result |
 | A bundle is not the one whose digest the receiving side stated | The check fails | A check of whatever arrived |
-| A result, a job or a bundle was made by another gefe version, and the command would have to compute | The command refuses, and names both versions | A difference that reads as a fault or as tampering |
+| A result, a job or a bundle was made by a release of another version line, and the command would have to compute | The command refuses, and names both versions | A difference that reads as a fault or as tampering |
 | An event of a review was cut short | The file is passed over, and the next event names it with its digest | A review that is lost, or a file that is replaced |
 | The policy is not the one whose digest was stated | Nothing runs; the review is not opened; the check of the bundle fails | A warning |
 | A deadline has passed on the given date | The export is refused, and the check on receipt fails | Use with a note |
@@ -100,7 +100,8 @@ Every loop and every growth whose size depends on input or on a candidate, with 
 | Loop or growth | Bound |
 |---|---|
 | Evaluating a program | Instructions times rows, known before it starts. A program has no loop and no jump |
-| Evaluating a population | The size of a batch; the evaluation limit over the run |
+| Evaluating a population | The size of a batch; the evaluation limit over the run, which bounds the evaluations of the search |
+| Checking an evaluator | The answers that the caller stated, a fixed number in the first batch, and one in each later generation: a number that is known before the run starts. A policy's maximum of evaluations bounds the evaluations of the search, and admission compares as before. The check evaluations of a job are bounded by its generation limit, which a policy also bounds, and the result of the job states their number ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) |
 | An operator that looks for a valid child | A fixed number of tries, then a copy |
 | Building a random candidate | The limits on size and depth. A configuration under which the smallest candidate does not fit is refused |
 | Mapping a genotype to a program | One pass over the genotype |
@@ -115,7 +116,7 @@ Every loop and every growth whose size depends on input or on a candidate, with 
 | Rendering a result | The size of the result, which is bounded |
 | A review | A maximum number of events |
 | A search that makes no progress | Stagnation, if set; otherwise the generation limit |
-| An evaluator of the user's own | None that gefe holds (D-08) |
+| An evaluator of the user's own | None that gefe holds inside the process. What it returns is checked, by the answers that the caller states and by a sample that is evaluated twice. For a run that uses isolated evaluation, when that exists, an evaluation that does not return is ended, and memory is limited as far as each platform and gefe's own rules allow, which is not certain (D-08, [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) |
 
 ## Arithmetic
 
@@ -145,7 +146,7 @@ Decided in [ADR-0015](../adr/0015-parallel-evaluation.md).
 - No random number is drawn in a worker.
 - **Threads are started through a builder, with a fixed stack size.** A thread that the system refuses is a system fault with a message. The other way of starting a thread panics in that case, and takes its stack size from an environment variable ([Security and Reliability Review](security-review.md#evidence), check 8).
 - **A panic in one worker stops the others before their next evaluation.** A worker that unwinds raises the driver's flag, which every worker reads before it takes the next item. Without this, the others finish the whole batch before the panic is seen (check 2 of the same review). The caller's stop request is not touched: a panic is not a request to stop.
-- **A worker that never returns cannot be stopped.** With built-in evaluation this cannot happen, because every evaluation is bounded. With a user's own evaluator it can (D-08). The owner asked on 2026-12-15 whether this is safe enough. The answer that is proposed since then: checks inside the process from the first release, and evaluation in a worker process as a milestone of its own ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)). This page is completed for both when the owner has decided.
+- **A worker that never returns cannot be stopped.** With built-in evaluation this cannot happen, because every evaluation is bounded. With a user's own evaluator it can. The owner asked on 2026-12-15 whether this is safe enough, and decided the answer on the same day (D-08, [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)). From the first release, the two drivers of the library check what an evaluator returns: the answers that the caller states, before the first generation, and a sample of candidates that is evaluated twice ([Execution](execution.md#the-loop)). They find a mistake in what an evaluator returns, as far as it shows there, and nothing about what it consumes. An evaluation that does not return is ended only by isolated evaluation, a driver that the caller chooses and a milestone of its own. A run inside the process stays as it is, and so the risk is entry 1 of the ledger of [Residual Risks](../project/residual-risks.md).
 - A request to stop a job reaches the workers through the stop request in memory. One thread of the runner asks at a fixed interval whether the request file exists, and sets the request in memory. Workers never touch the file system.
 
 ## Cancellation and interruption
@@ -188,8 +189,8 @@ Decided by the owner in D-03, and designed in ADR-0006, ADR-0009, ADR-0015 and A
 | The environment | No code of gefe reads a variable, and none reaches a result ([ADR-0029](../adr/0029-code-policies.md)) |
 | The floating-point environment | Looked for at the start of a run and of each worker. A run ends with a system fault, and gives no result, where the check sees a change. The check is a help against a mistake, and no guarantee |
 | The split of the data | It has a seed of its own, which the definition records |
-| A user's own evaluator | Not excluded. It is found by computing metrics again and by repeating the run |
-| The version of gefe | Allowed, and announced. The version is part of the definition, and all crates of gefe have one version. `repeat`, a review and a check on receipt compute only with the version that made what they are given ([ADR-0026](../adr/0026-audit-integrity.md)). Proposed with the plan: releases with the same first two numbers compute the same, and count as that version ([ADR-0034](../adr/0034-releases-and-distribution.md)) |
+| A user's own evaluator | Not excluded. In every run of the library's drivers, the second evaluation of a sample finds an evaluator that answers differently, where the sample meets it. Beyond that it is found by computing metrics again and by repeating the run |
+| The version of gefe | Allowed, and announced. The version is part of the definition, and all crates of gefe have one version. Releases with the same first two numbers compute the same, and count as one version: `repeat`, a review and a check on receipt compute only with a release of the line that made what they are given ([ADR-0026](../adr/0026-audit-integrity.md), [ADR-0034](../adr/0034-releases-and-distribution.md)) |
 
 What a repeated run shows: an equal result digest means the same computation, as far as SHA-256 distinguishes. It does not mean a good result.
 
@@ -225,7 +226,7 @@ Decided in [ADR-0026](../adr/0026-audit-integrity.md). This is the audit trail.
 - Files are created once, under their final name, and never replaced. A directory without a manifest is not a result, and is not verified.
 - A job directory verifies in each state in which a job can end: `rejected`, `completed`, `stopped` or `failed`. Verification names the state, and only a directory with a result carries the governed guarantee.
 - A review has no manifest. Its events are linked, the first names the job and the policy, and an event that a crash cut short is passed over and named by the next. A command that records holds the lock of the review, so a file that is not whole was left behind, and is not being written.
-- A file is read by its format version. A result, a job or a bundle is computed again only by the gefe version that made it, and two jobs are compared only where one version made both. A review and a bundle have no command that reads them with another version.
+- A file is read by its format version. A result, a job or a bundle is computed again only by a release of the version line that made it, and two jobs are compared only where one line made both ([ADR-0034](../adr/0034-releases-and-distribution.md)). A review and a bundle have no command that reads them with a release of another line.
 - The records show a change to anyone who kept the digest of the manifest. Keeping it somewhere else is the organization's part.
 - gefe signs nothing and authenticates nobody. A name and a time in a record are what was stated and what the clock said.
 
@@ -273,5 +274,5 @@ The documentation of each release states, in plain words and in one place:
 - that a job is ended by a stop request, and that a signal loses it;
 - that only `gefe-job run` says by its exit status whether a job has a validated candidate;
 - that held-out rows judge a candidate, and are used up by whoever chooses by them;
-- that a result, a job or a bundle is computed again only by the gefe version that made it;
+- that a result, a job or a bundle is computed again only by a release of the version line that made it;
 - the limits of testing ([Testing Strategy](testing.md#the-limits-of-testing)).

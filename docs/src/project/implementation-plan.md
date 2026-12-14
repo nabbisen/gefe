@@ -1,6 +1,6 @@
 # Implementation Plan
 
-*Established in stage S4, implementation planning. Status: **authorized** by the owner on 2026-12-15, in decision D-13 of [Open Decisions](open-decisions.md). The owner added that it might be a good idea to break the plan down into phases a little more and to define the phases more specifically, and sent the decisions D-08 and D-12 back. Four things on this page are therefore **proposed**, and wait for the owner: the cut into eight phases ([ADR-0031](../adr/0031-milestones.md)); milestone M11, criteria 16 to 19 of M2 and criterion 19 of M3 (decision D-08, [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)); the rules for the three platforms and for the minimum Rust version ([ADR-0036](../adr/0036-platforms-and-rust-version.md), which carries out decision D-09); and the ledger of residual risks (decision D-12, [ADR-0038](../adr/0038-residual-risk-ledger.md)). No implementation exists, and none starts before the owner's word.*
+*Established in stage S4, implementation planning. Status: **authorized** by the owner on 2026-12-15, in decision D-13 of [Open Decisions](open-decisions.md). On the same day the owner confirmed the cut into eight phases ([ADR-0031](../adr/0031-milestones.md)) and the rules for the three platforms ([ADR-0036](../adr/0036-platforms-and-rust-version.md)), and decided how a user's own code is guarded (D-08, [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) and how residual risks are kept (D-12, [ADR-0038](../adr/0038-residual-risk-ledger.md)). No decision of the startup stages is open. No implementation exists, and none starts before the owner's word.*
 
 This page turns the [Architecture](../design/architecture.md) and the [Safety Design](../design/safety.md) into work: what is built, in which order, and how each part is accepted. The [roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md) carries the overview and the state of each milestone. The decisions behind the plan, with the options that were compared, are in [ADR-0031](../adr/0031-milestones.md) to [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md).
 
@@ -17,8 +17,8 @@ The words of the plan. A **phase** is the work up to one release, defined by the
 7. **One RFC for each milestone**, written one milestone ahead, and one handoff for it with a file for each unit of work.
 8. **No dates.** No pace has been measured yet. Milestones have an order and a relative size. The roadmap gets dates after the first milestone, if the owner wants them.
 9. **Work starts on the owner's word.** Decision D-13 authorized this plan on 2026-12-15. The architect writes the RFC of M1 and its handoff, and work on M1 starts when the owner says so. That word is the authorization of implementation.
-10. **Three platforms, alike.** Linux, macOS and Windows are supported alike through the 0.x versions, and no difference between them is silent (decision D-09). How that is done is proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md): the same gates on each from the first milestone.
-11. **Residual risks are kept in a ledger**, as proposed with decision D-12: each with what keeps it small, where a user is told, and when it comes back to the owner ([Residual Risks](residual-risks.md)).
+10. **Three platforms, alike.** Linux, macOS and Windows are supported alike through the 0.x versions, and no difference between them is silent (decision D-09). The same gates run on each from the first milestone ([ADR-0036](../adr/0036-platforms-and-rust-version.md)).
+11. **Residual risks are kept in a ledger** (decision D-12): each with what keeps it small, where a user is told, and when it comes back to the owner ([Residual Risks](residual-risks.md)).
 
 ## What the plan assumes
 
@@ -26,32 +26,26 @@ The owner decided on 2026-12-15:
 
 | Decision | Decided | Where it shows |
 |---|---|---|
-| The plan itself (D-13) | Authorized, with [ADR-0032](../adr/0032-measurement-and-allowances.md) and [ADR-0034](../adr/0034-releases-and-distribution.md). The owner added: "it might be a good idea to break it down into phases a little more and define the phases more specifically" | The cut into eight phases, in [ADR-0031](../adr/0031-milestones.md), which waits for the owner's confirmation |
+| The plan itself (D-13) | Authorized, with [ADR-0032](../adr/0032-measurement-and-allowances.md) and [ADR-0034](../adr/0034-releases-and-distribution.md). The owner added: "it might be a good idea to break it down into phases a little more and define the phases more specifically", and confirmed the cut into eight phases | [ADR-0031](../adr/0031-milestones.md), and the phases of this page |
 | The names, with [ADR-0002](../adr/0002-workspace-layout.md) (D-07) | `gefe` and `gefe-*`, fifteen crates | The first manifest |
-| Platforms and minimum Rust version (D-09) | Linux first. Through the 0.x versions, macOS and Windows get support that is equivalent, or as close to it as is possible. The minimum Rust version is not set for good: it is determined flexibly, and looked at again as things change | Every milestone, from M1 on. The rules are proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md) |
+| Platforms and minimum Rust version (D-09) | Linux first. Through the 0.x versions, macOS and Windows get support that is equivalent, or as close to it as is possible. The minimum Rust version is not set for good: it is determined flexibly, and looked at again as things change. The owner confirmed how this is carried out: three platforms with the same gates, and Rust 1.89 as the minimum at the start | [ADR-0036](../adr/0036-platforms-and-rust-version.md). Every milestone, from M1 on |
 | Public policies (D-11) | A policy for reporting vulnerabilities before the first release. A contribution policy when the first crate exists | M1 for the contribution policy, and the release of phase 1 |
 | The review from outside (D-14) | Before a release that the owner names later, and before version 1.0 at the latest. Until then every release that brings governed jobs says that it has not taken place | The release of phase 5, and each one after it |
 | Viewer technology (D-10) | The toolkit is chosen by a trial against the GUI rules, when the viewer is planned | M13 |
+| Trust in a user's evaluator (D-08), on a revised request | Code that a user supplies is trusted, and guarded. gefe checks what it can see of it, inside the process, from the first release. Evaluation in a worker process is a milestone of its own, M11, and governed execution takes no such code before it | [ADR-0021](../adr/0021-trust-boundaries.md) and [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md). M2, M3, M8 and M11 |
+| The residual risks (D-12), on a revised request | Eight accepted as lasting and three for a time, all kept in a ledger that the owner sees at every release | [Residual Risks](residual-risks.md) and [ADR-0038](../adr/0038-residual-risk-ledger.md). Every release review |
 
-Two decisions are open, and two records carry out what the owner said. The plan is written on what the architect proposes for each:
-
-| Decision | Assumed | Needed before |
-|---|---|---|
-| Trust in a user's evaluator (D-08), with [ADR-0021](../adr/0021-trust-boundaries.md) and [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) | Code that a user supplies is trusted. gefe checks what it can see of it, inside the process, from the first release. Evaluation in a worker process is a milestone of its own, M11, and governed execution takes no such code before it | The RFC of M2 is written, for the checks. The RFC of M3, for what the result format leaves room for. The RFC of M8, for governed execution |
-| The residual risks (D-12), with [ADR-0038](../adr/0038-residual-risk-ledger.md) | Eight accepted as lasting and three for a time, all kept in a ledger that the owner sees at every release ([Residual Risks](residual-risks.md)) | Work on M1 starts |
-| The cut into phases ([ADR-0031](../adr/0031-milestones.md)) | Eight phases, as on this page | The RFC of M1 is written |
-| How decision D-09 is carried out ([ADR-0036](../adr/0036-platforms-and-rust-version.md)) | Three platforms with the same gates; Rust 1.89 as the minimum at the start | The RFC of M1 is written |
-
-A decision that is taken differently changes the milestones named in its row, and the plan is revised before they start.
+Every decision that the startup stages put to the owner is taken. The points at which the owner is asked next, as far as they are known, are in the [roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md).
 
 **The start of work is the owner's word**, for each milestone. D-13 authorized this plan and nothing more. The architect writes the RFC of M1 and its handoff ([ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md)). When the handoff is ready, the owner says that work on M1 may start. That word is the authorization of implementation. M1 also sets up CI on the service of the repository's host, which is the first use of a service outside the project. Its authorization is asked for together with that word, and the RFC of M1 states what is known by then about the service and what it costs ([ADR-0033](../adr/0033-ci-and-gates.md)).
 
 **How earlier records are read.** The records of stages S2 and S3 were written before this cut. Where one of them says "the first milestone", it means the milestone that first builds the thing it speaks of. The names of the library's builders are set in the RFC of M2 ([ADR-0004](../adr/0004-core-abstraction.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md)). The caps of the experiment command get their values in M3 and M6 ([ADR-0019](../adr/0019-entry-points-and-jobs.md)). Trees start with one sort in M5 ([ADR-0011](../adr/0011-tree-gp.md)). The lists of lints and of forbidden methods, and the configuration of the checks of the supply chain, are written in M1 ([ADR-0029](../adr/0029-code-policies.md), [ADR-0030](../adr/0030-supply-chain.md)).
 
-**Five points that the records leave open.** Three were found while the plan was read, and two came out of the owner's question about a user's own code. Each is answered by an ADR before the RFC that needs it is written:
+**Six points that the records leave open.** Three were found while the plan was read, two came out of the owner's question about a user's own code, and one was found when the design pages were completed for the checks. Each is answered by an ADR before the RFC that needs it is written:
 
 | Question | What is open | Needed before the RFC of |
 |---|---|---|
+| Q-47 | What the second check of an evaluator needs that the design pages do not give: how a driver comes by the seed, the stream from which the sample is drawn, how a driver tells a fault of a mapping from one of the evaluator, and what a run counts that was stopped among the stated answers ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) | M2 |
 | Q-44 | What a validation record names as its producer, and in the place of a policy, when the experiment command or the library made it. [ADR-0024](../adr/0024-validation-gates.md) knows a job or a review, and the digest of a policy | M3 |
 | Q-46 | What isolated evaluation needs of the formats and of the words, so that it adds to them later and does not reverse them: a stop reason, what a result says, what a policy can permit, and what a job records when code of the user's own ran ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) | M3 |
 | Q-43 | How a job names a bundled problem, how a policy permits one, and what its maxima, gates and validation are without inputs and without data. The design promises such jobs, and [ADR-0023](../adr/0023-policy.md) has no field for them | M8 |
@@ -115,13 +109,13 @@ M1 also creates the two packages that are not crates of gefe: the joint tests an
 
 ## The phases
 
-A phase is the work up to one release. The rules that cut the phases, and the options that were compared, are in [ADR-0031](../adr/0031-milestones.md), which is proposed.
+A phase is the work up to one release. The rules that cut the phases, and the options that were compared, are in [ADR-0031](../adr/0031-milestones.md).
 
 1. **A phase is cut so that what is costly to change gets its first users early:** an API, a file format, a command, a boundary between processes. What a phase shows of that kind is released before a later phase builds on it.
 2. **What a phase releases is whole.** Nothing in it needs a later phase in order to be used as it is described. Where two things are of no use without each other, they are one phase.
 3. **A phase holds at most three milestones.**
 4. **A phase is defined by seven points:** its purpose; what it first shows; what it needs before it starts; its milestones; what one can do at its end; its release; what it leaves out. Each phase below opens with them.
-5. **A phase ends with a review of the plan.** The owner approves the release or does not, and decides what the next phase needs. With the ledger that decision D-12 proposes, the owner also sees the state of every residual risk there ([Residual Risks](residual-risks.md)).
+5. **A phase ends with a review of the plan.** The owner approves the release or does not, and decides what the next phase needs. The owner also sees the state of every residual risk there ([Residual Risks](residual-risks.md)).
 
 | Phase | Milestones | First shows | Release |
 |---|---|---|---|
@@ -136,7 +130,7 @@ A phase is the work up to one release. The rules that cut the phases, and the op
 
 Against the first cut, which had five phases: its first phase is two, so that the first release comes after the second milestone; visualization is two phases, one for each of its releases; and isolated evaluation is new. The other three are as they were.
 
-Phase 6 is proposed with decision D-08, and is part of the plan if the owner decides it so. Phase 8 is planned in detail when its toolkit has been chosen (decision D-10).
+Phase 6 follows from decision D-08. Phase 8 is planned in detail when its toolkit has been chosen (decision D-10).
 
 ## The milestones
 
@@ -162,7 +156,7 @@ Sizes are the architect's estimate of relative effort. They are not durations.
 
 | Milestone | Needs |
 |---|---|
-| M2 | M1, and the owner's decision D-08 for its checks on an evaluator |
+| M2 | M1, and the answer to question Q-47 for its checks on an evaluator |
 | M3 | M2, and the answer to question Q-44 |
 | M4 | M1 |
 | M5 | M2 and M4 |
@@ -171,7 +165,7 @@ Sizes are the architect's estimate of relative effort. They are not durations.
 | M8 | M7, the owner's decision on [ADR-0021](../adr/0021-trust-boundaries.md), and the answer to question Q-43 |
 | M9 | M8 |
 | M10 | M9 |
-| M11 | M10, the owner's decision D-08, and the design of isolated evaluation (questions Q-45 and Q-46) |
+| M11 | M10, and the design of isolated evaluation (questions Q-45 and Q-46) |
 | M12 | M9, and the design of reports (question Q-42) |
 | M13 | M10 and M12, the trial of toolkits that decision D-10 asks for, and the design of the viewer (question Q-40) |
 
@@ -191,12 +185,12 @@ A milestone is complete when its own criteria hold and all of these do.
 4. **Generators and references.** Each generator of a property test is measured. Each expected value names its reference, or is labeled as pinned (VER-20, VER-22).
 5. **Mutation testing** has run on the code that the milestone built or changed, in the crates of the core layer and in the code that enforces: limits, ordering, checks, admission, gates, verification, and the check on receipt ([ADR-0028](../adr/0028-testing-strategy.md)). A surviving mutant has a test, or a written reason why it changes nothing. Before a release it runs on the whole of that code again.
 6. **Limits.** Each limit that the milestone introduces has its default, its ceiling, and its cap where the experiment command offers the setting, each set as [ADR-0032](../adr/0032-measurement-and-allowances.md) has it: a default, a cap and the ceiling of a size from a measurement, and the ceiling of a limit on an amount of work from the arithmetic. It is in the table of limits of the reference documentation, with its kind, its mechanism, and the measurement or the reason that set it. With every change it is tested where the setting is made: accepted at its value, and refused one beyond where a value beyond can be stated. Each ceiling of a size is also run by itself, as a stress run, on each supported platform.
-7. **Measurements.** The benchmarks of the milestone are in the repository. Their first results are recorded with the machine they were taken on. The allowances hold, as measured on the reference platform. As [ADR-0036](../adr/0036-platforms-and-rust-version.md) proposes, a stress run also ends within the stress allowance on each of the two other platforms. Each target that the milestone measures is met: a milestone with a missed target is not accepted until the target is met, or the owner has changed it ([ADR-0032](../adr/0032-measurement-and-allowances.md)).
+7. **Measurements.** The benchmarks of the milestone are in the repository. Their first results are recorded with the machine they were taken on. The allowances hold, as measured on the reference platform. A stress run also ends within the stress allowance on each of the two other platforms. Each target that the milestone measures is met: a milestone with a missed target is not accepted until the target is met, or the owner has changed it ([ADR-0032](../adr/0032-measurement-and-allowances.md)).
 8. **Documentation.** Every public item is documented, and the API documentation builds without a warning. The guide and the reference cover what the milestone adds. The changelog says what changed.
 9. **Design and code agree.** Where the code would have to differ from a design page or a record, the work on that point stops, and an ADR decides before the unit is approved. Nothing differs silently (CON-14).
 10. **Traceability.** The [Traceability Matrix](traceability.md) names the tests for the rows that the milestone meets (CON-16).
 11. **Evidence.** The review request gives the commands that were run and their output. A check that was not run is listed as not run (CON-12).
-12. **Review.** The architect has reviewed the milestone against these criteria, and has recorded in its RFC the outcome, the deviations, the debt, the risks that remain and the next steps (CON-13). With the ledger that decision D-12 proposes, a risk that remains and is not in it is put to the owner ([Residual Risks](residual-risks.md)).
+12. **Review.** The architect has reviewed the milestone against these criteria, and has recorded in its RFC the outcome, the deviations, the debt, the risks that remain and the next steps (CON-13). A risk that remains and is not in the ledger is put to the owner ([Residual Risks](residual-risks.md)).
 13. **A check first.** A milestone that builds a format, or the first code of a crate of the run or review layer, starts by reading its records against working code: M2, M3, M6, M7, M8, M9, M10, M11 and M12, and M13 when it is planned. The reading is the first unit of the handoff. It returns the records that were read, the code that tried them, which stays as tests where it can, and each difference that was found, or the statement that none was. A difference changes the record through an ADR. No other unit of the milestone starts before this one is approved ([ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md)).
 
 ### Phase 1: GA from Rust
@@ -205,7 +199,7 @@ A milestone is complete when its own criteria hold and all of these do.
 |---|---|
 | Purpose | The base on which everything else rests: random numbers, limits, the engine, the GA genotypes, and the library that users call |
 | First shows | The Rust API: the traits of the core, the builders and the drivers |
-| Needs before it starts | D-07, D-09 and D-13, which are decided. The owner's confirmation of the cut and of the rules for the platforms, before the RFC of M1 is written. D-12, before work starts. D-08, before the RFC of M2 is written. The owner's word that work may start, and with it the use of hosted CI |
+| Needs before it starts | The decisions of the startup stages, which are all taken. The owner's word that work may start, and with it the use of hosted CI. The answer to question Q-47, before the RFC of M2 |
 | At its end, one can | Run a seeded, bounded genetic algorithm from Rust in a few lines, on one thread or several, with the same result on Linux, macOS and Windows, and with gefe's checks on a fitness function of one's own |
 | Release | 0.1.0, the first. It exercises the release procedure while little depends on it. The policy for reporting vulnerabilities is in the repository before it (D-11) |
 | Leaves out | Result files, commands, GP |
@@ -248,7 +242,7 @@ The part on which reproducibility and every invariant rest: random streams, the 
 
 The library that users depend on: a search in a few lines, run to a stop, bounded in time and threads, and stoppable from outside. The GA set is completed.
 
-**Depends on** the owner's decision D-08, for criteria 16 to 19: they are written on the option that [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) proposes.
+**Rests on** the owner's decision D-08, for criteria 16 to 19 ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)). **Depends on** the answer to question Q-47, which is given before the RFC of this milestone is written. The RFC itself names the fixed number of the second check and the form in which a caller states an answer.
 
 **Starts with** a check of the design of the drivers against working code: threads started through the builder with a fixed stack size, the driver's flag for a panic, the check of the floating-point environment in each worker, and the second evaluation of a sample on another thread ([ADR-0015](../adr/0015-parallel-evaluation.md), [ADR-0022](../adr/0022-limits.md), [ADR-0029](../adr/0029-code-policies.md), [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 
@@ -337,7 +331,7 @@ The rest of the path of an experiment: a result as a file, its validation record
 16. Each option does what the reference says. A run without a seed option uses the shown default, and prints it. A random seed is printed, so that the run can be repeated. A time limit ends a run as `stopped`, with the reason `time_limit`. Enter ends it as `stopped`, with the reason `cancelled`. Enter is read only while the input is a terminal: the part that reads it is tested with a given input, and a line on a pipe stops nothing. Output as JSON agrees with its description in the reference, and progress goes to standard error alone.
 17. Each bundled sample, run with every option but the time at its cap, ends as `completed` within the cap allowance, as measured on the reference platform. The cap on time is at most that allowance.
 18. A result names the version line in its definition, and the full version in its environment part. One function derives the line from the version text, and a test holds it: `0.1.0` and `0.1.7` give `0.1`, and `0.2.0-dev` gives `0.2.0-dev`. Between two releases the version of the workspace ends in `-dev`. The summary shows the full version (REP-16).
-19. A result states the number of check evaluations and the number of stated answers, beside the evaluations of the search. The summary of a result with an evaluator of the caller's own says, in one sentence, how many check evaluations gefe made, how many answers were stated, also when it was none, and that gefe did not check whether the values are right beyond those answers. The result digest is the same with and without stated answers. A test holds the sentence for a result that the library wrote ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), proposed with decision D-08).
+19. A result states the number of check evaluations and the number of stated answers, beside the evaluations of the search. The summary of a result with an evaluator of the caller's own says, in one sentence, how many check evaluations gefe made, how many answers were stated, also when it was none, and that gefe did not check whether the values are right beyond those answers. The result digest is the same with and without stated answers. A test holds the sentence for a result that the library wrote ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 
 **Limits that get their numbers.** Every limit of the reader. The caps of the experiment command and the settings of its samples.
 
@@ -516,7 +510,7 @@ And for the three together:
 |---|---|
 | Purpose | The governed path, whole: what a job is allowed and required to do, jobs with their records, review, and handoff to a receiving system |
 | First shows | The policy file and the job file; the job directory and its records; the records of a review; the bundle and the check on receipt |
-| Needs before it starts | The owner's decision D-08, with [ADR-0021](../adr/0021-trust-boundaries.md). The answer to question Q-43 |
+| Needs before it starts | The answer to question Q-43 |
 | At its end, one can | Write a policy, run a governed job under it, stop it, verify its directory, review it, record a verdict, export a bundle, and check the bundle where it is received |
 | Release | 0.5.0, the first with governed jobs. It says that the review from outside has not taken place, until it has (D-14) |
 | Leaves out | A job with code of the user's own; reports |
@@ -642,16 +636,16 @@ From a verified job to a decision by a person, and from there to a bundle that a
 |---|---|
 | Purpose | An evaluator that does not return is ended, and the run ends in order and says why. Governed jobs on a problem of the user's own become possible, if the answer to question Q-45 allows them |
 | First shows | The boundary between two processes: a worker, and the protocol that it speaks |
-| Needs before it starts | The owner's decision D-08. The answers to questions Q-45 and Q-46 |
+| Needs before it starts | The answers to questions Q-45 and Q-46. The owner decides the record that answers Q-45 |
 | At its end, one can | Run a search in worker processes, where an evaluator that does not return is ended, on each of the three platforms. Run a governed job on a problem of one's own, as far as the design allows it |
 | Release | 0.6.0 |
 | Leaves out | Evaluators in other languages; a listener (question Q-41). A run inside the process, which stays as it is |
 
 #### M11 Isolated evaluation
 
-Evaluation in a worker process, as a driver that a caller chooses. Proposed with decision D-08 ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
+Evaluation in a worker process, as a driver that a caller chooses. Decided with decision D-08 ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 
-**Depends on** the owner's decision D-08, and on two answers. Question Q-46 is answered before the result format is built: what the formats and the words have to leave room for, so that this milestone adds to them and reverses nothing. Question Q-45 is the mechanism: how a program offers its evaluator to a worker; the protocol between the two processes; the limits on each platform; whether the runner of a governed job runs under the same supervisor; and what a governed job with an evaluator of the user's own promises. An ADR answers it before the RFC of M11 is written, and the owner decides that record, because it changes what [ADR-0021](../adr/0021-trust-boundaries.md) says governed execution takes.
+**Depends on** two answers. Question Q-46 is answered before the result format is built: what the formats and the words have to leave room for, so that this milestone adds to them and reverses nothing. Question Q-45 is the mechanism: how a program offers its evaluator to a worker; the protocol between the two processes; the limits on each platform; whether the runner of a governed job runs under the same supervisor; and what a governed job with an evaluator of the user's own promises. An ADR answers it before the RFC of M11 is written, and the owner decides that record, because it changes what [ADR-0021](../adr/0021-trust-boundaries.md) says governed execution takes.
 
 **What is certain, and what is not.** Ending a process needs only the standard library, on all three platforms. A limit on the memory of a process needs `unsafe` code or a dependency at run time, and gefe's rules exclude both today ([ADR-0029](../adr/0029-code-policies.md), [ADR-0018](../adr/0018-dependencies-and-features.md)). The answer to question Q-45 says how memory is limited: from outside, by an exception that the owner decides, or not at all on a platform. Criterion 2 is written so that each of these outcomes can be stated.
 
@@ -778,7 +772,7 @@ What each milestone has to test is fixed by three things together: the criteria 
 | Smoke tests of each command, with its exit statuses | M3 | With every change |
 | Fuzz targets: results (M3), programs and their text (M4), data tables (M6), grammars (M7), policies and job files (M8), records, progress files and manifests (M9), reviews and bundles (M10), the messages of a worker (M11) | M3 | On a schedule, and before a release. Each target also runs as a property test with every change |
 | The first-use path, as a script | M3 | With every change, without a bound on its time |
-| Measurements against the allowances: each sample, each first-use path, a run at the caps | M3 | On a schedule, and before a release, on the reference platform. Also when a milestone is accepted. As [ADR-0036](../adr/0036-platforms-and-rust-version.md) proposes, they are also taken on the two other platforms before a release, where they decide nothing and are recorded |
+| Measurements against the allowances: each sample, each first-use path, a run at the caps | M3 | On a schedule, and before a release, on the reference platform. Also when a milestone is accepted. They are also taken on the two other platforms before a release, where they decide nothing and are recorded ([ADR-0036](../adr/0036-platforms-and-rust-version.md)) |
 
 Where each of these runs is decided in [ADR-0033](../adr/0033-ci-and-gates.md).
 
@@ -801,7 +795,7 @@ Decided in [ADR-0032](../adr/0032-measurement-and-allowances.md), which the owne
 
 ### Performance
 
-No source gives a number. The numbers below are the architect's proposals, and the owner authorizes them with the plan (D-13). The plan sets allowances, which limits and defaults have to fit, and targets that a measurement can miss. **No run is ended by an allowance.** The allowances decide the defaults, the caps of the experiment command and the ceilings of sizes, and through them the largest settings that gefe accepts.
+No source gives a number. The numbers below were proposed by the architect, and the owner authorized them with the plan (D-13). The plan sets allowances, which limits and defaults have to fit, and targets that a measurement can miss. **No run is ended by an allowance.** The allowances decide the defaults, the caps of the experiment command and the ceilings of sizes, and through them the largest settings that gefe accepts.
 
 | Allowance | Time | Memory | Applies to |
 |---|---|---|---|
@@ -810,7 +804,7 @@ No source gives a number. The numbers below are the architect's proposals, and t
 | First use | 5 minutes | — | Each first-use path, from a fresh copy of the repository to its first summary, the build included. A fresh copy is a new clone in which nothing was built and no package was cached |
 | Stress | 30 minutes | 8 GiB | One stress run at the ceiling of one size: that limit at its ceiling and every other setting at its default, for at least two generations after the first evaluation. The figures assume the machine of the hosted service, which was not verified |
 
-Allowances are measured on the reference platform, on the machine of CI, with the release build that CI makes, where everyone can see the result. As [ADR-0036](../adr/0036-platforms-and-rust-version.md) proposes, the stress allowance is held on each supported platform, and the other measurements are also taken on the two other platforms before a release, where they decide nothing. Memory is the peak that the operating system reports for the process. A check of an allowance is a measurement, and not a gate of a push: it depends on the speed of a machine. It runs weekly, before a release, and when a milestone is accepted. A run above its allowance is run once more, and a run that is above it twice is a finding.
+Allowances are measured on the reference platform, on the machine of CI, with the release build that CI makes, where everyone can see the result. The stress allowance is held on each supported platform, and the other measurements are also taken on the two other platforms before a release, where they decide nothing. Memory is the peak that the operating system reports for the process. A check of an allowance is a measurement, and not a gate of a push: it depends on the speed of a machine. It runs weekly, before a release, and when a milestone is accepted. A run above its allowance is run once more, and a run that is above it twice is a finding.
 
 A ceiling is of one of two kinds. The ceiling of a size, such as a population or a file, is a value at which a stress run has ended within the stress allowance. The ceiling of a limit on an amount of work, such as a number of generations, follows from the arithmetic: nobody runs the largest number of generations, and the plan claims no run of that length.
 
@@ -880,7 +874,7 @@ The numbers of RFCs are given when they are written ([RFC 000](https://github.co
 
 ## Releases
 
-Decided in [ADR-0034](../adr/0034-releases-and-distribution.md), which the owner accepted with the plan. A release closes each phase. The phases are those of the cut that [ADR-0031](../adr/0031-milestones.md) proposes. Where the release rules speak of a second release in the last phase, for the viewer, they describe the first cut: the two releases are the same here, one after the reports and one after the viewer.
+Decided in [ADR-0034](../adr/0034-releases-and-distribution.md), which the owner accepted with the plan. A release closes each phase. The phases are those of [ADR-0031](../adr/0031-milestones.md). Where the release rules speak of a second release in the last phase, for the viewer, they describe the first cut: the two releases are the same here, one after the reports and one after the viewer.
 
 | Release | After | Brings |
 |---|---|---|
@@ -906,7 +900,7 @@ Reports come two releases after governed execution, because the owner's order pu
 - **The backlog.** Rows with the status Backlog in the [Requirements](requirements.md) are in no milestone: among them checkpoints, further search methods and selection schemes, engines that select by dominance, telemetry backends, and a daemon.
 - **Deferred functionality.** The items of [Deferred Functionality](../design/deferred.md) keep their place there, with what keeps each possible.
 - **Prebuilt programs and container images.** They wait for a decision on how they are built and verified ([ADR-0034](../adr/0034-releases-and-distribution.md)).
-- **The viewer in detail.** It waits for D-10.
+- **The viewer in detail.** It waits for the trial of toolkits that decision D-10 asks for.
 
 When the milestones of the plan are done, or when no substantial theme remains, the architect reports that to the owner, and the two plan the next stretch together.
 
@@ -921,12 +915,12 @@ When the milestones of the plan are done, or when no substantial theme remains, 
 | The full set of tests exists only in a hosted service, whose properties were not verified (R-37) | Every gate is a script in the repository that runs anywhere, and the workflows only call them. The release review runs the gates again on the reference platform, on a machine of the project. For macOS and Windows the evidence is the service's |
 | The run and review layers were designed without a prototype (R-31) | M2, M3, M6, M7, M8, M9, M10, M11 and M12 each start with a check of the design against working code, and so does M13 when it is planned |
 | Governed execution and review are tried in code last, in phase 5. A fault of their design is found late | Each of their milestones starts with a check against working code, and a change goes through an ADR first. Building a governed path in the first phases would have put it around GA candidates, which have one gate, and it would have been built again for expressions |
-| A fitness function of the user's own that does not return cannot be ended from inside the process, and its memory is not bounded | As proposed with D-08: from the first release, gefe checks what it can see, and the first page about a fitness function lists what the checks do not find. Phase 6 adds a driver with worker processes, which ends such an evaluator. A run inside the process stays as it is ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), [Residual Risks](residual-risks.md)) |
+| A fitness function of the user's own that does not return cannot be ended from inside the process, and its memory is not bounded | By decision D-08: from the first release, gefe checks what it can see, and the first page about a fitness function lists what the checks do not find. Phase 6 adds a driver with worker processes, which ends such an evaluator. A run inside the process stays as it is ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), [Residual Risks](residual-risks.md)) |
 | Isolated evaluation is designed after the formats that it touches are released. A limit on memory may need an exception to gefe's own rules, or may not be possible on a platform | What the formats leave room for is answered before the first of them is built (Q-46). The memory half is stated as uncertain, and its design is the owner's to decide (Q-45) |
 | Eight phases mean two more releases and version lines than the first cut (R-36) | Each release is smaller. Every release stays available as its tag, and each says what it does to results |
 | Three platforms with the same gates cost more machine time, and the hosted service was not looked at (R-37) | The properties and the cost are found out before the workflows are written. A gate that examines the code and not a platform runs once ([ADR-0036](../adr/0036-platforms-and-rust-version.md)) |
 | An open decision is taken differently from what the plan assumes | The table of assumptions names the milestones that change |
-| Five points of the design are open (Q-42 to Q-46). Two were found only by a reading of the plan, and two by the owner's question about a user's own code | Each has the RFC before which it is answered by an ADR. The check that starts a milestone is where a further gap of this kind is met |
+| Six points of the design are open (Q-42 to Q-47). Two were found only by a reading of the plan, two by the owner's question about a user's own code, and one by a reading after the owner's decision | Each has the RFC before which it is answered by an ADR. The check that starts a milestone is where a further gap of this kind is met |
 | Governed execution reaches users only with the fifth release | The four GP forms are released before it, and a job is never released without its review. The owner can ask for an earlier release of jobs alone, and decides then that those jobs stay without review |
 
 ## Changing the plan
@@ -988,7 +982,7 @@ The owner read the plan on 2026-12-15 and authorized it. The owner added that it
 - **Platforms.** macOS and Windows get the same gates as Linux, from M1 on, and the minimum Rust version is looked at again at every release ([ADR-0036](../adr/0036-platforms-and-rust-version.md)).
 - **Residual risks.** They are in a ledger, each with a point at which it comes back to the owner ([Residual Risks](residual-risks.md), [ADR-0038](../adr/0038-residual-risk-ledger.md)).
 
-All four are proposals until the owner has confirmed or decided them.
+All four were proposals when the reading below was made. **The owner accepted them on 2026-12-15:** the cut into eight phases, the rules for the platforms, decision D-08 and decision D-12, each as it was put after that reading. The records were marked as accepted without a change to their text. The change that recorded the acceptance, and that completed the design pages for the checks, was read by an independent reader as well. That reading found four major points and about twenty small ones, and all were taken: a count that was defined otherwise than the record defines it, a bound on memory that the record does not promise, two rows that still waited for a decision that was taken, and what is now question Q-47. The corrections after it were read by the architect alone.
 
 **The reading of this revision.** One reader who took no part in it read the revision on a frozen copy, and found no fault in its direction and eleven points, four of them major. All were accepted, in whole or in part:
 

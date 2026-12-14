@@ -53,7 +53,7 @@ New ADRs start from the [template](template.md).
 | [0018](0018-dependencies-and-features.md) | Dependencies and Cargo features | Accepted | Architect |
 | [0019](0019-entry-points-and-jobs.md) | Entry points and the job layer | Accepted | Architect |
 | [0020](0020-data-input.md) | Data input | Accepted | Architect |
-| [0021](0021-trust-boundaries.md) | Trust boundaries and the governed guarantee | Proposed | Owner |
+| [0021](0021-trust-boundaries.md) | Trust boundaries and the governed guarantee | Accepted | Owner |
 | [0022](0022-limits.md) | Limits and their enforcement | Accepted | Architect |
 | [0023](0023-policy.md) | Policy and admission | Accepted | Architect |
 | [0024](0024-validation-gates.md) | Validation gates | Accepted | Architect |
@@ -63,11 +63,11 @@ New ADRs start from the [template](template.md).
 | [0028](0028-testing-strategy.md) | Testing strategy | Accepted | Architect |
 | [0029](0029-code-policies.md) | Code policies | Accepted | Architect |
 | [0030](0030-supply-chain.md) | Supply chain | Accepted | Architect |
-| [0031](0031-milestones.md) | How the work is cut into milestones | Proposed | Owner |
+| [0031](0031-milestones.md) | How the work is cut into milestones | Accepted | Owner |
 | [0032](0032-measurement-and-allowances.md) | Measurement, allowances and sample data | Accepted | Owner |
 | [0033](0033-ci-and-gates.md) | CI and the gates | Accepted | Architect |
 | [0034](0034-releases-and-distribution.md) | Releases and distribution | Accepted | Owner |
 | [0035](0035-rfcs-handoffs-and-reviews.md) | RFCs, handoffs and review requests | Accepted | Architect |
-| [0036](0036-platforms-and-rust-version.md) | Supported platforms and the minimum Rust version | Proposed | Owner |
-| [0037](0037-evaluator-checks-and-isolation.md) | Checks on a caller's evaluator, and isolated evaluation | Proposed | Owner |
-| [0038](0038-residual-risk-ledger.md) | A ledger of residual risks | Proposed | Owner |
+| [0036](0036-platforms-and-rust-version.md) | Supported platforms and the minimum Rust version | Accepted | Owner |
+| [0037](0037-evaluator-checks-and-isolation.md) | Checks on a caller's evaluator, and isolated evaluation | Accepted | Owner |
+| [0038](0038-residual-risk-ledger.md) | A ledger of residual risks | Accepted | Owner |

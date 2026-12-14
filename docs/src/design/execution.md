@@ -8,7 +8,7 @@ The parts that concern trust, limits, policy, gates, records and review were des
 
 ## Drivers
 
-Decided in [ADR-0005](../adr/0005-engine-control.md) and [ADR-0015](../adr/0015-parallel-evaluation.md).
+Decided in [ADR-0005](../adr/0005-engine-control.md) and [ADR-0015](../adr/0015-parallel-evaluation.md). The checks that the two drivers of the library make on an evaluator are decided in [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md).
 
 A driver is what calls `ask` and `tell` ([Core Model](core-model.md#the-search-protocol)). The core layer has the smallest one, `step`. The library `gefe` has the two that every entry point uses:
 
@@ -53,23 +53,34 @@ where
 
 Only the parallel form asks that the evaluator and the genotypes can be shared between threads. The two forms give the same outcome.
 
+A caller can also give a run **stated answers**: what the evaluator has to return for a candidate that the caller names, exactly or within a tolerance that is stated with it, or which of two candidates has to be the better. The form in which they are given is set in the RFC of the milestone that builds the drivers. It is not shown above.
+
 ### The loop
 
 1. Before anything is evaluated, the driver compares the objectives of the evaluator with those of the search, and checks the limits against the search. A difference in the objectives, an evaluation limit below the size of the first batch, a generation limit that would keep more reports than the history may hold, and a number of threads above its ceiling are refused as configuration errors. The driver then checks the floating-point environment, and each worker does so before its first evaluation; an environment that the check sees as changed is a system fault ([ADR-0029](../adr/0029-code-policies.md)).
-2. Before a batch: if a limit that the run counts holds, the run ends as `completed` with that reason. Otherwise, if a stop was requested, it ends as `stopped` with `cancelled`; otherwise, if the time limit has passed, as `stopped` with `time_limit`.
-3. `ask` for the batch.
-4. Evaluate the batch. In sequence: in order, and between two evaluations the driver looks at the stop request and the clock. On threads: each worker takes the next index from a shared counter and keeps its result with the index, and the driver then places every result by its index. Before taking an index, a worker looks at the stop request, at the clock, and at a flag of the driver's own.
-5. If the batch was cut short, it is abandoned: the run ends as `stopped`, with the state of the last completed generation.
-6. `tell` the evaluations. The report goes to the observer, and into the history if the history keeps it.
+2. The stated answers are evaluated and compared. When one differs, the run does not start, and the error shows the candidate, what was stated and what came back. The time limit holds over these evaluations as over any other: the driver looks at the stop request and the clock before each. A run that is stopped here ends as `stopped`, and has completed no generation.
+3. Before a batch: if a limit that the run counts holds, the run ends as `completed` with that reason. Otherwise, if a stop was requested, it ends as `stopped` with `cancelled`; otherwise, if the time limit has passed, as `stopped` with `time_limit`.
+4. `ask` for the batch.
+5. Evaluate the batch. In sequence: in order, and between two evaluations the driver looks at the stop request and the clock. On threads: each worker takes the next index from a shared counter and keeps its result with the index, and the driver then places every result by its index. Before taking an index, a worker looks at the stop request, at the clock, and at a flag of the driver's own.
+6. Evaluate a sample of the batch a second time, as part of the batch. In the first batch these are the first candidates that were evaluated, up to a fixed, small number. In each later batch it is one, chosen from the seed and the generation alone among the candidates that were evaluated. A candidate that was not evaluated is not chosen, and a batch in which nothing was evaluated has no second evaluation. With two or more threads the second evaluation runs on another thread than the first, and with one thread on the same. The stop request and the clock are looked at before it as before any evaluation. The whole answer is compared: every value bit for bit, or the same fault. A difference is a broken contract: the run ends with an error that shows the candidate and both answers, and that says how an evaluator which needs randomness derives it from the candidate. A panic in a check evaluation is a panic like any other. The fixed number is the same for every run of a version line, and the reference documentation states it.
+7. If the batch was cut short, it is abandoned: the run ends as `stopped`, with the state of the last completed generation.
+8. `tell` the evaluations. The report goes to the observer, and into the history if the history keeps it.
+
+The evaluations of steps 2 and 6 are **check evaluations**. They are not evaluations of the search: no report counts them, and they change nothing that the search computes. The driver counts them by themselves. The checks have no switch, and they make no difference between an evaluator of the caller's and one of gefe's own. `step`, the driver of the core layer, makes none: whoever drives a search by hand also checks by hand.
+
+Four points of the two checks are not designed on this page, and question Q-47 of [Open Decisions](../project/open-decisions.md) holds them. A driver has to come by the seed of the run, which the signatures above do not give it. The sample needs a stream of its own, which the table of purposes in the [Core Model](core-model.md#who-draws-from-which-stream) does not have, and a new purpose adds to [ADR-0006](../adr/0006-random-numbers.md). A driver has to tell a fault of a mapping from a fault of the evaluator, because a candidate whose mapping gave a fault is not chosen. And the number of check evaluations that an outcome states for a run that was stopped among the stated answers is not defined.
 
 ### What a driver guarantees
 
 | Guarantee | By |
 |---|---|
 | The reports do not depend on the number of threads | Results are placed by index; nothing random and no shared sum in evaluation |
-| The evaluation limit is never exceeded | The check before each batch counts the batch |
+| The evaluations of the search never exceed the evaluation limit | The check before each batch counts the batch. Check evaluations are not evaluations of the search. Their number is bounded before the run starts: the stated answers, the fixed number of the first batch, and one for each later generation |
+| An evaluator that does not give a stated answer starts no run | Step 2 |
+| An evaluator that answers differently for a candidate of the sample ends the run, and no outcome is produced | Step 6. The sample finds what it meets, and nothing else: the list of what the checks do not find is part of [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) |
+| The number of check evaluations that an outcome states does not depend on the number of threads or on timing | The sample is chosen from the seed and the generation, so the threads change nothing. The outcome counts the check evaluations of completed generations, as it counts the evaluations of the search, so a batch that was cut short changes nothing |
 | A stop never leaves half a generation | An abandoned batch is never told |
-| A time limit is overrun by at most the evaluations in progress | The check before each evaluation. What bounds one evaluation is the budget of built-in evaluation, and for a user's own code decision D-08 |
+| A time limit is overrun by at most the evaluations in progress | The check before each evaluation. What bounds one evaluation is the budget of built-in evaluation. Nothing bounds one evaluation of a user's own code inside the process: that needs isolated evaluation, which is planned as a milestone of its own ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) |
 | A panic in an evaluator ends the run | In sequence, it passes through the driver. On threads, the worker that meets it raises the driver's flag, the other workers take no further work, all are joined, and the panic is passed on. The flag is not the caller's stop request, which the driver never sets |
 | The history is bounded | The check of step 1 |
 | A thread that the system refuses is an error, and no environment variable reaches a run | Threads are started through the builder, with a stack size that gefe sets ([ADR-0022](../adr/0022-limits.md)) |
@@ -82,7 +93,9 @@ Only the parallel form asks that the evaluator and the genotypes can be shared b
 | `status` | `completed` or `stopped`. A run that a system fault ended returns an error, and has no outcome |
 | `stop_reason` | One of the six identifiers |
 | `generation` | The number of the last completed generation. Absent if the run was stopped before generation 0 was complete |
-| `evaluations` | Evaluations in completed generations |
+| `evaluations` | Evaluations of the search in completed generations |
+| `check_evaluations` | The check evaluations of the stated answers and of the completed generations. Present also when it is zero. Like `evaluations`, it counts nothing of a batch that was abandoned |
+| `stated_answers` | The number of answers that the caller stated. Present also when it is zero |
 | `history` | The reports that were kept |
 
 The history keeps the report of generation 0, of every generation whose number is a multiple of the history step, and of the last completed generation. The step is 1 unless it is set, and it is part of the definition of a run. The number of reports that a history may hold has a maximum, which is also the most that a result file may contain.
@@ -119,7 +132,8 @@ definition       gefe version, generator, seed, problem, data digest, split,
                  representation, operators, engine settings, candidate limits,
                  history step
 limits           generation, evaluation, stagnation, target, time
-outcome          status, stop reason, last generation, evaluations, fault counts
+outcome          status, stop reason, last generation, evaluations, fault counts,
+                 check evaluations, number of stated answers
 history          the generation reports that were kept
 candidates       the champion, or the front
 validation       the gates that were run, and the record of each candidate
@@ -127,7 +141,7 @@ environment      target platform, threads, start time, durations
 result_digest
 ```
 
-**Proposed with the plan.** [ADR-0034](../adr/0034-releases-and-distribution.md) proposes that releases with the same first two numbers, a *version line* such as `0.3`, compute the same results. The definition then names the version line, and the environment part names the full version. `repeat`, a review and a check on receipt then compute on what a release of their own line made, and `gefe-job compare` compares two jobs of one line. Until the owner decides this, the definition names the full version, and only the identical version computes again ([ADR-0026](../adr/0026-audit-integrity.md)).
+Releases with the same first two numbers, a *version line* such as `0.3`, compute the same results ([ADR-0034](../adr/0034-releases-and-distribution.md)). The definition names the version line, and the environment part names the full version. `repeat`, a review and a check on receipt compute on what a release of their own line made, and `gefe-job compare` compares two jobs of one line.
 
 Limits on a candidate, such as its maximum size, the maximum complexity and the budget of one evaluation, decide which candidates are valid. They belong to the definition. The limits of the run decide only how far it goes.
 
@@ -194,7 +208,7 @@ Digests of content are taken over an encoding of values, not over text.
 | Optional value | 1 byte for present or absent, then the value if present |
 | One of several forms | The identifier of the form, then the form |
 
-The result digest covers the definition, the last generation, the evaluations and the fault counts of the outcome, the history and the candidates. It does not cover how the run was produced, the run's limits, the status, the stop reason, validation, or the environment.
+The result digest covers the definition, the last generation, the evaluations and the fault counts of the outcome, the history and the candidates. It does not cover how the run was produced, the run's limits, the status, the stop reason, the two counts of the checks, validation, or the environment. A run has the same digest whether or not answers were stated ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 
 In JSON, an integer of 64 bits is written as a string of decimal digits, so that no reader in another language rounds it. Smaller integers and floats are JSON numbers, and a float is written so that it reads back to the same bits.
 
@@ -205,11 +219,13 @@ In JSON, an integer of 64 bits is written as a string of decimal digits, so that
 The summary of a run, on one screen:
 
 1. How the result was produced; status and stop reason.
-2. Seed, last generation, evaluations; elapsed time and threads, set apart.
+2. Seed, last generation, evaluations; the check evaluations and the number of stated answers; elapsed time and threads, set apart.
 3. The limits in effect and the fault counts.
 4. The candidates in rank order, with their metrics by set.
 5. The outcome of the gates.
 6. The result digest, as the value to compare for a repeated run.
+
+For a result with an evaluator of the caller's own, part 2 says in one sentence how many check evaluations gefe made, how many answers were stated, also when it was none, and that gefe did not check whether the values are right beyond those answers ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 
 ## Entry points
 
@@ -231,7 +247,7 @@ Decided in [ADR-0019](../adr/0019-entry-points-and-jobs.md).
 | Run a sample | Runs a bundled problem with presets. GA and each GP representation have samples |
 | Fit | Symbolic regression on a data file: target column, feature columns, representation, limits, seed, threads, output. A fit always sets a test set aside, for the gates that measure on held-out rows, and refuses a file with too few rows for its split |
 | Show | Prints the summary of a result file. It refuses a file that says `job`: the result of a job is shown from its directory, by `gefe-job` |
-| Repeat | Runs the definition of a result file again, to the same generation and without a time limit, and compares the result digests. It refuses a definition with a custom part, and one with a setting above a cap of the command: such a run is repeated by the program that made it. It refuses a file that says `job`, and a result of another gefe version, of which it names both versions ([ADR-0026](../adr/0026-audit-integrity.md)) |
+| Repeat | Runs the definition of a result file again, to the same generation and without a time limit, and compares the result digests. It refuses a definition with a custom part, and one with a setting above a cap of the command: such a run is repeated by the program that made it. It refuses a file that says `job`, and a result of another version line, of which it names both versions ([ADR-0026](../adr/0026-audit-integrity.md), [ADR-0034](../adr/0034-releases-and-distribution.md)) |
 
 The names of the commands and options are fixed with the first milestone that ships them.
 
@@ -258,7 +274,7 @@ What the statuses mean for each command. The column for 2 lists what a command r
 |---|---|---|---|---|
 | `gefe`: run a sample, fit | At least one valid candidate | A setting above a cap. A data file with too few rows for the split | No valid candidate | — |
 | `gefe`: show | The summary was printed | A file that says `job` | — | — |
-| `gefe`: repeat | The result digests are equal | A definition with a custom part, or with a setting above a cap. A file that says `job`. A result of another gefe version | The repeat was stopped before the generation of the original; nothing was compared | The result digests differ |
+| `gefe`: repeat | The result digests are equal | A definition with a custom part, or with a setting above a cap. A file that says `job`. A result of another version line | The repeat was stopped before the generation of the original; nothing was compared | The result digests differ |
 | `gefe-job`: run | At least one candidate is validated ([ADR-0024](../adr/0024-validation-gates.md)) | The job is `rejected`. Or nothing was created: the directory exists, or a stop request for it | The job is `completed` or `stopped`, and no candidate is validated: the search left no valid candidate, every candidate failed a gate, or the job was stopped before one was validated | — |
 | `gefe-job`: preview | The request would be admitted | The request would be rejected | — | — |
 | `gefe-job`: draft | The job file was written | A definition with a custom part: a job takes no code | — | — |
@@ -267,12 +283,12 @@ What the statuses mean for each command. The column for 2 lists what a command r
 | `gefe-job`: verify | The directory agrees with its manifest, in whatever state the job ended | No manifest: a job is at work there, or was interrupted. Not a job directory | — | A mismatch. A manifest that is not a valid document is one |
 | `gefe-job`: show | The directory verifies, and the summary was printed: of the result, or for a job without one, its state and the reasons | As `verify` | — | A mismatch |
 | `gefe-job`: compare | Both directories verify, and their result digests are equal | A directory without a manifest, a job without a result, or two jobs of different gefe versions | — | A mismatch, or different result digests |
-| `gefe-review`: open a review | The review was opened | The job directory has no manifest. The directory of the review exists already. The job has no result, its candidates are not expressions, or another gefe version made it | — | The job directory does not agree with its manifest, or the job ran under another policy than the one stated |
-| `gefe-review`: each command below, before anything else | — | The job directory has no manifest. The directory given holds no review. Another gefe version made the job | — | The job directory does not agree with its manifest, or the review does not verify |
+| `gefe-review`: open a review | The review was opened | The job directory has no manifest. The directory of the review exists already. The job has no result, its candidates are not expressions, or a release of another version line made it | — | The job directory does not agree with its manifest, or the job ran under another policy than the one stated |
+| `gefe-review`: each command below, before anything else | — | The job directory has no manifest. The directory given holds no review. A release of another version line made the job | — | The job directory does not agree with its manifest, or the review does not verify |
 | `gefe-review`: print a sheet, record a note, an edit or a verdict | The sheet was printed, or the event was recorded | What must hold does not hold: the command says what ([ADR-0025](../adr/0025-review-model.md)). An edit that changes nothing. Another command is recording in the review, or has taken the number. The review is at its maximum | — | As in the row above |
 | `gefe-review`: run the gates | A validation record was recorded, and every gate passed | A data file is not the one that the job or the policy names. A gate cannot be run for the domain asked for. Another command is recording in the review. The review is at its maximum | A gate failed. The record is recorded all the same | As in the row above |
 | `gefe-review`: export a bundle | The bundle was written | The candidate is not adopted, or its date has passed on the given date. The directory of the bundle exists already. Another command is recording in the review. The review is at its maximum | — | As in the row above |
-| `gefe-check` | Every check of the bundle passed ([ADR-0027](../adr/0027-handoff.md)) | Not a bundle: a directory without a manifest, or a job directory. A format version that this build does not list. A bundle that is whole, and that another gefe version made | — | A check failed: the bundle is not the one expected, is not whole, or does not hold what it claims |
+| `gefe-check` | Every check of the bundle passed ([ADR-0027](../adr/0027-handoff.md)) | Not a bundle: a directory without a manifest, or a job directory. A format version that this build does not list. A bundle that is whole, and that a release of another version line made | — | A check failed: the bundle is not the one expected, is not whole, or does not hold what it claims |
 
 Status 1 means the same for every command. A preview of a request that would be rejected ends with status 2, as the run would.
 
@@ -359,7 +375,7 @@ Decided in [ADR-0025](../adr/0025-review-model.md) and [ADR-0027](../adr/0027-ha
 | `gefe-review`: export a bundle | Writes the bundle of one adopted candidate, on a date that the caller gives, and prints the digest of its manifest |
 | `gefe-check` | Checks a bundle on receipt. Takes the bundle, the digest of its manifest as the receiving side was told it, the digest of the policy, and the date |
 
-Every command of `gefe-review` verifies the job directory and the review before it does anything else, and then compares the gefe version that made the job with its own. A command that records holds the lock of the review while it works ([ADR-0026](../adr/0026-audit-integrity.md)). The names of the commands are fixed with the milestone that builds them.
+Every command of `gefe-review` verifies the job directory and the review before it does anything else, and then compares the version line of the release that made the job with its own ([ADR-0034](../adr/0034-releases-and-distribution.md)). A command that records holds the lock of the review while it works ([ADR-0026](../adr/0026-audit-integrity.md)). The names of the commands are fixed with the milestone that builds them.
 
 ## Data input
 

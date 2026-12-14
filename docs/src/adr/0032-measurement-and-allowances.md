@@ -6,7 +6,7 @@
 - **Answers:** Q-35. Settles conflict X-37
 - **Requirements:** QLT-01, QLT-02, QLT-03, TEL-08, CLI-02, CLI-04, CLI-05, SR-09, SAF-13
 - **Related:** D-13; [ADR-0018](0018-dependencies-and-features.md), [ADR-0022](0022-limits.md), [ADR-0028](0028-testing-strategy.md), [ADR-0029](0029-code-policies.md), [ADR-0030](0030-supply-chain.md), [ADR-0031](0031-milestones.md), [ADR-0033](0033-ci-and-gates.md), [ADR-0034](0034-releases-and-distribution.md); [Implementation Plan](../project/implementation-plan.md)
-- **Superseded in part by:** [ADR-0036](0036-platforms-and-rust-version.md), which is proposed: where a stress run is made and the stress allowance is held. This record has every allowance on the reference platform, and the owner's decision D-09 asks for three platforms that are supported alike
+- **Superseded in part by:** [ADR-0036](0036-platforms-and-rust-version.md): where a stress run is made and the stress allowance is held. This record has every allowance on the reference platform, and the owner's decision D-09 asks for three platforms that are supported alike
 - **Supersedes in part:** [ADR-0022](0022-limits.md): how the ceiling of a limit on an amount of work gets its value. It follows from the arithmetic, and is not measured
 
 ## Context

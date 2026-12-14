@@ -41,11 +41,11 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - Decision requests D-13, the implementation plan, and D-14, the review of the governed path from outside. Three open questions of the design: reports (Q-42), bundled problems in a job (Q-43), and the validation record outside a job (Q-44).
   - How the plan was reviewed, and what the review changed, is the last section of the plan.
 
-- After the owner's review of the design and the plan on 2026-12-15. No code yet. Each of these is proposed, and waits for the owner.
-  - A ledger of residual risks: each risk that the owner is asked to accept, as lasting or for a time, with what keeps it small, where a user is told, when it is looked at again and what would end or change it. ADR-0038 has its rules.
+- After the owner's review of the design and the plan on 2026-12-15. No code yet. The owner accepted the ledger and the three records below on the same day. The design questions stay open.
+  - A ledger of residual risks: each risk that the owner accepts, as lasting or for a time, with what keeps it small, where a user is told, when it is looked at again and what would end or change it. ADR-0038 has its rules, with decision D-12.
   - ADR-0036, which carries out the owner's decision on platforms: three supported platforms with the same gates, a table of every difference between them, and a minimum Rust version that is looked at again at every release.
-  - ADR-0037: checks on a fitness function of the user's own inside the process, by stated answers and by a sample that is evaluated twice, each counted and stated in every result, and evaluation in a worker process as a milestone of its own.
-  - Requirements EVL-10 and EVL-11, and the design questions Q-45 and Q-46.
+  - ADR-0037, with decision D-08: checks on a fitness function of the user's own inside the process, by stated answers and by a sample that is evaluated twice, each counted and stated in every result, and evaluation in a worker process as a milestone of its own.
+  - Requirements EVL-10 and EVL-11, and the design questions Q-45, Q-46 and Q-47.
 
 ### Changed
 
@@ -77,8 +77,9 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
 - Proposed with the plan: hoist mutation for trees, uniform reset for real vectors, and uniform reset and step for integer vectors (ADR-0031, which would change one point each of ADR-0011 and ADR-0013).
 - Risk register: what the plan changes for each risk, and three new risks (R-35 to R-37). Threat model: one new threat (TH-49).
 - The owner authorized the implementation plan on 2026-12-15 and decided D-07, D-09, D-10, D-11, D-13 and D-14. ADR-0002, ADR-0032 and ADR-0034 are accepted, as they were put.
-  - Proposed after the owner's suggestion: eight phases in the place of five, and thirteen milestones. Each phase is defined by the same seven points, and a release closes each. The first release comes after the second milestone.
+  - After the owner's suggestion: eight phases in the place of five, and thirteen milestones. Each phase is defined by the same seven points, and a release closes each. The first release comes after the second milestone.
   - By the owner's decision, macOS and Windows are supported as Linux is, or as close to it as is possible, and the minimum Rust version is not fixed.
-  - The reports are milestone M12 and the viewer is M13, after the proposed milestone M11 for isolated evaluation.
-  - Revised requests for D-08, trust in a user's own evaluator, and D-12, the residual risks. The first recommendation for each is withdrawn.
-  - Requirements: six rows that waited for one of these decisions join the baseline, which is 283 of 317 rows, and the row on the minimum Rust version is changed.
+  - The reports are milestone M12 and the viewer is M13, after the new milestone M11 for isolated evaluation.
+  - Revised requests for D-08, trust in a user's own evaluator, and D-12, the residual risks. The first recommendation for each was withdrawn, and the owner decided both on the revised request. All fourteen decisions of the startup stages are taken, and ADR-0021, ADR-0031, ADR-0036, ADR-0037 and ADR-0038 are accepted.
+  - Requirements: eight rows that waited for one of these decisions join the baseline, which is 285 of 317 rows. The row on the minimum Rust version is changed, and so are the two rows on isolation, whose means question Q-45 settles.
+  - The design pages are completed for the checks on an evaluator: the loop of the drivers, what a driver guarantees, the two counts of the outcome and the result, and the invariant on bounded evaluations.

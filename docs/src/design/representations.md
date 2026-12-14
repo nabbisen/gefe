@@ -240,7 +240,7 @@ x0   x1   sin   *   2.5   +
 | Invariants | Well-formed postfix with one root; sorts agree; within the limits |
 | Initializers | Grow; full; a ramp over depths that mixes both |
 | Crossover | A subtree of one parent replaces a subtree of the same sort in the other |
-| Mutations | A new random subtree; another symbol of the same signature; a changed constant; a subtree in the place of a subtree that contains it, which is hoist mutation and is proposed with the plan ([ADR-0031](../adr/0031-milestones.md)) |
+| Mutations | A new random subtree; another symbol of the same signature; a changed constant; a subtree in the place of a subtree that contains it, which is hoist mutation ([ADR-0031](../adr/0031-milestones.md)) |
 | When limits prevent a valid child | A fixed number of tries, then a copy of the first parent |
 | Mapping | One pass with a stack of arguments. A node becomes at most one instruction |
 
