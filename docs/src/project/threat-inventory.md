@@ -1,6 +1,6 @@
 # Threat Inventory
 
-*Stage S1, initial investigation. Status: an inventory. This page is not the threat model. The threat model is written in stage S3, against the architecture of stage S2.*
+*Stage S1, initial investigation. Status: an inventory, kept as it was written. This page is not the threat model. That is the [Threat Model](../design/threat-model.md) of stage S3, written against the architecture of stage S2. It takes up every threat listed here, answers the gaps, and adds nine threats, TH-40 to TH-48.*
 
 This page collects every threat and safety requirement that the starting materials name, adds the threats that none of them names, and maps each one to the requirements that answer it. Stage S3 starts from here.
 
@@ -139,3 +139,5 @@ SRC-B states (**stated**): the engine and libraries are trusted; fitness or simu
 - A list of every limit with the mechanism that holds it (SAF-21, Q-25).
 - Answers for the gaps of section 5: TH-29, TH-31, TH-33, TH-35, TH-36, TH-39.
 - The residual risks that remain after mitigation, for the owner's acceptance. The [Risk Register](risk-register.md) holds the current list.
+
+**Done in stage S3.** The pass by flow and the residual risks are in the [Threat Model](../design/threat-model.md). The trust statements and the governed guarantee are in [ADR-0021](../adr/0021-trust-boundaries.md), and the limits in [ADR-0022](../adr/0022-limits.md). The six gaps are answered in the threat model, in its section on them. The residual risks are put to the owner as decision D-12 in [Open Decisions](open-decisions.md).

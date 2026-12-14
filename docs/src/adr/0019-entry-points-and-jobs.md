@@ -5,7 +5,8 @@
 - **Decision owner:** Architect
 - **Answers:** Q-21, Q-22. Settles conflicts X-15, X-25 and X-34
 - **Requirements:** PRN-07, API-01, API-02, API-03, API-04, CLI-01, CLI-03, CLI-07, CLI-09, CLI-10, CLI-13, REP-05, ENG-16, JOB-01, JOB-02, JOB-07, SAF-09, INT-07
-- **Related:** D-04, D-08; [ADR-0002](0002-workspace-layout.md), [ADR-0005](0005-engine-control.md), [ADR-0017](0017-artifacts-and-persistence.md), ADR-0021, ADR-0023; [Execution](../design/execution.md#entry-points)
+- **Related:** D-04, D-08; [ADR-0002](0002-workspace-layout.md), [ADR-0005](0005-engine-control.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0023](0023-policy.md), [ADR-0024](0024-validation-gates.md), [ADR-0026](0026-audit-integrity.md); [Execution](../design/execution.md#entry-points)
+- **Superseded in part by:** [ADR-0023](0023-policy.md): the inputs of a job, and from when a job can fail. The inputs include the digest of the policy and the data files. That a policy is written by someone other than the requester is what the design is made for, and gefe cannot check it. A system fault ends a job as `failed` from the moment its directory exists. [ADR-0024](0024-validation-gates.md): what is validated after a stop. A stop request ends the whole job, and only a search that its time limit ended is validated on the result it has. [ADR-0026](0026-audit-integrity.md): the files of a job directory, the stop request, and three points of the commands. The directory also holds a lock file, and what a finished job holds depends on how it ended. One thread of the runner looks for the request at a fixed interval, a request takes effect at the read that sees it or not at all, and `cancel` places it only where a job is at work. `repeat` also refuses a result of another gefe version, a result that says `job`, and a definition above a cap of the command. `compare` compares two jobs of one gefe version. Exit status 2 covers every case in which a command did not do its work, also after it read and verified what it was given. [ADR-0029](0029-code-policies.md): what "reads no environment variable" covers. gefe's own code reads none, and the standard library reads one while a process ends for lack of memory
 
 ## Context
 
@@ -24,9 +25,9 @@ SRC-A ends at separate binaries and separate configuration types; SRC-B has one 
 | Who sets the bounds | The caller, in code | The command: fixed caps | A policy, written by someone other than the requester |
 | Configuration | Rust values | Options on the command line | A job file and a policy file |
 | Seed | An argument of the call | A fixed default that is shown; or given; or `random` on request | A field of the job file, required |
-| A request beyond a bound | Not applicable | Refused | Refused (ADR-0023) |
-| Validation by gates | When the caller asks | Run and shown | Mandatory (ADR-0024) |
-| Records | None | None | Linked records (ADR-0026) |
+| A request beyond a bound | Not applicable | Refused | Refused ([ADR-0023](0023-policy.md)) |
+| Validation by gates | When the caller asks | Run and shown | Mandatory ([ADR-0024](0024-validation-gates.md)) |
+| Records | None | None | Linked records ([ADR-0026](0026-audit-integrity.md)) |
 | A result says | `library` | `experiment` | `job`, and the digest of the policy |
 
 The three are separate crates ([ADR-0002](0002-workspace-layout.md)). They share no configuration type: an experiment's options have no field for a policy, and a job request has no field that loosens anything (SAF-09). No entry point reads an environment variable.
@@ -81,14 +82,14 @@ One list for every command.
 | 3 | The command ran to its end, and there is nothing to use |
 | 4 | A comparison or a verification found a difference |
 
-For a run of the experiment command, "positive" is at least one valid candidate. For a job it is more: at least one candidate that passed every gate (ADR-0024). A job whose candidates all failed a gate ends with status 3, whatever its state. A repeat that was stopped before it reached the generation of the original has compared nothing, and ends with status 3 as well. The meaning for each command is in [Execution](../design/execution.md#exit-status).
+For a run of the experiment command, "positive" is at least one valid candidate. For a job it is more: at least one candidate that passed every gate ([ADR-0024](0024-validation-gates.md)). A job whose candidates all failed a gate ends with status 3, whatever its state. A repeat that was stopped before it reached the generation of the original has compared nothing, and ends with status 3 as well. The meaning for each command is in [Execution](../design/execution.md#exit-status).
 
 ### Governed execution
 
 `gefe-job` runs one job in one process, synchronously. There is no queue, no daemon and no network (D-04).
 
 - **Inputs**: a job file, a policy file, and a directory that does not exist yet. Both files are JSON, read by the bounded reader that reads every artifact.
-- **Admission.** The request is checked against the policy before anything runs. An admitted job runs exactly what it asked for; a job that asks for more than the policy allows is refused (ADR-0023).
+- **Admission.** The request is checked against the policy before anything runs. An admitted job runs exactly what it asked for; a job that asks for more than the policy allows is refused ([ADR-0023](0023-policy.md)).
 - **States** (JOB-01):
 
   ```text
@@ -99,10 +100,10 @@ For a run of the experiment command, "positive" is at least one valid candidate.
   ```
 
   `completed` and `stopped` follow the run statuses of [ADR-0005](0005-engine-control.md), and cover validation as well. A job whose search was stopped is validated on the result it has. A stop request that arrives during validation ends the job as `stopped`, and each candidate then has a whole validation record or none.
-- **The job directory** holds the request and the policy as they were read, the records, the progress file, the result, and last the manifest. Only the runner writes in it. A directory without a manifest belongs to a running job or to an interrupted one, and a lock tells the two apart (ADR-0026). An interrupted job is never continued, and a new job gets a new directory (JOB-09).
+- **The job directory** holds the request and the policy as they were read, the records, the progress file, the result, and last the manifest. Only the runner writes in it. A directory without a manifest belongs to a running job or to an interrupted one, and a lock tells the two apart ([ADR-0026](0026-audit-integrity.md)). An interrupted job is never continued, and a new job gets a new directory (JOB-09).
 - **Cancel** is a request file beside the job directory, named as the directory with `.cancel` added. The `cancel` command places it, and so can a supervising program or a person. The runner looks whether it exists, without opening it: after each generation, between two evaluations, and between two candidates during validation. Placing it twice is harmless (JOB-02), and a job does not start while a request for its directory exists.
 - **Status** is read from the records and the progress file, by the `status` command. Reading changes nothing.
-- **Time limit.** A job has one, for its search. Validation afterwards is bounded by construction (ADR-0022).
+- **Time limit.** A job has one, for its search. Validation afterwards is bounded by construction ([ADR-0022](0022-limits.md)).
 - **A panic** in the run is recorded as `failed`, where the process can still write ([ADR-0008](0008-faults-and-errors.md)).
 - **Commands.** Run; preview, which is admission alone; draft a job file; cancel; status; verify; show; and compare two job directories by their result digests ([Execution](../design/execution.md#commands)). No command of `gefe-job` shares its name with the check on receipt, `gefe-check`.
 
@@ -139,7 +140,7 @@ For job and policy files: TOML is pleasant to write and allows comments. JSON is
 - The experiment command cannot run long or large searches. That is its scope, and the message of a refused request says where to go.
 - A library user writes one more argument than strictly needed, the seed.
 - Governed execution has no notion of several jobs. Whoever needs a queue uses the operating system's tools, or waits for the daemon.
-- `gefe-job` trusts the files it is given no further than the reader and admission allow (ADR-0021).
+- `gefe-job` trusts the files it is given no further than the reader and admission allow ([ADR-0021](0021-trust-boundaries.md)).
 
 ## How it could be misread
 
@@ -147,9 +148,9 @@ For job and policy files: TOML is pleasant to write and allows comments. JSON is
 - **A job as "an experiment with a config file".** A job has a policy that the requester does not write, mandatory gates and records. The first page of its documentation shows the table above.
 - **The default seed as random.** The summary prints "seed 1 (default)". Running twice gives the same result, and the guide says so in the first example.
 - **Enter and interrupt.** One keeps the result, the other does not. The progress line says "Enter: stop and keep the result".
-- **Exit status 0 as "a good model was found".** For an experiment it means that the run ended with a valid candidate. For a job it means that a candidate passed every gate that the policy sets. That is still not "good": the gates say what was checked, and a review decides on adoption (ADR-0024, ADR-0025).
+- **Exit status 0 as "a good model was found".** For an experiment it means that the run ended with a valid candidate. For a job it means that a candidate passed every gate that the policy sets. That is still not "good": the gates say what was checked, and a review decides on adoption ([ADR-0024](0024-validation-gates.md), [ADR-0025](0025-review-model.md)).
 
 ## Open points
 
 - Trust in a user's evaluator, and whether a job can run in a child process, is the owner's decision D-08. The job runner is written so that it can.
-- The values of the caps are set with the first milestone (ADR-0022).
+- The values of the caps are set with the first milestone ([ADR-0022](0022-limits.md)).

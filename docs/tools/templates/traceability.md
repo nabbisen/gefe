@@ -4,7 +4,7 @@
 
 The matrix traces in two directions. Forward: from each requirement to its sources, to the stage that designs it, to the ADRs that design it, to the decisions it depends on, to the step that delivers it, and to the way it is verified. Backward: from each section of each source to the requirements taken from it, so that nothing in the sources is dropped without a record.
 
-The ADR column was added in stage S2. Later stages add the milestone and the RFC (S4), and the tests (implementation).
+The ADR column was added in stage S2, and stage S3 filled it for the rows it designs. Later stages add the milestone and the RFC (S4), and the tests (implementation).
 
 ## How to read the matrix
 

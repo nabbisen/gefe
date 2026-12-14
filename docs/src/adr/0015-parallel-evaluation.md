@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-16. Settles conflict X-23
 - **Requirements:** ENG-17, REP-06, REP-11, ARC-07, ARC-08
-- **Related:** D-03, D-06; [ADR-0005](0005-engine-control.md), [ADR-0006](0006-random-numbers.md); [Execution](../design/execution.md#drivers)
+- **Related:** D-03, D-06; [ADR-0005](0005-engine-control.md), [ADR-0006](0006-random-numbers.md), [ADR-0022](0022-limits.md), [ADR-0029](0029-code-policies.md); [Execution](../design/execution.md#drivers)
 
 ## Context
 
@@ -41,7 +41,7 @@ For the default: using all cores by default is faster for the first run, and it 
 
 - For a cheap evaluation, taking each index separately costs more than it gains. Handing out indices in blocks is an optimization inside the driver that does not change results.
 - A user's evaluator has to be shareable between threads to be used with the parallel driver. A closure that only reads its data is.
-- A test compares the result digest of the same run on several thread counts, on every platform of CI (ADR-0028).
+- A test compares the result digest of the same run on several thread counts, on every platform of CI ([ADR-0028](0028-testing-strategy.md)).
 
 ## How it could be misread
 

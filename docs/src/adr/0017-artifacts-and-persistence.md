@@ -5,7 +5,8 @@
 - **Decision owner:** Architect
 - **Answers:** Q-18, Q-19
 - **Requirements:** PRN-16, ART-01, ART-02, ART-03, ART-04, ART-05, ART-06, ART-07, ART-09, ART-10, ART-11, REP-01, REP-07, REP-09, GRD-04, GRD-06, SR-04, GP-06, ENG-18, VIS-09, VIS-10, VIS-19, CLI-06, CLI-08
-- **Related:** D-03; [ADR-0003](0003-vocabulary.md), [ADR-0010](0010-expression-language.md), [ADR-0018](0018-dependencies-and-features.md), ADR-0026; [Execution](../design/execution.md#artifacts)
+- **Related:** D-03; [ADR-0003](0003-vocabulary.md), [ADR-0010](0010-expression-language.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0022](0022-limits.md), [ADR-0024](0024-validation-gates.md), [ADR-0026](0026-audit-integrity.md), [ADR-0027](0027-handoff.md); [Execution](../design/execution.md#artifacts)
+- **Superseded in part by:** [ADR-0026](0026-audit-integrity.md): the form of the records of a review, what a manifest names, and a file that was cut short. Each event of a review is a document of its own. The manifest of a job directory names every file but the lock. A last line that is not whole is passed over by `gefe-job status`, and an event of a review that was begun and not completed is passed over and named by the next
 
 ## Context
 
@@ -23,7 +24,7 @@ The reproducibility promise (D-03) needs something to compare. Two result files 
 |---|---|---|
 | Result | JSON, one document | One run: how it was produced, its definition, limits, outcome, history, candidates, environment |
 | Progress | JSON Lines | One line for each report that the history keeps, while a run is going. For tools that follow a run |
-| Records | JSON Lines | Events of a job and of a review, linked by digests (ADR-0026) |
+| Records | JSON Lines | Events of a job and of a review, linked by digests ([ADR-0026](0026-audit-integrity.md)) |
 | Manifest | JSON, one document | The files of a directory with their digests. Written last |
 | Data table | CSV | Input only ([ADR-0020](0020-data-input.md)) |
 
@@ -33,7 +34,7 @@ All text is UTF-8. There is no binary format.
 
 1. **Name and version.** A document starts with the name of its format and an integer version.
 2. **Unknown means refused.** A reader refuses a format name, a version, a field or an identifier that it does not know. It never reads "as much as it can".
-3. **Bounded reading.** A reader has limits on size, nesting and counts, and checks them before it allocates (ADR-0022).
+3. **Bounded reading.** A reader has limits on size, nesting and counts, and checks them before it allocates ([ADR-0022](0022-limits.md)).
 4. **Fixed identifiers.** Every value that a machine reads is an identifier of the glossary ([ADR-0003](0003-vocabulary.md)). Numbers are written without regard to locale, and times in UTC (ART-11).
 5. **Numbers keep their value** ([ADR-0009](0009-numerics.md)). A float is written so that it reads back to the same bits. An integer of 64 bits is written as a string of decimal digits, because readers in other languages round large numbers: a seed, an identifier, a count of evaluations, a complexity.
 6. **A version changes with any change to the format.** A reader lists the versions it reads.
@@ -51,7 +52,7 @@ The reference documentation describes every field. Sample files in the repositor
 | Outcome | Status, stop reason, number of the last completed generation, evaluations completed, fault counts | Generation and counts only |
 | History | The generation reports that were kept | Yes |
 | Candidates | The champion, or the front: each with its form, identity, provenance and metrics | Yes |
-| Validation | The gates that were run, with their settings, and the validation record of each candidate (ADR-0024) | No |
+| Validation | The gates that were run, with their settings, and the validation record of each candidate ([ADR-0024](0024-validation-gates.md)) | No |
 | Environment | Target platform, number of threads, start time, durations | No |
 
 A part of the definition is either one that gefe ships, recorded by its identifier and its settings, or it is `custom`: code of the caller's own, recorded by the name the caller gave it. gefe cannot tell whether two custom parts of one name are the same code.
@@ -86,15 +87,15 @@ gefe carries its own implementation of SHA-256, in `gefe-artifact`. Tests hold i
 
 ### What a result says about its origin
 
-`produced_by` is a statement of a file about itself. gefe signs nothing, and anyone can write a file, so the statement is not evidence. A result counts as the result of a job only inside a job directory that verifies (ADR-0026). The experiment command refuses to show a file that says `job`, and `gefe-job` shows the result of a job from its directory, after verifying it ([ADR-0019](0019-entry-points-and-jobs.md)).
+`produced_by` is a statement of a file about itself. gefe signs nothing, and anyone can write a file, so the statement is not evidence. A result counts as the result of a job only inside a job directory that verifies ([ADR-0026](0026-audit-integrity.md)). The experiment command refuses to show a file that says `job`, and `gefe-job` shows the result of a job from its directory, after verifying it ([ADR-0019](0019-entry-points-and-jobs.md)).
 
 ### One source for both forms
 
-Text for people is rendered by `gefe-report`, from an artifact. The summary on the terminal is rendered from the same result that is written to the file, so the two forms cannot disagree (ART-02). `gefe-report` escapes every string that comes from outside, for the terminal and for each report format (ADR-0029).
+Text for people is rendered by `gefe-report`, from an artifact. The summary on the terminal is rendered from the same result that is written to the file, so the two forms cannot disagree (ART-02). `gefe-report` escapes every string that comes from outside, for the terminal and for each report format ([ADR-0029](0029-code-policies.md)).
 
 ### Packaging
 
-A package is a directory with a manifest. gefe defines no archive format: a user's own tools pack and sign directories (ART-09, and ADR-0027).
+A package is a directory with a manifest. gefe defines no archive format: a user's own tools pack and sign directories (ART-09, and [ADR-0027](0027-handoff.md)).
 
 ### Checkpoint and resume
 
@@ -136,4 +137,4 @@ For the hash function: see [ADR-0018](0018-dependencies-and-features.md).
 ## Open points
 
 - The field lists of each format are written with the milestone that introduces it, as reference documentation with sample files.
-- Review records and handoff bundles are designed in ADR-0025 and ADR-0027.
+- Review records and handoff bundles are designed in [ADR-0025](0025-review-model.md) and [ADR-0027](0027-handoff.md).

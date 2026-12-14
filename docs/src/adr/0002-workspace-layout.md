@@ -5,7 +5,7 @@
 - **Decision owner:** Owner. The layout is major architecture, and it uses the names of decision D-07, which is open
 - **Answers:** Q-07. Settles conflicts X-02 and X-36
 - **Requirements:** PRN-11, PRN-13, PRN-16, PRN-17, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, ARC-09, ARC-10, ARC-11, ENG-01, ENG-04, VIS-01, VIS-02, SAF-01, SAF-08, SAF-12, INT-01, INT-06, QLT-09
-- **Related:** D-04, D-06, D-07; [ADR-0004](0004-core-abstraction.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0019](0019-entry-points-and-jobs.md)
+- **Related:** D-04, D-06, D-07; [ADR-0004](0004-core-abstraction.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0025](0025-review-model.md)
 
 ## Context
 
@@ -54,7 +54,7 @@ Uses the standard library: threads, clock, files.
 
 | Crate | Responsibility | Depends on |
 |---|---|---|
-| `gefe-review` | Review records, edits, conditions, handoff bundles. The command `gefe-check`: the check on receipt | `gefe-artifact`, `gefe-gate`, `gefe-report`, `gefe-expr`, `gefe-sr` |
+| `gefe-review` | Review records, edits, conditions, handoff bundles. A library, and two commands: `gefe-review` for the reviewer, and `gefe-check` for the check on receipt | `gefe-artifact`, `gefe-gate`, `gefe-report`, `gefe-expr`, `gefe-sr` |
 | `gefe-viewer` | The interactive viewer | `gefe-review`, `gefe-report`, `gefe-artifact` |
 
 ### Adapters
@@ -139,7 +139,7 @@ Why the four boundaries that no source has:
 ## Consequences
 
 - Fifteen crates are more than any source proposes, and the first step creates eight. This is the price of rules that a tool can check. Each crate of the first step is small.
-- Users meet one library, `gefe`, and three commands: `gefe` for experiments, `gefe-job` for governed execution, and `gefe-check` for the check on receipt. The command `gefe` is installed from the crate `gefe-cli`, a common arrangement for a library that has a command beside it.
+- Users meet one library, `gefe`, and four commands, one for each role: `gefe` for experiments, `gefe-job` for governed execution, `gefe-review` for review, and `gefe-check` for the check on receipt. Stage S3 added the third, so that review does not wait for the viewer ([ADR-0025](0025-review-model.md)). The command `gefe` is installed from the crate `gefe-cli`, a common arrangement for a library that has a command beside it.
 - Six rules have to be checked mechanically. Without the check they erode.
 - A boundary drawn now can still prove wrong. Merging two crates behind the facade does not change what users depend on. Before the first release, such a merge costs little.
 - A new representation is a module of `gefe-gp` or `gefe-ga`, or a crate of its own that depends on `gefe-core`. A new search method implements the search protocol and depends on `gefe-core`. Neither touches the engine.

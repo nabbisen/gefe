@@ -24,6 +24,7 @@ An RFC cites the ADRs it relies on. An ADR never carries work status, scheduling
 - **Answers and requirements.** An ADR names the design questions it answers and the requirements it designs. The [Traceability Matrix](../project/traceability.md) and [Open Decisions](../project/open-decisions.md) take their ADR references from these two lines.
 - **How it could be misread.** An ADR on something a user sees says how it could be misread, and what prevents that (decision D-05).
 - **No rewriting.** An accepted ADR is changed only in its status and links. A changed decision is a new ADR that supersedes the old one.
+- **One changed point.** Where a new ADR changes a single point of an accepted one, the new ADR has a line `Supersedes in part` and says in its text what it changes. The earlier ADR stays `Accepted`, keeps its text, and gets a line `Superseded in part by` that names the new ADR and the point. The design pages describe the design as it is now.
 - **Index.** The table below is updated in the same commit as any ADR. It is rewritten from the ADR files by `docs/tools/generate.py`.
 
 New ADRs start from the [template](template.md).
@@ -52,3 +53,13 @@ New ADRs start from the [template](template.md).
 | [0018](0018-dependencies-and-features.md) | Dependencies and Cargo features | Accepted | Architect |
 | [0019](0019-entry-points-and-jobs.md) | Entry points and the job layer | Accepted | Architect |
 | [0020](0020-data-input.md) | Data input | Accepted | Architect |
+| [0021](0021-trust-boundaries.md) | Trust boundaries and the governed guarantee | Proposed | Owner |
+| [0022](0022-limits.md) | Limits and their enforcement | Accepted | Architect |
+| [0023](0023-policy.md) | Policy and admission | Accepted | Architect |
+| [0024](0024-validation-gates.md) | Validation gates | Accepted | Architect |
+| [0025](0025-review-model.md) | Review and adoption | Accepted | Architect |
+| [0026](0026-audit-integrity.md) | Records and their integrity | Accepted | Architect |
+| [0027](0027-handoff.md) | Handoff to a receiving system | Accepted | Architect |
+| [0028](0028-testing-strategy.md) | Testing strategy | Accepted | Architect |
+| [0029](0029-code-policies.md) | Code policies | Accepted | Architect |
+| [0030](0030-supply-chain.md) | Supply chain | Accepted | Architect |

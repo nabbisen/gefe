@@ -296,8 +296,8 @@ Decided in [ADR-0014](../adr/0014-symbolic-regression.md).
 | Data set | Named columns of finite `f64` values: features and one target. At least one row |
 | Split | A shuffle of the row numbers, cut by the shares that were asked for. It draws from the stream of the split seed, a setting of its own apart from the seed of the search. The assignment is recorded as the split seed, the sizes and a digest |
 | Training set | What the search sees |
-| Validation set | Used after the search, to choose within the front and by the gates |
-| Test set | Optional. Used once, to report |
+| Validation set | Used after the search, to choose within the front |
+| Test set | Optional in the Rust API; a fit of the experiment command always sets one aside. Used once, after that choice: to report, and by the gates that measure error. Governed execution measures on the rows that its policy names instead ([ADR-0024](../adr/0024-validation-gates.md)) |
 
 Two runs on the same data with the same split settings use the same rows, whatever their seeds. Runs with different seeds can therefore be compared.
 

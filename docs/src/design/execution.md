@@ -4,7 +4,7 @@
 
 This page describes the run layer: how a search is driven, observed and recorded, and through which entry points a person or a program reaches it. The crates are `gefe`, `gefe-artifact`, `gefe-gate`, `gefe-report`, `gefe-cli` and `gefe-job`.
 
-The parts that concern trust, limits, policy, gates, records and review are designed in stage S3. This page says where they attach.
+The parts that concern trust, limits, policy, gates, records and review were designed in stage S3, and are described as a whole in the [Safety Design](safety.md). This page says where they attach.
 
 ## Drivers
 
@@ -55,7 +55,7 @@ Only the parallel form asks that the evaluator and the genotypes can be shared b
 
 ### The loop
 
-1. Before anything is evaluated, the driver compares the objectives of the evaluator with those of the search, and checks the limits against the search. A difference in the objectives, an evaluation limit below the size of the first batch, and a generation limit that would keep more reports than the history may hold are refused as configuration errors.
+1. Before anything is evaluated, the driver compares the objectives of the evaluator with those of the search, and checks the limits against the search. A difference in the objectives, an evaluation limit below the size of the first batch, a generation limit that would keep more reports than the history may hold, and a number of threads above its ceiling are refused as configuration errors. The driver then checks the floating-point environment, and each worker does so before its first evaluation; an environment that the check sees as changed is a system fault ([ADR-0029](../adr/0029-code-policies.md)).
 2. Before a batch: if a limit that the run counts holds, the run ends as `completed` with that reason. Otherwise, if a stop was requested, it ends as `stopped` with `cancelled`; otherwise, if the time limit has passed, as `stopped` with `time_limit`.
 3. `ask` for the batch.
 4. Evaluate the batch. In sequence: in order, and between two evaluations the driver looks at the stop request and the clock. On threads: each worker takes the next index from a shared counter and keeps its result with the index, and the driver then places every result by its index. Before taking an index, a worker looks at the stop request, at the clock, and at a flag of the driver's own.
@@ -72,6 +72,8 @@ Only the parallel form asks that the evaluator and the genotypes can be shared b
 | A time limit is overrun by at most the evaluations in progress | The check before each evaluation. What bounds one evaluation is the budget of built-in evaluation, and for a user's own code decision D-08 |
 | A panic in an evaluator ends the run | In sequence, it passes through the driver. On threads, the worker that meets it raises the driver's flag, the other workers take no further work, all are joined, and the panic is passed on. The flag is not the caller's stop request, which the driver never sets |
 | The history is bounded | The check of step 1 |
+| A thread that the system refuses is an error, and no environment variable reaches a run | Threads are started through the builder, with a stack size that gefe sets ([ADR-0022](../adr/0022-limits.md)) |
+| A floating-point environment that the check sees as changed ends the run with a system fault, and no result is produced | The check of step 1, in the driver and in each worker. It is a help against a mistake, and no guarantee ([ADR-0029](../adr/0029-code-policies.md)) |
 
 ### The outcome
 
@@ -129,7 +131,7 @@ Limits on a candidate, such as its maximum size, the maximum complexity and the 
 
 A part of a definition is either one that gefe ships, recorded by its identifier and its settings, or `custom`: code of the caller's own, recorded by the name the caller gave it. gefe cannot tell whether two custom parts of one name are the same code.
 
-`produced_by` is what a file says about itself. It is not evidence: gefe signs nothing, and anyone can write a file. A result counts as the result of a job only inside a job directory that verifies (ADR-0026).
+`produced_by` is what a file says about itself. It is not evidence: gefe signs nothing, and anyone can write a file. A result counts as the result of a job only inside a job directory that verifies ([ADR-0026](../adr/0026-audit-integrity.md)).
 
 A candidate in a result:
 
@@ -169,8 +171,8 @@ The error names the place in the document and the rule. It does not repeat the c
 ### Writing
 
 - A file is created under its final name by a call that fails if the name exists. It is written, and synchronized to the storage device.
-- gefe never replaces a file. A file that was cut short is not valid in its format, and every reader refuses it.
-- The two JSON Lines files of a job are appended to while the job runs, one whole line at a time. A last line that is cut short marks an interrupted job.
+- gefe never replaces a file. A document that was cut short is not valid in its format, and its reader refuses it. The one exception is an event of a review that was begun and not completed, which is passed over and named by the next ([ADR-0026](../adr/0026-audit-integrity.md)).
+- The two JSON Lines files of a job are appended to while the job runs, one whole line at a time. A last line that is not whole belongs to a job that is at work, or to one that was interrupted: the lock tells the two apart, and `gefe-job status` passes over such a line.
 - A directory of artifacts is complete when its manifest exists. The manifest is written last, after every other file is synchronized, and nothing in the directory changes afterwards.
 
 ### The canonical encoding
@@ -215,7 +217,7 @@ Decided in [ADR-0019](../adr/0019-entry-points-and-jobs.md).
 |---|---|---|---|
 | Crate | `gefe` | `gefe-cli` | `gefe-job` |
 | Command | — | `gefe` | `gefe-job` |
-| Bounds set by | The caller | Caps compiled into the command | A policy file |
+| Limits set by | The caller | Caps compiled into the command | A policy file |
 | Configured by | Rust values | Options | A job file |
 | Seed | Required argument | Shown default, or given, or random on request | Required field |
 | Result says | `library` | `experiment` | `job` |
@@ -225,9 +227,9 @@ Decided in [ADR-0019](../adr/0019-entry-points-and-jobs.md).
 | Command | Does |
 |---|---|
 | Run a sample | Runs a bundled problem with presets. GA and each GP representation have samples |
-| Fit | Symbolic regression on a data file: target column, feature columns, representation, limits, seed, threads, output |
+| Fit | Symbolic regression on a data file: target column, feature columns, representation, limits, seed, threads, output. A fit always sets a test set aside, for the gates that measure on held-out rows, and refuses a file with too few rows for its split |
 | Show | Prints the summary of a result file. It refuses a file that says `job`: the result of a job is shown from its directory, by `gefe-job` |
-| Repeat | Runs the definition of a result file again, to the same generation and without a time limit, and compares the result digests. It refuses a definition with a custom part: such a run is repeated by the program that made it |
+| Repeat | Runs the definition of a result file again, to the same generation and without a time limit, and compares the result digests. It refuses a definition with a custom part, and one with a setting above a cap of the command: such a run is repeated by the program that made it. It refuses a file that says `job`, and a result of another gefe version, of which it names both versions ([ADR-0026](../adr/0026-audit-integrity.md)) |
 
 The names of the commands and options are fixed with the first milestone that ships them.
 
@@ -239,39 +241,53 @@ One list for every command.
 |---:|---|
 | 0 | The command did what it was asked, and what it found is positive |
 | 1 | A system fault, after the start |
-| 2 | Refused before anything ran: the command line, a file, a setting, an invalid configuration. A job: `rejected` |
+| 2 | Refused: the command did not do its work. The command line, a file, a setting, an invalid configuration, or something that the command was given and cannot work on. A job: `rejected` |
 | 3 | The command ran to its end, and there is nothing to use |
 | 4 | A comparison or a verification found a difference |
 
-What 0, 3 and 4 mean for each command:
+**Refused, or found different.** Statuses 2 and 4 answer two questions, and every command keeps them apart in the same way.
 
-| Command | 0 | 3 | 4 |
-|---|---|---|---|
-| `gefe`: run a sample, fit | At least one valid candidate | No valid candidate | — |
-| `gefe`: show | The summary was printed | — | — |
-| `gefe`: repeat | The result digests are equal | The repeat was stopped before the generation of the original; nothing was compared | The result digests differ |
-| `gefe-job`: run | At least one candidate passed every gate (ADR-0024) | No candidate passed every gate | — |
-| `gefe-job`: preview | The request would be admitted | — | — |
-| `gefe-job`: draft | The job file was written | — | — |
-| `gefe-job`: cancel | The stop request is in place | — | — |
-| `gefe-job`: status | The state was read and printed, whatever it is | — | — |
-| `gefe-job`: verify | Every digest and every link matches | — | A mismatch |
-| `gefe-job`: show | The directory verifies, and the summary was printed | — | A mismatch |
-| `gefe-job`: compare | Both directories verify, and their result digests are equal | — | A mismatch, or different result digests |
+- **2: the command did not do its work**, because what it was given does not allow it. Beyond the command line, that is: a file that the command was given to work with, such as a job file, a policy file, a data file or a result file, which cannot be read, is not valid in its format, or is not the one whose digest was stated; a directory that is not what the command works on, such as a job directory without a manifest, or a bundle where a job directory is expected; a document of a format version that this build does not list; and a result, a job or a bundle of another gefe version where the command would have to compute or to compare ([ADR-0026](../adr/0026-audit-integrity.md)). Nothing is said about the content.
+- **4: the command did its work and found a difference.** The directory under examination, with every file in it and the digests that were stated for it, is not what it claims to be or not what the caller stated to expect: a job directory, a review or a bundle. A manifest that is not a valid document is such a difference. Or two things that were compared differ. A command that verifies a directory and compares a version verifies first, so a mismatch is reported before a difference of versions.
 
-Statuses 1 and 2 mean the same for every command. A preview of a request that would be rejected ends with status 2, as the run would.
+What the statuses mean for each command. The column for 2 lists what a command refuses beyond its command line and files that it cannot read:
+
+| Command | 0 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| `gefe`: run a sample, fit | At least one valid candidate | A setting above a cap. A data file with too few rows for the split | No valid candidate | — |
+| `gefe`: show | The summary was printed | A file that says `job` | — | — |
+| `gefe`: repeat | The result digests are equal | A definition with a custom part, or with a setting above a cap. A file that says `job`. A result of another gefe version | The repeat was stopped before the generation of the original; nothing was compared | The result digests differ |
+| `gefe-job`: run | At least one candidate is validated ([ADR-0024](../adr/0024-validation-gates.md)) | The job is `rejected`. Or nothing was created: the directory exists, or a stop request for it | The job is `completed` or `stopped`, and no candidate is validated: the search left no valid candidate, every candidate failed a gate, or the job was stopped before one was validated | — |
+| `gefe-job`: preview | The request would be admitted | The request would be rejected | — | — |
+| `gefe-job`: draft | The job file was written | A definition with a custom part: a job takes no code | — | — |
+| `gefe-job`: cancel | The stop request is in place | No job is at work in the directory | — | — |
+| `gefe-job`: status | The state was read and printed, whatever it is | Not a job directory | — | — |
+| `gefe-job`: verify | The directory agrees with its manifest, in whatever state the job ended | No manifest: a job is at work there, or was interrupted. Not a job directory | — | A mismatch. A manifest that is not a valid document is one |
+| `gefe-job`: show | The directory verifies, and the summary was printed: of the result, or for a job without one, its state and the reasons | As `verify` | — | A mismatch |
+| `gefe-job`: compare | Both directories verify, and their result digests are equal | A directory without a manifest, a job without a result, or two jobs of different gefe versions | — | A mismatch, or different result digests |
+| `gefe-review`: open a review | The review was opened | The job directory has no manifest. The directory of the review exists already. The job has no result, its candidates are not expressions, or another gefe version made it | — | The job directory does not agree with its manifest, or the job ran under another policy than the one stated |
+| `gefe-review`: each command below, before anything else | — | The job directory has no manifest. The directory given holds no review. Another gefe version made the job | — | The job directory does not agree with its manifest, or the review does not verify |
+| `gefe-review`: print a sheet, record a note, an edit or a verdict | The sheet was printed, or the event was recorded | What must hold does not hold: the command says what ([ADR-0025](../adr/0025-review-model.md)). An edit that changes nothing. Another command is recording in the review, or has taken the number. The review is at its maximum | — | As in the row above |
+| `gefe-review`: run the gates | A validation record was recorded, and every gate passed | A data file is not the one that the job or the policy names. A gate cannot be run for the domain asked for. Another command is recording in the review. The review is at its maximum | A gate failed. The record is recorded all the same | As in the row above |
+| `gefe-review`: export a bundle | The bundle was written | The candidate is not adopted, or its date has passed on the given date. The directory of the bundle exists already. Another command is recording in the review. The review is at its maximum | — | As in the row above |
+| `gefe-check` | Every check of the bundle passed ([ADR-0027](../adr/0027-handoff.md)) | Not a bundle: a directory without a manifest, or a job directory. A format version that this build does not list. A bundle that is whole, and that another gefe version made | — | A check failed: the bundle is not the one expected, is not whole, or does not hold what it claims |
+
+Status 1 means the same for every command. A preview of a request that would be rejected ends with status 2, as the run would.
+
+**Which status says something about a job.** Only `gefe-job run` says by its status whether a job has a validated candidate. `status`, `verify` and `show` say that they could report, and for the last two that the directory is whole. Each prints the state of the job in its first line.
 
 ## Jobs
 
-Decided in [ADR-0019](../adr/0019-entry-points-and-jobs.md). Policy, admission, gates and records are designed in stage S3.
+Decided in [ADR-0019](../adr/0019-entry-points-and-jobs.md). The policy and admission are decided in [ADR-0023](../adr/0023-policy.md), the gates in [ADR-0024](../adr/0024-validation-gates.md), and the records in [ADR-0026](../adr/0026-audit-integrity.md).
 
 ### States
 
 ```text
 rejected
 admitted -> running -> validating -> completed
-                                  -> stopped
-(any state after admitted)        -> failed
+                    |             -> stopped
+                    +-> stopped
+(from the moment the directory exists) -> failed
 ```
 
 | State | Meaning |
@@ -281,37 +297,67 @@ admitted -> running -> validating -> completed
 | `running` | The search is going |
 | `validating` | The search has ended; the gates are running |
 | `completed` | The search ended by a limit that it counts, and every candidate has its validation record |
-| `stopped` | The job was ended from outside, by its time limit or by a stop request, during the search or during validation. What it had finished is recorded |
+| `stopped` | The job was ended from outside: by its time limit, or by a stop request. The last event says which |
 | `failed` | A system fault |
+
+A job whose search a stop request ended goes from `running` to `stopped`, and validates nothing. Every other job whose search has ended enters `validating`, where the request is read before each candidate, the first included. A system fault ends a job as `failed` from the moment its directory exists, also before admission is complete.
+
+The state of a job is not the status of its run. The result holds the status and the stop reason of the run, which say how the search ended ([Core Model](core-model.md#how-a-run-ends)). The records hold the state of the job. A stop request that is seen during validation ends the job as `stopped` and leaves the run as the search ended it ([ADR-0024](../adr/0024-validation-gates.md)).
+
+| The search ended by | Validation | The run, in the result | The job, in its records |
+|---|---|---|---|
+| A limit that it counts | Complete | `completed`, with that reason | `completed` |
+| Its time limit | Complete | `stopped`, `time_limit` | `stopped`, by `time_limit` |
+| A stop request | None | `stopped`, `cancelled` | `stopped`, by `cancelled` |
+| A limit that it counts, or its time limit | Ended by a stop request, before the first candidate or between two | As the search ended | `stopped`, by `cancelled` |
+
+A request that is set by the time validation begins is seen before the first candidate, and no candidate is validated: the last row. A request that is set after the read before the last candidate is not seen: the job ends by the first or the second row, and its records hold no request. Every summary of a job prints the job with what ended it on one line, and the search with its stop reason on the next.
 
 ### The job directory
 
 ```text
+lock             empty, and not named in the manifest; the runner keeps it locked
 request.json     the job file, as read
 policy.json      the policy file, as read
 records.jsonl    the events of the job, linked by digests
 progress.jsonl   the generation reports that the history keeps, as they arise
 result.json      the result
-manifest.json    every file above with its file digest; written last
+manifest.json    every file above but the lock, with its file digest; written last
 ```
 
 - The directory must not exist when the job starts. The runner creates it, and only the runner writes in it.
-- A directory without a manifest belongs to a job that is running, or to one that was interrupted. The two are told apart by a lock that a running job holds (ADR-0026). An interrupted job is never continued.
-- A stop is requested by creating a file beside the job directory, named as the directory with `.cancel` added. The runner looks whether that file exists, and never opens it: after each generation, between two evaluations, and between two candidates during validation. A job does not start while a request for its directory exists.
-- Status is read from the records and the progress file. Reading changes nothing.
+- Which files a finished job has depends on how it ended. A rejected job has no progress file and no result. A failed job has a progress file if its search had begun, and never a result ([ADR-0026](../adr/0026-audit-integrity.md)).
+- A directory without a manifest belongs to a job that is at work, or to one that was interrupted. The two are told apart by the lock, which the operating system releases when the runner ends. Nobody reads the lock file, so the lock keeps no reader from the records. An interrupted job is never continued.
+- A stop is requested by a file beside the job directory, named as the directory with `.cancel` added. One thread of the runner asks at a fixed interval whether that name exists, never opens it, and sets the stop request in memory. The search reads the request before each batch and before each evaluation, and validation before each candidate. A request is seen when such a read finds it set, and takes effect then. The file stays where it is until someone removes it. A job does not start while a request for its directory exists.
+- Status is read from the records and the progress file, and from a shared attempt on the lock, which fails only while a runner holds it. A last line that is still being written is passed over. Reading changes nothing.
 
 ### Commands
 
 | Command | Does |
 |---|---|
-| Run | Admission, search, validation, records, in one process |
-| Preview | Admission only: says whether the request would be admitted, and if not, why. Nothing runs |
+| Run | Admission, search, validation, records, in one process. Takes the job file, the policy file with its digest, the data files that the two name, and the directory |
+| Preview | Admission only: says whether the request would be admitted, and if not, why. Nothing runs. Takes what `run` takes, without the directory |
 | Draft | Writes a job file from the definition of a result file |
-| Cancel | Places the stop request for a job directory |
-| Status | Reads the state and the progress of a job directory |
-| Verify | Checks the manifest, the file digests and the links of the records |
-| Show | Verifies a job directory, then prints the summary of its result |
-| Compare | Verifies two job directories, then compares their result digests |
+| Cancel | Places the stop request for a directory in which a job is at work. Elsewhere it places nothing, and says why |
+| Status | Reads the state and the progress of a job directory, and says whether a runner is at work there |
+| Verify | Checks the manifest, the file digests, the links of the events, and that the files are those of the state in which the job ended. Its first line names that state |
+| Show | Verifies a job directory, then prints the summary of its result. For a job without a result, it prints the state and the reasons |
+| Compare | Verifies two job directories that each have a result, then compares their result digests |
+
+### Review and receipt
+
+Decided in [ADR-0025](../adr/0025-review-model.md) and [ADR-0027](../adr/0027-handoff.md).
+
+| Command | Does |
+|---|---|
+| `gefe-review`: open a review | Verifies a job directory against the digest of the policy that the reviewer states, and creates the directory of the review. Only for a job with a result whose candidates are expressions, and which the same gefe version made |
+| `gefe-review`: print a sheet | Prints what a reviewer is shown for one candidate |
+| `gefe-review`: record | Records a note, an edited candidate or a verdict, from a document that the reviewer wrote |
+| `gefe-review`: run the gates | Produces a validation record in the review: for an edited candidate, for a narrower domain, or for a candidate that the job did not reach |
+| `gefe-review`: export a bundle | Writes the bundle of one adopted candidate, on a date that the caller gives, and prints the digest of its manifest |
+| `gefe-check` | Checks a bundle on receipt. Takes the bundle, the digest of its manifest as the receiving side was told it, the digest of the policy, and the date |
+
+Every command of `gefe-review` verifies the job directory and the review before it does anything else, and then compares the gefe version that made the job with its own. A command that records holds the lock of the review while it works ([ADR-0026](../adr/0026-audit-integrity.md)). The names of the commands are fixed with the milestone that builds them.
 
 ## Data input
 

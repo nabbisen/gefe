@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-03. Settles conflict X-08
 - **Requirements:** REP-01, REP-02, REP-03, REP-04, REP-08, REP-10, REP-11, REP-13
-- **Related:** D-03; [ADR-0004](0004-core-abstraction.md), [ADR-0015](0015-parallel-evaluation.md); [Core Model](../design/core-model.md#random-streams)
+- **Related:** D-03; [ADR-0004](0004-core-abstraction.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0024](0024-validation-gates.md), [ADR-0027](0027-handoff.md); [Core Model](../design/core-model.md#random-streams)
 
 ## Context
 
@@ -86,4 +86,4 @@ Speed was measured, not assumed: deriving a child's stream and drawing once took
 
 ## Open points
 
-- The statistical checks of the sampling routines are part of the testing strategy (ADR-0028).
+- The statistical checks of the sampling routines are part of the testing strategy ([ADR-0028](0028-testing-strategy.md)).

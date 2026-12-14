@@ -5,7 +5,8 @@
 - **Decision owner:** Architect
 - **Answers:** Q-14
 - **Requirements:** PRN-10, SR-01, SR-03, SR-05, SR-08, SR-10, ENG-13, GP-04
-- **Related:** [ADR-0007](0007-fitness-and-ordering.md), [ADR-0010](0010-expression-language.md), [ADR-0020](0020-data-input.md), ADR-0024; [Representations and Evaluation](../design/representations.md#symbolic-regression)
+- **Related:** [ADR-0007](0007-fitness-and-ordering.md), [ADR-0010](0010-expression-language.md), [ADR-0020](0020-data-input.md), [ADR-0023](0023-policy.md), [ADR-0024](0024-validation-gates.md); [Representations and Evaluation](../design/representations.md#symbolic-regression)
+- **Superseded in part by:** [ADR-0024](0024-validation-gates.md): which rows the gates measure on. They are held-out rows, and never the validation set
 
 ## Context
 
@@ -58,7 +59,7 @@ One candidate of the front is marked as recommended: the one with the least erro
 
 ### Gates
 
-The checks that an expression has to pass to count as validated are pure functions in `gefe-sr`. `gefe-gate` runs them (ADR-0024).
+The checks that an expression has to pass to count as validated are pure functions in `gefe-sr`. `gefe-gate` runs them ([ADR-0024](0024-validation-gates.md)).
 
 ## Options considered
 

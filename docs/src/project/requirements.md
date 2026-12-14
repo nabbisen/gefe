@@ -30,18 +30,18 @@ Nothing on this page is a design. A row says what gefe has to be or do. The [Arc
 | Backlog | A candidate without commitment. Stage S4 decides whether and when |
 | Decline | Not adopted. The note gives the reason |
 
-The baseline is the rows marked Binding, Keep and Add: 261 of 298.
+The baseline is the rows marked Binding, Keep and Add: 277 of 314.
 
 | Status | Owner | Proposal | Architect | Total |
 |---|---:|---:|---:|---:|
 | Binding | 74 | – | – | 74 |
 | Keep | 3 | 156 | – | 159 |
-| Add | – | – | 28 | 28 |
-| Change | – | 7 | – | 7 |
-| Decide | – | 8 | – | 8 |
-| Backlog | – | 19 | – | 19 |
+| Add | – | – | 44 | 44 |
+| Change | – | 9 | – | 9 |
+| Decide | – | 5 | – | 5 |
+| Backlog | – | 20 | – | 20 |
 | Decline | – | 3 | – | 3 |
-| **Total** | **77** | **193** | **28** | **298** |
+| **Total** | **77** | **193** | **44** | **314** |
 
 "Proposal" counts the rows whose origin is A, B or C alone.
 
@@ -271,6 +271,7 @@ Notes:
 - **EVL-03.** A process cannot stop its own computation by the clock: the means SRC-B names do not interrupt anything (source materials review, section 3). Built-in evaluation is bounded by steps instead, and the clock limits the job.
 - **EVL-04.** Holds by construction for built-in evaluators. User-supplied code cannot be checked (D-08).
 - **EVL-05.** For user-supplied functions this is a documented contract, not something gefe can enforce.
+- **EVL-06.** Stays open with D-08. Governed execution takes no code of the user's own (SAF-29), so the question arises only for a program that calls the Rust API (ADR-0021).
 
 ### SR: Symbolic regression
 
@@ -310,11 +311,16 @@ Notes:
 | GRD-04 | **Results per candidate.** Validation results are attached to each candidate. | A | Keep |
 | GRD-05 | **Mandatory gates.** In governed execution the mandatory gates are set by policy and cannot be skipped. | Owner, A | Binding |
 | GRD-06 | **Guardrails in the result.** The guardrail settings in effect and the counts of violations are part of every result. | A | Keep |
+| GRD-07 | **Declared domain.** A policy declares, for each input, the interval in which a result is meant to be used. The data lies within it, gates check it at domain points, and every rule that leaves gefe carries it. | Architect | Add |
+| GRD-08 | **Held-out rows from the policy.** In governed execution, the gates that measure error judge a candidate on the rows of a file that the policy names by its digest. Nothing in a request chooses them, and the gate on them is mandatory for a problem with data. | Architect | Add |
 
 Notes:
 
-- **GRD-02.** SRC-A's fourth proposal adds that gates run in a defined order.
-- **GRD-05.** SRC-A once allows skipping "if exceptionally permitted" (A10§2). The owner's direction excludes such a switch (conflict X-16).
+- **GRD-02.** Seven gates in a fixed order: structure, defined, range, rules, holdout, outliers, extrapolation (ADR-0024).
+- **GRD-03.** A third outcome, `not_run`, marks a gate whose dependency did not pass. An example names a row of data by its number (ADR-0024).
+- **GRD-05.** SRC-A once allows skipping "if exceptionally permitted" (A10§2). The owner's direction excludes such a switch (conflict X-16). No field, option or state for it exists (ADR-0024).
+- **GRD-07.** Without a declared domain, the claim "valid where the data was" is never stated, and a rule would leave without its range (ADR-0023, ADR-0024, ADR-0027).
+- **GRD-08.** Answers threat TH-47: a requester who tries seeds until the measure of error on the held-out rows looks good. The rows judge a candidate. Whoever chooses between candidates or between jobs by them has used them for that choice, and gefe counts neither (ADR-0023, ADR-0024).
 
 ### JOB: Job execution
 
@@ -329,11 +335,18 @@ Notes:
 | JOB-07 | **Job records.** A job emits its state transitions, candidates, validation results and audit data. | A | Keep |
 | JOB-08 | **Worker isolation.** Evaluation runs in isolated workers or processes. | A | Decide (D-08) |
 | JOB-09 | **Consistent after interruption.** A cancelled or crashed job leaves records that are consistent and visibly incomplete, never a truncated record that reads as complete. | Architect | Add |
+| JOB-10 | **Policy identity.** A policy is named together with the digest of its file: when a job is started or previewed, when a review is opened, and when a bundle is checked on receipt. The digest is recorded with every governed result and shown in every summary. | Architect | Add |
+| JOB-11 | **No defaults in governed files.** A job file states every setting and every limit, and says of a limit that it does not use that it is not used. A policy states every maximum. Neither has a default or an absent field, and a policy has no value that means "unlimited". | Architect | Add |
 
 Notes:
 
-- **JOB-03.** The owner names memory limits (T3). A process cannot cap the memory of a single evaluation; see SAF-21.
-- **JOB-04.** "Rejected or reduced" must become one rule (Q-26).
+- **JOB-02.** The time limit bounds the search, and validation is bounded by its cost. A stop request is a file beside the job directory: the command places it only where a job is at work, and a second request changes nothing (ADR-0022, ADR-0026).
+- **JOB-03.** The owner names memory limits (T3). A process cannot cap the memory of a single evaluation. Admission computes an upper estimate of gefe's own data and refuses a job above the policy's maximum; a real cap needs the operating system (ADR-0022).
+- **JOB-04.** A request beyond the policy is rejected, with every violation listed. Nothing is reduced (ADR-0023).
+- **JOB-08.** Stays open with D-08. The boundary is reserved: a job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).
+- **JOB-09.** A directory verifies in each state in which a job can end, and holds the files of that state. A directory without a manifest is not verified, and reads as at work or as interrupted (ADR-0026).
+- **JOB-10.** Answers threat TH-35, which the investigation left open, as far as gefe can: whoever relies on a result states the policy they rely on (ADR-0023).
+- **JOB-11.** What ran can then be read from the request alone. A job always has a generation limit and a time limit (ADR-0022, ADR-0023).
 
 ## Records
 
@@ -357,6 +370,7 @@ Every source asks for reproducibility and none defines it. Rows REP-09 to REP-13
 | REP-12 | **Count-based replay.** A run stopped by the clock reports the generations and evaluations it completed, so that it can be repeated exactly with a count limit. | Architect | Add |
 | REP-13 | **No hidden inputs.** No result depends on hash-map iteration order, memory addresses or the clock. A stop by time limit is the one exception, and it is reported. | Architect | Add |
 | REP-14 | **Math functions in software.** Built-in evaluation computes math functions in software, so that a result does not depend on the platform's math library. The same functions are offered to evaluators that users supply. | Architect | Add |
+| REP-15 | **Floating-point environment.** Results are promised for the default floating-point environment: rounding to nearest, with subnormal numbers. Every driver checks for it before a run, and every worker before its first evaluation, and a run gives no result where the check sees a difference. | Architect | Add |
 
 Notes:
 
@@ -366,6 +380,7 @@ Notes:
 - **REP-10.** A named generator is not enough: the sampling routines built on it determine results too (investigation, check 4).
 - **REP-12.** What is reported is the number of the last completed generation, and the repeat takes it as its generation limit (ADR-0005).
 - **REP-14.** Follows from D-03. The platform's functions gave different results in two builds on one machine (investigation, check 9).
+- **REP-15.** A host program can change the environment of a thread, and results then change without a word. The check sees the moments at which it runs, not what happens between them. Rust itself assumes the default environment, so a program that changed it is outside what the language defines: the check is a help against a mistake, and no guarantee (ADR-0029).
 
 ### TEL: Telemetry
 
@@ -403,12 +418,16 @@ Notes:
 | ART-09 | **Standard packaging.** Candidates, Pareto fronts, provenance and review summaries are packaged in one standard form. | A | Keep |
 | ART-10 | **Format rules.** Every persistent format has a version, a rule for a reader that meets an unknown version (reject), and a canonical byte form for hashing. | Architect | Add |
 | ART-11 | **Stable machine output.** Machine-readable output uses fixed identifiers and does not depend on the locale. | Architect | Add |
+| ART-12 | **No data in artifacts.** No artifact, record or bundle contains a row of the user's data. Where a row has to be named, as in the report of a gate, it is named by its number in its file. | Architect | Add |
+| ART-13 | **Readable by its own reader.** Whatever gefe writes, its own reader accepts. A run that would write more than a reader's limits allow is refused before it starts. | Architect | Add |
 
 Notes:
 
 - **ART-03.** JSON for results; JSON Lines for progress and records. No binary format in the first design (ADR-0017).
 - **ART-05.** An artifact contains no row of the user's data. A view that needs data points reads the data file again, and checks its digest first (ADR-0017).
-- **ART-08.** SRC-A says "near-immutable".
+- **ART-08.** SRC-A says "near-immutable". A file is created once and never opened for writing again. What a local tool can give beyond that is detection (ADR-0026).
+- **ART-12.** Answers threat TH-36, which the investigation left open (ADR-0017, ADR-0024, ADR-0027). A view of data points, such as a residual, is drawn from the data file itself, which its reader gives (ART-05). Text that a person writes, such as a note, a rationale or a memo of a review, is recorded as written and travels in a bundle: what it says is that person's (ADR-0025).
+- **ART-13.** A long run would otherwise end with a result that gefe itself refuses, or with a full disk (threat TH-45, ADR-0022).
 
 ## Interfaces
 
@@ -513,19 +532,35 @@ Notes:
 | REV-19 | **Re-validation on receipt.** Before deployment, the receiving side validates again: schema, basic tests and constraint checks. | A | Keep |
 | REV-20 | **Fallback handed over.** The rule or model to return to, and the conditions for retreat, are part of the handoff. | A | Keep |
 | REV-21 | **Send-back notes.** A candidate that is sent back carries notes that feed the next search. | A | Keep |
-| REV-22 | **Signatures.** Records and bundles are signed. | A, B | Decide (Q-29) |
+| REV-22 | **Signatures.** Records and bundles are signed. | A, B | Change (REV-26) |
 | REV-23 | **Reviewer identity.** Review events record who acted and when. | A, B | Keep |
-| REV-24 | **Run ledger.** Each run's configuration and results are appended to a ledger file or a database. | B | Decide (Q-29) |
+| REV-24 | **Run ledger.** Each run's configuration and results are appended to a ledger file or a database. | B | Backlog |
 | REV-25 | **Tamper-evident records.** Audit records are hash-linked, so that a change or a removal can be detected. Documents call this tamper-evident, never tamper-proof. | Architect | Add |
 | REV-26 | **Authority stays outside.** gefe records the identity it is given. Authentication and approval authority stay with the receiving system. | Architect | Add |
+| REV-27 | **Given dates.** A deadline is judged against a date that the caller gives. No decision about a deadline reads the clock. | Architect | Add |
+| REV-28 | **Bundle identity.** A bundle is identified by the digest of its manifest. The export prints it, the receiving side states it to the check on receipt, and the check prints it again for the receiving system to record. | Architect | Add |
+| REV-29 | **Test vectors.** A bundle carries test vectors at points inside, on the border of and outside the domain in which its rule applies, with each expected answer as the exact bits of a number or as `no_answer`. The check on receipt evaluates every one. | Architect | Add |
 
 Notes:
 
-- **REV-08.** Two vocabularies from two exchanges. They are unified in Q-28 (conflict X-20).
-- **REV-15.** gefe cannot enforce what a receiving system does. What it can provide is a format in which the guard cannot be dropped unnoticed, and a checker (Q-30).
-- **REV-18.** The bundle needs no other system, and the other two can be built on it. The order is Q-30.
-- **REV-22.** No source says who holds the keys or how they are managed.
-- **REV-23.** In a local tool the identity is whatever is typed in; see REV-26.
+- **REV-01.** Review and handoff are designed for expressions, which are what leaves gefe as a rule. A job whose candidates have another form ends with its verified directory, and has no review in this design (ADR-0025).
+- **REV-02.** Met for expressions: review is designed for them (REV-01, ADR-0025).
+- **REV-03.** Met for expressions: review is designed for them (REV-01, ADR-0025).
+- **REV-05.** gefe only adds records, and has no code that changes one. A file system cannot hold that against its own user, so each record is linked to the one before it, and a change shows to whoever kept the digest of the manifest (REV-25, ADR-0026).
+- **REV-06.** Met for expressions: handoff is designed for them. The artifact is a bundle, from which an organization makes what its systems take (REV-01, REV-18, ADR-0027).
+- **REV-08.** Two vocabularies from two exchanges (conflict X-20) became one list of four verdicts: adopted, adopted with conditions, sent back, declined. The state of a candidate is read from the events and is never stored. "Pending" is not kept, and "rejected" stays the word for a job that was not admitted (ADR-0025).
+- **REV-14.** The gates run again for the narrower domain. What the rule gives outside it is a fixed value or `no_answer`: it is checked when the verdict is recorded and again on receipt, and the test vectors hold points outside (ADR-0024, ADR-0025, ADR-0027).
+- **REV-15.** gefe cannot enforce what a receiving system does. A bundle has no form of the rule without where it applies and what it gives elsewhere, and a checker runs on receipt (ADR-0027).
+- **REV-18.** The bundle is built: it needs no other system. A pull request or a ticket is made from it by the organization, because gefe talks to no other system (ADR-0027).
+- **REV-19.** The check on receipt takes the digest of the bundle that the receiving side expects, verifies the bundle, holds the rule against the verdict, evaluates every test vector, and runs again the gates that need no data. The results that need data are read from the events, and the output says which. It is run with the gefe version that made the bundle (ADR-0026, ADR-0027).
+- **REV-20.** What a rule gives where it does not apply is a fixed value, or `no_answer`: the receiving system goes on as before. A second formula as a fallback is deferred (ADR-0025).
+- **REV-21.** The notes are the rationale of the verdict `sent_back`. A person reads them and writes the next request: gefe carries nothing into a search by itself (ADR-0025).
+- **REV-22.** No source says who holds the keys. gefe signs nothing, because it holds no key. It produces one digest that stands for a directory, and an organization signs that with its own tools and keys (ADR-0026).
+- **REV-23.** The identity is whatever is stated, and records call it so; see REV-26.
+- **REV-24.** A job is its directory, with its own linked records (ADR-0026). A ledger across jobs, or a database, is revisited when a daemon is scheduled (D-04).
+- **REV-27.** Answers threat TH-39, which the investigation left open (ADR-0025).
+- **REV-28.** Answers threat TH-33 as far as gefe can. A verdict given after a bundle has left does not reach it. The stated digest is also what holds a bundle to its origin: a bundle that someone put together by hand agrees with itself (ADR-0027).
+- **REV-29.** The validated function is the one that gefe's evaluator computes. The vectors show where another implementation differs, at the points they hold (ADR-0027).
 
 ### INT: External interfaces
 
@@ -574,7 +609,7 @@ The threats behind these rows are in the [Threat Inventory](threat-inventory.md)
 | SAF-12 | **No switch in the core.** The core has no relaxation flag and reads no environment variable. | A | Keep |
 | SAF-13 | **Experiment data.** The experiment side handles only synthetic, anonymized or small sample data, never production data. | A | Change (SAF-06) |
 | SAF-14 | **Untrusted input.** User-supplied fitness or simulation code, constraint definitions such as grammars, and data from integrations are untrusted. External input passes through safe parsers, and unexpected behavior is logged. | B | Keep |
-| SAF-15 | **Trusted operator.** The CLI user and configuration files are trusted. | B | Decide (Q-24) |
+| SAF-15 | **Trusted operator.** The CLI user and configuration files are trusted. | B | Change (Q-24) |
 | SAF-16 | **No unsafe code.** `unsafe` is forbidden in the core and representation crates. | C | Keep |
 | SAF-17 | **Documented boundaries.** Trust boundaries are documented. | A, B | Keep |
 | SAF-18 | **Least privilege.** Evaluators and hooks get no network or file access. | A | Keep |
@@ -584,14 +619,27 @@ The threats behind these rows are in the [Threat Inventory](threat-inventory.md)
 | SAF-22 | **No panic from input.** No input through a public interface (arguments, files, artifacts, job requests) causes a panic, an abort or unbounded use of resources. | Architect | Add |
 | SAF-23 | **Escaped output.** Text that comes from data (column names, labels, notes, expressions) is escaped in every report, export and terminal output. | Architect | Add |
 | SAF-24 | **Bounded parsers.** Parsers of data, grammars, job requests, artifacts and bundles enforce limits on size and nesting. | Architect | Add |
+| SAF-25 | **Panic in supplied code.** A panic in code that a user supplies ends the run as a system fault. It is never counted as a fault of a candidate, and the other workers stop before their next evaluation. | Architect | Add |
+| SAF-26 | **Checked sizes.** A size, a count, an index or a cost that comes from input or from a candidate is computed with checked operations and checked conversions. A number that a result depends on has a width that no platform changes. | Architect | Add |
+| SAF-27 | **Evidence is a job directory.** Review and handoff accept a candidate only from a job directory that verifies. What a result file says about its own origin is not evidence. | Architect | Add |
+| SAF-28 | **Exit status fails closed.** Only exit status 0 is success. For the command that runs a governed job, 0 means that the job ended and that at least one candidate is validated. | Architect | Add |
+| SAF-29 | **No code in governed execution.** Governed execution runs gefe's own parts only. Neither its command nor its library accepts an evaluator, an operator, a mapping, a selection, a collector, an observer or a gate of the user's own. | Architect | Add |
 
 Notes:
 
 - **SAF-11.** Right for system faults. A failing candidate is routine in GP and must not end the run (ENG-12).
+- **SAF-12.** No code of gefe reads one. Each command installs a panic hook of its own, because the hook of the standard library reads one. One read stays in the standard library, when memory cannot be allocated: it changes what is printed while the process ends, and nothing else (ADR-0029).
 - **SAF-13.** Software cannot tell what a file contains. This becomes a documented boundary plus an enforced size limit.
 - **SAF-14.** Data and definitions can be validated. Code that runs inside the process cannot; its status is D-08.
-- **SAF-15.** SRC-A treats users and their job parameters as untrusted or of limited trust (conflict X-13).
+- **SAF-15.** SRC-A treats users and their job parameters as of limited trust (conflict X-13). Trust is now stated for each boundary and not for a person: the person at the experiment command is trusted, the requester of a governed job is bounded by the policy, and every file is untrusted (ADR-0021, proposed for the owner).
+- **SAF-16.** Extended to every crate of gefe (ADR-0029).
 - **SAF-18.** Built-in evaluators have no such access by construction. For external code it takes isolation (EVL-06).
+- **SAF-21.** Four kinds in the end: by construction, at a check, at admission, and outside gefe (ADR-0022).
+- **SAF-25.** Answers threat TH-29, which the investigation left open (ADR-0008, ADR-0015, ADR-0021).
+- **SAF-26.** Answers threat TH-31, which the investigation left open (ADR-0029).
+- **SAF-27.** Otherwise an experiment's result, or a file made by hand, could pass for a governed one (ADR-0021, ADR-0025).
+- **SAF-28.** A script that reads the status cannot take a job without a validated candidate for a success. The commands that report on a job directory say by their status that they could report, and print the state in their first line (threat TH-46; ADR-0019, ADR-0024, ADR-0029).
+- **SAF-29.** With one such part in its process, a job can promise none of what it promises. Proposed with ADR-0021, which the owner decides together with D-08.
 
 ### VER: Verification
 
@@ -618,12 +666,15 @@ Notes:
 | VER-19 | **Whole-run determinism tests.** Determinism tests compare complete run records, across repeated runs and across thread counts. | Architect | Add |
 | VER-20 | **Generator quality.** Property-test generators are measured (sizes, depths, special values) and produce boundary cases on purpose. | Architect | Add |
 | VER-21 | **More techniques.** Fuzzing of parsers, an interpreter that detects undefined behavior, and mutation testing of the test suite are evaluated in S3. | Architect | Add |
+| VER-22 | **Reference values.** An expected value in a test comes from an independent reference, and the test names it. A value that gefe produced itself is labeled as pinned. | Architect | Add |
 
 Notes:
 
-- **VER-12.** Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated as residual risk.
+- **VER-12.** Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated in the testing strategy and put to the owner (D-12).
 - **VER-15.** SRC-C adds a feature powerset, a WebAssembly target and a minimum-version job. D-06 settles the target: one job builds the core layer for a target without the standard library (QLT-09). The other two depend on D-09.
 - **VER-18.** Neither is a property of an evolutionary run. The valid forms are ENG-09 and a seeded regression on a problem with a known optimum (VER-08).
+- **VER-21.** All three are adopted, each for a stated use (ADR-0028).
+- **VER-22.** A value typed from memory agrees with a wrong implementation as readily as with a right one (ADR-0028).
 
 ### QLT: Performance, portability and dependencies
 
@@ -690,21 +741,21 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 
 | Requirement | Source wording | Why it cannot be tested | Route |
 |---|---|---|---|
-| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | A scripted first-use path with a time budget, measured in CI (Q-21, S4) |
-| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | A default budget stated in evaluations, plus an enforced cap in seconds (Q-21, Q-25) |
-| EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The clock limits the job (Q-25) |
+| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | A scripted first-use path with an allowance of time, measured in CI (Q-21, S4) |
+| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | Defined in stage S3: a default run ends by a count, the same on every machine, and the caps are compiled into the experiment command. The values come with the first milestone (ADR-0022) |
+| EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The cost of an evaluation is known before it runs, and the clock limits the search (ADR-0022) |
 | REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility promise (D-03, REP-09) |
 | SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Defined in stage S2: the size of the expression written out in full (ADR-0010) |
 | VIS-16 | "elbow point" | No definition | Define the rule, or drop the marker (Q-40) |
 | SAF-13 | "never production data" | Software cannot tell what a file contains | A documented boundary plus an enforced size limit (SAF-06) |
-| ART-08, REV-05 | "near-immutable", "append-only" | A file on a writable file system can always be rewritten | Test what can hold: a change is detected (REV-25, Q-29) |
+| ART-08, REV-05 | "near-immutable", "append-only" | A file on a writable file system can always be rewritten | Defined in stage S3 as what can hold and be tested: gefe writes a file once, only adds records, and a change is detected (REV-25, ADR-0026) |
 | PRN-11, QLT-04 | "lightweight", "minimal" | No measure | Defined in stage S2: the core layer has no third-party dependency and no standard library, and both are checked by tools (ADR-0002, ADR-0018) |
 | QLT-01 | Performance as a priority | No source gives a number | Targets set from measured baselines (QLT-03, Q-35) |
 | TEL-01 | "diversity" | Each representation needs its own measure, and none is defined | Defined in stage S2 for every representation: the number of distinct fitness values (ADR-0016). Measures on genotypes are deferred |
 | TEL-05 | "sensitive information" | Not defined | Defined in stage S2: what an artifact and a progress line never contain (ADR-0016, ADR-0017) |
 | TEL-08 | "zero overhead" | Zero cannot be shown | A benchmark with a stated tolerance (Q-17, Q-35) |
-| EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | A documented contract, and an optional check that evaluates twice and compares (D-08, Q-13) |
-| REV-15 | The receiving system "must reject" | gefe does not control the receiver | A format in which the guard cannot be dropped unnoticed, and a checker for the receiving side (Q-30) |
+| EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | True by construction for built-in evaluation. For a user's own code: a documented contract, and the reported candidates are measured again (D-08, ADR-0021) |
+| REV-15 | The receiving system "must reject" | gefe does not control the receiver | Defined in stage S3: a bundle has no form of the rule without its guard, and a checker runs on the receiving side (ADR-0027) |
 | PRN-02 | Interfaces "do not confuse users" | It is a judgment | Each ADR for something a user sees says how it could be misread and what prevents it (D-05). Review criteria for each interface, and first-use tests (S4) |
 
 ## Acceptance criteria

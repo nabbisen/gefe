@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-23
 - **Requirements:** SR-02, CLI-07, SAF-14, SAF-24
-- **Related:** [ADR-0014](0014-symbolic-regression.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0018](0018-dependencies-and-features.md), ADR-0022; [Execution](../design/execution.md#data-input)
+- **Related:** [ADR-0014](0014-symbolic-regression.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0022](0022-limits.md); [Execution](../design/execution.md#data-input)
 
 ## Context
 
@@ -42,7 +42,7 @@ A number is converted by the parser of Rust's core library, which rounds correct
 
 ### Bounds
 
-The reader has limits on the size of the file, the number of lines, the number of columns and the length of a field (ADR-0022). It opens a regular file only, and it counts what it reads: the size that a file system reports is not relied on. It does not recurse and does not panic on any input.
+The reader has limits on the size of the file, the number of lines, the number of columns and the length of a field ([ADR-0022](0022-limits.md)). It opens a regular file only, and it counts what it reads: the size that a file system reports is not relied on. It does not recurse and does not panic on any input.
 
 ### Identity
 
@@ -72,7 +72,7 @@ For names: escaping keeps a strange name from harming a terminal. It does not ke
 ## Consequences
 
 - Files that other tools read without complaint can be refused: a file with missing values, or with numbers written with digit grouping. The error says what to change.
-- The reader is one more piece of carried code. It is fuzzed (ADR-0028).
+- The reader is one more piece of carried code. It is fuzzed ([ADR-0028](0028-testing-strategy.md)).
 - A decimal comma is not read. Data from a locale that uses one has to be exported with a decimal point.
 - A file whose used columns have names with spaces, signs or letters beyond ASCII is refused until the columns are renamed. The message names the column by its position.
 

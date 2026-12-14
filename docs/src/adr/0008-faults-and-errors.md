@@ -6,6 +6,7 @@
 - **Answers:** Q-05. Settles conflict X-06
 - **Requirements:** ENG-12, ENG-14, ENG-15, GP-05, SAF-11, SAF-19
 - **Related:** [ADR-0004](0004-core-abstraction.md), [ADR-0007](0007-fitness-and-ordering.md), [ADR-0010](0010-expression-language.md); [Core Model](../design/core-model.md#faults-and-errors)
+- **Superseded in part by:** [ADR-0024](0024-validation-gates.md): when a gate that cannot be run is a system fault. It is one in a job. In a review, where a person chooses the domain, it is a refusal
 
 ## Context
 
@@ -44,7 +45,7 @@ A system fault says that gefe cannot go on. The run ends with an error and gives
 | Broken contract | An evaluator returns three values for two objectives. The training error of a candidate differs when it is computed again on its canonical form |
 | Broken invariant | A check inside gefe fails. This is a defect in gefe |
 | Failed input or output | A file cannot be read or written |
-| Failed gate machinery | A gate could not be run (ADR-0024) |
+| Failed gate machinery | A gate could not be run ([ADR-0024](0024-validation-gates.md)) |
 
 ### Error types
 
@@ -54,7 +55,7 @@ A system fault says that gefe cannot go on. The run ends with an error and gives
 
 ### Panics
 
-- gefe's own code does not panic on any input (ADR-0029).
+- gefe's own code does not panic on any input ([ADR-0029](0029-code-policies.md)).
 - A panic in code that a user supplies, an evaluator or an operator, is a system fault. gefe does not catch it to make a candidate fault out of it: a panic says that the user's code is wrong or cannot go on, and in either case its other results cannot be trusted.
 - An evaluator of the user's own that cannot go on, for a reason that is not the candidate's, panics. It is the one way it has to end the run ([ADR-0004](0004-core-abstraction.md)).
 - The job runner records a panic as the terminal state `failed` ([ADR-0019](0019-entry-points-and-jobs.md)).
@@ -81,4 +82,4 @@ For a panic in an evaluator:
 
 - **An invalid candidate as an error of the run.** Outputs call the two by different words, fault and error, and place them in different parts of a result.
 - **A run with many invalid candidates as a successful search.** The summary shows the count of valid evaluations beside the total, and gates look only at valid candidates.
-- **`infeasible` as a judgment of quality.** It says that a candidate is outside what the problem allows. It is not the outcome of a gate and not the verdict of a review, which have words of their own (ADR-0024, ADR-0025).
+- **`infeasible` as a judgment of quality.** It says that a candidate is outside what the problem allows. It is not the outcome of a gate and not the verdict of a review, which have words of their own ([ADR-0024](0024-validation-gates.md), [ADR-0025](0025-review-model.md)).

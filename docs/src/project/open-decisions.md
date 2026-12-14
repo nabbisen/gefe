@@ -1,16 +1,16 @@
 # Open Decisions
 
-*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs. Every other item on this page is open.*
+*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs, and stage S3 answered Q-24 to Q-33 and added decision D-12. Every other item on this page is open.*
 
 The investigation left three kinds of open item.
 
 | Kind | What it is | Who settles it | Count |
 |---|---|---|---:|
-| Owner decision (D) | A matter the [charter](charter.md) reserves to the owner: scope, priorities, important technology choices, acceptance of significant risk | The owner | 11 |
+| Owner decision (D) | A matter the [charter](charter.md) reserves to the owner: scope, priorities, important technology choices, acceptance of significant risk | The owner | 12 |
 | Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 41 |
 | Conflicting assumption (X) | A point on which the sources disagree | The decision or question it is routed to | 38 |
 
-Six of the eleven owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 41 design questions, 23 are answered: the tables below name the ADR for each.
+Six of the twelve owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 41 design questions, 33 are answered: the tables below name the ADR for each.
 
 The [Traceability Matrix](traceability.md) shows which requirements depend on each decision.
 
@@ -27,10 +27,11 @@ Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is
 | 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off | Decided 2026-12-14 |
 | 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Decided 2026-12-14 |
 | 2 | D-07 | Names | `gefe` and `gefe-*`. The owner has checked that the names are free | Open. ADR-0002 uses the names, and is decided together with them |
-| 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets | Open. Needed by S3 |
+| 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets, and governed execution takes no code | Open. ADR-0021 proposes the answer, and is decided together with it |
 | 3 | D-09 | Supported platforms and minimum Rust version | Decide with the CI design | Open. Needed by S4 |
 | 3 | D-10 | Viewer technology | Reports first. Choose the toolkit when the viewer is planned | Open. Needed before step 4 |
 | 3 | D-11 | Public policies | A vulnerability-reporting policy before the first release | Open. Needed by the first release |
+| 2 | D-12 | Acceptance of the residual risks | Accept the eleven as stated, each kept visible where a user decides | Open. Needed before implementation is authorized |
 
 Each decision below follows one form: the decision required, background, options with benefits and drawbacks, risks, effect on schedule and scope, recommendation, and the consequence of delay. The recommendations are the architect's. Where a recommendation rests on something that was not verified, the text says so.
 
@@ -241,6 +242,8 @@ The cost is real. A `no_std` crate cannot use the standard hash map, clock, thre
 
 **From stage S2.** [ADR-0002](../adr/0002-workspace-layout.md) makes the list concrete. Crates: the library `gefe`, and `gefe-math`, `gefe-core`, `gefe-engine`, `gefe-ga`, `gefe-expr`, `gefe-gp`, `gefe-sr`, `gefe-artifact`, `gefe-gate`, `gefe-report`, `gefe-cli`, `gefe-job`, `gefe-review` and `gefe-viewer`. Commands: `gefe`, `gefe-job` and `gefe-check`. The list of member crates is newer than the owner's check.
 
+**From stage S3.** [ADR-0025](../adr/0025-review-model.md) adds one command, `gefe-review`, in the crate of that name. The commands are now four: `gefe`, `gefe-job`, `gefe-review` and `gefe-check`.
+
 | Option | Benefits | Drawbacks |
 |---|---|---|
 | a. `gefe` and `gefe-*` | Consistent with the project's name. The names are free | — |
@@ -276,6 +279,19 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 
 **If delayed.** S3 cannot state the containment guarantee.
 
+**From stage S3.** [ADR-0021](../adr/0021-trust-boundaries.md) is written on option a, and is proposed for the owner together with this decision. It draws one consequence that the options above do not show: **governed execution takes no code of the user's own.** A job that runs such code in its process cannot promise its limits, its gates or its records, so the governed command and its library accept none.
+
+What that means for users, as long as option a stands: a GA with a fitness function of the user's own runs through the Rust API, and its result says `library`. It is not available as a governed job. Symbolic regression and the bundled problems are.
+
+The second review proposed another way, and the choice is the owner's:
+
+| Way | Benefits | Drawbacks |
+|---|---|---|
+| No code in governed execution (ADR-0021) | "Governed" has one meaning, and it can be stated exactly | A governed GA job on a user's own problem waits for isolation, which is option b above |
+| A second kind of governed result for a job with user code, marked as "configuration governed only" | Such a job gets admission, records and a manifest now | Two kinds of result under one word. A reader of a summary has to know which kind they hold |
+
+**Assessment.** The architect recommends the first: the second invites the misreading that the separation exists to prevent (D-05).
+
 ## Priority 3: needed by S4 or later
 
 ### D-09: Supported platforms and minimum Rust version
@@ -291,6 +307,8 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 | c. No promise before 1.0 | No constraint | Users cannot plan |
 
 **From stage S2.** The crates admitted by [ADR-0018](../adr/0018-dependencies-and-features.md) set a floor of their own. In the versions looked at, `clap` needs Rust 1.85, and the test tools `proptest` and `sha2` need 1.88. Option a can therefore hold for building gefe, but not for running its tests.
+
+**From stage S3.** The lock that tells a job at work from an interrupted one is in the standard library since Rust 1.89 ([ADR-0026](../adr/0026-audit-integrity.md)), so the governed command and `gefe-review` need at least that. The file facilities and the check of the floating-point environment were tried on Linux on x86-64 only ([Security and Reliability Review](../design/security-review.md#evidence), checks 1, 6 and 7). For Windows, the library's documentation says that a file which is opened only for appending cannot be locked (check 9). The design locks an empty file of its own, and that lock was tried on Linux alone (checks 10 and 11). A platform is named as supported once the comparison of whole runs has passed on it ([ADR-0028](../adr/0028-testing-strategy.md)).
 
 **Recommendation.** Decide in S4 together with the CI design. State only what CI tests. Linux on x86-64 is the reference platform; macOS and Windows are built and tested. With option d of D-03, "supported" gains an exact meaning: a platform on which CI shows the same results as on the reference platform.
 
@@ -327,6 +345,42 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 **Recommendation.** Option a.
 
 **If delayed.** Nothing before the first release.
+
+## Added in stage S3
+
+### D-12: Acceptance of the residual risks
+
+**Decision required.** Whether the owner accepts the residual risks that remain after the design of stage S3, as the basis for the plan and for later implementation.
+
+**Background.** The charter reserves the acceptance of significant risk to the owner. Stage S3 designed the safeguards, reviewed them twice, and had its pages read three more times for consistency ([Security and Reliability Review](../design/security-review.md)). Eleven risks remain that no design removes. Each is stated where it arises, and all are listed in the [Threat Model](../design/threat-model.md#residual-risks). None is hidden behind a mechanism that only appears to answer it.
+
+| # | What remains | Why no design removes it | What reduces it | See |
+|---:|---|---|---|---|
+| 1 | Code that a user supplies can hang, use up memory or break its contract, and gefe cannot stop it | Code in a process has the rights of the process | Governed execution takes no such code. The contract is documented, and reported candidates are measured again | D-08, R-01 |
+| 2 | Memory is bounded by settings and estimated at admission. It is not capped | A process cannot cap its own memory without platform calls | A ceiling on every count. A limit of the operating system, set by whoever runs the job | R-01 |
+| 3 | A candidate that passes every gate can still be wrong for its purpose | A gate checks domain rules and bounds that someone wrote, at a finite number of points | Held-out rows, a declared domain, human review, the check on receipt | R-05 |
+| 4 | Whoever starts a job names its policy. gefe cannot know who has seen the held-out rows, nor how often they were used to choose: among the candidates of a review, or among many jobs | gefe has no identities and no keys, and keeps no register of jobs | The digest of the policy, stated by whoever relies on the result. The review sheet says what the rows are for. Rows that no policy names, kept by the organization | R-33 |
+| 5 | A consistent rewrite of records is not found without a digest kept outside, and a directory or a bundle that someone put together by hand agrees with itself. A reviewer's name is not verified, and gefe keeps no register of jobs or reviews | Files on a file system that the user can write | The digest of a manifest, kept where approvals are kept, and stated by the receiving side to the check on receipt. Authority stays with the receiving system | R-07 |
+| 6 | A receiving system can drop a guard, skip the check, or compute the rule with another math library | gefe does not control the receiver | A bundle without a form of the rule that lacks its guard. Test vectors. `gefe-check` | R-34 |
+| 7 | A bundle that has left is not reached by a later verdict | A file can be copied | A date to review by. One digest that identifies the bundle | R-34 |
+| 8 | A job that a signal, a crash or a power failure ends is lost, and is run again | A signal handler needs platform code or `unsafe`. There is no checkpoint | A directory without a manifest is never a result. The stop request ends a job in order | R-12 |
+| 9 | The reproducibility promise is shown only where the comparison ran, and it assumes a process whose floating-point environment nobody changed | Evidence exists per platform. A program that changes the environment is outside what the language defines | The promise is published per platform (D-03). A check at the start of a run and of each worker, as a help against a mistake | R-02 |
+| 10 | Carried code can hold a defect that its reference does not reveal | It has fewer users than a common crate | Pinned references, fuzzing, mutation testing | R-30 |
+| 11 | Tests do not show the absence of defects | The inputs are without number | The table of what tests cannot show, and what answers each limit | R-28 |
+
+| Option | Benefits | Drawbacks |
+|---|---|---|
+| a. Accept the eleven as stated | The plan covers every layer. Each risk stays in the register and is reviewed at every gate and release | The risks stay, and users have to be told plainly |
+| b. Accept, and name risks to be reduced before the first release that others rely on | A stronger product at that release | Work is added to the plan: process isolation for risk 1, a signal handler for risk 8, a proof over a domain for risk 3 |
+| c. Do not accept one or more | No implementation on a basis the owner rejects | The design of the part concerned is reopened before stage S4 can plan it |
+
+**Risks.** Acceptance is not an end. A risk that is accepted and then forgotten is the danger, which is why each one is tied to an entry of the [Risk Register](risk-register.md). Risks 1, 4 and 6 are those a user most easily overlooks, because each lies just outside what the software can see.
+
+**Schedule and scope.** Option a changes nothing. Under option b each named reduction is a body of work of its own, and stage S4 places it. Option c stops the planning of the part concerned.
+
+**Recommendation.** Option a, with one condition on the documentation: risks 1, 4 and 6 are stated on the first page of what they concern, in the words a user needs at the moment of deciding. **Not verified:** the recommendation rests on a design. No code exists, and the reviews share one method ([Security and Reliability Review](../design/security-review.md#limits-of-this-review)).
+
+**If delayed.** Stage S4 can plan. The startup gate cannot close without this decision, because it would authorize implementation on risks that nobody accepted.
 
 ## Design questions
 
@@ -379,16 +433,16 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 | ID | Question | Starting points in the sources | Conflicts | Answer |
 |---|---|---|---|---|
-| Q-24 | **Trust boundaries.** Who and what is trusted | A: users and job parameters are of limited trust. B: the command-line user is trusted | X-13 | Open (S3) |
-| Q-25 | **Limits and their enforcement.** Each limit, and the mechanism that holds it | A and B: timeouts per evaluation. Neither names a mechanism that works | X-10 | Open (S3) |
-| Q-26 | **Policy.** Reject or reduce; where a policy lives; who may change it | A says both "rejected" and "clamped" | X-17 | Open (S3) |
-| Q-27 | **Validation gates.** The set, the order, behavior on failure | A lists the kinds | X-16 | Open (S3) |
-| Q-28 | **Review and adoption model.** States, records, conditions | A, exchanges 9 to 11 | X-19, X-20 | Open (S3) |
-| Q-29 | **Audit integrity.** Hash links, signatures, identity, ledger | A: artifact files with hashes. B: a ledger with signed entries | X-32 | Open (S3) |
-| Q-30 | **Handoff.** Bundle format, the check on receipt, the order of the patterns | A: three patterns | — | Open (S3) |
-| Q-31 | **Testing strategy and tools.** | A, exchange 1; B; the owner's five kinds of test (T3) | — | Open (S3) |
-| Q-32 | **Code policies.** `unsafe`, panics, lints, numeric conversions | C forbids `unsafe` in core and representation crates | — | Open (S3) |
-| Q-33 | **Supply chain.** Advisories, licenses, review of new dependencies | C: a clean advisory check in CI | — | Open (S3) |
+| Q-24 | **Trust boundaries.** Who and what is trusted | A: users and job parameters are of limited trust. B: the command-line user is trusted | X-13 | [0021](../adr/0021-trust-boundaries.md). Proposed: the owner decides |
+| Q-25 | **Limits and their enforcement.** Each limit, and the mechanism that holds it | A and B: timeouts per evaluation. Neither names a mechanism that works | X-10 | [0022](../adr/0022-limits.md) |
+| Q-26 | **Policy.** Reject or reduce; where a policy lives; who may change it | A says both "rejected" and "clamped" | X-17 | [0023](../adr/0023-policy.md) |
+| Q-27 | **Validation gates.** The set, the order, behavior on failure | A lists the kinds | X-16 | [0024](../adr/0024-validation-gates.md) |
+| Q-28 | **Review and adoption model.** States, records, conditions | A, exchanges 9 to 11 | X-19, X-20 | [0025](../adr/0025-review-model.md) |
+| Q-29 | **Audit integrity.** Hash links, signatures, identity, ledger | A: artifact files with hashes. B: a ledger with signed entries | X-32 | [0026](../adr/0026-audit-integrity.md) |
+| Q-30 | **Handoff.** Bundle format, the check on receipt, the order of the patterns | A: three patterns | — | [0027](../adr/0027-handoff.md) |
+| Q-31 | **Testing strategy and tools.** | A, exchange 1; B; the owner's five kinds of test (T3) | — | [0028](../adr/0028-testing-strategy.md) |
+| Q-32 | **Code policies.** `unsafe`, panics, lints, numeric conversions | C forbids `unsafe` in core and representation crates | — | [0029](../adr/0029-code-policies.md) |
+| Q-33 | **Supply chain.** Advisories, licenses, review of new dependencies | C: a clean advisory check in CI | — | [0030](../adr/0030-supply-chain.md) |
 
 ### S4: planning
 
@@ -410,7 +464,7 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 ### Positions that follow from the design principles
 
-**Assessment.** For some questions the first two principles leave little choice: a design that ends up clean, safe and robust (PRN-01), and interfaces that do not invite misunderstanding (PRN-02). Stage S2 adopted them for its questions, in the ADRs named above. The position on Q-26 and the review vocabulary of Q-28 are for stage S3.
+**Assessment.** For some questions the first two principles leave little choice: a design that ends up clean, safe and robust (PRN-01), and interfaces that do not invite misunderstanding (PRN-02). Stage S2 adopted them for its questions, in the ADRs named above. Stage S3 adopted the position on Q-26 in [ADR-0023](../adr/0023-policy.md), and the review vocabulary of Q-28 in [ADR-0025](../adr/0025-review-model.md).
 
 | Position | Reason | Questions |
 |---|---|---|

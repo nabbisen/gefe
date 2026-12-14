@@ -70,4 +70,4 @@ Two word choices were close.
 
 - **"Fitness" as "higher is better".** In much of the literature it is. In gefe the direction belongs to the objective, and a fitness may be minimized. Every output that shows a fitness names the objective and its direction.
 - **"Error".** A reader may take "error" for a property of a formula. gefe therefore never prints the bare word for a measure: it prints the name of the measure.
-- **"Validated".** A reader may take it for "correct". The glossary defines it as "passed every gate that was set", and every output that says "validated" names the gates (ADR-0024).
+- **"Validated".** A reader may take it for "correct". The glossary defines it as "passed every gate that was set", and every output that says "validated" names the gates ([ADR-0024](0024-validation-gates.md)).

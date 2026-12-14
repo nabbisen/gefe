@@ -26,7 +26,7 @@ from requirements_data import REQS  # noqa: E402
 ROOT = pathlib.Path(sys.argv[1]).resolve()
 OUT = ROOT / "docs" / "src" / "project"
 
-N_D, N_Q = 11, 41
+N_D, N_Q = 12, 41
 # Owner decisions that are taken, with the date of the decision.
 DECIDED = {"D-01": "2026-12-14", "D-02": "2026-12-14", "D-03": "2026-12-14",
            "D-04": "2026-12-14", "D-05": "2026-12-14", "D-06": "2026-12-14"}

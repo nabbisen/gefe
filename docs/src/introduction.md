@@ -21,6 +21,7 @@ The name joins **ge**notype and **fe**notype (phenotype): what evolution varies,
 - [Requirements](project/requirements.md): what gefe has to be and do. The baseline, approved by the owner
 - [Open decisions](project/open-decisions.md): what the owner has decided, and what is still open, in order of priority
 - [Architecture](design/architecture.md): how gefe is built, and what was checked before deciding
+- [Safety design](design/safety.md): limits, gates, records and review, with the [threat model](design/threat-model.md), the [testing strategy](design/testing.md) and the [review](design/security-review.md) behind them
 - [RFCs](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md): proposals for changes of substance, and their state
 - [Architecture decision records](adr/README.md): decisions and their reasons
 - [Changelog](https://github.com/nabbisen/gefe/blob/main/CHANGELOG.md): release history

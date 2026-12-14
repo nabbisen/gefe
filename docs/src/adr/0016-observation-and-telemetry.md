@@ -35,7 +35,7 @@ The measure of the first design is the number of distinct fitness values among v
 ### Time and memory
 
 - The driver measures time, since the core layer has no clock: for the run and for each generation. Times are recorded in the environment part of a result, never in the part that is compared ([ADR-0017](0017-artifacts-and-persistence.md)).
-- Memory use is not measured in the first design. The standard library offers no portable way to ask for it, and the alternatives need platform calls or `unsafe` code. What bounds memory is stated instead (ADR-0022). This defers one item of TEL-02.
+- Memory use is not measured in the first design. The standard library offers no portable way to ask for it, and the alternatives need platform calls or `unsafe` code. What bounds memory is stated instead ([ADR-0022](0022-limits.md)). This defers one item of TEL-02.
 
 ### Provenance
 

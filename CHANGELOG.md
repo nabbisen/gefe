@@ -27,6 +27,13 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - Glossary: one vocabulary for the API, the commands, the artifacts and the viewer.
   - Tools under `docs/tools` that generate the requirements page and the traceability matrix from one set of records, and check the pages against each other.
   - A review of the architecture pages against each other, by a second reviewer: 30 findings, all corrected before the pages were first committed. The architecture description lists those that changed the design.
+- Security and quality foundations. No code yet.
+  - Safety design: fail-closed behavior, structural separation, limits with the mechanism that holds each, policy and admission, seven validation gates, linked records, human review and handoff.
+  - Threat model: 48 threats by flow with the answer and the remainder of each, misuse by entry point, and eleven residual risks.
+  - Testing strategy: property-based, regression, deterministic, smoke and stress tests, with the limits of testing and the remaining risks.
+  - Security and reliability review: 44 findings with their answers, the report of a second reviewer, a third reading of the pages for consistency with 18 further findings, a fourth with 30 more and a fifth with 33, the answers to all of them, evidence from eleven checks, and a recommendation with three conditions.
+  - ADR-0021 to ADR-0030. ADR-0021, the trust boundaries, is proposed for the owner's decision.
+  - Decision request D-12: acceptance of the residual risks.
 
 ### Changed
 
@@ -38,3 +45,15 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - The order of the six priorities is the default tie-break. Clarity for users is a condition for every decision on something a user sees.
 - Requirements moved by the architecture: eight rows that waited for a design question are settled, which brings the baseline to 261 of 298 rows. The traceability matrix names the ADR that designs each row.
 - Risk register: what the architecture changes for each risk, and three new risks (R-30 to R-32).
+- Architecture, after the safety review:
+  - A fourth command, `gefe-review`, so that review does not wait for the viewer.
+  - Governed execution takes no code of the user's own. A search with a fitness function of the user's own runs through the Rust API.
+  - A policy is named together with its digest, declares the domain of each input, and names the held-out rows that the gates measure on.
+  - A stop request ends a whole job. The time limit ends the search, and validation then runs in full.
+  - A job directory verifies in each state in which a job can end, and a job at work is told from an interrupted one by a lock on a file of its own.
+  - The check on receipt takes four required arguments: the bundle, its digest as the receiving side was told it, the digest of the policy, and the date.
+  - Review and handoff are for expressions. A job of another form ends with its verified directory.
+  - Three accepted ADRs are superseded in part, and say so in their headers (ADR-0014, ADR-0017, ADR-0019).
+- Requirements moved by the safety design: three rows that waited for a design question are settled and sixteen are added, which brings the baseline to 277 of 314 rows.
+- Risk register: what the safety design changes for each risk, and two new risks (R-33 and R-34).
+- Glossary: the terms and closed lists of policy, gates, review and handoff.

@@ -6,6 +6,7 @@
 - **Answers:** The design questions and conflicts of [Open Decisions](../project/open-decisions.md) that this record settles. Omit the line if there are none
 - **Requirements:** The requirement identifiers this decision designs. The [Traceability Matrix](../project/traceability.md) takes its ADR column from this line
 - **Related:** Other ADRs, owner decisions and RFCs
+- **Supersedes in part:** The accepted ADRs of which this record changes one point, each with the point. Omit the line if there are none
 
 ## Context
 

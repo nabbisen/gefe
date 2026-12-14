@@ -57,7 +57,7 @@ A number written to an artifact reads back to the same bits. gefe writes the sho
 
 ### Integers
 
-A size, a count or an index that is computed from input uses checked or saturating arithmetic (ADR-0029). An index is computed in 64 bits where a result depends on it, so that 32-bit and 64-bit platforms agree.
+A size, a count or an index that is computed from input uses checked or saturating arithmetic ([ADR-0029](0029-code-policies.md)). An index is computed in 64 bits where a result depends on it, so that 32-bit and 64-bit platforms agree.
 
 ## Options considered
 

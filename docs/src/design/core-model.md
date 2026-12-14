@@ -42,6 +42,8 @@ pub struct Key { /* 256 bits */ }
 
 impl Key {
     pub fn from_seed(seed: Seed) -> Key;
+    /// The root key of a digest: of the identity of a candidate.
+    pub fn from_digest(digest: &[u8; 32]) -> Key;
     /// The child key for a label.
     pub fn derive(&self, label: u64) -> Key;
     /// The stream of this key.
@@ -69,6 +71,7 @@ The block function is ChaCha with 8 rounds. Its input is sixteen 32-bit words: t
 | Operation | Definition |
 |---|---|
 | Root key of a seed | A key whose first two words are the low and the high half of the seed, and whose other words are zero; of that key, the child with label 0 |
+| Root key of a digest | A key whose eight words are the 32 bytes of the digest in order, four bytes to a word with the low byte first; of that key, the child with label 0 |
 | `derive(label)` | The first eight output words of the block with counter `label` and domain 1 |
 | `stream()` | The output words of the blocks with counters 0, 1, 2, … and domain 0, in order |
 
@@ -91,7 +94,7 @@ No routine panics. A draw from an empty range cannot be written, because the bou
 
 ### Who draws from which stream
 
-A seed has one root key. A stream is derived from a root key by purpose, then by generation, then by slot: `root.derive(purpose).derive(generation).derive(slot).stream()`.
+A seed has one root key, and so has the identity of a candidate. A stream of a search is derived from a root key by purpose, then by generation, then by slot: `root.derive(purpose).derive(generation).derive(slot).stream()`. The other streams are derived by purpose alone: `root.derive(purpose).stream()`.
 
 | Purpose | Label | Root key of | Below the purpose | Used for |
 |---|---:|---|---|---|
@@ -99,6 +102,8 @@ A seed has one root key. A stream is derived from a root key by purpose, then by
 | Variation | 2 | The seed of the run | Generation, then slot | Choosing the parents of that child and making it |
 | Data split | 3 | The split seed | — | Assigning rows to sets ([ADR-0014](../adr/0014-symbolic-regression.md)) |
 | The caller's own use | 4 | The seed of the run | Whatever the caller derives | Anything a user's code needs that is not one of the above |
+| Domain points | 5 | The identity of a candidate | — | The points at which gates check a declared domain, and then those on the margin around it ([ADR-0024](../adr/0024-validation-gates.md)) |
+| Test vectors | 6 | The identity of a candidate | — | The inputs of the test vectors of a bundle ([ADR-0027](../adr/0027-handoff.md)) |
 
 Nothing in the table mentions a thread.
 
@@ -260,7 +265,7 @@ Standard parts in `gefe-engine`. Each is built by a constructor that checks its 
 
 | Part | What it does | Refused when built |
 |---|---|---|
-| `Tournament::new(size)` | Draws `size` ranks, and returns the best of them | A size of zero |
+| `Tournament::new(size)` | Draws `size` ranks, and returns the best of them | A size of zero, or one above its ceiling |
 | `Cross::new(crossover, rate, mutate)` | Needs two parents. With chance `rate`, the child is the crossover of both; otherwise a copy of the first. The child is then mutated | A rate that is not a number from 0 to 1 |
 | `MutateOnly::new(mutate)` | Needs one parent. The child is a mutated copy | — |
 
@@ -509,7 +514,7 @@ pub trait Gate<C: ?Sized> {
 pub enum GateOutcome { Pass, Fail, NotRun }
 ```
 
-Which gates exist, in which order they run, and what follows from each outcome is decided in stage S3 (ADR-0024).
+Which gates exist, in which order they run, and what follows from each outcome is decided in [ADR-0024](../adr/0024-validation-gates.md). A gate that gefe ships is named and versioned there. A `Gate` of the caller's own is code of the caller, and exists in the Rust API only ([ADR-0021](../adr/0021-trust-boundaries.md)).
 
 ## Invariants
 

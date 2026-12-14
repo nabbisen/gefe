@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-13 with [ADR-0009](0009-numerics.md), and Q-15. Settles conflict X-11 for what gefe interprets; the rest of X-11 is decision D-08
 - **Requirements:** EVL-01, EVL-02, EVL-09, GP-06, GP-10, GP-21, SR-06, SR-07, SR-11
-- **Related:** [ADR-0008](0008-faults-and-errors.md), [ADR-0011](0011-tree-gp.md), [ADR-0012](0012-linear-grammar-graph-gp.md), [ADR-0014](0014-symbolic-regression.md), ADR-0022; [Representations and Evaluation](../design/representations.md#the-expression-language)
+- **Related:** [ADR-0008](0008-faults-and-errors.md), [ADR-0011](0011-tree-gp.md), [ADR-0012](0012-linear-grammar-graph-gp.md), [ADR-0014](0014-symbolic-regression.md), [ADR-0022](0022-limits.md); [Representations and Evaluation](../design/representations.md#the-expression-language)
 
 ## Context
 
@@ -144,4 +144,4 @@ For simplification:
 
 ## Open points
 
-- The operations of each milestone, and the maximum sizes, are fixed in the milestone's RFC (ADR-0022).
+- The operations of each milestone, and the maximum sizes, are fixed in the milestone's RFC ([ADR-0022](0022-limits.md)).

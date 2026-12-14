@@ -373,7 +373,8 @@ r("EVL-05", "Deterministic fitness",
   note="For user-supplied functions this is a documented contract, not something gefe can enforce.")
 r("EVL-06", "Isolation of foreign evaluators",
   "Evaluators that run external code run isolated: in a separate process with operating-system limits, or in a WebAssembly runtime.",
-  "A, B", "Decide:D-08", "A3§3 B3 B6 B12", "S3", "D-08 Q-25", "L", "")
+  "A, B", "Decide:D-08", "A3§3 B3 B6 B12", "S3", "D-08 Q-25", "L", "",
+  note="Stays open with D-08. Governed execution takes no code of the user's own (SAF-29), so the question arises only for a program that calls the Rust API (ADR-0021).")
 r("EVL-07", "User fitness functions",
   "A user supplies a fitness function through the Rust API with little ceremony. Closures are accepted.",
   "B, C", "Keep", "B8 C4.1", "S2", "Q-02", "1", "DET")
@@ -431,20 +432,29 @@ r("GRD-01", "Guardrails",
 r("GRD-02", "Gate kinds",
   "Syntax and safety; finiteness; output range; domain rules (ranges, signs, monotonicity, forbidden conditions); held-out error; outliers; extrapolation.",
   "A", "Keep", "A2§4 A3§3 A5§3 A9§1 A11§1", "S3", "Q-27", "2+", "PBT DET",
-  note="SRC-A's fourth proposal adds that gates run in a defined order.")
+  note="Seven gates in a fixed order: structure, defined, range, rules, holdout, outliers, extrapolation (ADR-0024).")
 r("GRD-03", "Gate reports",
   "Each gate reports pass or fail, with concrete examples of violations.",
-  "A", "Keep", "A9§1", "S3", "Q-27", "3", "DET")
+  "A", "Keep", "A9§1", "S3", "Q-27", "3", "DET",
+  note="A third outcome, `not_run`, marks a gate whose dependency did not pass. An example names a row of data by its number (ADR-0024).")
 r("GRD-04", "Results per candidate",
   "Validation results are attached to each candidate.",
   "A", "Keep", "A3§4 A5§3", "S2", "Q-18", "2", "DET")
 r("GRD-05", "Mandatory gates",
   "In governed execution the mandatory gates are set by policy and cannot be skipped.",
   "Owner, A", "Binding", "T3 A6§2 A7§2", "S3", "Q-27", "3", "DET INS",
-  note="SRC-A once allows skipping \"if exceptionally permitted\" (A10§2). The owner's direction excludes such a switch (conflict X-16).")
+  note="SRC-A once allows skipping \"if exceptionally permitted\" (A10§2). The owner's direction excludes such a switch (conflict X-16). No field, option or state for it exists (ADR-0024).")
 r("GRD-06", "Guardrails in the result",
   "The guardrail settings in effect and the counts of violations are part of every result.",
   "A", "Keep", "A5§3 A5§4", "S2", "Q-18", "2", "DET")
+r("GRD-07", "Declared domain",
+  "A policy declares, for each input, the interval in which a result is meant to be used. The data lies within it, gates check it at domain points, and every rule that leaves gefe carries it.",
+  "Architect", "Add", "—", "S3", "Q-27 Q-30", "3", "PBT DET",
+  note="Without a declared domain, the claim \"valid where the data was\" is never stated, and a rule would leave without its range (ADR-0023, ADR-0024, ADR-0027).")
+r("GRD-08", "Held-out rows from the policy",
+  "In governed execution, the gates that measure error judge a candidate on the rows of a file that the policy names by its digest. Nothing in a request chooses them, and the gate on them is mandatory for a problem with data.",
+  "Architect", "Add", "—", "S3", "Q-26 Q-27", "3", "PBT DET",
+  note="Answers threat TH-47: a requester who tries seeds until the measure of error on the held-out rows looks good. The rows judge a candidate. Whoever chooses between candidates or between jobs by them has used them for that choice, and gefe counts neither (ADR-0023, ADR-0024).")
 
 # ---------------------------------------------------------------- JOB
 r("JOB-01", "Job states",
@@ -452,15 +462,16 @@ r("JOB-01", "Job states",
   "A", "Keep", "A2§1 A3§4 A7§1", "S2", "Q-22", "3", "PBT")
 r("JOB-02", "Time limit and cancellation",
   "A whole job has a time limit and can be cancelled. Cancel and query can be repeated without harm.",
-  "A, B", "Keep", "A1§1 A3§3 B6", "S2", "Q-22 Q-25", "2+", "PBT STR")
+  "A, B", "Keep", "A1§1 A3§3 B6", "S2", "Q-22 Q-25", "2+", "PBT STR",
+  note="The time limit bounds the search, and validation is bounded by its cost. A stop request is a file beside the job directory: the command places it only where a job is at work, and a second request changes nothing (ADR-0022, ADR-0026).")
 r("JOB-03", "Parameter limits",
   "Limits apply to concurrency, generations, evaluations, duration, candidates and memory.",
   "A", "Keep", "A3§3 A7§2", "S3", "Q-25", "3", "PBT",
-  note="The owner names memory limits (T3). A process cannot cap the memory of a single evaluation; see SAF-21.")
+  note="The owner names memory limits (T3). A process cannot cap the memory of a single evaluation. Admission computes an upper estimate of gefe's own data and refuses a job above the policy's maximum; a real cap needs the operating system (ADR-0022).")
 r("JOB-04", "Policy and request",
   "A policy declares the permitted maxima and the mandatory gates. A job request beyond the policy is rejected or reduced to the cap.",
   "A", "Keep", "A3§3 A7§2", "S3", "Q-26", "3", "PBT",
-  note="\"Rejected or reduced\" must become one rule (Q-26).")
+  note="A request beyond the policy is rejected, with every violation listed. Nothing is reduced (ADR-0023).")
 r("JOB-05", "No relaxation field",
   "The governed configuration has no field that disables validation or guardrails. Limits can only be tightened.",
   "Owner, A", "Binding", "T3 A6§2 A7§2", "S3", "Q-26", "3", "STA INS")
@@ -472,10 +483,20 @@ r("JOB-07", "Job records",
   "A", "Keep", "A7§1 A7§4", "S2", "Q-18 Q-22", "3", "DET")
 r("JOB-08", "Worker isolation",
   "Evaluation runs in isolated workers or processes.",
-  "A", "Decide:D-08", "A2§1 A3§3", "S3", "D-08 Q-22", "L", "")
+  "A", "Decide:D-08", "A2§1 A3§3", "S3", "D-08 Q-22", "L", "",
+  note="Stays open with D-08. The boundary is reserved: a job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).")
 r("JOB-09", "Consistent after interruption",
   "A cancelled or crashed job leaves records that are consistent and visibly incomplete, never a truncated record that reads as complete.",
-  "Architect", "Add", "~A3§2", "S3", "Q-22", "3", "DET STR")
+  "Architect", "Add", "~A3§2", "S3", "Q-22", "3", "DET STR",
+  note="A directory verifies in each state in which a job can end, and holds the files of that state. A directory without a manifest is not verified, and reads as at work or as interrupted (ADR-0026).")
+r("JOB-10", "Policy identity",
+  "A policy is named together with the digest of its file: when a job is started or previewed, when a review is opened, and when a bundle is checked on receipt. The digest is recorded with every governed result and shown in every summary.",
+  "Architect", "Add", "—", "S3", "Q-26", "3", "DET PBT",
+  note="Answers threat TH-35, which the investigation left open, as far as gefe can: whoever relies on a result states the policy they rely on (ADR-0023).")
+r("JOB-11", "No defaults in governed files",
+  "A job file states every setting and every limit, and says of a limit that it does not use that it is not used. A policy states every maximum. Neither has a default or an absent field, and a policy has no value that means \"unlimited\".",
+  "Architect", "Add", "—", "S3", "Q-26", "3", "PBT DET",
+  note="What ran can then be read from the request alone. A job always has a generation limit and a time limit (ADR-0022, ADR-0023).")
 
 # ---------------------------------------------------------------- REP
 r("REP-01", "Reproducibility",
@@ -526,6 +547,10 @@ r("REP-14", "Math functions in software",
   "Built-in evaluation computes math functions in software, so that a result does not depend on the platform's math library. The same functions are offered to evaluators that users supply.",
   "Architect", "Add", "S0§5", "S2", "D-03 Q-13", "2", "DET",
   note="Follows from D-03. The platform's functions gave different results in two builds on one machine (investigation, check 9).")
+r("REP-15", "Floating-point environment",
+  "Results are promised for the default floating-point environment: rounding to nearest, with subnormal numbers. Every driver checks for it before a run, and every worker before its first evaluation, and a run gives no result where the check sees a difference.",
+  "Architect", "Add", "—", "S3", "D-03 Q-32", "1", "DET",
+  note="A host program can change the environment of a thread, and results then change without a word. The check sees the moments at which it runs, not what happens between them. Rust itself assumes the default environment, so a program that changed it is outside what the language defines: the check is a help against a mistake, and no guarantee (ADR-0029).")
 
 # ---------------------------------------------------------------- TEL
 r("TEL-01", "Generation statistics",
@@ -585,7 +610,7 @@ r("ART-07", "Identity by hash",
 r("ART-08", "Write once",
   "An artifact is not changed after it is written.",
   "A", "Keep", "A3§3", "S3", "Q-29", "3", "DET",
-  note="SRC-A says \"near-immutable\".")
+  note="SRC-A says \"near-immutable\". A file is created once and never opened for writing again. What a local tool can give beyond that is detection (ADR-0026).")
 r("ART-09", "Standard packaging",
   "Candidates, Pareto fronts, provenance and review summaries are packaged in one standard form.",
   "A", "Keep", "A2§4", "S2", "Q-18 Q-30", "3", "DET")
@@ -595,6 +620,16 @@ r("ART-10", "Format rules",
 r("ART-11", "Stable machine output",
   "Machine-readable output uses fixed identifiers and does not depend on the locale.",
   "Architect", "Add", "—", "S2", "Q-18", "1", "DET")
+r("ART-12", "No data in artifacts",
+  "No artifact, record or bundle contains a row of the user's data. Where a row has to be named, as in the report of a gate, it is named by its number in its file.",
+  "Architect", "Add", "—", "S3", "Q-18 Q-27", "1+", "PBT INS",
+  note="Answers threat TH-36, which the investigation left open (ADR-0017, ADR-0024, ADR-0027). "
+       "A view of data points, such as a residual, is drawn from the data file itself, which its reader gives (ART-05). "
+       "Text that a person writes, such as a note, a rationale or a memo of a review, is recorded as written and travels in a bundle: what it says is that person's (ADR-0025).")
+r("ART-13", "Readable by its own reader",
+  "Whatever gefe writes, its own reader accepts. A run that would write more than a reader's limits allow is refused before it starts.",
+  "Architect", "Add", "—", "S3", "Q-18 Q-25", "1+", "PBT DET",
+  note="A long run would otherwise end with a result that gefe itself refuses, or with a full disk (threat TH-45, ADR-0022).")
 
 # ---------------------------------------------------------------- CLI
 r("CLI-01", "Quick-start CLI",
@@ -733,29 +768,34 @@ r("VIS-19", "External tools",
 # ---------------------------------------------------------------- REV
 r("REV-01", "Records",
   "Review notes and adoption records are kept.",
-  "Owner", "Binding", "T7", "S3", "Q-28", "4", "DET")
+  "Owner", "Binding", "T7", "S3", "Q-28", "4", "DET",
+  note="Review and handoff are designed for expressions, which are what leaves gefe as a rule. A job whose candidates have another form ends with its verified directory, and has no review in this design (ADR-0025).")
 r("REV-02", "Edited means new",
   "A candidate modified by a person receives a new identity and is validated afresh.",
-  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "4", "PBT DET")
+  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "4", "PBT DET",
+  note="Met for expressions: review is designed for them (REV-01, ADR-0025).")
 r("REV-03", "Structured conditions",
   "Conditional adoption uses structured applicability conditions, fallback behavior and review deadlines.",
-  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "4", "DET")
+  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "4", "DET",
+  note="Met for expressions: review is designed for them (REV-01, ADR-0025).")
 r("REV-04", "No write to production",
   "The viewer never modifies production configuration directly.",
   "Owner", "Binding", "T7", "S3", "Q-30", "4", "STA INS")
 r("REV-05", "Append-only audit",
   "Audit records are append-only.",
-  "Owner", "Binding", "T7", "S3", "Q-29", "3+", "PBT")
+  "Owner", "Binding", "T7", "S3", "Q-29", "3+", "PBT",
+  note="gefe only adds records, and has no code that changes one. A file system cannot hold that against its own user, so each record is linked to the one before it, and a change shows to whoever kept the digest of the manifest (REV-25, ADR-0026).")
 r("REV-06", "Handoff artifacts",
   "Validated handoff artifacts are provided for existing approval and configuration-management systems.",
-  "Owner", "Binding", "T7 A10q", "S3", "Q-30", "4", "DET")
+  "Owner", "Binding", "T7 A10q", "S3", "Q-30", "4", "DET",
+  note="Met for expressions: handoff is designed for them. The artifact is a bundle, from which an organization makes what its systems take (REV-01, REV-18, ADR-0027).")
 r("REV-07", "Decision aid",
   "Recording an adoption deploys nothing. Deployment stays with the existing release and approval flow.",
   "A", "Keep", "A9§3 A10§1", "S3", "Q-30", "4", "INS")
 r("REV-08", "States and verdicts",
   "Review states: unreviewed, pending, adopted, sent back. Verdicts: adopted, adopted with conditions, rejected.",
   "A", "Keep", "A9§1 A10§2", "S3", "Q-28", "4", "PBT",
-  note="Two vocabularies from two exchanges. They are unified in Q-28 (conflict X-20).")
+  note="Two vocabularies from two exchanges (conflict X-20) became one list of four verdicts: adopted, adopted with conditions, sent back, declined. The state of a candidate is read from the events and is never stored. \"Pending\" is not kept, and \"rejected\" stays the word for a job that was not admitted (ADR-0025).")
 r("REV-09", "Decision record",
   "A record links the job (ID, seed, versions) and the candidate (ID, rank, raw and simplified expression, complexity). It carries hashes of the job artifact and the data set, a snapshot of validation results, and the decision: verdict, reviewer, time, rationale, caveats and comparison notes.",
   "A", "Keep", "A10§2 A11§3", "S3", "Q-28", "4", "DET")
@@ -773,11 +813,12 @@ r("REV-13", "Mandatory condition fields",
   "A", "Keep", "A11§2 A11§4", "S3", "Q-28", "4", "PBT")
 r("REV-14", "Gate for conditions",
   "All gates pass within the applicable range, and the fallback outside it is defined and tested.",
-  "A", "Keep", "A11§2 A11§3", "S3", "Q-27", "4", "DET")
+  "A", "Keep", "A11§2 A11§3", "S3", "Q-27", "4", "DET",
+  note="The gates run again for the narrower domain. What the rule gives outside it is a fixed value or `no_answer`: it is checked when the verdict is recorded and again on receipt, and the test vectors hold points outside (ADR-0024, ADR-0025, ADR-0027).")
 r("REV-15", "Guarded handoff",
   "Conditions, expression, fallback and deadline are handed over as one rule definition. A receiving system that cannot interpret the guard must reject it.",
   "A", "Keep", "A11§2", "S3", "Q-30", "4", "DET",
-  note="gefe cannot enforce what a receiving system does. What it can provide is a format in which the guard cannot be dropped unnoticed, and a checker (Q-30).")
+  note="gefe cannot enforce what a receiving system does. A bundle has no form of the rule without where it applies and what it gives elsewhere, and a checker runs on receipt (ADR-0027).")
 r("REV-16", "Locked until validated",
   "Adoption and export stay locked, in the interface and behind it, until validation of the exact candidate has completed.",
   "A, B", "Keep", "A11§4 B9", "S3", "Q-28", "4", "PBT")
@@ -787,33 +828,49 @@ r("REV-17", "History kept",
 r("REV-18", "Handoff patterns",
   "(A) A pull request to configuration management. (B) A change request or ticket. (C) A self-contained bundle with a checksum.",
   "A, B", "Keep", "A10§3 B9", "S3", "Q-30", "4", "DET",
-  note="The bundle needs no other system, and the other two can be built on it. The order is Q-30.")
+  note="The bundle is built: it needs no other system. A pull request or a ticket is made from it by the organization, because gefe talks to no other system (ADR-0027).")
 r("REV-19", "Re-validation on receipt",
   "Before deployment, the receiving side validates again: schema, basic tests and constraint checks.",
-  "A", "Keep", "A10§4", "S3", "Q-30", "4", "DET")
+  "A", "Keep", "A10§4", "S3", "Q-30", "4", "DET",
+  note="The check on receipt takes the digest of the bundle that the receiving side expects, verifies the bundle, holds the rule against the verdict, evaluates every test vector, and runs again the gates that need no data. The results that need data are read from the events, and the output says which. It is run with the gefe version that made the bundle (ADR-0026, ADR-0027).")
 r("REV-20", "Fallback handed over",
   "The rule or model to return to, and the conditions for retreat, are part of the handoff.",
-  "A", "Keep", "A10§4", "S3", "Q-28 Q-30", "4", "DET")
+  "A", "Keep", "A10§4", "S3", "Q-28 Q-30", "4", "DET",
+  note="What a rule gives where it does not apply is a fixed value, or `no_answer`: the receiving system goes on as before. A second formula as a fallback is deferred (ADR-0025).")
 r("REV-21", "Send-back notes",
   "A candidate that is sent back carries notes that feed the next search.",
-  "A", "Keep", "A9§2 A10§2", "S3", "Q-28", "4", "DET")
+  "A", "Keep", "A9§2 A10§2", "S3", "Q-28", "4", "DET",
+  note="The notes are the rationale of the verdict `sent_back`. A person reads them and writes the next request: gefe carries nothing into a search by itself (ADR-0025).")
 r("REV-22", "Signatures",
   "Records and bundles are signed.",
-  "A, B", "Decide:Q-29", "A10§1 A10§3 B9", "S3", "Q-29", "4", "",
-  note="No source says who holds the keys or how they are managed.")
+  "A, B", "Change:REV-26", "A10§1 A10§3 B9", "S3", "Q-29", "4", "",
+  note="No source says who holds the keys. gefe signs nothing, because it holds no key. It produces one digest that stands for a directory, and an organization signs that with its own tools and keys (ADR-0026).")
 r("REV-23", "Reviewer identity",
   "Review events record who acted and when.",
   "A, B", "Keep", "A10§2 A11§3 B9", "S3", "Q-29", "4", "DET",
-  note="In a local tool the identity is whatever is typed in; see REV-26.")
+  note="The identity is whatever is stated, and records call it so; see REV-26.")
 r("REV-24", "Run ledger",
   "Each run's configuration and results are appended to a ledger file or a database.",
-  "B", "Decide:Q-29", "B9", "S3", "Q-29", "L", "")
+  "B", "Backlog", "B9", "S3", "Q-29", "L", "",
+  note="A job is its directory, with its own linked records (ADR-0026). A ledger across jobs, or a database, is revisited when a daemon is scheduled (D-04).")
 r("REV-25", "Tamper-evident records",
   "Audit records are hash-linked, so that a change or a removal can be detected. Documents call this tamper-evident, never tamper-proof.",
   "Architect", "Add", "S0§6", "S3", "Q-29", "3+", "PBT")
 r("REV-26", "Authority stays outside",
   "gefe records the identity it is given. Authentication and approval authority stay with the receiving system.",
   "Architect", "Add", "S0§6", "S3", "Q-29", "4", "DOC")
+r("REV-27", "Given dates",
+  "A deadline is judged against a date that the caller gives. No decision about a deadline reads the clock.",
+  "Architect", "Add", "—", "S3", "Q-28", "4", "DET PBT",
+  note="Answers threat TH-39, which the investigation left open (ADR-0025).")
+r("REV-28", "Bundle identity",
+  "A bundle is identified by the digest of its manifest. The export prints it, the receiving side states it to the check on receipt, and the check prints it again for the receiving system to record.",
+  "Architect", "Add", "—", "S3", "Q-30", "4", "DET",
+  note="Answers threat TH-33 as far as gefe can. A verdict given after a bundle has left does not reach it. The stated digest is also what holds a bundle to its origin: a bundle that someone put together by hand agrees with itself (ADR-0027).")
+r("REV-29", "Test vectors",
+  "A bundle carries test vectors at points inside, on the border of and outside the domain in which its rule applies, with each expected answer as the exact bits of a number or as `no_answer`. The check on receipt evaluates every one.",
+  "Architect", "Add", "—", "S3", "Q-30", "4", "PBT DET",
+  note="The validated function is the one that gefe's evaluator computes. The vectors show where another implementation differs, at the points they hold (ADR-0027).")
 
 # ---------------------------------------------------------------- INT
 r("INT-01", "Thin adapters",
@@ -887,7 +944,8 @@ r("SAF-11", "Abort on violation",
   note="Right for system faults. A failing candidate is routine in GP and must not end the run (ENG-12).")
 r("SAF-12", "No switch in the core",
   "The core has no relaxation flag and reads no environment variable.",
-  "A", "Keep", "A7§1", "S2", "Q-07", "1", "STA")
+  "A", "Keep", "A7§1", "S2", "Q-07", "1", "STA",
+  note="No code of gefe reads one. Each command installs a panic hook of its own, because the hook of the standard library reads one. One read stays in the standard library, when memory cannot be allocated: it changes what is printed while the process ends, and nothing else (ADR-0029).")
 r("SAF-13", "Experiment data",
   "The experiment side handles only synthetic, anonymized or small sample data, never production data.",
   "A", "Change:SAF-06", "A6§2", "S3", "Q-21", "—", "",
@@ -898,11 +956,12 @@ r("SAF-14", "Untrusted input",
   note="Data and definitions can be validated. Code that runs inside the process cannot; its status is D-08.")
 r("SAF-15", "Trusted operator",
   "The CLI user and configuration files are trusted.",
-  "B", "Decide:Q-24", "B9", "S3", "Q-24", "—", "",
-  note="SRC-A treats users and their job parameters as untrusted or of limited trust (conflict X-13).")
+  "B", "Change:Q-24", "B9", "S3", "Q-24", "—", "",
+  note="SRC-A treats users and their job parameters as of limited trust (conflict X-13). Trust is now stated for each boundary and not for a person: the person at the experiment command is trusted, the requester of a governed job is bounded by the policy, and every file is untrusted (ADR-0021, proposed for the owner).")
 r("SAF-16", "No unsafe code",
   "`unsafe` is forbidden in the core and representation crates.",
-  "C", "Keep", "C2.4:NFR-CONC-01", "S3", "Q-32", "1", "STA")
+  "C", "Keep", "C2.4:NFR-CONC-01", "S3", "Q-32", "1", "STA",
+  note="Extended to every crate of gefe (ADR-0029).")
 r("SAF-17", "Documented boundaries",
   "Trust boundaries are documented.",
   "A, B", "Keep", "A3§1 B9", "S3", "Q-24", "—", "DOC")
@@ -918,7 +977,8 @@ r("SAF-20", "Exact guarantee",
   "Architect", "Add", "S0§6", "S3", "Q-21", "3", "DOC")
 r("SAF-21", "Limits and their enforcement",
   "Each limit is guaranteed by construction, enforced cooperatively at stated points, or declared to need process isolation. The documentation lists every limit with its mechanism.",
-  "Architect", "Add", "S0§5", "S3", "Q-25", "2+", "DOC PBT")
+  "Architect", "Add", "S0§5", "S3", "Q-25", "2+", "DOC PBT",
+  note="Four kinds in the end: by construction, at a check, at admission, and outside gefe (ADR-0022).")
 r("SAF-22", "No panic from input",
   "No input through a public interface (arguments, files, artifacts, job requests) causes a panic, an abort or unbounded use of resources.",
   "Architect", "Add", "—", "S3", "Q-32", "1+", "PBT FUZ")
@@ -928,6 +988,26 @@ r("SAF-23", "Escaped output",
 r("SAF-24", "Bounded parsers",
   "Parsers of data, grammars, job requests, artifacts and bundles enforce limits on size and nesting.",
   "Architect", "Add", "—", "S3", "Q-23", "2+", "PBT FUZ")
+r("SAF-25", "Panic in supplied code",
+  "A panic in code that a user supplies ends the run as a system fault. It is never counted as a fault of a candidate, and the other workers stop before their next evaluation.",
+  "Architect", "Add", "—", "S3", "D-08 Q-24", "1", "DET STR",
+  note="Answers threat TH-29, which the investigation left open (ADR-0008, ADR-0015, ADR-0021).")
+r("SAF-26", "Checked sizes",
+  "A size, a count, an index or a cost that comes from input or from a candidate is computed with checked operations and checked conversions. A number that a result depends on has a width that no platform changes.",
+  "Architect", "Add", "—", "S3", "Q-32", "1+", "STA PBT",
+  note="Answers threat TH-31, which the investigation left open (ADR-0029).")
+r("SAF-27", "Evidence is a job directory",
+  "Review and handoff accept a candidate only from a job directory that verifies. What a result file says about its own origin is not evidence.",
+  "Architect", "Add", "—", "S3", "Q-24 Q-28", "3+", "PBT DET",
+  note="Otherwise an experiment's result, or a file made by hand, could pass for a governed one (ADR-0021, ADR-0025).")
+r("SAF-28", "Exit status fails closed",
+  "Only exit status 0 is success. For the command that runs a governed job, 0 means that the job ended and that at least one candidate is validated.",
+  "Architect", "Add", "—", "S3", "Q-21 Q-32", "1+", "SMK DET",
+  note="A script that reads the status cannot take a job without a validated candidate for a success. The commands that report on a job directory say by their status that they could report, and print the state in their first line (threat TH-46; ADR-0019, ADR-0024, ADR-0029).")
+r("SAF-29", "No code in governed execution",
+  "Governed execution runs gefe's own parts only. Neither its command nor its library accepts an evaluator, an operator, a mapping, a selection, a collector, an observer or a gate of the user's own.",
+  "Architect", "Add", "—", "S3", "D-08 Q-24", "3", "STA INS",
+  note="With one such part in its process, a job can promise none of what it promises. Proposed with ADR-0021, which the owner decides together with D-08.")
 
 # ---------------------------------------------------------------- VER
 r("VER-01", "Testing strategy",
@@ -966,7 +1046,7 @@ r("VER-11", "Stress tests",
 r("VER-12", "Known limits",
   "Tests do not prove termination for every input, the absence of rare boundary combinations, the absence of timing-dependent defects, or domain validity.",
   "A", "Keep", "A1§2", "S3", "Q-31", "—", "DOC",
-  note="Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated as residual risk.")
+  note="Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated in the testing strategy and put to the owner (D-12).")
 r("VER-13", "Proofs for the remainder",
   "Formal verification or isolation is considered only for small, stable safety boundaries where failure would be catastrophic.",
   "A", "Keep", "A1§3 A1§4", "S3", "Q-31", "L", "INS")
@@ -995,7 +1075,12 @@ r("VER-20", "Generator quality",
   "Architect", "Add", "~A1§2", "S3", "Q-31", "1+", "INS")
 r("VER-21", "More techniques",
   "Fuzzing of parsers, an interpreter that detects undefined behavior, and mutation testing of the test suite are evaluated in S3.",
-  "Architect", "Add", "—", "S3", "Q-31", "—", "INS")
+  "Architect", "Add", "—", "S3", "Q-31", "—", "INS",
+  note="All three are adopted, each for a stated use (ADR-0028).")
+r("VER-22", "Reference values",
+  "An expected value in a test comes from an independent reference, and the test names it. A value that gefe produced itself is labeled as pinned.",
+  "Architect", "Add", "—", "S3", "Q-31", "1+", "INS",
+  note="A value typed from memory agrees with a wrong implementation as readily as with a right one (ADR-0028).")
 
 # ---------------------------------------------------------------- QLT
 r("QLT-01", "Performance targets",

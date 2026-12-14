@@ -8,6 +8,8 @@ This page describes the architecture as a whole. The decisions behind it, with t
 - [Representations and Evaluation](representations.md): GA, the expression language, the four GP forms, symbolic regression.
 - [Execution](execution.md): drivers, observation, artifacts, entry points, jobs, data input.
 
+Stage S3 reviewed this architecture for safety and built on it: [Safety Design](safety.md), [Threat Model](threat-model.md), [Testing Strategy](testing.md), and the [Security and Reliability Review](security-review.md), which lists what it changed here.
+
 What is left out on purpose is in [Deferred Functionality](deferred.md). The words used here are defined in the [Glossary](../reference/glossary.md), which is normative.
 
 ## In brief
@@ -64,7 +66,7 @@ The picture is simplified. The exact dependencies of each crate, the six rules t
 | | `gefe` | The library users depend on: facade, presets and run drivers |
 | | `gefe-cli` | The experiment command, `gefe` |
 | | `gefe-job` | Governed execution, and the command `gefe-job` |
-| Review | `gefe-review` | Review records, handoff bundles, and the check on receipt |
+| Review | `gefe-review` | Review records and handoff bundles, with the commands `gefe-review` and `gefe-check` |
 | | `gefe-viewer` | The interactive viewer |
 
 A crate is created when its first content is scheduled. The first step of the development outline needs eight of the fifteen.
@@ -283,8 +285,9 @@ One row of the architect's own was reworded. **SR-10 Reproducible split** said t
 | Item | Who | When |
 |---|---|---|
 | The workspace layout, [ADR-0002](../adr/0002-workspace-layout.md), with the names (D-07) | The owner | Now |
-| Trust in user-supplied evaluators (D-08) | The owner | With stage S3 |
-| Supported platforms and minimum Rust version (D-09). Input from this stage: the admitted crates need Rust 1.85 at run time and 1.88 for the tests | The owner | Stage S4 |
+| Trust in user-supplied evaluators (D-08), with the trust boundaries of [ADR-0021](../adr/0021-trust-boundaries.md) | The owner | Now |
+| Supported platforms and minimum Rust version (D-09). Input from this stage: the admitted crates need Rust 1.85 at run time and 1.88 for the tests. From stage S3: the lock of a job directory needs 1.89 | The owner | Stage S4 |
 | Viewer technology (D-10) | The owner | Before step 4 |
-| Trust boundaries, limits, policy, gates, review, audit, handoff, testing, code policies, supply chain. The records of this stage name them as ADR-0021 to ADR-0030 | The architect | Stage S3 |
+| Trust boundaries, limits, policy, gates, review, audit, handoff, testing, code policies, supply chain | The architect | Decided in stage S3: [ADR-0021](../adr/0021-trust-boundaries.md) to [ADR-0030](../adr/0030-supply-chain.md) |
+| The residual risks that no design removes (D-12) | The owner | Now |
 | Milestones, the operations and caps of each, performance targets, CI | The architect, for the owner's authorization | Stage S4 |

@@ -9,78 +9,104 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Term | Meaning |
 |---|---|
 | Adapter | A program that offers governed execution over another interface. None is scheduled |
+| Admission | The check of a job request against a policy, before anything runs. A request is admitted as it is, or rejected |
+| Allowance | A stated amount of time or memory that a measurement of gefe itself may take. The value of a limit is chosen against it. It bounds nothing that a user runs, and is not a budget |
 | Archive | A bounded store of candidates kept beside a search. In symbolic regression: the best candidate seen at each complexity |
+| At work | Of a job: its runner lives, which the held lock of the job directory shows. A job directory without a manifest belongs to a job at work or to an interrupted one |
 | Artifact | A file that gefe writes or reads in one of its formats |
 | Batch | The genotypes that a search proposes for evaluation at one time |
 | Budget | The bound on the cost of one evaluation |
+| Bundle | What a review hands over for one adopted candidate: a directory with a manifest that holds the rule, the decision, the evidence, the policy, test vectors and the events of the review. The digest of its manifest identifies it |
 | Candidate | A solution that a search has produced. What a person reviews |
 | Candidate identity | The digest that identifies a candidate: of its form, which for an expression is its canonical form. It says which expression, not which function |
 | Canonical encoding | The byte form of values over which digests of content are taken |
 | Canonical form | The form that one fixed procedure gives an expression: the exact rules, and one order of arguments and instructions. The form that is reported, validated and exported |
 | Cap | A fixed maximum of the experiment command. No option changes it |
+| Ceiling | The largest value of a limit that the code supports. No setting and no policy goes above it |
 | Champion | The best valid individual a run has seen, by the order of the run. There is none until a valid individual has been seen |
 | Collector | A part of the engine that is offered every evaluated individual and keeps some of them, within a bound that it states |
 | Complexity | Of an expression: the number of operations, inputs and constants in it when written out in full. A shared part counts each time it is used |
+| Condition | A structured part of a conditional adoption: where the rule applies, what it gives elsewhere, and the date to review by |
 | Core layer | The crates that compute: no standard library, no `unsafe`, no third-party crate |
 | Cost | Of evaluating a program: its number of instructions times the number of rows |
 | Custom part | A part of a run that is code of the caller's own. A result records its name, and cannot record what it does |
+| Data of a run | Every row that a run was given: the training set, the validation set and, where there is one, the test set. In a job: the file that the job file names. The held-out rows of a policy are not part of it |
+| Declared domain | For each input of a problem, the interval in which a result is meant to be used. In governed execution the policy declares it. Gates check it, and every rule that leaves gefe carries it |
 | Defined | Of a program on a row: every instruction yields a finite number |
 | Definition | The part of a result that determines what is computed: version, generator, seed, problem, data, split, representation, operators, engine settings, candidate limits, history step |
 | Derived candidate | A candidate made from another by a rewriting that is not exact. It has its own identity and is validated by itself |
 | Direction | Whether an objective is minimized or maximized |
+| Domain points | The finite set of points at which gates check a declared domain for one candidate: the ends of every interval, and points drawn from a stream of the candidate's identity |
+| Domain rule | A statement about the result that a policy sets for the gate `rules`: its sign, that it does not decrease or does not increase as one input grows, or a bound within a part of the domain. Not a rule, which is what a bundle hands over |
 | Driver | The code that asks a search for a batch, evaluates it, and tells the search the evaluations |
 | Elite | An individual that a scheme carries into the next generation unchanged |
 | Engine | The standard implementation of a search: population, selection, variation, replacement |
 | Error | Why an operation of gefe cannot go on. Never a property of a candidate. A measure of error is always named in full, as in "mean squared error" |
 | Evaluation | The judging of one candidate. Its outcome: a fitness, or a fault |
+| Event | One entry in the records of a job, or one file of a review: what happened, with its number and the digest of the event before it |
 | Evaluator | The part that judges a candidate. It declares the objectives |
 | Exact | Of a simplification rule: its result is the same as its input on every row |
 | Experiment | A run started by the experiment command |
 | Fault | Why one candidate has no fitness. The run goes on |
 | File digest | The SHA-256 digest of the bytes of a file |
 | Fitness | How good a candidate is: one finite number for each objective, checked when it is made |
-| Front | Candidates of which none is better than another in every respect. In symbolic regression: error against complexity |
-| Gate | One check that a candidate has to pass to count as validated |
+| Front | Candidates of which none is better than another in every respect. In symbolic regression: a measure of error against complexity |
+| Gate | One check that a candidate has to pass to count as validated. It has a name and a version |
 | Generation | One round of a search: one batch asked for and told. Generation 0 is the initial population. How far a run has come is given as the number of its last completed generation |
 | Generation limit | The number of the last generation that a run may complete |
 | Generation report | What a search returns for each generation: counts, statistics, faults |
 | Genotype | What the variation operators act on |
+| Governed execution | Running a job with `gefe-job`: under a policy, with mandatory gates and linked records. It runs gefe's own parts only |
+| Held-out rows | Rows that no search used and by which gefe chooses nothing, on which gates judge a candidate. In governed execution: the rows of a file that the policy names. A person who chooses between candidates or between jobs by them has used them for that choice |
 | History | The generation reports that a run keeps: of generation 0, of every generation that is a multiple of the history step, and of the last one |
 | Individual | A candidate as a member of a population, with the engine's record of it: identifier, generation of birth, parents, evaluation |
+| Interrupted | Of a job directory: it has no manifest, and no runner is working in it. It is what a reader concludes; no job records it as a state |
 | Invalid | Of an individual: it has a fault in place of a fitness |
-| Job | A run under a policy |
-| Limit | A bound that a user sets, on a run or on a candidate |
-| Manifest | The list of the files of a directory with their file digests. Written last; its presence means the directory is complete |
+| Job | One governed execution under a policy: admission, a search, and validation. Its records and its result are in a job directory |
+| Limit | A value that a user sets and that bounds a run or a candidate. A limit on a size always has a value. A limit that only ends a search can be left unused, but for the generation limit |
+| Manifest | The list of the files of a directory with their file digests. Written last; its presence means the directory is complete. In a job directory it names every file but the lock file, which is empty and which nobody reads |
 | Mapping | The step from a genotype to its phenotype. It can fail |
 | Metric | A number that describes a candidate and does not steer the search |
 | Objective | A named quantity that a search optimizes, with a direction |
 | Operation | One function of the expression language |
 | Phenotype | What a genotype is mapped to, and what is evaluated. Where no mapping is given, the genotype is its own phenotype |
-| Policy | The bounds within which governed execution admits a job |
+| Policy | What governed execution allows and requires for one problem: its maxima, the declared domain, the gates with their parameters, and the held-out rows. Meant to be written by someone other than the requester, which gefe cannot check. Identified by its digest, never by the name it gives itself |
+| Policy digest | The SHA-256 digest of the bytes of a policy file. A policy is named together with it: when a job is started, when a review is opened, when a bundle is checked |
 | Population | The individuals a search holds between two generations |
 | Program | An expression in the form gefe evaluates: a list of instructions without jumps, and an output |
-| Recommended | Of a candidate in a front: the one with the least error on the validation set |
-| Record | One entry in the linked log of a job or of a review |
+| Recommended | Of a candidate in a front: the one with the least value of the training measure of error on the validation set, and among equals the least complex. None where no candidate has such a value |
+| Records | The events of a job or of a review together, each linked to the one before it by a digest. One entry is an event |
 | Result | The artifact that describes one run |
 | Result digest | The digest of what a run computed. Equal for two runs with the same definition that completed the same generation |
+| Review | The recorded examination of the candidates of a job by people. It ends in verdicts, and it deploys nothing |
+| Review sheet | What a reviewer is shown for one candidate before a verdict: how the result was produced, the policy, the state of the job and the status of its run, the formula, the metrics, and every gate with its report |
+| Rule | What a bundle hands over: an expression, where it applies, and what it gives elsewhere. One definition, which answers for every input. Not a domain rule, which is what a gate checks |
 | Run | One execution of a search, from its seed to its stop |
 | Run layer | The crates that execute and record: drivers, artifacts, gates, reports, commands |
+| Runner | The process that runs a job. It is the one writer of the job directory, and holds its lock for as long as it lives |
 | Same | Of two programs: on every row, both undefined, or both defined with results equal as numbers |
 | Scheme | How an engine forms the next population: `generational`, `plus`, `comma` |
 | Search | Anything that proposes batches of genotypes and is told their evaluations |
 | Seed | The 64-bit number from which every random choice of a search is derived |
+| Seen | Of a stop request: a read of the search or of validation found it set. A request takes effect then, or not at all |
 | Slot | The position of an individual in a batch |
 | Sort | The kind of a value in the expression language: a number or a truth value. In typed trees: the kind a place requires |
 | Split seed | The 64-bit number from which the assignment of rows to sets is derived. A setting of its own, apart from the seed |
-| Stop request | A request from outside to end a run or a job at its next checkpoint, keeping what is complete |
+| Stop request | A request from outside to end a run or a job at the next point at which gefe looks for one, keeping what is complete. For a job: a file beside the job directory |
 | Stream | A sequence of random values that belongs to one logical unit of a run |
 | Symbol | An entry of the table from which trees are built: an operation, an input or a constant |
 | System fault | Why a run cannot go on. It ends the run with an error, and no result is given |
+| Tamper-evident | Of records: a change shows to anyone who kept the digest of the manifest. It does not mean that a change is impossible |
+| Test vector | In a bundle: an input with the answer that the rule gives there, as the exact bits of a number or as `no_answer` |
+| Trusted | gefe relies on it and cannot check it. The word never means "checked" |
 | Undefined | Of a program on a row: some instruction yields a value that is not a finite number |
 | Valid | Of an individual: it has a fitness |
-| Validated | Of a candidate: it passed every gate that was set for it. Outputs that say "validated" name the gates |
+| Validated | Of a candidate: it passed every gate that was set for it, which its validation record shows gate by gate. Outputs that say "validated" name the policy and the gates |
+| Validation record | For one candidate: the outcome and the report of every gate, with the policy, the domain and the held-out rows that were used. Whole, or absent |
 | Validation set | Rows of data kept from the search and used to compare candidates afterwards. Not to be confused with validation by gates |
 | Variation | Making a child genotype from parent genotypes: crossover, mutation, or both |
+| Verdict | The recorded decision of a reviewer on one candidate |
+| Verified | Of a job directory: it holds exactly the files that its manifest names and the lock file, each named file has the digest given and is a valid document of its format, its events are linked without a gap from a first that names the request and the policy, its files are those of the state in which the job ended, and for a job with a result the validation records in the result are those in the events. Of a bundle: it holds exactly the files that its manifest names, each with the digest given. Of a review: its events are linked, and the first names the job and the policy. It says that the files agree with each other. It does not say who made them, or that the job came to a result |
 
 "Score" is not a term of gefe.
 
@@ -124,7 +150,7 @@ A run that a system fault ended has no status and no result.
 |---|---|
 | `pass` | The gate was run, and the candidate passed |
 | `fail` | The gate was run, and the candidate did not pass |
-| `not_run` | The gate was not run. The record says why |
+| `not_run` | The gate was not run, because a gate it depends on did not pass. The record names that gate |
 
 ### Job states
 
@@ -135,14 +161,16 @@ A run that a system fault ended has no status and no result.
 | `running` | The search is going |
 | `validating` | The search has ended, and the gates are running |
 | `completed` | The search ended by a limit that it counts, and every candidate has its validation record |
-| `stopped` | The job was ended from outside, by its time limit or by a stop request, during the search or during validation |
+| `stopped` | The job was ended from outside. By `time_limit`: the time limit ended the search, and the gates then ran on every candidate. By `cancelled`: a stop request was seen, during the search or during validation |
 | `failed` | A system fault |
+
+The state of a job is not the status of its run. A job can be `stopped` after a run that `completed`: a stop request ended its validation. A result holds the status of the run, and the records hold the state of the job with what ended it. A job that is at work is in the state that its last event names; a job directory without a manifest in which no runner is at work reads as interrupted, which is no state.
 
 ### How a result was produced
 
 | Identifier | Meaning |
 |---|---|
-| `library` | Through the Rust API. The caller set the bounds |
+| `library` | Through the Rust API. The caller set the limits |
 | `experiment` | By the experiment command, within its caps |
 | `job` | By governed execution, under the policy whose digest the result names |
 
@@ -158,6 +186,63 @@ The identifier is what a result file says about itself. It is not evidence of ho
 | `bits` | A bit string |
 | `permutation` | A permutation |
 
-### Review words
+### Gates
 
-The words for review verdicts and for the states of a reviewed candidate are defined in stage S3 (ADR-0025).
+In the order in which they run.
+
+| Identifier | Checks |
+|---|---|
+| `structure` | The recorded form is a valid candidate within its limits, and its identity is the digest of that form |
+| `defined` | The result is a finite number on every row of the data of the run, on every held-out row, and at every domain point |
+| `range` | The result lies within the range of the output that the policy gives, on the same rows and points |
+| `rules` | The domain rules that the policy states, at the domain points |
+| `holdout` | The named measure of error on the held-out rows is at most a given value, and at most a given multiple of its value on the training set |
+| `outliers` | On the held-out rows, the largest absolute error of a row, and the share of rows with an absolute error above a given value, are within their bounds |
+| `extrapolation` | At points on a margin around the declared domain, the result is finite and within a given range |
+
+### Review verdicts
+
+| Identifier | Meaning |
+|---|---|
+| `adopted` | The candidate is accepted for the declared domain |
+| `adopted_with_conditions` | The candidate is accepted for a narrower domain, until a date |
+| `sent_back` | The candidate is not accepted as it is. The rationale says what a next search or an edit should do differently, and a person carries it there |
+| `declined` | The candidate is not accepted |
+
+### Review states
+
+A review state is read from the events of a review. It is never stored.
+
+| Identifier | Meaning |
+|---|---|
+| `unreviewed` | No verdict has been given |
+| `adopted`, `adopted_with_conditions`, `sent_back`, `declined` | The last verdict |
+| `expired` | The last verdict is `adopted_with_conditions`, and its date to review by has passed on the date given |
+
+### Review events
+
+| Identifier | Meaning |
+|---|---|
+| `opened` | A review of a job was started |
+| `note` | A remark on one candidate or on several |
+| `edited` | A person derived a new candidate from another |
+| `gates_run` | The review produced a validation record |
+| `verdict` | A verdict was given |
+| `exported` | An export wrote the files of a bundle and went on to write its manifest. The event names the bundle by the digest of that manifest |
+
+### Origin of a candidate
+
+| Identifier | Meaning |
+|---|---|
+| `search` | Found by a search |
+| `edited` | Changed by a person. It has an identity of its own, no rank from the search, and is validated by itself |
+
+A candidate made by a rewriting that is not exact is a derived candidate ([ADR-0010](../adr/0010-expression-language.md)). Its identifier is added when that step is built.
+
+### What a rule gives where it does not apply
+
+The field `otherwise` of a rule holds a number, or this identifier.
+
+| Identifier | Meaning |
+|---|---|
+| `no_answer` | The rule gives no value here. The receiving system goes on as it did before the rule |

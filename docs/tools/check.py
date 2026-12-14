@@ -19,9 +19,11 @@ ROOT = pathlib.Path(sys.argv[1]).resolve()
 SRC = ROOT / "docs" / "src"
 P = SRC / "project"
 AREAS = "PRN CON ARC ENG GA GP EVL SR GRD JOB REP TEL ART CLI API VIS REV INT SAF VER QLT DOC".split()
-EXPECT = {"D": 11, "Q": 41, "X": 38, "TH": 39, "R": 32, "N": 12}
+EXPECT = {"D": 12, "Q": 41, "X": 38, "TH": 48, "R": 34, "N": 12}
+# Threats up to this number are defined in the threat inventory of stage S1; later ones in the threat model.
+TH_INVENTORY = 39
 # Design questions up to this number have to be answered by an ADR.
-ANSWERED_THROUGH = 23
+ANSWERED_THROUGH = 33
 problems = []
 
 
@@ -41,6 +43,8 @@ rsk_md = read(P / "risk-register.md")
 inv_md = read(P / "inventory.md")
 ivg_md = read(P / "investigation.md")
 arc_md = read(SRC / "design" / "architecture.md")
+rev_md = read(SRC / "design" / "security-review.md")
+thm_md = read(SRC / "design" / "threat-model.md")
 adr_index = read(SRC / "adr" / "README.md")
 summary_md = read(SRC / "SUMMARY.md")
 
@@ -81,6 +85,13 @@ for m in re.finditer(r"^\| (X-\d\d) \| ", dec_md, re.M):
     defs["X"].append(m.group(1))
 for m in re.finditer(r"^\| (TH-\d\d) \| ", thr_md, re.M):
     defs["TH"].append(m.group(1))
+if len(defs["TH"]) != TH_INVENTORY:
+    bad("threat inventory: %d threats, expected %d" % (len(defs["TH"]), TH_INVENTORY))
+# The threat model takes up every threat once, and defines those that it adds.
+thm_rows = re.findall(r"^\| (TH-\d\d) \| ", thm_md[thm_md.index("## Threats and answers"):thm_md.index("## The six gaps of the inventory")], re.M)
+if sorted(thm_rows) != ["TH-%02d" % i for i in range(1, EXPECT["TH"] + 1)]:
+    bad("threat model: its rows are not TH-01..%02d, each once: %s" % (EXPECT["TH"], sorted(thm_rows)))
+defs["TH"] += sorted(t for t in set(thm_rows) if int(t[3:]) > TH_INVENTORY)
 for m in re.finditer(r"^### (R-\d\d): ", rsk_md, re.M):
     defs["R"].append(m.group(1))
 for m in re.finditer(r"^\| (N-\d\d) \| ", req_md, re.M):
@@ -201,6 +212,29 @@ for f in sorted((SRC / "adr").glob("[0-9][0-9][0-9][0-9]-*.md")):
         bad("%s: Context or Decision section missing" % f.name)
     adrs[num] = dict(file=f.name, title=m.group(2), status=status, owner=owner_word)
 
+# a point that a later ADR changes is named on both sides
+partly_by = collections.defaultdict(set)
+partly = collections.defaultdict(set)
+for f in sorted((SRC / "adr").glob("[0-9][0-9][0-9][0-9]-*.md")):
+    text = read(f)
+    head = text[:text.index("\n## ")] if "\n## " in text else text
+    for name, store in (("Superseded in part by", partly_by), ("Supersedes in part", partly)):
+        h = re.search(r"^- \*\*%s:\*\* (.*)$" % name, head, re.M)
+        if h:
+            store[f.name[:4]] |= set(re.findall(r"\[ADR-(\d{4})\]\(", h.group(1)))
+for old, news in partly_by.items():
+    if adrs.get(old, {}).get("status") != "Accepted":
+        bad("ADR-%s: 'Superseded in part by' on a record that is not Accepted" % old)
+    for new in news:
+        if old not in partly.get(new, ()):
+            bad("ADR-%s says it is superseded in part by ADR-%s, which does not say 'Supersedes in part' ADR-%s" % (old, new, old))
+for new, olds in partly.items():
+    for old in olds:
+        if new not in partly_by.get(old, ()):
+            bad("ADR-%s says it supersedes ADR-%s in part, which does not name it" % (new, old))
+        if int(old) >= int(new):
+            bad("ADR-%s supersedes in part a record that is not earlier: ADR-%s" % (new, old))
+
 index_rows = collections.OrderedDict()
 for m in re.finditer(r"^\| \[(\d{4})\]\(([^)]+)\) \| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \|$", adr_index, re.M):
     index_rows[m.group(1)] = dict(file=m.group(2), title=m.group(3), status=m.group(4), owner=m.group(5))
@@ -236,25 +270,43 @@ for rid, t in rtm_rows.items():
     if listed != req_adrs.get(rid, []):
         bad("%s: the matrix lists ADRs %s, the ADR headers say %s. Run generate.py" % (rid, listed, req_adrs.get(rid, [])))
 
-# references to the numbered checks of the architecture page
-ev = arc_md[arc_md.index("## Evidence"):arc_md.index("### Not verified")]
-ev_rows = [int(n) for n in re.findall(r"^\| (\d+) \| ", ev, re.M)]
-if ev_rows != list(range(1, len(ev_rows) + 1)):
-    bad("architecture: evidence rows are not numbered 1..n: %s" % ev_rows)
+# references to the numbered checks of the two evidence tables
+def evidence_rows(text, name):
+    ev = text[text.index("## Evidence"):text.index("### Not verified")]
+    rows = [int(n) for n in re.findall(r"^\| (\d+) \| ", ev, re.M)]
+    if rows != list(range(1, len(rows) + 1)):
+        bad("%s: evidence rows are not numbered 1..n: %s" % (name, rows))
+    return rows
+
+
+EVIDENCE = {"architecture.md": evidence_rows(arc_md, "architecture"), "security-review.md": evidence_rows(rev_md, "security-review")}
 check_refs = 0
 for f in files:
     text = read(f)
-    for m in re.finditer(r"architecture\.md#evidence\), checks? (\d+)(?:(?:,| and| to) (\d+))*", text):
+    cited = set()
+    for m in re.finditer(r"(architecture|security-review)\.md#evidence\), checks? (\d+)(?:(?:,| and| to) (\d+))*", text):
+        page = m.group(1) + ".md"
+        cited.add(page)
         for n in re.findall(r"\d+", m.group(0).split("), ", 1)[1]):
             check_refs += 1
-            if int(n) not in ev_rows:
-                bad("%s: reference to check %s, which the architecture page does not have" % (f.relative_to(ROOT), n))
+            if int(n) not in EVIDENCE[page]:
+                bad("%s: reference to check %s, which %s does not have" % (f.relative_to(ROOT), n, page))
+    if f.parent.name not in ("adr", "design"):
+        continue
+    # "(check N)" without a page: the file's own table, or the one table that the file cites.
+    if f.name in EVIDENCE:
+        cited = {f.name}
     for m in re.finditer(r"\(check (\d+)\)|\(checks (\d+) (?:and|to) (\d+)\)", text):
-        if f.parent.name in ("adr", "design"):
-            for n in [g for g in m.groups() if g]:
-                check_refs += 1
-                if int(n) not in ev_rows:
-                    bad("%s: reference to check %s, which the architecture page does not have" % (f.relative_to(ROOT), n))
+        if len(cited) != 1:
+            line = text.count("\n", 0, m.start()) + 1
+            bad("%s:%d: %s does not say which evidence table it means: the file cites %s" % (
+                f.relative_to(ROOT), line, m.group(0), sorted(cited) or "none"))
+            continue
+        page = next(iter(cited))
+        for n in [g for g in m.groups() if g]:
+            check_refs += 1
+            if int(n) not in EVIDENCE[page]:
+                bad("%s: reference to check %s, which %s does not have" % (f.relative_to(ROOT), n, page))
 
 # ---- 8. every page is in the book's summary
 linked = set(re.findall(r"\]\(([^)]+\.md)\)", summary_md))
@@ -280,7 +332,7 @@ baseline = status["Binding"] + status["Keep"] + status["Add"]
 step1 = sum(1 for i, t in rtm_rows.items() if t["step"].strip() in ("1", "1+") and req_rows[i]["status"].split(" ")[0] in ("Binding", "Keep", "Add"))
 untestable = len(re.findall(r"^\| [A-Z]+-\d\d(?:, [A-Z]+-\d\d)* \| [^|]+ \| [^|]+ \| [^|]+ \|$", req_md[req_md.index("## Requirements that cannot be tested as written"):req_md.index("## Acceptance criteria")], re.M))
 th_src = len(re.findall(r"^\| TH-\d\d \| ", thr_md[thr_md.index("## 4. Threats named by the sources"):thr_md.index("## 5. Threats no source names")], re.M))
-th_add = len(defs["TH"]) - th_src
+th_add = TH_INVENTORY - th_src
 
 NUM = {
     "requirements": total, "baseline": baseline,

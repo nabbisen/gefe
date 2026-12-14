@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-20. Settles conflicts X-28 and X-35
 - **Requirements:** QLT-04, QLT-05, QLT-06, QLT-07, QLT-08, ARC-07, ARC-08, ARC-09, ARC-11, CLI-11
-- **Related:** D-03; [ADR-0002](0002-workspace-layout.md), ADR-0030; [Architecture](../design/architecture.md#dependencies-and-features)
+- **Related:** D-03; [ADR-0002](0002-workspace-layout.md), [ADR-0030](0030-supply-chain.md); [Architecture](../design/architecture.md#dependencies-and-features)
 
 ## Context
 
@@ -35,7 +35,7 @@ SRC-B lets the core switch on representation crates through features, and SRC-C 
 3. **Code that takes part in computing a result is gefe's own**, or carried ([ADR-0006](0006-random-numbers.md), [ADR-0009](0009-numerics.md)). A third-party crate is not pinned to an exact version at run time, because an exact pin in a library breaks its users' builds.
 4. **A dependency is taken without its default features**, with the features that are used named one by one (QLT-07).
 5. **Where a small, fully specified algorithm is all that is needed, gefe carries it and tests it against a reference implementation.** The reference is a development dependency, pinned exactly.
-6. **Automated checks** of advisories, licenses and sources run in CI (ADR-0030).
+6. **Automated checks** of advisories, licenses and sources run in CI ([ADR-0030](0030-supply-chain.md)).
 7. **One version for all crates.** The crates of the workspace carry the same version, are released together, and depend on each other by that exact version. "The gefe version" in a result therefore names one set of code.
 
 ### Admitted at run time
@@ -58,7 +58,7 @@ Ten packages in all. Neither is reached from the library `gefe` unless its featu
 | `libm`, exact version | Reference for `gefe-math` |
 | `sha2`, exact version | Reference for SHA-256 |
 
-Tools that are run but not linked, such as the advisory checker, are named in ADR-0030.
+Tools that are run but not linked, such as the advisory checker, are named in [ADR-0030](0030-supply-chain.md).
 
 ### Not admitted
 
@@ -97,7 +97,7 @@ It is six times slower than the crate in the measurement, which does not matter 
 1. **Only the library `gefe` has a feature**, and it has one: `artifact`. It is off by default, and adds result files, summaries and validation records, with `serde_json` and the packages it is built on: five in all.
 2. **No other crate has a feature.** What a user needs is chosen by depending on a crate, not by switching a flag.
 3. **Every feature only adds.** No feature removes an item or changes a bound (ARC-08).
-4. **No feature and no build setting relaxes a limit or a check** (ADR-0021).
+4. **No feature and no build setting relaxes a limit or a check** ([ADR-0021](0021-trust-boundaries.md)).
 
 The facade exports a prelude and the three representations' crates without any feature: they have no third-party dependency, so there is nothing to opt out of (ARC-11).
 
@@ -120,7 +120,7 @@ For features: a feature for each representation would let a user compile less. I
 
 - `cargo add gefe` gives a library with no third-party dependency.
 - gefe carries four pieces of code that are usually taken from crates: a generator, math functions, SHA-256, and a CSV reader. Each is small and specified. The first three are held to a reference implementation by tests. The reader is held to its rules, which are few and written down ([ADR-0020](0020-data-input.md)): tests from the table of rules, files made by a generator, and a fuzzer. They are gefe's to maintain.
-- Cargo joins the features that all crates of a build ask of a dependency, so a user's other dependency can switch on a feature of `serde_json` that gefe did not ask for. One of them, `arbitrary_precision`, changes how numbers reach a reader. The reader has to fail closed then, and a test that builds this combination checks it (ADR-0030).
+- Cargo joins the features that all crates of a build ask of a dependency, so a user's other dependency can switch on a feature of `serde_json` that gefe did not ask for. One of them, `arbitrary_precision`, changes how numbers reach a reader. The reader has to fail closed then, and a test that builds this combination checks it ([ADR-0030](0030-supply-chain.md)).
 - QLT-06 is changed into QLT-08: every crate that the sources name has a decision above.
 - The minimum Rust version is bounded from below by the admitted crates: 1.85 at run time, and 1.88 for the tests. The owner's decision D-09 takes this as input.
 
@@ -131,4 +131,4 @@ For features: a feature for each representation would let a user compile less. I
 
 ## Open points
 
-- The versions at admission are those current when each crate is created. The lock file is committed (ADR-0030).
+- The versions at admission are those current when each crate is created. The lock file is committed ([ADR-0030](0030-supply-chain.md)).
