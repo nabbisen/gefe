@@ -1,8 +1,8 @@
 # Requirements Traceability Matrix
 
-*Stage S1, initial investigation. The matrix covers all 297 rows of the [Requirements](requirements.md) page, with the same identifiers and titles.*
+*Established in stage S1, the initial investigation. The matrix covers all 298 rows of the [Requirements](requirements.md) page, with the same identifiers and titles.*
 
-The matrix traces in two directions. Forward: from each requirement to its sources, to the stage that designs it, to the decisions it waits for, to the step that delivers it, and to the way it is verified. Backward: from each section of each source to the requirements taken from it, so that nothing in the sources is dropped without a record.
+The matrix traces in two directions. Forward: from each requirement to its sources, to the stage that designs it, to the decisions it depends on, to the step that delivers it, and to the way it is verified. Backward: from each section of each source to the requirements taken from it, so that nothing in the sources is dropped without a record.
 
 Later stages add columns: the ADR (S2), the milestone and the RFC (S4), and the tests (implementation). The matrix is complete as far as S1 can take it, and no further.
 
@@ -39,7 +39,7 @@ The steps are the architect's proposal: 1 GA foundation; 2 tree-based GP and sym
 | ID | Requirement | Sources | Design | Decisions | Step | Verify |
 |---|---|---|---|---|---|---|
 | PRN-01 | Design quality | RULES-G | — | — | — | INS |
-| PRN-02 | No confusion | RULES-G | — | — | — | INS |
+| PRN-02 | No confusion | RULES-G | — | D-05 | — | INS |
 | PRN-03 | Design first | RULES-G, T0, TP | — | — | — | INS |
 | PRN-04 | Data structures first | RULES-G | S2 | — | — | INS |
 | PRN-05 | Balance | RULES-G | S2 | — | — | INS |
@@ -228,11 +228,12 @@ The steps are the architect's proposal: 1 GA foundation; 2 tree-based GP and sym
 | REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | Q-16 | 1+ | DET |
 | REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | Q-18 | 1 | DET |
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | Q-03 | — | — |
-| REP-09 | Written contract | S0 §5 | S2 | D-03 | 1 | DOC, DET |
+| REP-09 | Reproducibility promise | S0 §5 | S2 | D-03 | 1 | DOC, DET |
 | REP-10 | Named, portable generator | S0 §6 | S2 | Q-03 | 1 | DET |
 | REP-11 | Streams per logical unit | S0 §6 | S2 | Q-03, Q-16 | 1 | DET |
 | REP-12 | Count-based replay | S0 §6 | S2 | Q-06 | 1 | DET |
 | REP-13 | No hidden inputs | — | S2 | Q-03 | 1 | DET, INS |
+| REP-14 | Math functions in software | S0 §5 | S2 | D-03, Q-13 | 2 | DET |
 
 ### TEL: Telemetry
 
@@ -429,7 +430,7 @@ The steps are the architect's proposal: 1 GA foundation; 2 tree-based GP and sym
 | QLT-06 | Named dependencies | B3, B4, B6, B7, B8, C1.3 | S2 | Q-20 | — | — |
 | QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | Q-20 | 1 | STA |
 | QLT-08 | Admission of dependencies | — | S2 | Q-20, Q-33 | 1 | STA, INS |
-| QLT-09 | `no_std` | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | D-06 | — | STA |
+| QLT-09 | `no_std` core layer | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | D-06 | 1+ | STA |
 | QLT-10 | Toolchain | C1.3 | S4 | D-09 | 1 | STA |
 | QLT-11 | Stated support | — | S4 | D-09 | 1 | DOC |
 
@@ -596,7 +597,7 @@ SRC-C numbers its own requirements and risks. This table maps each of them.
 | NFR-PERF-03 | TEL-08 | Keep | — |
 | NFR-DET-01 | REP-06, REP-08 | Change (REP-10), Keep | — |
 | NFR-CONC-01 | SAF-16, VER-11 | Keep | Its conditional `Send + Sync` bound is not adopted (ARC-08) |
-| NFR-PORT-01 | QLT-09 | Decide (D-06) | — |
+| NFR-PORT-01 | QLT-09 | Keep | — |
 | RSK-01 | — | — | Risk R-24. The requirements it could not see are SRC-A, which this project has |
 | RSK-02 | — | — | Risk R-14 |
 | RSK-03 | QLT-07 | Keep | Risk R-11. It matters in full only if D-06 makes `no_std` a goal |
@@ -609,25 +610,25 @@ How many rows each step of the proposed outline carries. A row marked "1+" or "2
 
 | Step | Baseline rows (Binding, Keep, Add) | Other rows |
 |---|---:|---:|
-| 1. GA foundation | 80 | 9 |
-| 2. Tree GP and symbolic regression | 59 | 2 |
+| 1. GA foundation | 81 | 9 |
+| 2. Tree GP and symbolic regression | 60 | 2 |
 | 3. More representations, and governance | 27 | 3 |
 | 4. Visualization and human review | 36 | 2 |
-| Later | 3 | 20 |
-| Not tied to a step | 47 | 9 |
-| **Total** | **252** | **45** |
+| Later | 5 | 18 |
+| Not tied to a step | 47 | 8 |
+| **Total** | **256** | **42** |
 
 ## Decisions and the requirements behind them
 
-The reverse of the Decisions column: how many requirements wait for each decision or question.
+The reverse of the Decisions column: how many requirements depend on each decision or question.
 
 | Decision | Rows | Requirements that depend on it |
 |---|---:|---|
 | D-01 | 0 | — |
 | D-02 | 0 | — |
-| D-03 | 3 | REP-01, REP-02, REP-09 |
+| D-03 | 4 | REP-01, REP-02, REP-09, REP-14 |
 | D-04 | 7 | INT-01, INT-02, INT-03, INT-04, INT-05, INT-07, INT-08 |
-| D-05 | 1 | PRN-08 |
+| D-05 | 2 | PRN-02, PRN-08 |
 | D-06 | 2 | VER-15, QLT-09 |
 | D-07 | 0 | — |
 | D-08 | 5 | EVL-04, EVL-06, JOB-08, SAF-14, SAF-18 |
@@ -646,7 +647,7 @@ The reverse of the Decisions column: how many requirements wait for each decisio
 | Q-10 | 3 | GP-01, GP-15, GP-16 |
 | Q-11 | 5 | GP-01, GP-17, GP-18, GP-19, GP-20 |
 | Q-12 | 4 | GA-02, GA-03, GA-05, GA-06 |
-| Q-13 | 6 | GP-10, GP-14, EVL-01, EVL-02, EVL-05, EVL-09 |
+| Q-13 | 7 | GP-10, GP-14, EVL-01, EVL-02, EVL-05, EVL-09, REP-14 |
 | Q-14 | 7 | ENG-13, EVL-08, SR-01, SR-03, SR-05, SR-08, SR-10 |
 | Q-15 | 3 | SR-06, SR-07, SR-11 |
 | Q-16 | 3 | ENG-17, REP-06, REP-11 |

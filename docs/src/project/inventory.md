@@ -1,6 +1,6 @@
 # Project Inventory
 
-*Stage S1, initial investigation. Status: the state of the project on 2026-12-14.*
+*Stage S1, initial investigation. Status: the state of the project on 2026-12-14, before the owner's decisions of that day. The counts under [Records](#records) are those of the proposal.*
 
 What the project has, what it does not have yet, and the keys by which the starting materials are cited.
 

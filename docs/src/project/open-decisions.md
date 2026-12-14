@@ -1,6 +1,6 @@
 # Open Decisions
 
-*Stage S1, initial investigation. Status: the architect's list. Nothing on this page is decided.*
+*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Every other item on this page is open.*
 
 The investigation left three kinds of open item.
 
@@ -10,31 +10,39 @@ The investigation left three kinds of open item.
 | Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 41 |
 | Conflicting assumption (X) | A point on which the sources disagree | The decision or question it is routed to | 38 |
 
-The [Traceability Matrix](traceability.md) shows which requirements wait for each decision.
+Six of the eleven owner decisions are taken. They stay on this page, as the record of what was asked and what was decided.
+
+The [Traceability Matrix](traceability.md) shows which requirements depend on each decision.
 
 ## Owner decisions at a glance
 
-Priority 1 is needed before stage S2 can start. Priority 2 is needed during S2 or S3. Priority 3 is needed by S4 or later.
+Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is needed during S2 or S3. Priority 3 is needed by S4 or later. For a decided row, the fourth column gives the decision. For an open row, it gives the architect's recommendation.
 
-| Priority | ID | Decision | Recommendation in short | Needed by |
+| Priority | ID | Subject | In short | Status |
 |---|---|---|---|---|
-| 1 | D-01 | Precedence of the source materials | Confirm the proposed order | Start of S2 |
-| 1 | D-02 | Requirements baseline and non-goals | Approve, with any changes named | Start of S2 |
-| 1 | D-03 | The reproducibility promise | One promise that holds by construction | First ADRs of S2 |
-| 1 | D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled | S2 |
-| 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off | Start of S2 |
-| 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Start of S2 |
-| 2 | D-07 | Names | `gefe` and `gefe-*`. Check availability | Workspace ADR in S2 |
-| 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets | S3 |
-| 3 | D-09 | Supported platforms and minimum Rust version | Decide with the CI design | S4 |
-| 3 | D-10 | Viewer technology | Reports first. Choose the toolkit when the viewer is planned | Before step 4 |
-| 3 | D-11 | Public policies | A vulnerability-reporting policy before the first release | First release |
+| 1 | D-01 | Precedence of the source materials | The proposed order is confirmed | Decided 2026-12-14 |
+| 1 | D-02 | Requirements baseline and non-goals | Approved as proposed | Decided 2026-12-14 |
+| 1 | D-03 | The reproducibility promise | One promise that holds by construction | Decided 2026-12-14 |
+| 1 | D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled | Decided 2026-12-14 |
+| 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off | Decided 2026-12-14 |
+| 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Decided 2026-12-14 |
+| 2 | D-07 | Names | `gefe` and `gefe-*`. The owner has checked that the names are free | Open. Needed by the workspace ADR in S2 |
+| 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets | Open. Needed by S3 |
+| 3 | D-09 | Supported platforms and minimum Rust version | Decide with the CI design | Open. Needed by S4 |
+| 3 | D-10 | Viewer technology | Reports first. Choose the toolkit when the viewer is planned | Open. Needed before step 4 |
+| 3 | D-11 | Public policies | A vulnerability-reporting policy before the first release | Open. Needed by the first release |
 
 Each decision below follows one form: the decision required, background, options with benefits and drawbacks, risks, effect on schedule and scope, recommendation, and the consequence of delay. The recommendations are the architect's. Where a recommendation rests on something that was not verified, the text says so.
 
+A decided entry opens with the decision. The text under it is the request as it was put, and it is not rewritten.
+
 ## Priority 1: needed to start S2
 
+The owner decided all six on 2026-12-14, each as recommended.
+
 ### D-01: Precedence of the source materials
+
+**Decided by the owner on 2026-12-14: option a.** The proposed order of precedence is confirmed.
 
 **Decision required.** Confirm or correct the order in which the starting materials prevail when they disagree.
 
@@ -59,6 +67,14 @@ The order settles what was asked for. It does not settle which design is better:
 **If delayed.** S2 would rest on an assumption, and its ADRs would have to be revisited if the order changed.
 
 ### D-02: Requirements baseline and non-goals
+
+**Decided by the owner on 2026-12-14: option a.** The baseline and the non-goals are approved as proposed. The rows that waited for D-03, D-04 and D-06 moved with those decisions, and the baseline is now 256 of 298 rows:
+
+- REP-09 states the promise of D-03, and REP-14 is added for math functions in software.
+- QLT-09 is narrowed to the core layer, and is kept.
+- Of the four rows that waited for D-04, INT-02 and INT-05 are kept as conditions on a listener, INT-04 waits for Q-41, and INT-07 goes to the backlog.
+
+[Requirements](requirements.md) carries the approved state. The numbers in the request below are those of the proposal.
 
 **Decision required.** Approve the proposed baseline of the [Requirements](requirements.md) page, and its non-goals, as a whole or with changes.
 
@@ -92,6 +108,8 @@ If D-03 and D-06 are decided as recommended, three rows change with them: REP-09
 **If delayed.** S2 has no base to design against. The architect can prepare analysis, but cannot establish the baseline.
 
 ### D-03: The reproducibility promise
+
+**Decided by the owner on 2026-12-14: option d.** gefe makes one promise, and the design holds it by construction: a run is determined by the gefe version, the configuration, the data and the seed (REP-09).
 
 **Decision required.** What exactly gefe promises when it says that a run can be reproduced.
 
@@ -137,6 +155,8 @@ Behind the promise stand rules for the design, not conditions for the user:
 
 ### D-04: Governed execution and external interfaces: how far, and when
 
+**Decided by the owner on 2026-12-14: option a.** The boundary is designed now. Governed execution is built as a library and a local command line. No daemon and no listener is built until the owner schedules one, and a listener is then a crate and a binary of its own.
+
 **Decision required.** Which parts of governed execution gefe builds itself, and when: governed job execution as a library with a command line; a daemon; HTTP and MCP listeners.
 
 **Background.** SRC-A describes a job layer, a daemon and listeners for HTTP and MCP. The owner asks that responsibilities for "production integrations and external interfaces" be defined (T2), and places governance in the later part of the implementation order (T4). No direction names a listener.
@@ -159,6 +179,8 @@ A listener brings three things that nothing else in the project needs. Authentic
 
 ### D-05: The six priorities as a tie-break
 
+**Decided by the owner on 2026-12-14: option a, with the addition recommended.** The order of the six priorities is the default tie-break; an ADR may depart from it, and says why. Clarity for users is not ranked among them. It is a condition that every decision on something a user sees has to meet (PRN-02).
+
 **Decision required.** Whether the order in which the owner named the six priorities also decides when two of them conflict.
 
 **Background.** The priorities are correctness, safety, reproducibility, maintainability, performance and minimal dependencies. Conflicts are already in sight: reproducibility against performance (software math functions; D-03), safety against performance (checked arithmetic, step counting), performance against minimal dependencies (a thread-pool crate), maintainability against performance (flat trees, recycled buffers).
@@ -178,6 +200,8 @@ A listener brings three things that nothing else in the project needs. Authentic
 **If delayed.** Each trade-off in S2 is argued from first principles.
 
 ### D-06: `no_std` and embedded targets
+
+**Decided by the owner on 2026-12-14: option d.** The core layer builds with `no_std` and `alloc`, and one CI job builds it for a target that has no standard library (QLT-09). No embedded platform is promised.
 
 **Decision required.** Whether gefe builds without the standard library, and what that is to mean.
 
@@ -209,22 +233,22 @@ The cost is real. A `no_std` crate cannot use the standard hash map, clock, thre
 
 ### D-07: Names
 
-**Decision required.** The names of crates and commands, and whether their availability may be checked.
+**Decision required.** The names of crates and commands.
 
 **Background.** Every name in the sources is a placeholder: `gp-*` and `evosr` in SRC-A, `evo_core` and `repr_*` in SRC-B, `evo-*` in SRC-C. A name that says only GP, or only symbolic regression, contradicts the scope. Proposed: `gefe` for the facade crate and the command, `gefe-*` for member crates.
 
-**Not verified:** whether these names are free on crates.io. The check sends the project's name to an outside service, and the architect does not do that without the owner's word.
+**Checked by the owner:** the names are free on crates.io, as the owner reported on 2026-12-14. The architect has not looked them up.
 
 | Option | Benefits | Drawbacks |
 |---|---|---|
-| a. `gefe` and `gefe-*`. The owner checks availability, or authorizes the architect to | Consistent with the project's name | — |
+| a. `gefe` and `gefe-*` | Consistent with the project's name. The names are free | — |
 | b. Another scheme | — | — |
 
 A separate matter is whether to reserve the names early. Reserving means publishing, which is irreversible and needs the owner's explicit authorization.
 
-**Risks.** A name that turns out to be taken costs a rename, and the cost grows with every document and crate.
+**Risks.** A free name is held only once a crate is published under it. A name that is taken before then costs a rename, and the cost grows with every document and crate.
 
-**Recommendation.** Option a. Check now. Decide on reserving when the first crate exists.
+**Recommendation.** Option a. Decide on reserving when the first crate exists.
 
 **If delayed.** S2 can use the names provisionally.
 
@@ -256,7 +280,7 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 
 **Decision required.** The platforms gefe supports, and the oldest Rust version it builds with.
 
-**Background.** SRC-C sets the minimum at 1.85, the first version with the 2024 edition. Stable Rust is 1.100.1. The CI matrix (VER-15) and the platform list of the reproducibility contract (D-03) depend on the answer.
+**Background.** SRC-C sets the minimum at 1.85, the first version with the 2024 edition. Stable Rust is 1.100.1. The CI matrix (VER-15) and the platform list of the reproducibility promise (D-03) depend on the answer.
 
 | Option | Benefits | Drawbacks |
 |---|---|---|

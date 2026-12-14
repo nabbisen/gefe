@@ -1,6 +1,8 @@
 # Initial Investigation
 
-*Stage S1 of the [roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md). Status: complete; awaiting the owner's review. Date: 2026-12-14.*
+*Stage S1 of the [roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md). Status: complete. The owner approved the baseline and decided D-01 to D-06 on 2026-12-14. Date of the report: 2026-12-14.*
+
+*This page and the three pages under it report the state before those decisions, and their numbers are those of the proposal. [Requirements](requirements.md), the [Traceability Matrix](traceability.md), [Open Decisions](open-decisions.md) and the [Risk Register](risk-register.md) are kept current.*
 
 This page is the report of the stage and the way into its results. Nothing was implemented.
 
@@ -123,7 +125,7 @@ Checks 9 to 12 were added after the first version of this report, when decisions
 
 **Not checked:**
 
-- Whether the names `gefe` and `gefe-*` are free on crates.io. The check would send the project's name to an outside service (decision D-07).
+- Whether the names `gefe` and `gefe-*` are free on crates.io: not checked by the architect, because the check would send the project's name to an outside service. The owner has checked since, and the names are free (decision D-07).
 - The features that SRC-C attributes to other libraries, the performance figures it quotes, and its academic citations.
 - The original of SRC-A against its translation.
 - Anything that needs running code: no performance number and no test result exists, because no code exists.
@@ -152,6 +154,8 @@ Going from stage S0 to this stage was not taken as approval of the proposals of 
 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised |
 
 Five more decisions can wait: D-07 and D-08 until S2 and S3 are under way, D-09 to D-11 until S4 or later. All are in [Open Decisions](open-decisions.md).
+
+The owner decided all six on 2026-12-14, each as recommended.
 
 ## 7. Carried forward
 

@@ -6,7 +6,7 @@ Last updated: 2026-12-14.
 
 ## Current position
 
-gefe is in its **startup phase**. No implementation exists. Stages S0 and S1 are complete and await the owner's review. Stage S2 starts when the owner has taken the decisions listed [below](#decisions-awaiting-the-owner).
+gefe is in its **startup phase**. No implementation exists. Stages S0 and S1 are complete. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that stage S2 needed. Stage S2 is next.
 
 ## Startup phase
 
@@ -14,8 +14,8 @@ Implementation does not begin until stages S1 to S4 are documented and the owner
 
 | Stage | Purpose | Main outputs | Status |
 |---|---|---|---|
-| S0 Project initialization | Establish mission, governance and working structure. Review all starting material | [Charter](docs/src/project/charter.md), [source materials review](docs/src/project/source-materials.md), [ADR log](docs/src/adr/README.md), [RFC lifecycle](rfcs/README.md), this roadmap | Done; awaiting owner review |
-| S1 Initial investigation | Extract and organize the requirements. Keep source-derived requirements apart from recommendations | [Investigation report](docs/src/project/investigation.md), [requirements](docs/src/project/requirements.md) with their [traceability matrix](docs/src/project/traceability.md), [risk register](docs/src/project/risk-register.md), [open decisions](docs/src/project/open-decisions.md), [project inventory](docs/src/project/inventory.md) | Done; awaiting owner review |
+| S0 Project initialization | Establish mission, governance and working structure. Review all starting material | [Charter](docs/src/project/charter.md), [source materials review](docs/src/project/source-materials.md), [ADR log](docs/src/adr/README.md), [RFC lifecycle](rfcs/README.md), this roadmap | Done |
+| S1 Initial investigation | Extract and organize the requirements. Keep source-derived requirements apart from recommendations | [Investigation report](docs/src/project/investigation.md), [requirements](docs/src/project/requirements.md) with their [traceability matrix](docs/src/project/traceability.md), [risk register](docs/src/project/risk-register.md), [open decisions](docs/src/project/open-decisions.md), [project inventory](docs/src/project/inventory.md) | Done; baseline approved 2026-12-14 |
 | S2 Architecture and technical design | Define the architecture: crate responsibilities, dependency direction, core traits, data structures, Cargo features | Architecture description, ADRs, list of deferred functionality | Not started |
 | S3 Security and quality foundations | Review security and reliability. Define fail-closed behavior, validation gates, audit trails and the testing strategy | Threat model, safety design, testing strategy with its stated limits | Not started |
 | S4 Implementation planning | Turn the approved architecture into milestones | Milestones with acceptance criteria, RFC portfolio and its order, release cycle | Not started |
@@ -43,18 +43,17 @@ These constraints are known now. The release cycle itself is defined in S4.
 
 ## Decisions awaiting the owner
 
-The full list, with options, risks and recommendations, is in [Open Decisions](docs/src/project/open-decisions.md). These six are needed before S2 starts:
+None blocks the next stage. On 2026-12-14 the owner decided D-01 to D-06, each as recommended. The record, with options, risks and reasons, is in [Open Decisions](docs/src/project/open-decisions.md).
 
-| ID | Decision | Recommendation in short |
+Five decisions remain open:
+
+| ID | Decision | Needed by |
 |---|---|---|
-| D-01 | Precedence of the source materials | Confirm the proposed order |
-| D-02 | Requirements baseline and non-goals | Approve, with any changes named |
-| D-03 | The reproducibility promise | One promise that holds by construction |
-| D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled |
-| D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off |
-| D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised |
-
-Five more can wait: names (D-07) and trust in user-supplied evaluators (D-08) until S2 and S3 are under way; supported platforms (D-09), viewer technology (D-10) and public policies (D-11) until S4 or later.
+| D-07 | Names | The workspace ADR in S2 |
+| D-08 | Trust in user-supplied evaluators | S3 |
+| D-09 | Supported platforms and minimum Rust version | S4 |
+| D-10 | Viewer technology | Before step 4 |
+| D-11 | Public policies | The first release |
 
 ## Maintenance
 

@@ -33,7 +33,7 @@ SRC-A is a translation. Its original was not reviewed beyond confirming that the
 
 ### Precedence
 
-**Assessment. The owner's confirmation is requested.** When materials disagree, the one earlier in this list prevails:
+**Confirmed by the owner on 2026-12-14 (decision D-01).** When materials disagree, the one earlier in this list prevails:
 
 1. RULES, ROLES, RFC-000
 2. TASKS
@@ -173,7 +173,7 @@ The preliminary proposals are not adopted as written. Each row keeps the objecti
 - Names: `gefe` and `gefe-*` are proposed. Their availability on crates.io has not been checked yet.
 - Does the order of the six priorities in the [charter](charter.md#priorities) also rank them when two conflict?
 
-These four are now tracked as decisions D-01, D-06, D-07 and D-05 in [Open Decisions](open-decisions.md).
+These four became decisions D-01, D-06, D-07 and D-05 in [Open Decisions](open-decisions.md), which holds their current state. The list above is kept as it was put.
 
 **To S1.** Extract the requirements against the identifiers in section 1. Record for each whether it comes from the owner's own words, from a proposal, or from the architect.
 

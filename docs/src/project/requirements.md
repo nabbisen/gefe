@@ -1,8 +1,8 @@
 # Requirements
 
-*Stage S1, initial investigation. Status: **proposed baseline**. It becomes the project baseline when the owner approves it (decision D-02 in [Open Decisions](open-decisions.md)).*
+*Established in stage S1, the initial investigation. Status: **baseline**, approved by the owner on 2026-12-14 (decision D-02 in [Open Decisions](open-decisions.md)).*
 
-This page lists every requirement found in the starting materials, together with the requirements the architect adds. Each row says who states the requirement and what the architect proposes to do with it. Where a row comes from, which decision it waits for and how it is verified is in the [Traceability Matrix](traceability.md).
+This page lists every requirement found in the starting materials, together with the requirements the architect adds. Each row says who states the requirement and where it stands. Where a row comes from, which decisions it depends on and how it is verified is in the [Traceability Matrix](traceability.md).
 
 Nothing on this page is a design. A row says what gefe has to be or do. The architecture, in stage S2, says how.
 
@@ -14,34 +14,34 @@ Nothing on this page is a design. A row says what gefe has to be or do. The arch
 |---|---|
 | Owner | The owner's rules, direction and task prompts, or the owner's own words in SRC-A |
 | A, B, C | A proposal in SRC-A (its answers), in SRC-B or in SRC-C |
-| Architect | Added by the architect. A recommendation, not a requirement from any source |
+| Architect | Added by the architect, not taken from any source |
 
 "Owner, A" means that the owner states the requirement and SRC-A adds detail. The source identifiers are explained in the [Source Materials Review](source-materials.md).
 
-**Status** says what the architect proposes.
+**Status** says where the row stands.
 
 | Status | Meaning |
 |---|---|
 | Binding | Owner direction. Only the owner changes it |
-| Keep | A proposal that the architect recommends adopting |
-| Add | The architect's addition, recommended for adoption |
+| Keep | Adopted from a proposal |
+| Add | Added by the architect, and adopted |
 | Change (ID) | The objective is kept. The means is replaced by the requirement named, or settled by the question named |
-| Decide (ID) | Open. It waits for the decision named |
+| Decide (ID) | Open. It waits for the decision or question named |
 | Backlog | A candidate without commitment. Stage S4 decides whether and when |
-| Decline | Recommended against. The note gives the reason |
+| Decline | Not adopted. The note gives the reason |
 
-The proposed baseline is the rows marked Binding, Keep and Add: 252 of 297.
+The baseline is the rows marked Binding, Keep and Add: 256 of 298.
 
 | Status | Owner | Proposal | Architect | Total |
 |---|---:|---:|---:|---:|
 | Binding | 74 | – | – | 74 |
-| Keep | 3 | 148 | – | 151 |
-| Add | – | – | 27 | 27 |
+| Keep | 3 | 151 | – | 154 |
+| Add | – | – | 28 | 28 |
 | Change | – | 5 | – | 5 |
-| Decide | – | 20 | – | 20 |
-| Backlog | – | 18 | – | 18 |
+| Decide | – | 16 | – | 16 |
+| Backlog | – | 19 | – | 19 |
 | Decline | – | 2 | – | 2 |
-| **Total** | **77** | **193** | **27** | **297** |
+| **Total** | **77** | **193** | **28** | **298** |
 
 "Proposal" counts the rows whose origin is A, B or C alone.
 
@@ -68,7 +68,7 @@ The sources name these users. Grouping them is the architect's reading.
 | External client or agent | Start, watch and cancel jobs through an interface | A3 |
 | Maintainer or contributor | Understand the design, and change it safely | RULES-G |
 
-The citation keys are defined in the [Project Inventory](inventory.md#citation-keys). Whether and when the external client is served depends on decision D-04.
+The citation keys are defined in the [Project Inventory](inventory.md#citation-keys). No interface for an external client is built until one is scheduled (decision D-04).
 
 ## Principles and constraints
 
@@ -98,7 +98,8 @@ Principles guide every design decision. PRN-01 to PRN-14 are the owner's; the [c
 
 Notes:
 
-- **PRN-08.** Whether the order also ranks the six when two conflict is D-05.
+- **PRN-02.** Not ranked among the priorities. It is a condition that every decision on something a user sees has to meet (D-05).
+- **PRN-08.** The order is also the default tie-break when two of them conflict. An ADR may depart from it, and says why (D-05).
 
 ### CON: Constraints
 
@@ -343,17 +344,20 @@ Every source asks for reproducibility and none defines it. Rows REP-09 to REP-13
 | REP-06 | **Parallel determinism.** Parallel execution gives bit-identical populations and fitness histories from run to run. | C | Keep |
 | REP-07 | **Run record.** Each result records seed, configuration, versions (engine, operators, guardrail settings, data), time, stop reason and validation results. | A, B | Keep |
 | REP-08 | **Seeded standard generators.** Randomness comes from `StdRng` or `SmallRng` seeded with a 64-bit value. Results are identical "given the same seed and hardware". | B, C | Change (REP-10) |
-| REP-09 | **Written contract.** A reproducibility contract states what is promised across thread counts, platforms, toolchain versions and gefe versions. | Architect | Add |
+| REP-09 | **Reproducibility promise.** A run is determined by four things: the gefe version, the configuration, the data and the seed. With the same four, the result is the same on every supported platform and for any number of threads. Another gefe version may give other results, and the release notes say when. | Architect | Add |
 | REP-10 | **Named, portable generator.** The generator algorithm is named, portable and recorded in every result. Changing it is recorded as a reproducibility-breaking change. | Architect | Add |
 | REP-11 | **Streams per logical unit.** Random streams belong to logical units (an individual, an operation), never to threads. A result does not depend on the number of threads. | Architect | Add |
 | REP-12 | **Count-based replay.** A run stopped by the clock reports the generations and evaluations it completed, so that it can be repeated exactly with a count limit. | Architect | Add |
 | REP-13 | **No hidden inputs.** No result depends on hash-map iteration order, memory addresses or the clock. A stop by time limit is the one exception, and it is reported. | Architect | Add |
+| REP-14 | **Math functions in software.** Built-in evaluation computes math functions in software, so that a result does not depend on the platform's math library. The same functions are offered to evaluators that users supply. | Architect | Add |
 
 Notes:
 
 - **REP-06.** SRC-C derives child generators "per thread or per individual". Per thread breaks this requirement; see REP-11.
 - **REP-08.** Both generators are documented as non-portable: their algorithm may change in any release (source materials review, check 2).
+- **REP-09.** The owner's decision D-03, option d. The promise is published for a platform only when tests on that platform demonstrate it.
 - **REP-10.** A named generator is not enough: the sampling routines built on it determine results too (investigation, check 4).
+- **REP-14.** Follows from D-03. The platform's functions gave different results in two builds on one machine (investigation, check 9).
 
 ### TEL: Telemetry
 
@@ -519,19 +523,22 @@ Whether and when gefe gets a network listener is the owner's decision D-04. Unti
 | ID | Requirement | Origin | Status |
 |---|---|---|---|
 | INT-01 | **Thin adapters.** CLI, HTTP and MCP are thin adapters over the job layer. | A | Keep |
-| INT-02 | **Narrow MCP surface.** MCP tools only start jobs, read progress, fetch candidates and cancel. The search itself runs on the governed side. | A | Decide (D-04) |
+| INT-02 | **Narrow MCP surface.** MCP tools only start jobs, read progress, fetch candidates and cancel. The search itself runs on the governed side. | A | Keep |
 | INT-03 | **Server-side limits.** External requests are validated strictly against a schema. Limits are fixed by policy on the server side. No client can relax a guardrail. | A | Keep |
-| INT-04 | **Access control.** Authentication and authorization at the control plane. One client cannot cancel or inspect another's jobs. | A | Decide (D-04) |
-| INT-05 | **Robust to disconnects.** Timeouts and reconnects cause no duplicate job, no inconsistent state and no orphaned worker. | A | Decide (D-04) |
+| INT-04 | **Access control.** Authentication and authorization at the control plane. One client cannot cancel or inspect another's jobs. | A | Decide (Q-41) |
+| INT-05 | **Robust to disconnects.** Timeouts and reconnects cause no duplicate job, no inconsistent state and no orphaned worker. | A | Keep |
 | INT-06 | **No loose route.** No experiment mode can be reached from an external route. | A | Keep |
-| INT-07 | **Daemon.** A daemon accepts jobs from configuration files or a control plane, and applies policy and gates. | A | Decide (D-04) |
+| INT-07 | **Daemon.** A daemon accepts jobs from configuration files or a control plane, and applies policy and gates. | A | Backlog |
 | INT-08 | **Exporters and service inputs.** Metrics exporters; a web API; problem definitions read from service APIs. | B | Backlog |
 | INT-09 | **Language bindings.** Bindings for other languages. | C | Decline |
 
 Notes:
 
+- **INT-02.** Applies when a listener is built (D-04).
 - **INT-03.** Applies when a listener is built (D-04).
-- **INT-04.** Named by SRC-A, specified by no source.
+- **INT-04.** Named by SRC-A, specified by no source. It is designed when a listener is scheduled (D-04).
+- **INT-05.** Applies when a listener is built (D-04).
+- **INT-07.** No daemon until one is scheduled (D-04). If built, it is a crate and a binary of its own.
 - **INT-09.** SRC-C names them only among the things it could not verify. Proposed as a non-goal (N-07).
 
 ## Qualities
@@ -604,7 +611,7 @@ Notes:
 Notes:
 
 - **VER-12.** Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated as residual risk.
-- **VER-15.** SRC-C adds a feature powerset, a WebAssembly target and a minimum-version job. These depend on D-06 and D-09.
+- **VER-15.** SRC-C adds a feature powerset, a WebAssembly target and a minimum-version job. D-06 settles the target: one job builds the core layer for a target without the standard library (QLT-09). The other two depend on D-09.
 - **VER-18.** Neither is a property of an evolutionary run. The valid forms are ENG-09 and a seeded regression on a problem with a known optimum (VER-08).
 
 ### QLT: Performance, portability and dependencies
@@ -619,7 +626,7 @@ Notes:
 | QLT-06 | **Named dependencies.** The sources name rand, rayon and a logging facade for the core; thiserror, smallvec and serde; clap; petgraph; tokio; wasmtime; tracing, metrics and OpenTelemetry; proptest and criterion. | B, C | Decide (Q-20) |
 | QLT-07 | **No default features.** Dependencies of core crates are taken without their default features. | C | Keep |
 | QLT-08 | **Admission of dependencies.** A dependency is admitted by a recorded decision: need, alternatives, maintenance and license. Advisories and licenses are checked automatically. | Architect | Add |
-| QLT-09 | **`no_std`.** Core, GA and GP crates build for `no_std` with `alloc`. Timing and threads are gated for WebAssembly. CI covers a WebAssembly and an embedded target. | A, C | Decide (D-06) |
+| QLT-09 | **`no_std` core layer.** The core layer builds with `no_std` and `alloc`: engine, representations and built-in evaluation. One CI job builds it for a target that has no standard library. No embedded platform is promised. | A, C | Keep |
 | QLT-10 | **Toolchain.** Minimum Rust version 1.85. `resolver = "3"` is declared in the workspace root. | C | Decide (D-09) |
 | QLT-11 | **Stated support.** Supported platforms and the minimum Rust version are stated. | Architect | Add |
 
@@ -627,6 +634,7 @@ Notes:
 
 - **QLT-02.** SRC-C reports that fitness evaluation takes over 80% of run time in typical workloads. Not checked.
 - **QLT-06.** None is admitted by being named. Each needs a decision (QLT-08).
+- **QLT-09.** The owner's decision D-06, option d. Narrower than SRC-C, which asks for WebAssembly and embedded targets as platforms.
 - **QLT-10.** The resolver statement is verified (investigation, check 1). The minimum version is D-09.
 
 ### DOC: Documentation
@@ -654,7 +662,7 @@ From the owner's direction and the sources:
 | N-05 | Require an external runtime, an external service or a special system library | A4§2 |
 | N-06 | Let a user steer a running search interactively | B12 |
 
-Proposed by the architect, for approval with D-02:
+Added by the architect, and approved with D-02:
 
 | ID | gefe does not | Reason |
 |---|---|---|
@@ -663,7 +671,7 @@ Proposed by the architect, for approval with D-02:
 | N-09 | Distribute one run over several machines | No source asks for it. SRC-A names distributed control only as something a first use must not require |
 | N-10 | Manage identities, authenticate users or hold approval authority | These belong to the receiving system (REV-26) |
 | N-11 | Sandbox arbitrary user code inside its own process | A process cannot contain code that runs inside it. Isolation, where wanted, means a separate process (D-08) |
-| N-12 | Run as a hosted service | No source asks for it. A listener for local or internal use is decision D-04 |
+| N-12 | Run as a hosted service | No source asks for it. A listener for local or internal use is not built until one is scheduled (D-04) |
 
 ## Requirements that cannot be tested as written
 
@@ -674,7 +682,7 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 | CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | A scripted first-use path with a time budget, measured in CI (Q-21, S4) |
 | CLI-05 | "seconds to tens of seconds" | The time depends on the machine | A default budget stated in evaluations, plus an enforced cap in seconds (Q-21, Q-25) |
 | EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The clock limits the job (Q-25) |
-| REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility contract (D-03, REP-09) |
+| REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility promise (D-03, REP-09) |
 | SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Define the measure (Q-14) |
 | VIS-16 | "elbow point" | No definition | Define the rule, or drop the marker (Q-40) |
 | SAF-13 | "never production data" | Software cannot tell what a file contains | A documented boundary plus an enforced size limit (SAF-06) |
@@ -686,7 +694,7 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 | TEL-08 | "zero overhead" | Zero cannot be shown | A benchmark with a stated tolerance (Q-17, Q-35) |
 | EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | A documented contract, and an optional check that evaluates twice and compares (D-08, Q-13) |
 | REV-15 | The receiving system "must reject" | gefe does not control the receiver | A format in which the guard cannot be dropped unnoticed, and a checker for the receiving side (Q-30) |
-| PRN-02 | Interfaces "do not confuse users" | It is a judgment | Review criteria for each interface, and first-use tests (S4) |
+| PRN-02 | Interfaces "do not confuse users" | It is a judgment | Each ADR for something a user sees says how it could be misread and what prevents it (D-05). Review criteria for each interface, and first-use tests (S4) |
 
 ## Acceptance criteria
 
@@ -700,7 +708,7 @@ At every level, completion is accepted on actual output, never on a report alone
 
 ## Changing this page
 
-Until the owner approves it, this page is a proposal, and the architect corrects it as the investigation is reviewed. After approval it is the baseline:
+The owner approved this page as the baseline on 2026-12-14. Since then:
 
 - A Binding row changes only by the owner's decision.
 - Any other row changes through an ADR or an RFC that names it. An answer in [Open Decisions](open-decisions.md) moves the rows that wait for it.

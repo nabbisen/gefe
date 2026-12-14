@@ -39,16 +39,16 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 | R-18 | Performance without measurement | Medium | Medium | Architect, owner |
 | R-19 | Persistent formats lock in early mistakes | Medium | Medium | Architect, owner |
 | R-20 | Simplification changes meaning | High | High | Architect |
-| R-21 | The reproducibility contract is set wrongly | Medium | High | Owner (D-03) |
+| R-21 | The reproducibility promise is set wrongly | Medium | High | Owner (D-03) |
 | R-22 | The GUI toolkit cannot meet the rules | Medium | Medium | Owner (D-10) |
 
 ### Project risks
 
 | ID | Risk | Likelihood | Impact | Decision owner |
 |---|---|---|---|---|
-| R-23 | The baseline rests on unconfirmed assumptions | Medium | Medium | Owner (D-01, D-02) |
+| R-23 | The baseline rests on unconfirmed assumptions | Low | Medium | Owner (D-01, D-02) |
 | R-24 | Source errors are carried into the design | Medium | Medium | Architect |
-| R-25 | Names are unavailable | Not assessed | Medium | Owner (D-07) |
+| R-25 | Names are unavailable | Low | Medium | Owner (D-07) |
 | R-26 | No automated gates yet | High | Low now | Architect, owner |
 | R-27 | Documents drift from each other | High | Medium | Architect |
 | R-28 | Tests give false confidence | Medium | High | Architect |
@@ -56,11 +56,11 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 
 ### What needs the owner first
 
-- **R-02, R-21.** Decision D-03 sets what reproducibility means. Both risks turn on it.
 - **R-01.** Decision D-08 accepts, or does not accept, that a user's own evaluator can hang a run.
-- **R-23.** Decisions D-01 and D-02 confirm the base that everything else stands on.
 - **R-17.** The scope is large. Stage S4 proposes milestones; the owner authorizes them.
 - **R-05, R-07.** Two residual risks that no design removes. They are stated openly, for the owner to accept in stage S3.
+
+Decided on 2026-12-14: D-03 sets what reproducibility means (R-02, R-21). D-01 and D-02 confirm the base that everything else stands on (R-23).
 
 ## Product risks
 
@@ -76,7 +76,7 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 
 - **Description.** The same seed and input give different results: with another number of threads, on another platform, with another Rust or gefe version, or after a dependency upgrade. Reviews and audits then rest on runs that cannot be repeated.
 - **Detection.** Determinism tests that compare whole run records across repeats and thread counts (VER-19). The same tests on every declared platform. A reference run record per release.
-- **Mitigation.** The reproducibility contract (D-03, REP-09). A named portable generator and gefe's own sampling routines (REP-10). Streams per logical unit (REP-11). No hidden inputs (REP-13).
+- **Mitigation.** The reproducibility promise (D-03, REP-09). Math functions in software (REP-14). A named portable generator and gefe's own sampling routines (REP-10). Streams per logical unit (REP-11). No hidden inputs (REP-13), which the `no_std` rule for the core layer checks in part (QLT-09).
 - **Residual risk.** Identical results across platforms depend on math functions computed in software. Differences between gefe versions are allowed, and announced.
 - **Related.** SRC-C's RSK-05; Source Materials Review, section 5; threats TH-23, TH-30.
 
@@ -197,7 +197,7 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 
 ### R-17: Scope exceeds capacity
 
-- **Description.** The baseline has 252 rows. Step 1 of the outline alone carries 80, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. Step 3 joins two unrelated bodies of work, three representations and governance. SRC-C adds a catalog of algorithms.
+- **Description.** The baseline has 256 rows. Step 1 of the outline alone carries 81, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. Step 3 joins two unrelated bodies of work, three representations and governance. SRC-C adds a catalog of algorithms.
 - **Detection.** Rows per milestone. Acceptance criteria per milestone.
 - **Mitigation.** S4 splits the steps into milestones (Q-34). Backlog rows stay backlog until scheduled. Non-goals are stated.
 - **Residual risk.** The first milestone stays the largest.
@@ -227,11 +227,11 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 - **Residual risk.** "The same" may have to be defined with a tolerance (Q-15).
 - **Related.** A1§1 names the property; threat TH-37.
 
-### R-21: The reproducibility contract is set wrongly
+### R-21: The reproducibility promise is set wrongly
 
 - **Description.** Too strict, and every numeric routine is frozen, speed is lost and each fix is a breaking change. Too loose, and results change with the thread count or the platform, and the third priority is not met.
 - **Detection.** The cost of the portable path is measured on a prototype before the contract is published.
-- **Mitigation.** One promise that holds by construction (D-03, option d). It is published for a platform only when tests on that platform demonstrate it. A dependency that takes part in computing a result is pinned to an exact version, or its code is carried, because a compatible update can change a result ([Initial Investigation](investigation.md), check 11).
+- **Mitigation.** One promise that holds by construction (D-03, option d, decided by the owner). It is published for a platform only when tests on that platform demonstrate it. A dependency that takes part in computing a result is pinned to an exact version, or its code is carried, because a compatible update can change a result ([Initial Investigation](investigation.md), check 11).
 - **Residual risk.** Single math functions have been measured once ([Initial Investigation](investigation.md), check 9). The cost on a whole run is unknown until measured.
 - **Related.** R-02.
 
@@ -247,8 +247,8 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 
 ### R-23: The baseline rests on unconfirmed assumptions
 
-- **Description.** The precedence of the sources is not confirmed yet. SRC-A is a translation, and its original was not compared line by line. One reader extracted the requirements.
-- **Detection.** The owner's review of the departures listed under D-02. The matrix lets any row be checked against its source.
+- **Description.** SRC-A is a translation, and its original was not compared line by line. One reader extracted the requirements. The owner confirmed the precedence of the sources and approved the baseline on 2026-12-14.
+- **Detection.** The matrix lets any row be checked against its source.
 - **Mitigation.** Every row cites its sources. After approval, a change goes through an ADR or an RFC.
 - **Residual risk.** A mistranslation in SRC-A would pass unnoticed.
 - **Related.** D-01, D-02.
@@ -263,10 +263,10 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 
 ### R-25: Names are unavailable
 
-- **Description.** `gefe`, or a `gefe-*` name, is taken on crates.io. This was not checked.
-- **Detection.** A lookup, once the owner allows it.
-- **Mitigation.** Decision D-07.
-- **Residual risk.** None once checked.
+- **Description.** `gefe`, or a `gefe-*` name, is taken on crates.io before gefe publishes under it. The owner checked on 2026-12-14: the names are free.
+- **Detection.** A lookup before the first publication.
+- **Mitigation.** Decision D-07, which includes when to reserve the names.
+- **Residual risk.** A name is held only once a crate is published under it.
 - **Related.** D-07.
 
 ### R-26: No automated gates yet
@@ -279,7 +279,7 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 
 ### R-27: Documents drift from each other
 
-- **Description.** Requirements, matrix, decisions, roadmap and ADRs refer to each other by identifier, and later RFCs and handoffs will too. The requirements page and the matrix repeat 297 identifiers and titles. Edits by hand will make them disagree.
+- **Description.** Requirements, matrix, decisions, roadmap and ADRs refer to each other by identifier, and later RFCs and handoffs will too. The requirements page and the matrix repeat 298 identifiers and titles. Edits by hand will make them disagree.
 - **Detection.** A consistency check over identifiers and links. It was run for this stage.
 - **Mitigation.** The check becomes part of CI (Q-36). S4 considers whether requirement records should be kept as data and the pages generated.
 - **Residual risk.** Meanings can drift even where identifiers match.

@@ -33,11 +33,11 @@ The project covers the areas below. The architecture sets their boundaries, and 
 
 Correctness, safety, reproducibility, maintainability, performance, and minimal dependencies.
 
-This is the order in which the owner named them. Whether the order also ranks them when two conflict is an open question, listed in the [source materials review](source-materials.md#7-carried-forward).
+This is the order in which the owner named them. It is also the default tie-break when two of them conflict. An ADR may depart from it, and says why. This is the owner's decision D-05, recorded in [Open Decisions](open-decisions.md).
 
 ## Design principles
 
-The aim is a design that ends up clean, safe and secure, robust and sophisticated. APIs and user interfaces must not confuse users or invite misunderstanding.
+The aim is a design that ends up clean, safe and secure, robust and sophisticated. APIs and user interfaces must not confuse users or invite misunderstanding. That second aim is not ranked among the priorities: it is a condition that every decision on something a user sees has to meet (D-05).
 
 - **Design before implementation.** Work proceeds from requirements, through external design, internal design and program design, to implementation and testing.
 - **Data structures and their relations come first.** They are designed for long-term safety, maintainability and simplicity.
