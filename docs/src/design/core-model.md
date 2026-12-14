@@ -2,7 +2,7 @@
 
 *Part of the [Architecture](architecture.md), stage S2. Status: proposed.*
 
-This page defines the data structures and traits of `gefe-core` and `gefe-engine`: what every representation, problem, driver and record is built on. The code blocks show the shape of the API. Names of builders and helper methods are settled in the RFC of the first milestone; the structure, the semantics and the rules on this page are the design.
+This page defines the data structures and traits of `gefe-core` and `gefe-engine`: what every representation, problem, driver and record is built on. The code blocks show the shape of the API. Names of builders and helper methods are settled in the RFC of the first milestone, [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md); the structure, the semantics and the rules on this page are the design.
 
 Both crates build without the standard library and without `unsafe`, and have no third-party dependency.
 
@@ -12,6 +12,7 @@ Both crates build without the standard library and without `unsafe`, and have no
 |---|---|---|
 | Seed, key, random stream | `Seed`, `Key`, `Rng` | `gefe-core` |
 | What is optimized | `Direction`, `Objective`, `Objectives` | `gefe-core` |
+| How a tie in rank is broken | `Ties` | `gefe-core` |
 | How good a candidate is | `Fitness`; `Evaluation` | `gefe-core` |
 | Why a candidate has no fitness | `Fault` | `gefe-core` |
 | Creating and varying genotypes | `Init`, `Crossover`, `Mutate`, `Vary` | `gefe-core` |
@@ -24,7 +25,7 @@ Both crates build without the standard library and without `unsafe`, and have no
 | What a generation did | `GenerationReport` | `gefe-core` |
 | How a run ended | `StopReason`, `Status` | `gefe-core` |
 | A check for validation | `Gate`, `GateOutcome`, `GateReport` | `gefe-core` |
-| The standard engine | `Engine`, `Config`, `Scheme`, `Ties` | `gefe-engine` |
+| The standard engine | `Engine`, `Config`, `Scheme` | `gefe-engine` |
 | Standard selection | `Tournament` | `gefe-engine` |
 | Standard variation | `Cross`, `MutateOnly` | `gefe-engine` |
 | Limits that a run counts | `Limits` | `gefe-engine` |
@@ -117,7 +118,7 @@ pub enum Direction { Minimize, Maximize }
 pub struct Objective { /* name, direction */ }
 
 /// One objective or more, in order of priority.
-pub struct Objectives { /* never empty; names differ */ }
+pub struct Objectives { /* never empty; names differ; at most a ceiling */ }
 
 /// One finite value for each objective.
 pub struct Fitness { /* ... */ }
@@ -133,6 +134,7 @@ pub type Evaluation = Result<Fitness, Fault>;
 - `Fitness::new` refuses a NaN or an infinite value with `Fault::Undefined`, and turns a negative zero into a positive one.
 - `Fitness::new` does not know the objectives. A fitness whose number of values differs from the number of objectives is a broken contract of the evaluator, not a property of the candidate: `tell` refuses the batch with an error.
 - There is no ordering on `Fitness` alone. An order needs the objectives, and a rule for ties.
+- The name of an objective is restricted where it enters: ASCII letters, digits and `_`, starting with a letter, and at most 64 bytes. The number of objectives has a ceiling. Both were added by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md): a name reaches every result and every summary, and every size has a limit ([ADR-0022](../adr/0022-limits.md)).
 
 ### The order
 
@@ -145,6 +147,12 @@ For two individuals `a` and `b` of one run:
 3. Otherwise, the identifiers decide: under `Ties::Older` the lower identifier ranks first, under `Ties::Newer` the higher.
 
 Identifiers are unique, so two different individuals never rank equal.
+
+```rust
+pub enum Ties { Older, Newer }
+```
+
+`Ties` is a type of `gefe-core`, because the order is defined here. `gefe-engine` exports it again.
 
 A function of `gefe-core` computes the non-dominated subset of any set of fitness values under given objectives. It is a tool for fronts and plays no part in the order.
 
@@ -207,7 +215,7 @@ pub trait Evaluate<T: ?Sized> {
 
 pub trait Select {
     /// Chooses one parent from the population in rank order.
-    fn select<'r>(&self, ranked: &'r Ranked<'_>, rng: &mut Rng) -> Rank<'r>;
+    fn select<'v>(&self, ranked: &Ranked<'v>, rng: &mut Rng) -> Rank<'v>;
 }
 
 pub trait Collect<G> {
@@ -216,23 +224,33 @@ pub trait Collect<G> {
 }
 ```
 
-Selection sees the population through two types that only the engine can make:
+Selection sees the population through two types. A search shows its population, in rank order, to a function for the length of one call, and only the view of that call makes a `Rank`:
 
 ```rust
-/// The population in rank order, best first. Never empty.
-pub struct Ranked<'p> { /* ... */ }
+/// The view of a population in rank order, best first. Never empty.
+pub struct Ranked<'v> { /* ... */ }
 
 impl Ranked<'_> {
+    /// Calls `f` with the view of `population`, which has to be in rank order, best first.
+    /// Nothing for an empty population, and `f` is then not called.
+    pub fn with<G, R>(
+        objectives: &Objectives,
+        population: &[Individual<G>],
+        f: impl for<'v> FnOnce(&Ranked<'v>) -> R,
+    ) -> Option<R>;
+}
+
+impl<'v> Ranked<'v> {
     pub fn len(&self) -> NonZeroUsize;
     pub fn objectives(&self) -> &Objectives;
     /// The rank at a position, counted from the best at 0. Nothing beyond the last.
-    pub fn rank(&self, position: usize) -> Option<Rank<'_>>;
+    pub fn rank(&self, position: usize) -> Option<Rank<'v>>;
     /// A rank drawn uniformly.
-    pub fn draw(&self, rng: &mut Rng) -> Rank<'_>;
+    pub fn draw(&self, rng: &mut Rng) -> Rank<'v>;
 }
 
-/// One position of a `Ranked`. A better rank compares as smaller.
-pub struct Rank<'r> { /* ... */ }
+/// One position of the view with the mark `'v`. A better rank compares as smaller.
+pub struct Rank<'v> { /* ... */ }
 
 impl Rank<'_> {
     pub fn position(&self) -> usize;
@@ -240,7 +258,9 @@ impl Rank<'_> {
 }
 ```
 
-A `Rank` exists only for a position that its `Ranked` has, and it cannot outlive the call. A selection therefore cannot return a rank outside the population, and the engine needs no error for one.
+The lifetime `'v` is the mark of one view. Both types are invariant in it, and each call of `with` has a mark of its own. A `Rank<'v>` therefore exists only for a position of the view that the selection was given: a selection cannot return the rank of another view, or one kept from an earlier call, because such code does not compile. So a selection cannot return a rank outside the population, and the engine needs no error for one.
+
+That the population is in rank order is the duty of the search that calls `with`. The function is public because the engine is in another crate than these types, and a search of a caller's own needs it too. This form was settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md): with an ordinary public constructor, a selection could have returned the rank of a view of its own.
 
 Contracts that the types do not express, and that property tests check for every implementation gefe ships:
 
@@ -331,7 +351,7 @@ Rules of the protocol:
 1. `ask` prepares a batch if none is pending, and returns the pending batch. Calling it again returns the same batch.
 2. `tell` takes the evaluations of the pending batch, completes one generation, and clears the batch. Its errors leave the search unchanged.
 3. Nothing but a successful `tell` changes what `population`, `champion` and `generation` return.
-4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations.
+4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations. The number has 32 bits. When the generation with the largest number is completed, the search has no further one: `ask` returns an empty batch, and `tell` is refused and changes nothing.
 5. A search is given its objectives when it is built, and an evaluator declares its own. `step`, and every driver, compares the two before anything is evaluated, and refuses a difference.
 6. `step` calls the evaluator once for each candidate that is evaluated, and makes no check evaluation. The checks that the drivers of the library make on an evaluator are then the caller's, and the documentation of `step` says so ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 
@@ -350,9 +370,11 @@ Rules of the protocol:
 | `champion.id` | The champion | Its identifier. `champion` is absent until a valid individual has been seen |
 | `champion.value` | The champion | Its value of the first objective |
 | `improved` | The champion | Whether its fitness is better than the champion's was before this generation. A first champion counts as an improvement |
-| `stagnant` | The champion | How many generations have been completed since its fitness last improved: 0 in a generation that improved it. While there is no champion, it is one more than `generation` |
+| `stagnant` | The champion | How many generations have been completed since its fitness last improved: 0 in a generation that improved it. While there is no champion, it is one more than `generation`. It never exceeds the largest 32-bit number |
 
-The mean is the sum in rank order divided by the count. It is absent when that sum is not finite. The median of an even count is the lower of the two middle values, so that it is always a value that occurs.
+The mean is the sum in rank order divided by the count. It is absent when that sum is not finite. The median of an even count is the numerically smaller of the two middle values, whatever the direction of the objective, so that it is always a value that occurs.
+
+A report is built in one place, by a function of `gefe-core` that a search of a caller's own uses too, and it is read through methods under the names of this table. It cannot be changed afterwards, so its counts add up for good.
 
 ## The standard engine
 
@@ -360,7 +382,7 @@ The mean is the sum in rank order divided by the count. It is absent when that s
 pub struct Config {
     pub population: usize,
     pub scheme: Scheme,
-    pub ties: Ties,
+    pub ties: Ties,   // of `gefe-core`
 }
 
 pub enum Scheme {
@@ -368,8 +390,6 @@ pub enum Scheme {
     Plus { offspring: usize },
     Comma { offspring: usize },
 }
-
-pub enum Ties { Older, Newer }
 
 pub struct Engine<G, I, S, V, C = ()> { /* ... */ }
 

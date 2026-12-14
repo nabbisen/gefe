@@ -35,7 +35,9 @@ These supplement RFC 000 and do not replace any part of it.
 
 ### Proposed
 
-None yet.
+| ID | Title | Milestone |
+|----|-------|-----------|
+| 001 | [Kernel](proposed/001-kernel.md) | M1 |
 
 ### Accepted
 

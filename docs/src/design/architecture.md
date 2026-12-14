@@ -101,7 +101,7 @@ The boundaries are worth what checks them. Each property below is checked by a t
 | The artifact, gate, report and review crates contain no search code | `cargo tree` |
 | The experiment command and governed execution do not contain each other | `gefe-cli` has no library target; `cargo tree` |
 | An operator cannot be paired with a genotype it would break | The compiler; a test that expects the error |
-| A selection cannot name an individual that does not exist | The compiler: only the engine can make a rank |
+| A selection cannot name an individual that does not exist | The compiler: a rank carries the mark of the view it was made from |
 | No trait bound depends on a feature | The workspace has one feature, and it adds crates only |
 
 ## Dependencies and features
@@ -195,7 +195,7 @@ Before these pages were first committed, a second reviewer who had not written t
 | The rules for writing files excluded the files that grow | Exclusive creation, no rename, a rule for appended lines ([ADR-0017](../adr/0017-artifacts-and-persistence.md)) |
 | The result digest covered validation records, which the definition does not determine | Validation is a part of its own, and is not compared |
 | "Generations" was a number in one place and a count in another | The number of the last completed generation, everywhere ([ADR-0005](../adr/0005-engine-control.md)) |
-| The objectives were given twice and never compared; a selection could return a rank that does not exist | Drivers compare; a rank that only the engine can make ([Core Model](core-model.md#the-parts-of-a-search)) |
+| The objectives were given twice and never compared; a selection could return a rank that does not exist | Drivers compare; a rank that only the view of the call can make ([Core Model](core-model.md#the-parts-of-a-search)) |
 | A result could not say that a part was the caller's own code, and a repeat could not know | Custom parts, which the repeat command refuses ([ADR-0017](../adr/0017-artifacts-and-persistence.md)) |
 | A column name could change how a formula reads | Names are identifiers ([ADR-0020](../adr/0020-data-input.md)) |
 | One seed fixed both the search and the split of the data | A split seed ([ADR-0014](../adr/0014-symbolic-regression.md)) |

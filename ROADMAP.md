@@ -8,7 +8,7 @@ Last updated: 2026-12-15.
 
 gefe is in its **startup phase**. No implementation exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms. No decision of the startup stages is open.
 
-**Next:** the architect writes the RFC of the first milestone and its handoff. Work on that milestone starts on the owner's word.
+**Next:** [RFC 001](rfcs/proposed/001-kernel.md), the program design of the first milestone, is proposed. The development team reads it and asks its questions. When they are answered, the architect accepts the RFC and writes its handoff. Work on the milestone starts on the owner's word.
 
 ## Startup phase
 
@@ -116,7 +116,11 @@ One RFC for each milestone, with the milestone's title, and one handoff for it w
 
 Eight questions of the design are open. Six are answered by an ADR before the RFC that needs it is written: what the second check of an evaluator needs of a driver (Q-47), before M2; what a validation record names when no job made it (Q-44) and what isolated evaluation needs of the formats (Q-46), before M3; bundled problems in a job (Q-43), before M8; evaluation in a worker process (Q-45), before M11; reports (Q-42), before M12. Two belong to work that is not planned in detail: the design of the viewer (Q-40) and external listeners (Q-41).
 
-No RFC exists yet, and no technical debt is open.
+| RFC | Milestone | State |
+|---|---|---|
+| [001 Kernel](rfcs/proposed/001-kernel.md) | M1 | Proposed on 2026-12-15. It is read by the development team before it is accepted |
+
+No technical debt is open.
 
 ## Decisions of the owner
 

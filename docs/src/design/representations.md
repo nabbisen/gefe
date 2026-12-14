@@ -32,7 +32,7 @@ A space says once what the genotypes of a problem look like. It makes the parts 
 | Integer vector | Length; bounds | An initializer; the mutations, which keep every value within the bounds |
 | Permutation | Length | An initializer that shuffles |
 
-A space is checked when it is built: a length of zero or above the maximum, bounds that are not finite, or a lower bound above the upper one are refused.
+A space is checked when it is built: a length of zero or above the maximum, bounds that are not finite, a lower bound above the upper one, or bounds whose difference is not a finite number are refused. The last was added with the RFC of the first milestone: a draw within the bounds multiplies by that difference. A bound of negative zero is stored as positive zero, so that two spaces with numerically equal bounds give the same bits. A mutation that is made from a space leaves a genotype of another length than the space unchanged.
 
 Every space has a method `contains`, which says whether a genotype belongs to it: it has the declared length, and every number in it is finite and within its bounds. The facade evaluates a GA genotype through its space. A genotype outside the space is not given to the evaluator: it has the fault `infeasible`. No value that is not finite can therefore be part of a valid individual, or of a result.
 
