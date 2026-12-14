@@ -1,0 +1,11 @@
+[book]
+title = "gefe"
+description = "Evolutionary computation for Rust: genetic algorithms, genetic programming and symbolic regression"
+authors = ["nabbisen"]
+language = "en"
+
+[build]
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/nabbisen/gefe"
