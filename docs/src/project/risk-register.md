@@ -231,8 +231,8 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 
 - **Description.** Too strict, and every numeric routine is frozen, speed is lost and each fix is a breaking change. Too loose, and results change with the thread count or the platform, and the third priority is not met.
 - **Detection.** The cost of the portable path is measured on a prototype before the contract is published.
-- **Mitigation.** A tiered contract (D-03, option b). A tier is claimed only when tests demonstrate it.
-- **Residual risk.** The cost is unknown until measured.
+- **Mitigation.** One promise that holds by construction (D-03, option d). It is published for a platform only when tests on that platform demonstrate it. A dependency that takes part in computing a result is pinned to an exact version, or its code is carried, because a compatible update can change a result ([Initial Investigation](investigation.md), check 11).
+- **Residual risk.** Single math functions have been measured once ([Initial Investigation](investigation.md), check 9). The cost on a whole run is unknown until measured.
 - **Related.** R-02.
 
 ### R-22: The GUI toolkit cannot meet the rules

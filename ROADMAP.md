@@ -49,10 +49,10 @@ The full list, with options, risks and recommendations, is in [Open Decisions](d
 |---|---|---|
 | D-01 | Precedence of the source materials | Confirm the proposed order |
 | D-02 | Requirements baseline and non-goals | Approve, with any changes named |
-| D-03 | The reproducibility promise | A tiered contract |
+| D-03 | The reproducibility promise | One promise that holds by construction |
 | D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled |
-| D-05 | The six priorities as a tie-break | The order is the default tie-break |
-| D-06 | `no_std` and embedded targets | Not a requirement. Keep the option open |
+| D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off |
+| D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised |
 
 Five more can wait: names (D-07) and trust in user-supplied evaluators (D-08) until S2 and S3 are under way; supported platforms (D-09), viewer technology (D-10) and public policies (D-11) until S4 or later.
 

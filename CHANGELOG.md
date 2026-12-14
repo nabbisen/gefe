@@ -20,3 +20,7 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - Comparison of the architectural proposals found in the starting materials.
   - Open decisions, in order of priority.
   - Project inventory.
+
+### Changed
+
+- Recommendations for the open decisions D-03, D-05 and D-06, after four further checks. The decisions remain the owner's.

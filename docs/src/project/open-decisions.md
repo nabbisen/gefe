@@ -20,10 +20,10 @@ Priority 1 is needed before stage S2 can start. Priority 2 is needed during S2 o
 |---|---|---|---|---|
 | 1 | D-01 | Precedence of the source materials | Confirm the proposed order | Start of S2 |
 | 1 | D-02 | Requirements baseline and non-goals | Approve, with any changes named | Start of S2 |
-| 1 | D-03 | The reproducibility promise | A tiered contract | First ADRs of S2 |
+| 1 | D-03 | The reproducibility promise | One promise that holds by construction | First ADRs of S2 |
 | 1 | D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled | S2 |
-| 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break | Start of S2 |
-| 1 | D-06 | `no_std` and embedded targets | Not a requirement. Keep the option open | Start of S2 |
+| 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off | Start of S2 |
+| 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Start of S2 |
 | 2 | D-07 | Names | `gefe` and `gefe-*`. Check availability | Workspace ADR in S2 |
 | 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets | S3 |
 | 3 | D-09 | Supported platforms and minimum Rust version | Decide with the CI design | S4 |
@@ -74,6 +74,8 @@ The owner need not read 297 rows to decide. The places where the architect depar
 - 6 non-goals proposed by the architect: N-07 to N-12.
 - 18 rows held as backlog, most of them from SRC-C's catalog of algorithms.
 
+If D-03 and D-06 are decided as recommended, three rows change with them: REP-09 states the single promise; a row is added for math functions in software; QLT-09 moves from Decide to Keep, narrowed to the core layer.
+
 | Option | Benefits | Drawbacks |
 |---|---|---|
 | a. Approve as proposed | S2 starts from a fixed base | — |
@@ -93,30 +95,43 @@ The owner need not read 297 rows to decide. The places where the architect depar
 
 **Decision required.** What exactly gefe promises when it says that a run can be reproduced.
 
-**Background.** Reproducibility is the third of the owner's six priorities, ahead of performance. Every source says "same seed, same result", and none says across what. Four **verified** facts make the answer a real choice:
+**Background.** Reproducibility is the third of the owner's six priorities, ahead of performance. Every source says "same seed, same result", and none says across what. Six **verified** facts make the answer a real choice:
 
 - The random generators that the sources name are documented as non-portable ([Source Materials Review](source-materials.md), check 2).
 - Named, portable generators exist, but the sampling routines built on a generator have changed their output between library versions ([Initial Investigation](investigation.md), check 4).
-- The standard library leaves the precision of 31 `f64` functions unspecified, among them `sin`, `exp` and `powf`. Results can differ between platforms and between Rust versions (Source Materials Review, section 5).
+- The standard library leaves the precision of 31 `f64` functions unspecified, among them `sin`, `exp` and `powf` (Source Materials Review, section 5).
+- This is not a remote possibility. One program, built for two Linux targets on one machine, gave different results for nine of eleven math functions. A software implementation gave identical results in both builds, and in a WebAssembly build as well (Initial Investigation, check 9).
+- A dependency can change a result in an update that counts as compatible. Two such versions of one math crate gave different results for `cbrt` (Initial Investigation, check 11).
 - A random stream per thread makes a result depend on scheduling.
 
 | Option | Benefits | Drawbacks |
 |---|---|---|
 | a. Same build only: one binary, one platform, one thread count | Cheapest. Needs little beyond an explicit generator | A result changes with the number of threads. Weak for a stated priority |
-| b. A tiered contract (see below) | Honest about what can be held. Strong where it matters: any thread count, and a defined set of platforms | Costs design effort in the first step. Some speed is given up on the portable path |
-| c. Identical everywhere: all platforms, all versions | The strongest promise | Every numeric routine is frozen for good; a fix to an algorithm becomes a breaking change. It may not be achievable at acceptable speed |
+| b. A tiered contract: guaranteed on one platform for any thread count; a goal across platforms, for runs that use only portable primitives | Honest about what can be held | The user has to track its conditions, and they are easy to misread: "the same platform" would have to exclude a build for the same machine with another C library. It also keeps two evaluation paths, a portable one and a faster one |
+| c. Identical everywhere: all platforms, all versions | The strongest promise | Every numeric routine is frozen for good; a fix to an algorithm becomes a breaking change |
+| d. One promise that holds by construction (see below). No faster path exists that would weaken it | One sentence, with no condition for the user to track. One evaluation path to build, test and explain | Math functions are computed in software. In a first measurement against GNU libc, `pow` cost four to five times as much per call, `exp` 2.7 times, `ln` and `tanh` 1.5 times, and the other seven functions about the same. Every supported platform needs a CI job that compares results |
 
-The tiered contract of option b:
+The promise of option d:
 
-1. **Guaranteed.** The same gefe version, target platform, configuration and data give identical results, for any number of threads.
-2. **Goal, for a declared list of platforms.** Identical results across those platforms, when a run uses only portable primitives. This needs a named portable generator, sampling routines owned by gefe, and, for symbolic regression, math functions computed in software instead of taken from the platform.
-3. **Not promised across gefe versions,** unless the release notes say so. A change that alters results is recorded in the changelog as reproducibility-breaking.
+1. **A run is determined by four things:** the gefe version, the configuration, the data and the seed. With the same four, the result is the same on every supported platform and for any number of threads.
+2. **Code that the user supplies has to be deterministic itself.** gefe offers its portable math functions for that purpose.
+3. **A run that the clock stops** reports the counts at which it stopped, and can be repeated with them (REP-12).
+4. **Another gefe version may give other results.** The release notes say when.
 
-**Risks.** With option a, an adopted candidate may not be reproducible on a reviewer's machine. With option c, the promise may have to be withdrawn later, which costs more trust than never making it.
+Behind the promise stand rules for the design, not conditions for the user:
 
-**Schedule and scope.** Option b adds to step 1: the choice of generator, gefe's own shuffle and selection sampling, and determinism tests across thread counts. It adds to step 2 a decision on math functions (Q-13).
+- a named generator, and sampling routines that gefe owns;
+- random streams per logical unit;
+- orderings that are total;
+- math functions in software;
+- fixed-width types wherever a result depends on them;
+- every dependency that takes part in computing a result pinned to an exact version, or its code carried by gefe.
 
-**Recommendation.** Option b. The words "bit-identical" are used only for tier 1 until tier 2 is demonstrated by tests on the declared platforms.
+**Risks.** The cost of option d is measured for single function calls only, on one machine. Its cost on a whole run is not known yet. The agreement of results is shown for three builds on one machine; other processor families are not tested yet. A later speed-up of a math function that changes one bit of one result is a result-changing release. With option a, an adopted candidate may not be reproducible on a reviewer's machine. With option c, the promise may have to be withdrawn later, which costs more trust than never making it.
+
+**Schedule and scope.** Option d adds to step 1: the choice of generator, gefe's own sampling, total orderings, and determinism tests across thread counts and platforms. It adds to step 2 the math functions in software, from a dependency or from gefe's own code (Q-13, Q-20).
+
+**Recommendation.** Option d. It replaces an earlier recommendation of option b. The check named above showed how much "the same platform" would have to exclude, and a promise with such conditions invites misunderstanding (PRN-02). The promise is published for a platform only when tests on that platform demonstrate it.
 
 **If delayed.** The questions on random numbers (Q-03), evaluation semantics (Q-13) and parallel evaluation (Q-16) cannot be closed. They sit at the bottom of the core design.
 
@@ -138,7 +153,7 @@ A listener brings three things that nothing else in the project needs. Authentic
 
 **Schedule and scope.** Option a keeps step 3 at guardrails, gates, job execution and audit artifacts. Option c adds a body of work of its own.
 
-**Recommendation.** Option a. HTTP and MCP stay possible later as thin adapters over the same job layer (INT-01).
+**Recommendation.** Option a. HTTP and MCP stay possible later as thin adapters over the same job layer (INT-01). A listener, if one is built, is a crate and a binary of its own, never a feature of an existing binary: what a program can do stays visible from which program it is.
 
 **If delayed.** The threat model of S3 must be written for the widest option.
 
@@ -158,31 +173,37 @@ A listener brings three things that nothing else in the project needs. Authentic
 
 **Schedule and scope.** None.
 
-**Recommendation.** Option a.
+**Recommendation.** Option a, with one addition. The six priorities do not name what the design principles put beside them: that APIs and interfaces do not confuse users or invite misunderstanding (PRN-02). The architect proposes not to rank it as a seventh priority, which could then be traded against performance or dependencies. It is a condition that every user-facing decision has to meet, as correctness is: an interface that is misread produces wrong results as surely as a defect does. In practice, every ADR that defines something a user sees answers one question: how could this be misread, and what prevents it?
 
 **If delayed.** Each trade-off in S2 is argued from first principles.
 
 ### D-06: `no_std` and embedded targets
 
-**Decision required.** Whether building without the standard library, for embedded targets or bare WebAssembly, is a goal.
+**Decision required.** Whether gefe builds without the standard library, and what that is to mean.
 
 **Background.** Only SRC-C requires it, with CI jobs for a WebAssembly and an embedded target. SRC-C was written without the requirements. SRC-A mentions `no_std` once, as a consideration in one of four proposals. The owner's direction does not mention it.
 
-The cost is real. A `no_std` core cannot use the standard hash map, clock, threads or files, and **verified** on Rust 1.100.1: without the standard library, `f64` has no `sin`, `exp`, `ln`, `powf`, `sqrt` or `floor` ([Initial Investigation](investigation.md), check 8). An expression evaluator then needs math functions in software. Option b of D-03 needs the same for another reason, so the two decisions meet here.
+The question has two parts, and they are better kept apart.
+
+- **A promise to users:** embedded or bare WebAssembly targets are supported platforms. The owner's direction does not ask for it.
+- **A rule for the design:** the lowest layer builds without the standard library. This is worth having for a reason that has nothing to do with embedded use. A crate built for a target without the standard library cannot open a file, read an environment variable, read the clock or start a thread: the compiler refuses (**verified**, [Initial Investigation](investigation.md), check 10). The standard hash map is absent too, and its order of iteration changes from one run to the next (**verified**, check 12). The pure core (ARC-03), the ban on switches in the core (SAF-12) and part of the rule against hidden inputs (REP-13) then stop being rules that reviewers watch. They become properties that the build checks, for the core and for everything it depends on. One way around remains: a foreign function called through `unsafe` code. SAF-16 forbids that in the core's own code, and the few dependencies of the core are reviewed for it.
+
+The cost is real. A `no_std` crate cannot use the standard hash map, clock, threads or files, and **verified** on Rust 1.100.1: without the standard library, `f64` has no `sin`, `exp`, `ln`, `powf`, `sqrt` or `floor` (check 8). Math functions then come from software. Option d of D-03 needs the same for another reason, so that cost is paid once.
 
 | Option | Benefits | Drawbacks |
 |---|---|---|
-| a. Not a requirement. Keep the core free of needless `std` use | No cost now. The option stays open | Without a CI check, `std` use creeps in |
-| b. A goal for the core crates, checked in CI from the start | Embedded and WebAssembly use | Constrains every core API from the first trait. More CI. A benefit no source material asks for |
-| c. A stated non-goal | Simplest design | Closes the option |
+| a. Not a requirement. Keep the core free of needless `std` use | No cost now. The option stays open | The purity of the core rests on review. Without a gate, `std` use creeps in |
+| b. Supported platforms: the core crates build for embedded and WebAssembly targets, tested in CI (SRC-C) | Embedded and WebAssembly use | A promise nobody has asked for, with a test matrix of its own |
+| c. A stated non-goal | Simplest design | Closes the option. Purity rests on review |
+| d. A rule for the core layer only: engine, representations and built-in evaluation build with `no_std` and `alloc`, and one CI job builds them for a target that has no standard library. No embedded platform is promised | The compiler enforces the pure core. Fewer ways to lose determinism by accident. Other targets stay possible at no further cost | Every API of that layer avoids `std` types. The clock and the threads are supplied by the layer above. Maps need thought, because the standard hash map is not available. Contributors meet a constraint |
 
-**Risks.** Option a: the option closes silently. Mitigation: a build of the core for a `no_std` target as an informative check, not a gate. A WebAssembly target and an embedded target are installed in the development environment, so the check costs little.
+**Risks.** Option d: friction in daily work, and the temptation to promise embedded support because the build happens to work. The documentation says plainly which platforms are tested (D-09). Option a: the option closes silently.
 
-**Schedule and scope.** Option b adds to every step.
+**Schedule and scope.** Option d constrains the first trait and costs one CI job. Option b adds to every step.
 
-**Recommendation.** Option a.
+**Recommendation.** Option d. It replaces an earlier recommendation of option a, for the reason given in the background: the rule is the cheapest check of a property that the design needs anyway. If a capability proves too costly without the standard library, an ADR records the exception, and a lint takes the place of the build check for that crate.
 
-**If delayed.** The core's error, collection and time types cannot be closed. Adding `no_std` support afterwards is expensive.
+**If delayed.** The core's error, collection and time types cannot be closed. Adding the rule afterwards is expensive.
 
 ## Priority 2: needed during S2 or S3
 
@@ -243,7 +264,7 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 | b. A recent stable version at the first release, with a stated update policy | Freedom to use the current language | Narrower reach |
 | c. No promise before 1.0 | No constraint | Users cannot plan |
 
-**Recommendation.** Decide in S4 together with the CI design. State only what CI tests. Linux on x86-64 is the reference platform; macOS and Windows are built and tested.
+**Recommendation.** Decide in S4 together with the CI design. State only what CI tests. Linux on x86-64 is the reference platform; macOS and Windows are built and tested. With option d of D-03, "supported" gains an exact meaning: a platform on which CI shows the same results as on the reference platform.
 
 **If delayed.** Nothing before S4.
 
@@ -358,6 +379,19 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 |---|---|---|---|
 | Q-40 | **Viewer design.** Views, levels of detail, languages, reports, live progress. Follows D-10 | A, exchanges 8 and 9; the owner's GUI rules | X-31 |
 | Q-41 | **External listeners.** Surface, access control, robustness. Follows D-04 | A, exchange 3 | — |
+
+### Positions that follow from the design principles
+
+**Assessment.** For some questions the first two principles leave little choice: a design that ends up clean, safe and robust (PRN-01), and interfaces that do not invite misunderstanding (PRN-02). The architect will propose these positions in the ADRs of S2 and S3.
+
+| Position | Reason | Questions |
+|---|---|---|
+| A request beyond the policy is rejected, and the reason is given. It is never reduced silently | A user who asked for one thing and was quietly given another has been misled | Q-26 |
+| A failed evaluation makes the candidate invalid. It is not given a penalty value | A penalty number can pass for a score | Q-04, Q-05 |
+| The formula shown is the function computed. No operator is quietly redefined, as a "protected" division would be, and a simplified form is validated itself | A reader takes `a / b` to mean division | Q-13, Q-15 |
+| One word has one meaning in the API, the command line, the artifacts and the viewer. There is one vocabulary for stop reasons and one for review states | The sources use three vocabularies for stop reasons alone | Q-01, Q-06, Q-28 |
+| Every result says how it was produced: as an experiment, or under a policy, and under which | An experiment's result must not pass for a governed one | Q-18, Q-21 |
+| Every ordering is total: ties are broken by an explicit key | Otherwise a result can depend on the sorting routine of the Rust version in use | Q-04 |
 
 ## Conflicting assumptions
 

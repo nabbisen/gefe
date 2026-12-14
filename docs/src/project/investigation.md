@@ -102,7 +102,7 @@ One correction to the [Source Materials Review](source-materials.md): it says th
 
 ## 4. Checks performed
 
-All **verified** on 2026-12-14 in the development environment. They continue the eight checks of the Source Materials Review.
+All **verified** on 2026-12-14 in the development environment. They add to the eight checks of the Source Materials Review.
 
 | # | Claim or question | In | Check | Result |
 |---|---|---|---|---|
@@ -114,6 +114,12 @@ All **verified** on 2026-12-14 in the development environment. They continue the
 | 6 | The example output in exchange 5 defines the complexity measure | SRC-A | Counted the nodes and operators of the three expressions shown | No. The stated values are 7, 5 and 3. The node counts are 11, 9 and 7, the operator counts 5, 4 and 3 |
 | 7 | Which tools are at hand, and is there CI? | — | Version queries; repository listing | See the [Project Inventory](inventory.md). The repository has no CI |
 | 8 | Floating-point math functions are available without the standard library | SRC-C | Compiled calls for an embedded target with Rust 1.100.1 | No. On `f64`, `sin`, `exp`, `ln`, `powf`, `sqrt`, `floor` and `mul_add` are missing |
+| 9 | The platform's math functions give the same results everywhere | D-03 | Built one program for two Linux targets on one machine, with GNU libc and with musl, and for WebAssembly. Compared the results of eleven functions for 1,000,000 inputs each | False. Between the two Linux builds, nine functions gave different results: `sin`, `cos`, `tan`, `exp`, `ln`, `tanh`, `atan`, `cbrt`, `powf`. For `sin`, 30,933 results differed in the last bit. Only `sqrt` and `floor` agreed. A software implementation, the `libm` crate 0.2.16, gave identical results in all three builds for all eleven. Its cost per call, against GNU libc's: four to five times for `pow`, 2.7 times for `exp`, 1.5 times for `ln` and `tanh`, about the same for the other seven. The cost was measured on one machine under other load, and is indicative only |
+| 10 | A crate without the standard library cannot reach the operating system, and can still compute | D-06 | Compiled, for an embedded target, a `no_std` crate that reads an environment variable. Built a `no_std` crate with software math, with `libm` and `rand_core` as dependencies, for an embedded target and for WebAssembly | Confirmed. The first does not compile: `std` cannot be found. The second builds for both targets |
+| 11 | A compatible update of a dependency leaves results unchanged | D-03 | Ran the program of check 9 with versions 0.2.11 and 0.2.16 of the `libm` crate, which Cargo treats as compatible | False. The results of `cbrt` differ. The crate's changelog records a new algorithm for it in 0.2.12. The other ten functions agree |
+| 12 | The standard hash map iterates in a stable order | D-06 | Ran one binary three times. It fills a map with twelve keys and prints them | False. Three runs gave three orders |
+
+Checks 9 to 12 were added after the first version of this report, when decisions D-03 and D-06 were examined again. Two recommendations changed with them; [Open Decisions](open-decisions.md) gives the reasons.
 
 **Not checked:**
 
@@ -140,10 +146,10 @@ Going from stage S0 to this stage was not taken as approval of the proposals of 
 |---|---|---|
 | D-01 | Precedence of the source materials | Confirm the proposed order |
 | D-02 | Requirements baseline and non-goals | Approve, with any changes named |
-| D-03 | The reproducibility promise | A tiered contract |
+| D-03 | The reproducibility promise | One promise that holds by construction |
 | D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled |
-| D-05 | The six priorities as a tie-break | The order is the default tie-break |
-| D-06 | `no_std` and embedded targets | Not a requirement. Keep the option open |
+| D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off |
+| D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised |
 
 Five more decisions can wait: D-07 and D-08 until S2 and S3 are under way, D-09 to D-11 until S4 or later. All are in [Open Decisions](open-decisions.md).
 
