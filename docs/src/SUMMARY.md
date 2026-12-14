@@ -53,6 +53,11 @@
   - [ADR-0028: Testing strategy](adr/0028-testing-strategy.md)
   - [ADR-0029: Code policies](adr/0029-code-policies.md)
   - [ADR-0030: Supply chain](adr/0030-supply-chain.md)
+  - [ADR-0031: How the work is cut into milestones](adr/0031-milestones.md)
+  - [ADR-0032: Measurement, allowances and sample data](adr/0032-measurement-and-allowances.md)
+  - [ADR-0033: CI and the gates](adr/0033-ci-and-gates.md)
+  - [ADR-0034: Releases and distribution](adr/0034-releases-and-distribution.md)
+  - [ADR-0035: RFCs, handoffs and review requests](adr/0035-rfcs-handoffs-and-reviews.md)
   - [Template](adr/template.md)
 
 # Project
@@ -62,6 +67,7 @@
   - [Traceability Matrix](project/traceability.md)
 - [Risk Register](project/risk-register.md)
 - [Open Decisions](project/open-decisions.md)
+- [Implementation Plan](project/implementation-plan.md)
 - [Source Materials Review](project/source-materials.md)
 - [Initial Investigation](project/investigation.md)
   - [Project Inventory](project/inventory.md)

@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-09, Q-10, Q-11. Settles conflict X-27
 - **Requirements:** GP-01, GP-13, GP-14, GP-15, GP-16, GP-17, GP-18, GP-20, ARC-10
-- **Related:** [ADR-0002](0002-workspace-layout.md), [ADR-0010](0010-expression-language.md), [ADR-0011](0011-tree-gp.md); [Representations and Evaluation](../design/representations.md#linear-gp)
+- **Related:** [ADR-0002](0002-workspace-layout.md), [ADR-0010](0010-expression-language.md), [ADR-0011](0011-tree-gp.md), [ADR-0033](0033-ci-and-gates.md); [Representations and Evaluation](../design/representations.md#linear-gp)
 
 ## Context
 

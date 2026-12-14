@@ -5,7 +5,8 @@
 - **Decision owner:** Architect
 - **Answers:** Q-25. Settles conflict X-10
 - **Requirements:** EVL-02, EVL-03, EVL-09, GP-04, GRD-01, JOB-02, JOB-03, ENG-20, ART-13, SAF-06, SAF-07, SAF-13, SAF-21, SAF-24, GRD-06
-- **Related:** D-08; [ADR-0005](0005-engine-control.md), [ADR-0010](0010-expression-language.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0023](0023-policy.md), [ADR-0024](0024-validation-gates.md), [ADR-0029](0029-code-policies.md); [Safety Design](../design/safety.md#limits)
+- **Related:** D-08; [ADR-0005](0005-engine-control.md), [ADR-0010](0010-expression-language.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0023](0023-policy.md), [ADR-0024](0024-validation-gates.md), [ADR-0029](0029-code-policies.md), [ADR-0032](0032-measurement-and-allowances.md); [Safety Design](../design/safety.md#limits)
+- **Superseded in part by:** [ADR-0032](0032-measurement-and-allowances.md), which is proposed: how the ceiling of a limit on an amount of work gets its value. It follows from the arithmetic, and is not measured
 
 ## Context
 

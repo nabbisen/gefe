@@ -63,3 +63,8 @@ New ADRs start from the [template](template.md).
 | [0028](0028-testing-strategy.md) | Testing strategy | Accepted | Architect |
 | [0029](0029-code-policies.md) | Code policies | Accepted | Architect |
 | [0030](0030-supply-chain.md) | Supply chain | Accepted | Architect |
+| [0031](0031-milestones.md) | How the work is cut into milestones | Proposed | Owner |
+| [0032](0032-measurement-and-allowances.md) | Measurement, allowances and sample data | Proposed | Owner |
+| [0033](0033-ci-and-gates.md) | CI and the gates | Accepted | Architect |
+| [0034](0034-releases-and-distribution.md) | Releases and distribution | Proposed | Owner |
+| [0035](0035-rfcs-handoffs-and-reviews.md) | RFCs, handoffs and review requests | Accepted | Architect |

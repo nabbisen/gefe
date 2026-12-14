@@ -60,16 +60,16 @@ The picture is simplified. The exact dependencies of each crate, the six rules t
 | | `gefe-expr` | The expression language: programs, interpreter, text, exact simplification |
 | | `gefe-gp` | GP in tree, grammar, linear and graph form |
 | | `gefe-sr` | Symbolic regression: data, error measures, the archive and the front |
-| Run | `gefe-artifact` | The formats of files, their reading and writing, digests |
+| Run | `gefe-artifact` | Every file format: reading, writing, digests, and the verification of a directory |
 | | `gefe-gate` | Validation by gates |
 | | `gefe-report` | Everything rendered for people |
-| | `gefe` | The library users depend on: facade, presets and run drivers |
+| | `gefe` | The library users depend on: facade, presets, run drivers and the bundled problems |
 | | `gefe-cli` | The experiment command, `gefe` |
 | | `gefe-job` | Governed execution, and the command `gefe-job` |
-| Review | `gefe-review` | Review records and handoff bundles, with the commands `gefe-review` and `gefe-check` |
+| Review | `gefe-review` | Review, the export of a bundle and the check on receipt, with the commands `gefe-review` and `gefe-check` |
 | | `gefe-viewer` | The interactive viewer |
 
-A crate is created when its first content is scheduled. The first step of the development outline needs eight of the fifteen.
+A crate is created by the milestone that gives it its first content. Phase 1 of the [Implementation Plan](../project/implementation-plan.md#crates-by-milestone) creates nine of the fifteen.
 
 ## The nine areas
 
@@ -82,7 +82,7 @@ The owner asked for responsibilities and boundaries in nine areas. Each has a ho
 | GP in tree, linear, grammar and graph form | `gefe-gp`, one module for each form | [ADR-0011](../adr/0011-tree-gp.md), [ADR-0012](../adr/0012-linear-grammar-graph-gp.md) |
 | Evaluators and symbolic regression | The evaluator trait in `gefe-core`; the interpreter in `gefe-expr`; the application in `gefe-sr` | [ADR-0009](../adr/0009-numerics.md), [ADR-0010](../adr/0010-expression-language.md), [ADR-0014](../adr/0014-symbolic-regression.md) |
 | Guardrails and validation | Limits and budgets where they are enforced: `gefe-expr`, `gefe-gp`, `gefe-engine`. The gate vocabulary in `gefe-core`, the gates for expressions in `gefe-sr`, their running in `gefe-gate` | [ADR-0010](../adr/0010-expression-language.md); stage S3 |
-| Job execution, cancellation and resource governance | Stop rules in `gefe-engine`; time, threads and stopping in the drivers of `gefe`; policy, admission and job records in `gefe-job` | [ADR-0005](../adr/0005-engine-control.md), [ADR-0015](../adr/0015-parallel-evaluation.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md); stage S3 |
+| Job execution, cancellation and resource governance | Stop rules in `gefe-engine`; time, threads and stopping in the drivers of `gefe`; admission and the runner in `gefe-job`, with the formats of policy and records in `gefe-artifact` | [ADR-0005](../adr/0005-engine-control.md), [ADR-0015](../adr/0015-parallel-evaluation.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md); stage S3 |
 | Telemetry and reproducibility | Random streams and generation reports in `gefe-core`; math in `gefe-math`; time in the drivers; digests in `gefe-artifact` | [ADR-0006](../adr/0006-random-numbers.md), [ADR-0016](../adr/0016-observation-and-telemetry.md), [ADR-0017](../adr/0017-artifacts-and-persistence.md) |
 | Artifacts, CLI, visualization and GUI | `gefe-artifact`, `gefe-report`, `gefe-cli`; `gefe-review` and `gefe-viewer` | [ADR-0017](../adr/0017-artifacts-and-persistence.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md); the viewer follows decision D-10 |
 | Production integrations and external interfaces | Adapters: a crate and a binary each, over `gefe-job` only. None is scheduled | [ADR-0002](../adr/0002-workspace-layout.md); decision D-04 |
@@ -286,8 +286,8 @@ One row of the architect's own was reworded. **SR-10 Reproducible split** said t
 |---|---|---|
 | The workspace layout, [ADR-0002](../adr/0002-workspace-layout.md), with the names (D-07) | The owner | Now |
 | Trust in user-supplied evaluators (D-08), with the trust boundaries of [ADR-0021](../adr/0021-trust-boundaries.md) | The owner | Now |
-| Supported platforms and minimum Rust version (D-09). Input from this stage: the admitted crates need Rust 1.85 at run time and 1.88 for the tests. From stage S3: the lock of a job directory needs 1.89 | The owner | Stage S4 |
-| Viewer technology (D-10) | The owner | Before step 4 |
+| Supported platforms and minimum Rust version (D-09). Input from this stage: the admitted crates need Rust 1.85 at run time and 1.88 for the tests. From stage S3: the lock of a job directory needs 1.89 | The owner | Before the RFC of the first milestone is accepted. The plan recommends Rust 1.89 for every crate |
+| Viewer technology (D-10) | The owner | Before milestone M12 is planned |
 | Trust boundaries, limits, policy, gates, review, audit, handoff, testing, code policies, supply chain | The architect | Decided in stage S3: [ADR-0021](../adr/0021-trust-boundaries.md) to [ADR-0030](../adr/0030-supply-chain.md) |
 | The residual risks that no design removes (D-12) | The owner | Now |
-| Milestones, the operations and caps of each, performance targets, CI | The architect, for the owner's authorization | Stage S4 |
+| Milestones, first sets, allowances, CI, releases | The architect, for the owner's authorization (D-13) | Planned in stage S4: [Implementation Plan](../project/implementation-plan.md), [ADR-0031](../adr/0031-milestones.md) to [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md). Each limit gets its value in the milestone that introduces it: its RFC names what sets the value and a provisional one, and its outcome records the result. A measurement sets it. The ceiling of a limit on an amount of work is proposed as an exception, and follows from the arithmetic |

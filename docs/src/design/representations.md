@@ -4,7 +4,7 @@
 
 This page describes what is searched and how it is judged: the GA genotypes, the expression language in which built-in candidates are evaluated, the four GP forms, and symbolic regression. The crates are `gefe-ga`, `gefe-math`, `gefe-expr`, `gefe-gp` and `gefe-sr`. All of them belong to the core layer.
 
-The first sets of genotypes, operators and operations named here are the architect's suggestion. Stage S4 schedules them, and the RFC of each milestone fixes its list.
+The first sets of genotypes, operators and operations named here are the architect's suggestion. The [Implementation Plan](../project/implementation-plan.md#first-sets) schedules them, and the RFC of each milestone fixes its list.
 
 ## GA
 
@@ -240,7 +240,7 @@ x0   x1   sin   *   2.5   +
 | Invariants | Well-formed postfix with one root; sorts agree; within the limits |
 | Initializers | Grow; full; a ramp over depths that mixes both |
 | Crossover | A subtree of one parent replaces a subtree of the same sort in the other |
-| Mutations | A new random subtree; another symbol of the same signature; a changed constant |
+| Mutations | A new random subtree; another symbol of the same signature; a changed constant; a subtree in the place of a subtree that contains it, which is hoist mutation and is proposed with the plan ([ADR-0031](../adr/0031-milestones.md)) |
 | When limits prevent a valid child | A fixed number of tries, then a copy of the first parent |
 | Mapping | One pass with a stack of arguments. A node becomes at most one instruction |
 

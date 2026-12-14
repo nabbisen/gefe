@@ -1,22 +1,22 @@
 # Open Decisions
 
-*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs, and stage S3 answered Q-24 to Q-33 and added decision D-12. Every other item on this page is open.*
+*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs, and stage S3 answered Q-24 to Q-33 and added decision D-12. Stage S4 answered Q-34 to Q-39, four of them in records that the owner decides, and added the decisions D-13 and D-14 and the questions Q-42 to Q-44. Every other item on this page is open.*
 
 The investigation left three kinds of open item.
 
 | Kind | What it is | Who settles it | Count |
 |---|---|---|---:|
-| Owner decision (D) | A matter the [charter](charter.md) reserves to the owner: scope, priorities, important technology choices, acceptance of significant risk | The owner | 12 |
-| Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 41 |
+| Owner decision (D) | A matter the [charter](charter.md) reserves to the owner: scope, priorities, important technology choices, acceptance of significant risk | The owner | 14 |
+| Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 44 |
 | Conflicting assumption (X) | A point on which the sources disagree | The decision or question it is routed to | 38 |
 
-Six of the twelve owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 41 design questions, 33 are answered: the tables below name the ADR for each.
+Six of the fourteen owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 44 design questions, 39 are answered: the tables below name the ADR for each.
 
 The [Traceability Matrix](traceability.md) shows which requirements depend on each decision.
 
 ## Owner decisions at a glance
 
-Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is needed during S2 or S3. Priority 3 is needed by S4 or later. For a decided row, the fourth column gives the decision. For an open row, it gives the architect's recommendation.
+Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is needed during S2 or S3. Priority 3 is needed by S4 or later. D-12, D-13 and D-14 came out of the stages themselves, and each row says when it is needed. For a decided row, the fourth column gives the decision. For an open row, it gives the architect's recommendation.
 
 | Priority | ID | Subject | In short | Status |
 |---|---|---|---|---|
@@ -28,10 +28,12 @@ Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is
 | 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Decided 2026-12-14 |
 | 2 | D-07 | Names | `gefe` and `gefe-*`. The owner has checked that the names are free | Open. ADR-0002 uses the names, and is decided together with them |
 | 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets, and governed execution takes no code | Open. ADR-0021 proposes the answer, and is decided together with it |
-| 3 | D-09 | Supported platforms and minimum Rust version | Decide with the CI design | Open. Needed by S4 |
-| 3 | D-10 | Viewer technology | Reports first. Choose the toolkit when the viewer is planned | Open. Needed before step 4 |
+| 3 | D-09 | Supported platforms and minimum Rust version | Rust 1.89 for every crate. Linux, macOS and Windows are tested, and Linux on x86-64 is the reference | Open. Needed before the RFC of the first milestone is accepted |
+| 3 | D-10 | Viewer technology | Reports first. Choose the toolkit when the viewer is planned | Open. Needed before milestone M12 is planned |
 | 3 | D-11 | Public policies | A vulnerability-reporting policy before the first release | Open. Needed by the first release |
 | 2 | D-12 | Acceptance of the residual risks | Accept the eleven as stated, each kept visible where a user decides | Open. Needed before implementation is authorized |
+| 2 | D-13 | The implementation plan | Authorize the twelve milestones in five phases, their criteria, the allowances and targets, and the release rules as proposed | Open. Needed before the RFC of the first milestone is written. ADR-0031, ADR-0032 and ADR-0034 are decided together with it |
+| 3 | D-14 | The review from outside | Before a release that the owner names, and before version 1.0 at the latest. Until then every release that brings governed execution says that the review has not taken place | Open. Needed by the release that closes phase 4, the first with governed execution |
 
 Each decision below follows one form: the decision required, background, options with benefits and drawbacks, risks, effect on schedule and scope, recommendation, and the consequence of delay. The recommendations are the architect's. Where a recommendation rests on something that was not verified, the text says so.
 
@@ -244,6 +246,8 @@ The cost is real. A `no_std` crate cannot use the standard hash map, clock, thre
 
 **From stage S3.** [ADR-0025](../adr/0025-review-model.md) adds one command, `gefe-review`, in the crate of that name. The commands are now four: `gefe`, `gefe-job`, `gefe-review` and `gefe-check`.
 
+**From stage S4.** The names are written into the first manifest, so the plan needs this decision before the RFC of its first milestone is accepted. The plan does not reserve the names: the first route to users is the repository at a tag, and publishing on the package registry is asked for by itself, at the review of the first release ([ADR-0034](../adr/0034-releases-and-distribution.md)).
+
 | Option | Benefits | Drawbacks |
 |---|---|---|
 | a. `gefe` and `gefe-*` | Consistent with the project's name. The names are free | — |
@@ -273,7 +277,7 @@ The owner asks for attention to "evaluator isolation" and to "memory and executi
 
 **Risks.** Option a leaves the residual risk named in its drawback. It is stated in the documentation, not hidden.
 
-**Schedule and scope.** Option b adds a body of work to step 3.
+**Schedule and scope.** Option b adds a body of work to phase 4 of the plan.
 
 **Recommendation.** Option a. The job runner is designed so that a governed job can later run in a child process without a change to the job model.
 
@@ -291,6 +295,8 @@ The second review proposed another way, and the choice is the owner's:
 | A second kind of governed result for a job with user code, marked as "configuration governed only" | Such a job gets admission, records and a manifest now | Two kinds of result under one word. A reader of a summary has to know which kind they hold |
 
 **Assessment.** The architect recommends the first: the second invites the misreading that the separation exists to prevent (D-05).
+
+**From stage S4.** The plan is written on option a. It needs the decision before the first release, for what the documentation says about a fitness function of the user's own, and before the RFC of milestone M8, where governed execution is built on it ([Implementation Plan](implementation-plan.md#what-the-plan-assumes)). Under option b, isolation is a body of work of its own in phase 4.
 
 ## Priority 3: needed by S4 or later
 
@@ -310,9 +316,11 @@ The second review proposed another way, and the choice is the owner's:
 
 **From stage S3.** The lock that tells a job at work from an interrupted one is in the standard library since Rust 1.89 ([ADR-0026](../adr/0026-audit-integrity.md)), so the governed command and `gefe-review` need at least that. The file facilities and the check of the floating-point environment were tried on Linux on x86-64 only ([Security and Reliability Review](../design/security-review.md#evidence), checks 1, 6 and 7). For Windows, the library's documentation says that a file which is opened only for appending cannot be locked (check 9). The design locks an empty file of its own, and that lock was tried on Linux alone (checks 10 and 11). A platform is named as supported once the comparison of whole runs has passed on it ([ADR-0028](../adr/0028-testing-strategy.md)).
 
-**Recommendation.** Decide in S4 together with the CI design. State only what CI tests. Linux on x86-64 is the reference platform; macOS and Windows are built and tested. With option d of D-03, "supported" gains an exact meaning: a platform on which CI shows the same results as on the reference platform.
+**From stage S4.** The design of CI is [ADR-0033](../adr/0033-ci-and-gates.md). It tests the platforms that this decision names, and the plan assumes the three of the recommendation. Its gates run with one stable version, which a file in the repository names, and one job builds and tests with the minimum version. Nothing about the hosted service was verified: this stage had no network access.
 
-**If delayed.** Nothing before S4.
+**Recommendation.** Option b, in this form. Rust 1.89 is the minimum for every crate: it is one number, it is the lowest that the commands of governed execution and of review can have, because they use the file locks of the standard library, and every test runs with it. It is eleven releases behind the stable version of today, 1.100. It rises only in a minor release, and the changelog names it ([ADR-0034](../adr/0034-releases-and-distribution.md)). The platforms: Linux on x86-64 as the reference, with macOS on aarch64 and Windows on x86-64 beside it. macOS and Windows are named as supported once the comparison of whole runs has passed there. With option d of D-03, "supported" has an exact meaning: a platform on which CI shows the same results as on the reference platform. State only what CI tests.
+
+**If delayed.** The RFC of the first milestone cannot be accepted: its manifests and its CI state the minimum version and the platforms.
 
 ### D-10: Viewer technology
 
@@ -326,9 +334,11 @@ The second review proposed another way, and the choice is the owner's:
 | b. Choose a native toolkit now | Early prototypes | A choice made years before use |
 | c. Choose a web or hybrid toolkit now | The same | The same |
 
+**From stage S4.** The plan follows option a. Reports without a display are milestone M11. The viewer is M12, which is planned in detail after this decision and after the design of the viewer (Q-40).
+
 **Recommendation.** Option a. S2 fixes only the artifact contract and the headless reports (VIS-10). The toolkit is chosen with a trial against the GUI rules.
 
-**If delayed.** Nothing before step 4, as long as artifacts carry what the views need (ART-05).
+**If delayed.** Nothing before milestone M12, as long as artifacts carry what the views need (ART-05).
 
 ### D-11: Public policies
 
@@ -341,6 +351,8 @@ The second review proposed another way, and the choice is the owner's:
 | a. A vulnerability-reporting policy before the first release. A contribution policy when the first crate exists | Each arrives when it is needed | — |
 | b. Both now | Early clarity | Policies for code that does not exist |
 | c. Neither before 1.0 | No effort | Reports have no channel |
+
+**From stage S4.** The plan needs the policy for reporting vulnerabilities before release 0.1.0, and before anything is published on a package registry ([ADR-0034](../adr/0034-releases-and-distribution.md)). A contribution policy is needed before the first pull request from outside can arrive. CI gives such a request no more than read access ([ADR-0033](../adr/0033-ci-and-gates.md)).
 
 **Recommendation.** Option a.
 
@@ -372,15 +384,77 @@ The second review proposed another way, and the choice is the owner's:
 |---|---|---|
 | a. Accept the eleven as stated | The plan covers every layer. Each risk stays in the register and is reviewed at every gate and release | The risks stay, and users have to be told plainly |
 | b. Accept, and name risks to be reduced before the first release that others rely on | A stronger product at that release | Work is added to the plan: process isolation for risk 1, a signal handler for risk 8, a proof over a domain for risk 3 |
-| c. Do not accept one or more | No implementation on a basis the owner rejects | The design of the part concerned is reopened before stage S4 can plan it |
+| c. Do not accept one or more | No implementation on a basis the owner rejects | The design of the part concerned is reopened, and the plan is revised for it |
 
 **Risks.** Acceptance is not an end. A risk that is accepted and then forgotten is the danger, which is why each one is tied to an entry of the [Risk Register](risk-register.md). Risks 1, 4 and 6 are those a user most easily overlooks, because each lies just outside what the software can see.
 
-**Schedule and scope.** Option a changes nothing. Under option b each named reduction is a body of work of its own, and stage S4 places it. Option c stops the planning of the part concerned.
+**Schedule and scope.** Option a changes nothing. Under option b each named reduction is a body of work of its own, and the plan is revised to place it. Under option c the design of the part concerned is reopened.
 
 **Recommendation.** Option a, with one condition on the documentation: risks 1, 4 and 6 are stated on the first page of what they concern, in the words a user needs at the moment of deciding. **Not verified:** the recommendation rests on a design. No code exists, and the reviews share one method ([Security and Reliability Review](../design/security-review.md#limits-of-this-review)).
 
-**If delayed.** Stage S4 can plan. The startup gate cannot close without this decision, because it would authorize implementation on risks that nobody accepted.
+**If delayed.** The plan stands as written. Work on the first milestone cannot start without this decision, because it would be implementation on risks that nobody accepted.
+
+**From stage S4.** The plan is written on option a, with its condition: what users have to be told enters the guide with the milestone that builds the part concerned, and is complete with milestone M10. The plan adds one thing that bears on this decision. The release of phase 4 is the first that brings governed execution. Until someone outside the project has reviewed the governed path, every release that brings governed execution says that this review has not taken place. Before which release it is needed, and who reviews, is decision D-14.
+
+## Added in stage S4
+
+### D-13: The implementation plan
+
+**Decision required.** Whether the owner authorizes the plan of work: twelve milestones in five phases, the criteria by which each is accepted, the allowances and targets, a release at the end of each phase, and what a version of gefe means. Three records are decided with it: [ADR-0031](../adr/0031-milestones.md) on the milestones, [ADR-0032](../adr/0032-measurement-and-allowances.md) on measurement, allowances and targets, and [ADR-0034](../adr/0034-releases-and-distribution.md) on releases and distribution. The decision authorizes the plan. It does not start implementation.
+
+**Background.** The charter reserves the roadmap, the major milestones and every release to the owner. Stage S4 turned the architecture and the safety design into an order of work ([Implementation Plan](implementation-plan.md)). The owner names three groups of work and their order: a working GA foundation; tree-based GP and symbolic regression; further representations and the capabilities of governance. The plan keeps the order. It cuts the third group in two, the further representations and then governed execution with review, and puts visualization after them. The plan gives sizes and no dates, because no pace has been measured.
+
+Eight parts of the plan are choices of the architect, and do not follow from an earlier decision:
+
+| Part | What is proposed | Record |
+|---|---|---|
+| The cut | The whole path of an experiment first. Phase 1 ends with a search that is defined, run, validated, recorded, summarized and repeated from the command line, for a GA. Phases 2 and 3 widen each stage. Governed execution and review are built in phase 4, and so meet code last | [ADR-0031](../adr/0031-milestones.md) |
+| The releases | One at the end of each phase. Jobs and their review are released together, in the fourth release. Review computes again, and that works only within a version line: jobs that were released alone could never be reviewed. Reports come one release later. Whether a report can show the views that evaluate a candidate for a result or a job of an earlier line is part of question Q-42 | [ADR-0031](../adr/0031-milestones.md), [ADR-0034](../adr/0034-releases-and-distribution.md) |
+| The first sets | Four GA genotypes, tournament selection and three schemes of the engine; the tree operators that GP-09 names; problems that are defined by formulas. What the sources list beyond that stays in the backlog, and an RFC takes nothing out of a first set without the owner's decision. Four backlog rows wait for this decision: GA-03, GA-06, SR-09 and VER-17 | [ADR-0031](../adr/0031-milestones.md) |
+| Two rows of the baseline that are scheduled in part | CLI-09: every algorithm is reachable from the command line through samples and fits, and a choice of operators and levels of verbosity are not scheduled. CLI-12: the repository at a tag, and the package registry on an authorization of its own; prebuilt programs and container images are not scheduled | [ADR-0031](../adr/0031-milestones.md), [ADR-0034](../adr/0034-releases-and-distribution.md) |
+| Operators that the accepted records do not list | Hoist mutation for trees. Uniform reset for real vectors. Uniform reset and step for integer vectors. ADR-0031 changes [ADR-0011](../adr/0011-tree-gp.md) and [ADR-0013](../adr/0013-ga-genotypes-and-operators.md) in these points | [ADR-0031](../adr/0031-milestones.md) |
+| What a version means | Releases with the same first two numbers compute the same results. A result names that version line, and a build between two releases carries a version that says so. Only the latest line gets fixes. Every later release reads and verifies the results and the job directories that an earlier one wrote. A review and a bundle are read only by a release of their own line. Requirement REP-16 waits for this. ADR-0034 changes one point of [ADR-0017](../adr/0017-artifacts-and-persistence.md) and one of [ADR-0026](../adr/0026-audit-integrity.md) | [ADR-0034](../adr/0034-releases-and-distribution.md) |
+| The allowances | A run with default settings: 10 seconds on one thread, and 256 MiB. The experiment command at its caps: 10 minutes, and 1 GiB. Each first-use path: 5 minutes. A stress run: 30 minutes, and 8 GiB. No run is ended by an allowance. The allowances decide the defaults, the caps of the experiment command and the ceilings of sizes, and through them the largest settings that gefe accepts: the largest population is one at which a stress run of two generations ended within its allowance. ADR-0032 changes one point of [ADR-0022](../adr/0022-limits.md): the ceiling of a limit on an amount of work, such as a number of generations, follows from the arithmetic and is not measured | [ADR-0032](../adr/0032-measurement-and-allowances.md) |
+| The targets | Four that a measurement can miss. Each bundled sample solves its problem from its shown seed. Math in software takes at most 1.5 times the time of the platform's functions. The check of intermediate values costs at most 1.6 times for arithmetic alone, and 1.1 times with function calls. Building a generation report takes at most 5% of the engine's own time. A milestone with a missed target is not accepted until the target is met, or the owner has changed it. The owner sets a target for each benchmark at the release review of its phase | [ADR-0032](../adr/0032-measurement-and-allowances.md) |
+
+| Option | Benefits | Drawbacks |
+|---|---|---|
+| a. Authorize the plan as proposed | The RFC of the first milestone can be written at once. The whole way is visible, and the plan is reviewed at the end of each phase | Twelve milestones are a long commitment, made before any pace is known. Governed execution and review, which no prototype covers beyond the life of a job directory, are tried in code last, and reach users only with the fourth release |
+| b. Authorize phase 1 now, and each later phase at the release before it | The least commitment. Each phase is decided with what the one before taught | The later phases stay proposed, and their order can be reopened each time |
+| c. Authorize with changes | The owner's order, cut, first sets or values. Three such changes were weighed, and are not proposed: an early, small part of governed execution in phase 1 or 2; a smaller first milestone, with the workspace, CI, the math and the vocabulary alone; and a release of jobs before review exists | The plan is revised before the RFC of the first milestone. An early part of governed execution would be built around GA candidates, for which one gate exists, and built again for expressions. A smaller first milestone would end with nothing that runs a search, and with the traits of the core accepted before an engine and a genotype had used them: the first milestone is cut into units instead, each reviewed by itself. Jobs that are released before review exists could never be reviewed |
+| d. Do not authorize | Nothing is built on a plan that the owner does not want | No implementation |
+
+**Risks.** No pace is known (R-35). Formats are used from the third milestone on, and an early mistake is carried (R-19). What an older version line made is computed again only by the last release of that line, which gets no fixes (R-36). The full set of tests exists only on a hosted service, whose properties and cost were not verified (R-37). The run and review layers have no prototype beyond the life of a job directory (R-31), which is why eight milestones start by reading their records against working code, and M12 does when it is planned. Three points of the design are open, and each is answered by an ADR before the RFC that needs it: Q-42, Q-43 and Q-44.
+
+**Schedule and scope.** Options a and b begin with the same work. Under option b, the owner decides again at each of four releases. Authorizing the plan does not start implementation: the architect then writes the RFC of the first milestone and its handoff, and work starts on the owner's word ([ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md)).
+
+**Recommendation.** Option a. The plan is reviewed at the end of every phase, together with the release, so the owner decides at each of those points in any case. **Not verified:** the sizes are estimates, and the allowances and targets are proposals. No code exists, and nothing in the plan was measured beyond what the checks of stages S2 and S3 measured. How the plan was read, and by whom, is in its last section ([Implementation Plan](implementation-plan.md#how-this-plan-was-reviewed)).
+
+**If delayed.** No RFC is written, and nothing is implemented. The other open decisions can still be taken.
+
+### D-14: The review from outside
+
+**Decision required.** Before which release someone outside the project reviews the governed path, and who that is.
+
+**Background.** The review of stage S3 recommends the step to planning with three conditions. The third: before a release on which other people rely for governed results, the design and the code of the governed path are reviewed by someone outside the project ([Security and Reliability Review](../design/security-review.md#recommendation)). The review gives the reason. The design was read five times, by readers who worked from the same pages with the same kind of tools, and every reading found faults in the answers to the reading before it. Such readers can share blind spots. The plan carries the condition, and cannot meet it by itself: finding a reviewer, and agreeing anything with one, is the owner's.
+
+The governed path is admission, the policy, the gates, the job directory with its records, review, the bundle and the check on receipt. Phase 4 builds it, and the release that closes phase 4 is the first that brings it, as a whole.
+
+| Option | Benefits | Drawbacks |
+|---|---|---|
+| a. Before the release that closes phase 4, the first with governed execution | No release brings governed execution without the review. One review covers the whole path | The release waits for a party that the project does not control |
+| b. Before a release that the owner names later, and before version 1.0 at the latest. Until then every release that brings governed execution says, in its notes and in the README, that nobody outside the project has reviewed it | Work and releases go on. The owner names the release when a reviewer is found. A reader of a release is told what has not been done | A statement can be overlooked, and somebody may rely on governed results before the review |
+| c. No review from outside. The owner accepts the risk | No dependence on another party | The limit that the review of stage S3 names stays. A relying party has the project's own word, and nothing else |
+
+**Who reviews.** Someone who took no part in the design or in the code, and who can read Rust and a threat model. The reviewer is given the design pages of stage S3, the [Threat Model](../design/threat-model.md), the code of the governed path, and the release report with its evidence. Each finding is answered, in an ADR or in the code, before the release that the review is for. The architect prepares the material and answers the findings. The choice of the reviewer, and any agreement with them, is the owner's.
+
+**Risks.** Tests and reviews of one kind miss what that kind cannot see (R-28). Under options b and c, a user can rely on governed results that nobody outside the project has examined. Under option a, a release has no date that the project can set.
+
+**Schedule and scope.** No option changes a milestone. Option a puts a step outside the project before a release.
+
+**Recommendation.** Option b, with the question put to the owner again at the release review of phase 4 and at each one after it, together with what was built by then. **Not known to the architect:** whether a reviewer is at hand, and what a review costs. Where one is at hand, option a is the safer choice, and the architect would recommend it.
+
+**If delayed.** Nothing before the release of phase 4. That release then says that the review has not taken place, as under option b.
 
 ## Design questions
 
@@ -448,12 +522,12 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 | ID | Question | Starting points in the sources | Conflicts | Answer |
 |---|---|---|---|---|
-| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 | Open (S4) |
-| Q-35 | **Benchmarks, performance targets, sample data.** Including the licenses of third-party data | C names benchmark sets. No source gives a target | X-37 | Open (S4) |
-| Q-36 | **CI.** Matrix, gates, what runs locally | B and C; the owner's rules on local runs | — | Open (S4) |
-| Q-37 | **Release cycle** and versioning before 1.0 | The owner's rules on tags and release duties | — | Open (S4) |
-| Q-38 | **Formats and locations** of handoffs and review requests | The charter defers this to S4 | — | Open (S4) |
-| Q-39 | **Distribution routes.** | A: `cargo install`, binaries, containers. Each needs the owner's authorization | — | Open (S4) |
+| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 | [0031](../adr/0031-milestones.md). Proposed: the owner decides |
+| Q-35 | **Benchmarks, performance targets, sample data.** Including the licenses of third-party data | C names benchmark sets. No source gives a target | X-37 | [0032](../adr/0032-measurement-and-allowances.md). Proposed: the owner decides |
+| Q-36 | **CI.** Matrix, gates, what runs locally | B and C; the owner's rules on local runs | — | [0033](../adr/0033-ci-and-gates.md) |
+| Q-37 | **Release cycle** and versioning before 1.0 | The owner's rules on tags and release duties | — | [0034](../adr/0034-releases-and-distribution.md). Proposed: the owner decides |
+| Q-38 | **Formats and locations** of handoffs and review requests | The charter defers this to S4 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) |
+| Q-39 | **Distribution routes.** | A: `cargo install`, binaries, containers. Each needs the owner's authorization | — | [0034](../adr/0034-releases-and-distribution.md). Proposed: the owner decides |
 
 ### Later
 
@@ -461,6 +535,16 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 |---|---|---|---|---|
 | Q-40 | **Viewer design.** Views, levels of detail, languages, reports, live progress. Follows D-10 | A, exchanges 8 and 9; the owner's GUI rules | X-31 | Open |
 | Q-41 | **External listeners.** Surface, access control, robustness. Follows D-04 | A, exchange 3 | — | Open |
+
+### Left open by stage S4
+
+Stage S4 found these three. Each is needed by a milestone, and an ADR answers it before the RFC of that milestone is written. Q-44 is needed first, then Q-43, then Q-42.
+
+| ID | Question | Starting points in the sources | Conflicts | Answer |
+|---|---|---|---|---|
+| Q-42 | **Reports.** The command and its arguments, the format of a report, the exit statuses, the content of each view, and what a report shows for a result that holds no expression. Also what a report can show for a result or a job of an earlier version line: three views evaluate a candidate, and computing again stays within a line ([ADR-0034](../adr/0034-releases-and-distribution.md)). Needed before the RFC of the milestone that builds reports | A, exchanges 8 and 9. The design so far names the crate and the seven views, and nothing more | — | Open |
+| Q-43 | **Bundled problems in a job.** How a job names a bundled problem, how a policy permits one, and what its maxima, its gates and its validation are without inputs and without data. Needed before the RFC of the milestone that builds policy and admission | The design itself. It promises governed jobs on the bundled problems ([ADR-0021](../adr/0021-trust-boundaries.md)), and the policy and the job file have no field for them ([ADR-0023](../adr/0023-policy.md)). Found by a reading of the plan | — | Open |
+| Q-44 | **The validation record outside a job.** What the record names as its producer, and in the place of a policy, when the experiment command or the library made it. Needed before the RFC of the milestone that builds the result format | The record knows a job or a review, and the digest of a policy ([ADR-0024](../adr/0024-validation-gates.md)). A result names the entry point that made it ([ADR-0017](../adr/0017-artifacts-and-persistence.md)). Found by a reading of the plan | — | Open |
 
 ### Positions that follow from the design principles
 

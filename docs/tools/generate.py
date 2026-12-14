@@ -26,7 +26,7 @@ from requirements_data import REQS  # noqa: E402
 ROOT = pathlib.Path(sys.argv[1]).resolve()
 OUT = ROOT / "docs" / "src" / "project"
 
-N_D, N_Q = 12, 41
+N_D, N_Q = 14, 44
 # Owner decisions that are taken, with the date of the decision.
 DECIDED = {"D-01": "2026-12-14", "D-02": "2026-12-14", "D-03": "2026-12-14",
            "D-04": "2026-12-14", "D-05": "2026-12-14", "D-06": "2026-12-14"}
@@ -34,6 +34,8 @@ DECIDED = {"D-01": "2026-12-14", "D-02": "2026-12-14", "D-03": "2026-12-14",
 Q_STAGE = {}
 for _n in range(1, N_Q + 1):
     Q_STAGE["Q-%02d" % _n] = "S2" if _n <= 23 else "S3" if _n <= 33 else "S4" if _n <= 39 else "later"
+# Questions that stage S4 left open, each with the milestone whose RFC needs the answer.
+Q_STAGE.update({"Q-42": "before the RFC of M11", "Q-43": "before the RFC of M8", "Q-44": "before the RFC of M3"})
 
 AREAS = collections.OrderedDict([
     ("PRN", "Principles"),
@@ -221,8 +223,23 @@ VERIFY = collections.OrderedDict([
     ("DOC", "Documentation review"),
     ("DEM", "Demonstration with recorded evidence"),
 ])
-STEPS = ["1", "1+", "2", "2+", "3", "3+", "4", "L", "—"]
-STAGES = ["S2", "S3", "S4", "—"]
+# The milestones of the implementation plan, in their phases.
+PHASES = collections.OrderedDict([
+    ("1. GA foundation", ["M1", "M2", "M3"]),
+    ("2. Tree GP and symbolic regression", ["M4", "M5", "M6"]),
+    ("3. More representations", ["M7"]),
+    ("4. Governed execution and review", ["M8", "M9", "M10"]),
+    ("5. Visualization", ["M11", "M12"]),
+])
+MS_TITLES = collections.OrderedDict([
+    ("M1", "Kernel"), ("M2", "Library"), ("M3", "Results and the experiment command"),
+    ("M4", "Expression language"), ("M5", "Tree GP and symbolic regression"),
+    ("M6", "Fitting from the command line"), ("M7", "Linear, grammar and graph GP"),
+    ("M8", "Policy, gates and admission"), ("M9", "Jobs and records"),
+    ("M10", "Review and handoff"), ("M11", "Reports without a display"), ("M12", "Interactive viewer"),
+])
+MILESTONES = [m + plus for m in MS_TITLES for plus in ("", "+")] + ["L", "—"]
+STAGES = ["S2", "S3", "S4", "Later", "—"]
 
 errors = []
 
@@ -318,8 +335,8 @@ for q in REQS:
             err("%s: bad decision %s" % (i, d))
     if q["decisions"] != sorted(q["decisions"]):
         err("%s: decisions not sorted" % i)
-    if q["step"] not in STEPS:
-        err("%s: bad step %s" % (i, q["step"]))
+    if q["milestone"] not in MILESTONES:
+        err("%s: bad milestone %s" % (i, q["milestone"]))
     if q["stage"] not in STAGES:
         err("%s: bad stage %s" % (i, q["stage"]))
     for v in q["verify"]:
@@ -356,8 +373,8 @@ for q in REQS:
         else:
             letters.add(k[0])
     if "Architect" in origin:
-        if origin != ["Architect"] or st[0] != "Add":
-            err("%s: Architect origin must be alone and status Add" % i)
+        if origin != ["Architect"] or st[0] not in ("Add", "Decide"):
+            err("%s: Architect origin must be alone, and status Add or Decide" % i)
         if letters or owner_src:
             err("%s: Architect origin cites a source without '~'" % i)
     else:
@@ -465,12 +482,12 @@ def rtm():
     for area in AREAS:
         rows = [q for q in REQS if q["area"] == area]
         out += ["### %s: %s" % (area, AREAS[area]), "",
-                "| ID | Requirement | Sources | Design | ADR | Decisions | Step | Verify |",
+                "| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |",
                 "|---|---|---|---|---|---|---|---|"]
         for q in rows:
             out.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (
                 q["id"], q["title"], sources_cell(q), q["stage"], adr_links(REQ_ADRS.get(q["id"], [])),
-                ", ".join(q["decisions"]) or "—", q["step"], ", ".join(q["verify"]) or "—"))
+                ", ".join(q["decisions"]) or "—", q["milestone"], ", ".join(q["verify"]) or "—"))
         out.append("")
     return "\n".join(out).rstrip() + "\n"
 
@@ -517,25 +534,22 @@ def srcc():
     return "\n".join(out)
 
 
-def stepload():
-    def bucket(step):
-        return {"1": "1", "1+": "1", "2": "2", "2+": "2", "3": "3", "3+": "3", "4": "4", "L": "Later", "—": "Not tied to a step"}[step]
-    names = collections.OrderedDict([
-        ("1", "1. GA foundation"), ("2", "2. Tree GP and symbolic regression"),
-        ("3", "3. More representations, and governance"), ("4", "4. Visualization and human review"),
-        ("Later", "Later"), ("Not tied to a step", "Not tied to a step")])
+def milestone_load():
     base = collections.Counter()
     other = collections.Counter()
     for q in REQS:
-        b = bucket(q["step"])
+        b = q["milestone"].rstrip("+")
         if q["status"].split(":")[0] in ("Binding", "Keep", "Add"):
             base[b] += 1
         else:
             other[b] += 1
-    out = ["| Step | Baseline rows (Binding, Keep, Add) | Other rows |", "|---|---:|---:|"]
-    for k, name in names.items():
-        out.append("| %s | %d | %d |" % (name, base[k], other[k]))
-    out.append("| **Total** | **%d** | **%d** |" % (sum(base.values()), sum(other.values())))
+    out = ["| Phase | Milestone | Baseline rows (Binding, Keep, Add) | Other rows |", "|---|---|---:|---:|"]
+    for phase, ms in PHASES.items():
+        for n, m in enumerate(ms):
+            out.append("| %s | %s %s | %d | %d |" % (phase if n == 0 else "", m, MS_TITLES[m], base[m], other[m]))
+    out.append("| | Later | %d | %d |" % (base["L"], other["L"]))
+    out.append("| | Not tied to a milestone | %d | %d |" % (base["—"], other["—"]))
+    out.append("| | **Total** | **%d** | **%d** |" % (sum(base.values()), sum(other.values())))
     return "\n".join(out)
 
 
@@ -550,7 +564,9 @@ def decisions_reverse():
         if d.startswith("D-"):
             state = "Decided %s" % DECIDED[d] if d in DECIDED else "Open"
         elif Q_ADRS.get(d):
-            state = "Answered: " + adr_links(Q_ADRS[d])
+            # An answer in a record that is still proposed is marked as such.
+            proposed = all(ADRS[n]["status"].startswith("Proposed") for n, _ in Q_ADRS[d])
+            state = ("Answered in a proposed record: " if proposed else "Answered: ") + adr_links(Q_ADRS[d])
         else:
             state = "Open (%s)" % Q_STAGE[d]
         out.append("| %s | %s | %d | %s |" % (d, state, len(rev.get(d, [])), ", ".join(rev.get(d, [])) or "—"))
@@ -592,7 +608,7 @@ fill("traceability.md", "traceability.md", {
     "RTM": rtm(),
     "BACKWARD": backward(),
     "SRCC": srcc(),
-    "STEPLOAD": stepload(),
+    "MSLOAD": milestone_load(),
     "DECISIONS": decisions_reverse(),
     "TOTAL": str(total),
 })

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-14
 - **Decision owner:** Architect. The owner requires that ADRs be kept; their form and place are a matter of documentation structure.
-- **Related:** [RFC 000](https://github.com/nabbisen/gefe/blob/main/rfcs/done/000-rfc-lifecycle-policy.md)
+- **Related:** [ADR-0035](0035-rfcs-handoffs-and-reviews.md); [RFC 000](https://github.com/nabbisen/gefe/blob/main/rfcs/done/000-rfc-lifecycle-policy.md)
 
 ## Context
 

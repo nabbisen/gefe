@@ -10,7 +10,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 |---|---|
 | Adapter | A program that offers governed execution over another interface. None is scheduled |
 | Admission | The check of a job request against a policy, before anything runs. A request is admitted as it is, or rejected |
-| Allowance | A stated amount of time or memory that a measurement of gefe itself may take. The value of a limit is chosen against it. It bounds nothing that a user runs, and is not a budget |
+| Allowance | A stated amount of time or memory that a measurement of gefe itself may take. The value of a limit is chosen against it. No run is ended by an allowance, and it is not a budget. There are four: for a run with default settings, for the experiment command at its caps, for each first-use path, and for a stress run. They decide the defaults, the caps and the ceilings of sizes. Their values are proposed with the plan |
 | Archive | A bounded store of candidates kept beside a search. In symbolic regression: the best candidate seen at each complexity |
 | At work | Of a job: its runner lives, which the held lock of the job directory shows. A job directory without a manifest belongs to a job at work or to an interrupted one |
 | Artifact | A file that gefe writes or reads in one of its formats |
@@ -67,8 +67,10 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Manifest | The list of the files of a directory with their file digests. Written last; its presence means the directory is complete. In a job directory it names every file but the lock file, which is empty and which nobody reads |
 | Mapping | The step from a genotype to its phenotype. It can fail |
 | Metric | A number that describes a candidate and does not steer the search |
+| Milestone | A whole state of the project that the plan names: it builds, it is tested and documented, and it has acceptance criteria. Not a release |
 | Objective | A named quantity that a search optimizes, with a direction |
 | Operation | One function of the expression language |
+| Phase | One of the five groups of milestones in the plan. They follow the owner's order, and each ends with a release |
 | Phenotype | What a genotype is mapped to, and what is evaluated. Where no mapping is given, the genotype is its own phenotype |
 | Policy | What governed execution allows and requires for one problem: its maxima, the declared domain, the gates with their parameters, and the held-out rows. Meant to be written by someone other than the requester, which gefe cannot check. Identified by its digest, never by the name it gives itself |
 | Policy digest | The SHA-256 digest of the bytes of a policy file. A policy is named together with it: when a job is started, when a review is opened, when a bundle is checked |
@@ -76,6 +78,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Program | An expression in the form gefe evaluates: a list of instructions without jumps, and an output |
 | Recommended | Of a candidate in a front: the one with the least value of the training measure of error on the validation set, and among equals the least complex. None where no candidate has such a value |
 | Records | The events of a job or of a review together, each linked to the one before it by a digest. One entry is an event |
+| Reference platform | The platform on which every gate runs, and with which results on other platforms are compared. The plan assumes Linux on x86-64, and the owner decides it (D-09) |
 | Result | The artifact that describes one run |
 | Result digest | The digest of what a run computed. Equal for two runs with the same definition that completed the same generation |
 | Review | The recorded examination of the candidates of a job by people. It ends in verdicts, and it deploys nothing |
@@ -93,6 +96,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Sort | The kind of a value in the expression language: a number or a truth value. In typed trees: the kind a place requires |
 | Split seed | The 64-bit number from which the assignment of rows to sets is derived. A setting of its own, apart from the seed |
 | Stop request | A request from outside to end a run or a job at the next point at which gefe looks for one, keeping what is complete. For a job: a file beside the job directory |
+| Stress run | A run of gefe's own that sets one limit on a size to its ceiling, and every other setting to its default, or to the least value at which that ceiling is reached. The ceiling of a size is a value at which such a run has ended within its allowance. Proposed with the plan |
 | Stream | A sequence of random values that belongs to one logical unit of a run |
 | Symbol | An entry of the table from which trees are built: an operation, an input or a constant |
 | System fault | Why a run cannot go on. It ends the run with an error, and no result is given |
@@ -100,6 +104,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Test vector | In a bundle: an input with the answer that the rule gives there, as the exact bits of a number or as `no_answer` |
 | Trusted | gefe relies on it and cannot check it. The word never means "checked" |
 | Undefined | Of a program on a row: some instruction yields a value that is not a finite number |
+| Unit of work | A change within a milestone that is handed over and reviewed by itself, and leaves the project whole |
 | Valid | Of an individual: it has a fitness |
 | Validated | Of a candidate: it passed every gate that was set for it, which its validation record shows gate by gate. Outputs that say "validated" name the policy and the gates |
 | Validation record | For one candidate: the outcome and the report of every gate, with the policy, the domain and the held-out rows that were used. Whole, or absent |
@@ -107,6 +112,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Variation | Making a child genotype from parent genotypes: crossover, mutation, or both |
 | Verdict | The recorded decision of a reviewer on one candidate |
 | Verified | Of a job directory: it holds exactly the files that its manifest names and the lock file, each named file has the digest given and is a valid document of its format, its events are linked without a gap from a first that names the request and the policy, its files are those of the state in which the job ended, and for a job with a result the validation records in the result are those in the events. Of a bundle: it holds exactly the files that its manifest names, each with the digest given. Of a review: its events are linked, and the first names the job and the policy. It says that the files agree with each other. It does not say who made them, or that the job came to a result |
+| Version line | The first two numbers of a release, such as `0.3`. Proposed with the plan, and not yet decided: releases of one line compute the same results, only the latest line gets fixes, and a build between two releases has its whole version text as its line |
 
 "Score" is not a term of gefe.
 

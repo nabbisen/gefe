@@ -5,7 +5,7 @@
 - **Decision owner:** Owner. The layout is major architecture, and it uses the names of decision D-07, which is open
 - **Answers:** Q-07. Settles conflicts X-02 and X-36
 - **Requirements:** PRN-11, PRN-13, PRN-16, PRN-17, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, ARC-09, ARC-10, ARC-11, ENG-01, ENG-04, VIS-01, VIS-02, SAF-01, SAF-08, SAF-12, INT-01, INT-06, QLT-09
-- **Related:** D-04, D-06, D-07; [ADR-0004](0004-core-abstraction.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0025](0025-review-model.md)
+- **Related:** D-04, D-06, D-07; [ADR-0004](0004-core-abstraction.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0024](0024-validation-gates.md), [ADR-0025](0025-review-model.md), [ADR-0031](0031-milestones.md)
 
 ## Context
 
@@ -43,18 +43,18 @@ Uses the standard library: threads, clock, files.
 
 | Crate | Responsibility | Depends on |
 |---|---|---|
-| `gefe-artifact` | The formats of files: results, records and data tables. Types, versions, bounded reading, writing, digests | `gefe-core`, `gefe-expr` |
+| `gefe-artifact` | Every file format: results, records, manifests, policies, job files, the events of a review, the documents of a bundle, and data tables. Types, versions, bounded reading, writing, digests, and the verification of a directory against its manifest | `gefe-core`, `gefe-expr` |
 | `gefe-gate` | Validation: runs the gates that are set for a candidate and produces its validation record | `gefe-core`, `gefe-expr`, `gefe-sr`, `gefe-artifact` |
 | `gefe-report` | Everything rendered for people from artifacts: terminal summary and static reports | `gefe-artifact`, `gefe-expr`, `gefe-sr` |
-| `gefe` | The library users depend on: the facade over the core layer with its builders and presets, and the run drivers | The core layer. With its feature `artifact`: `gefe-artifact`, `gefe-gate`, `gefe-report` |
+| `gefe` | The library users depend on: the facade over the core layer with its builders and presets, the run drivers, and the bundled problems | The core layer. With its feature `artifact`: `gefe-artifact`, `gefe-gate`, `gefe-report` |
 | `gefe-cli` | The experiment command, `gefe`. A binary without a library | `gefe`, `gefe-artifact`, `gefe-gate`, `gefe-report` |
-| `gefe-job` | Governed execution: policy, job request, admission, job runner, job records. A library, and the command `gefe-job` | `gefe`, `gefe-artifact`, `gefe-gate`, `gefe-report` |
+| `gefe-job` | Governed execution: admission, the runner of a job, its lock and its stop request. The formats of a policy, a request and the records are in `gefe-artifact`. A library, and the command `gefe-job` | `gefe`, `gefe-artifact`, `gefe-gate`, `gefe-report` |
 
 ### Review layer
 
 | Crate | Responsibility | Depends on |
 |---|---|---|
-| `gefe-review` | Review records, edits, conditions, handoff bundles. A library, and two commands: `gefe-review` for the reviewer, and `gefe-check` for the check on receipt | `gefe-artifact`, `gefe-gate`, `gefe-report`, `gefe-expr`, `gefe-sr` |
+| `gefe-review` | Review: verdicts, edits, conditions, the export of a bundle, and the check on receipt. The formats of its events and of a bundle are in `gefe-artifact`. A library, and two commands: `gefe-review` for the reviewer, and `gefe-check` for the check on receipt | `gefe-artifact`, `gefe-gate`, `gefe-report`, `gefe-expr`, `gefe-sr` |
 | `gefe-viewer` | The interactive viewer | `gefe-review`, `gefe-report`, `gefe-artifact` |
 
 ### Adapters
@@ -72,6 +72,8 @@ Not scheduled (D-04). An adapter is a crate and a binary of its own, and depends
 7. An adapter depends on `gefe-job`, and on nothing that `gefe-job` does not expose.
 
 Rules 1 to 6 are checked in CI against the output of `cargo tree`. Rule 7 concerns crates that do not exist yet: it is a condition of the ADR that admits the first adapter.
+
+The rules hold for every kind of dependency, also for one that only tests, examples or benchmarks use. A test that needs two crates which may not depend on each other therefore lives in neither of them. Three packages stand beside the fifteen crates for such work: joint tests, benchmarks and fuzz targets. Each may depend on any crate of gefe. None is published, and no crate depends on one of them.
 
 ### What the rules give
 
@@ -91,14 +93,9 @@ Rules 1 to 6 are checked in CI against the output of `cargo tree`. Rule 7 concer
 
 ### Order of creation
 
-The step of the development outline in which each crate is first needed, by the Step column of the [Traceability Matrix](../project/traceability.md). Stage S4 decides, and may split a step.
+A crate is created by the milestone that gives it its first content. Which milestone that is, for each crate, is in the [Implementation Plan](../project/implementation-plan.md#crates-by-milestone), and the reasons for the order are in [ADR-0031](0031-milestones.md).
 
-| Step of the outline | Crates created |
-|---|---|
-| 1. GA foundation | `gefe-math`, `gefe-core`, `gefe-engine`, `gefe-ga`, `gefe-artifact`, `gefe-report`, `gefe`, `gefe-cli` |
-| 2. Tree GP and symbolic regression | `gefe-expr`, `gefe-gp`, `gefe-sr`, `gefe-gate` |
-| 3. More representations, and governance | `gefe-job` |
-| 4. Visualization and human review | `gefe-review`, `gefe-viewer` |
+One crate comes earlier than this record first proposed. `gefe-gate` is created together with the first command that writes a result: the experiment command runs the built-in gates for every candidate that it reports ([ADR-0024](0024-validation-gates.md)), so its first result file needs the gate for GA candidates.
 
 ### Names
 
@@ -125,7 +122,7 @@ Four complete layouts, measured against the yardstick that stage S1 set.
 | Experiments are structurally separate (SAF-01) | Yes. This is its strength, and it is kept | Not covered | Broken: one command | Yes: rules 4 and 7 |
 | Symbolic regression stays an application (PRN-10) | Inside the core | Inside GP | An evaluator crate | A crate of its own, over the expression language |
 | All nine areas have a home (ARC-01) | Yes | No | No governance, no review | Yes |
-| Crates in total, and in the first step | 6, and 2 | 6, and 4 | 9, and 4 | 15, and 8 |
+| Crates in total, and in the first phase of work | 6, and 2 | 6, and 4 | 9, and 4 | 15, and 9 |
 
 A fifth option, one crate with Cargo features in place of crates, was not carried further. Features cannot express the separation of experiments from governed execution, which the owner requires to be structural, and a feature is exactly the kind of switch that SAF-02 excludes.
 
@@ -138,9 +135,9 @@ Why the four boundaries that no source has:
 
 ## Consequences
 
-- Fifteen crates are more than any source proposes, and the first step creates eight. This is the price of rules that a tool can check. Each crate of the first step is small.
+- Fifteen crates are more than any source proposes, and the first phase creates nine. This is the price of rules that a tool can check. Each crate of the first phase is small.
 - Users meet one library, `gefe`, and four commands, one for each role: `gefe` for experiments, `gefe-job` for governed execution, `gefe-review` for review, and `gefe-check` for the check on receipt. Stage S3 added the third, so that review does not wait for the viewer ([ADR-0025](0025-review-model.md)). The command `gefe` is installed from the crate `gefe-cli`, a common arrangement for a library that has a command beside it.
-- Six rules have to be checked mechanically. Without the check they erode.
+- Six of the seven rules have to be checked mechanically from the first milestone on. Without the check they erode. The seventh applies once an adapter exists.
 - A boundary drawn now can still prove wrong. Merging two crates behind the facade does not change what users depend on. Before the first release, such a merge costs little.
 - A new representation is a module of `gefe-gp` or `gefe-ga`, or a crate of its own that depends on `gefe-core`. A new search method implements the search protocol and depends on `gefe-core`. Neither touches the engine.
 
@@ -152,6 +149,6 @@ Why the four boundaries that no source has:
 ## Open points
 
 - D-07: the names, and when to reserve them. The owner decides.
-- Stage S4 fixes the step at which each crate is created, and the CI job that checks the rules (Q-36).
+- The milestone that creates each crate is in the [Implementation Plan](../project/implementation-plan.md#crates-by-milestone), and the checks of the rules in CI are in [ADR-0033](0033-ci-and-gates.md).
 - `gefe-job` is a library and a command in one package, so an adapter would compile the command's argument parser. The package is split when the first adapter is scheduled.
 - Whether the GP forms stay in one crate is reviewed when the second form is implemented ([ADR-0012](0012-linear-grammar-graph-gp.md)).

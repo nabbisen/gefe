@@ -8,10 +8,11 @@ An RFC proposes a change of substance to gefe: what will be built or changed, an
 rfcs/
   README.md     this index
   proposed/     under review; implementation must not start
-  accepted/     review complete; implementation may start
+  accepted/     review complete; work starts on the owner's word
   done/         implemented
   archive/      withdrawn or superseded
   handoffs/     NNN-slug/ companion documents for implementation (created when first needed)
+  templates/    the forms of an RFC, a handoff, a unit of work, a review request and a review
 ```
 
 The folder an RFC lives in is the source of truth for its state. The `Status` field inside the file mirrors it and changes in the same commit as the move. The optional `draft/` folder of RFC 000 is not used.
@@ -25,6 +26,10 @@ These supplement RFC 000 and do not replace any part of it.
 - **Release tags.** The status of an implemented RFC carries the release tag without a `v` prefix: `**Status.** Implemented (0.1.0)`.
 - **Decisions.** An architectural decision that outlives the RFC is recorded as an [ADR](../docs/src/adr/README.md) and cited from the RFC.
 - **Order and priority.** The planned order of RFCs is kept in the [roadmap](../ROADMAP.md).
+- **One RFC for each milestone.** An RFC carries the title of its milestone in the [implementation plan](../docs/src/project/implementation-plan.md), and every acceptance criterion of that milestone. A change of substance outside a milestone gets an RFC of its own.
+- **Handoffs.** One handoff for each RFC: `handoffs/NNN-slug/README.md` is the entry point, and each unit of work is a file `NN-slug.md` beside it. A unit is written as `NNN/NN`. Work on a handoff starts on the owner's word.
+- **Before a release exists.** An RFC whose work is complete moves to `done/` with `**Status.** Implemented (unreleased)`, and gets the release tag when the release exists.
+- **Forms.** The parts of an RFC, a handoff, a unit, a review request and a review are fixed by [ADR-0035](../docs/src/adr/0035-rfcs-handoffs-and-reviews.md). The templates are in [`templates/`](templates/).
 
 ## Index
 

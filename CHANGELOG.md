@@ -34,6 +34,12 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - Security and reliability review: 44 findings with their answers, the report of a second reviewer, a third reading of the pages for consistency with 18 further findings, a fourth with 30 more and a fifth with 33, the answers to all of them, evidence from eleven checks, and a recommendation with three conditions.
   - ADR-0021 to ADR-0030. ADR-0021, the trust boundaries, is proposed for the owner's decision.
   - Decision request D-12: acceptance of the residual risks.
+- Implementation planning. No code yet.
+  - Implementation plan: twelve milestones in five phases, each with what it delivers and the criteria by which it is accepted, and with the requirements for testing and documentation and the targets for performance and security.
+  - ADR-0031 to ADR-0035: the milestones; measurement, allowances and sample data; CI and the gates; releases and distribution; RFCs, handoffs and review requests. ADR-0031, ADR-0032 and ADR-0034 are proposed for the owner's decision.
+  - Templates for an RFC, a handoff, a unit of work, a review request and a review, under `rfcs/templates`.
+  - Decision requests D-13, the implementation plan, and D-14, the review of the governed path from outside. Three open questions of the design: reports (Q-42), bundled problems in a job (Q-43), and the validation record outside a job (Q-44).
+  - How the plan was reviewed, and what the review changed, is the last section of the plan.
 
 ### Changed
 
@@ -57,3 +63,10 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
 - Requirements moved by the safety design: three rows that waited for a design question are settled and sixteen are added, which brings the baseline to 277 of 314 rows.
 - Risk register: what the safety design changes for each risk, and two new risks (R-33 and R-34).
 - Glossary: the terms and closed lists of policy, gates, review and handoff.
+- The roadmap lists the proposed milestones and releases in place of the outline of four steps.
+- The traceability matrix names the milestone that first meets each requirement, in place of the step of the outline.
+- Requirements touched by the plan: four backlog rows have a proposed first set and wait for decision D-13, as does one new row (REP-16). The baseline stays at 277 rows, of 315.
+- Proposed with the plan, and not yet part of the design: a result names its version line, such as `0.3`, in its definition and the full version beside it, and releases of one line compute the same results (ADR-0034, which would change one point each of ADR-0017 and ADR-0026). The ceiling of a limit on an amount of work, such as a number of generations, follows from the arithmetic and is not measured (ADR-0032, which would change one point of ADR-0022).
+- Architecture, after planning: the crate `gefe-gate` is created in the first phase. In the workspace layout as proposed (ADR-0002), `gefe-artifact` holds every file format and the verification of a directory, and the bundled problems are in the library `gefe`.
+- Proposed with the plan: hoist mutation for trees, uniform reset for real vectors, and uniform reset and step for integer vectors (ADR-0031, which would change one point each of ADR-0011 and ADR-0013).
+- Risk register: what the plan changes for each risk, and three new risks (R-35 to R-37). Threat model: one new threat (TH-49).

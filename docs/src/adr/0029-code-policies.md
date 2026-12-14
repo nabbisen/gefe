@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-32
 - **Requirements:** SAF-12, SAF-16, SAF-22, SAF-23, SAF-26, SAF-28, GP-21, REP-13, REP-15
-- **Related:** D-06; [ADR-0002](0002-workspace-layout.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0009](0009-numerics.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0020](0020-data-input.md), [ADR-0028](0028-testing-strategy.md), [ADR-0030](0030-supply-chain.md); [Safety Design](../design/safety.md#arithmetic)
+- **Related:** D-06; [ADR-0002](0002-workspace-layout.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0009](0009-numerics.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0020](0020-data-input.md), [ADR-0028](0028-testing-strategy.md), [ADR-0030](0030-supply-chain.md), [ADR-0033](0033-ci-and-gates.md); [Safety Design](../design/safety.md#arithmetic)
 - **Supersedes in part:** [ADR-0019](0019-entry-points-and-jobs.md): what "reads no environment variable" covers
 
 ## Context

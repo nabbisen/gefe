@@ -1,10 +1,10 @@
 # Deferred Functionality
 
-*Part of the [Architecture](architecture.md), stage S2, with the items of stage S3. Status: proposed.*
+*Part of the [Architecture](architecture.md), stage S2, with the items of stages S3 and S4. Status: proposed.*
 
 This page lists what the architecture leaves out of the first design on purpose. For each item it says why, and what in the design keeps the item possible without a redesign.
 
-"Deferred" is not "scheduled later". Stage S4 decides whether and when an item is planned, and the owner authorizes the plan. An item that the owner has excluded is a non-goal, and is listed in [Requirements](../project/requirements.md#non-goals), not here.
+"Deferred" is not "scheduled later". No item on this page is in a milestone of the [Implementation Plan](../project/implementation-plan.md). An item enters the plan by a decision, and the owner authorizes the plan. An item that the owner has excluded is a non-goal, and is listed in [Requirements](../project/requirements.md#non-goals), not here.
 
 ## Search
 
@@ -39,10 +39,10 @@ This page lists what the architecture leaves out of the first design on purpose.
 |---|---|---|---|
 | Fitted coefficients: linear scaling, least squares, numeric optimization | — | They change what a candidate is, and the gain should be measured first | The problem type owns the definition of error. A fitted coefficient would be part of the candidate's shown form |
 | A weighted penalty on size | GP-04 | Hard limits and priority order are exact; a weight is a setting to tune | It would be another error measure of the problem type |
-| Algebraic rewriting | SR-06 | Not exact in floating point | It is designed as an explicit step that makes a derived candidate; the step itself is scheduled with the review functions |
+| Algebraic rewriting | SR-06 | Not exact in floating point | It is designed as an explicit step that makes a derived candidate, in the way an edit of a review does. The step itself is in no milestone |
 | Other error measures as the steering objective | EVL-08 | The mean squared error is the first | The steering measure is a setting of the problem type |
 | JSON data input; missing values | SR-02 | CSV is what every tool writes; a missing value needs a policy for filling or dropping | A second reader would produce the same table type |
-| Benchmark sets | SR-09 | Third-party data needs a license check | Stage S4 (Q-35) |
+| Data sets from third parties; sets for boolean synthesis and classification | SR-09 | Third-party data needs a license check. The first problems are formulas, with data generated from a seed ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | A data set enters by an ADR that states its license |
 
 ## Observation and records
 
@@ -69,7 +69,7 @@ This page lists what the architecture leaves out of the first design on purpose.
 | The interactive viewer's technology | VIS-18 | The owner's decision D-10 | Artifacts are the contract, and reports without a display come first |
 | Splitting `gefe-job` into a library and a command | — | No adapter exists yet | The package boundary can move without changing the job model |
 | A promise for embedded platforms | QLT-09 | The owner's decision D-06 | The core layer already builds without the standard library |
-| Benchmarks and performance targets | VER-16, QLT-01 | Stage S4 (Q-35) | — |
+| Counts of allocations, and populations up to 100,000, in benchmarks | VER-16 | Benchmarks come with every milestone, for what the milestone builds ([ADR-0032](../adr/0032-measurement-and-allowances.md)). These two measurements wait for a need | The harness runs any workload |
 
 ## Governed execution, review and handoff
 
@@ -83,7 +83,7 @@ Added in stage S3, with the records that leave each item out.
 | The measure of error on the held-out rows, computed again on receipt | REV-19 | The receiving side often has no data. The check on receipt runs the gates that need none, and says which results it only read ([ADR-0027](../adr/0027-handoff.md)) | A bundle names the rows by digest. A receiver who has them can run the job again, with the gefe version that made it, and compare the result digests |
 | Review and handoff of a candidate that is not an expression: a vector, a bit string, a permutation | — | A rule that leaves gefe is an expression with the domain in which it applies, and every part of a review serves that: the edit as text, the gates on a domain, the conditions, the test vectors. Such a job is verified, shown and compared by `gefe-job` ([ADR-0025](../adr/0025-review-model.md)) | A candidate has a form and an identity in every result. A review of another form would be a further kind of rule, with gates and a handoff of its own |
 | Signatures; a ledger across jobs; a register of reviews, or a count of the jobs under one policy | REV-22, REV-24 | gefe holds no key, and a job is its directory ([ADR-0026](../adr/0026-audit-integrity.md)) | The digest of a manifest is one value to sign, to register or to send elsewhere |
-| Computing again with another gefe version: `repeat` of a result, every command of a review, the check on receipt, and the comparison of two jobs of different versions | — | A result can differ between versions, and a difference would read as a fault ([ADR-0026](../adr/0026-audit-integrity.md)). Only the identical version counts as the same until the release rules of stage S4 say more. A review and a bundle have no command that reads them with another version | The gefe version is in every definition. A job directory and a lone result are read by their format versions, whatever made them |
+| Computing again with another gefe version: `repeat` of a result, every command of a review, the check on receipt, and the comparison of two jobs of different versions | — | A result can differ between versions, and a difference would read as a fault ([ADR-0026](../adr/0026-audit-integrity.md)). Only the identical version counts as the same until the owner decides the release rules: [ADR-0034](../adr/0034-releases-and-distribution.md) proposes that releases of one version line count as the same, for computing again and for the comparison of two jobs. Across lines, both stay out. A review and a bundle have no command that reads them with another version | The gefe version is in every definition. A job directory and a lone result are read by their format versions, whatever made them |
 | A pull request or a ticket made by gefe | REV-18 | gefe talks to no other system ([ADR-0027](../adr/0027-handoff.md)) | The bundle is a directory. An organization's own tools make either from it |
 | Several reviewers for one verdict; roles | REV-26 | A name is recorded as stated, and authority lives in the receiving system ([ADR-0025](../adr/0025-review-model.md)) | Every event names its reviewer. A rule over several events would be a rule of the library |
 | Review in the viewer | VIS-18 | The owner's decision D-10 | Every rule of review is in the library `gefe-review`. The command is its first interface, and the viewer would be a second |
@@ -91,3 +91,15 @@ Added in stage S3, with the records that leave each item out.
 ## Not deferred: declined
 
 Two rows of the requirements are declined, and are not on this page for a later decision: language bindings (INT-09) and a test for monotonic improvement (VER-18). This stage declines a third: a graph library and neural architectures (GP-20, [ADR-0012](../adr/0012-linear-grammar-graph-gp.md)).
+
+## Releases and distribution
+
+Added in stage S4, with the records that leave each item out.
+
+| Item | Requirement | Why not now | What keeps it possible |
+|---|---|---|---|
+| Prebuilt programs and container images | CLI-12 | Each needs a decision on how it is built, by whom, and how a user checks that it is the released one ([ADR-0034](../adr/0034-releases-and-distribution.md)) | A release is a tag, and each command builds from it with one step |
+| A hosted copy of the book | — | Hosting is a publication, and needs the owner's authorization ([ADR-0034](../adr/0034-releases-and-distribution.md)) | The book is readable in the repository, and builds with one command |
+| A comparison of results across version lines, and fixes for an older line | — | The promise covers one line, and only the latest line gets fixes. A third outcome beside "equal" and "different" is easily misread ([ADR-0034](../adr/0034-releases-and-distribution.md)) | A result names its line, and the parts that its digest covers are listed |
+| A check of API compatibility between releases | — | Before version 1.0 the API may change with every minor release ([ADR-0033](../adr/0033-ci-and-gates.md)) | One version for all crates, and one library that users depend on |
+| Benchmarks of single operations in nanoseconds | — | The harness of gefe's own measures whole operations of milliseconds or more ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | The benchmark package is not published, and can take another harness by an ADR |

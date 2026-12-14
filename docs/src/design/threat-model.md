@@ -44,7 +44,7 @@ The trust statement for each boundary is in [ADR-0021](../adr/0021-trust-boundar
 
 ## Threats and answers
 
-TH-01 to TH-39 are those of the inventory. TH-40 to TH-48 were added in this stage. The inventory is kept as it was written, with its 39 threats, and points to this page.
+TH-01 to TH-39 are those of the inventory. TH-40 to TH-48 were added in this stage, and TH-49 in stage S4, with the design of CI. The inventory is kept as it was written, with its 39 threats, and points to this page.
 
 ### A run that takes too much
 
@@ -123,6 +123,7 @@ TH-01 to TH-39 are those of the inventory. TH-40 to TH-48 were added in this sta
 | TH-09 | Unintended actions of a client or an agent | No listener exists | Open (Q-41) |
 | TH-10 | A disconnect or a retry that leaves inconsistent state | No listener exists. A local job is a directory that is complete or interrupted | Open (Q-41) |
 | TH-32 | Supply chain | No third-party code in the core layer; two crates at run time; admission by a recorded decision; automated checks; the features of the built tree are checked ([ADR-0030](../adr/0030-supply-chain.md)) | A vulnerability that is not yet known. A build that is not the released one |
+| TH-49 | The service that builds and tests gefe reports a failing change as passed: through a changed workflow, an action that it uses, or the machine itself | Each gate is a script in the repository, and a workflow only calls it. A workflow can read the repository and nothing more, holds no secret and publishes nothing. Actions come from the host alone, each pinned to a commit. A change to a workflow or to a script of a gate is reviewed. The release review runs the gates again on the reference platform, on a machine of the project ([ADR-0033](../adr/0033-ci-and-gates.md)) | The host itself. macOS and Windows are checked by the service alone |
 
 ## The six gaps of the inventory
 

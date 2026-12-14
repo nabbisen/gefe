@@ -5,7 +5,8 @@
 - **Decision owner:** Architect
 - **Answers:** Q-08. Settles conflict X-26
 - **Requirements:** GP-03, GP-04, GP-07, GP-08, GP-10, GP-11, GP-12, GP-21
-- **Related:** [ADR-0004](0004-core-abstraction.md), [ADR-0010](0010-expression-language.md), [ADR-0012](0012-linear-grammar-graph-gp.md); [Representations and Evaluation](../design/representations.md#tree-gp)
+- **Related:** [ADR-0004](0004-core-abstraction.md), [ADR-0010](0010-expression-language.md), [ADR-0012](0012-linear-grammar-graph-gp.md), [ADR-0031](0031-milestones.md); [Representations and Evaluation](../design/representations.md#tree-gp)
+- **Superseded in part by:** [ADR-0031](0031-milestones.md), which is proposed: the list of tree mutations. Hoist mutation is added
 
 ## Context
 

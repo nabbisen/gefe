@@ -189,7 +189,7 @@ Decided by the owner in D-03, and designed in ADR-0006, ADR-0009, ADR-0015 and A
 | The floating-point environment | Looked for at the start of a run and of each worker. A run ends with a system fault, and gives no result, where the check sees a change. The check is a help against a mistake, and no guarantee |
 | The split of the data | It has a seed of its own, which the definition records |
 | A user's own evaluator | Not excluded. It is found by computing metrics again and by repeating the run |
-| The version of gefe | Allowed, and announced. The version is part of the definition, and all crates of gefe have one version. `repeat`, a review and a check on receipt compute only with the version that made what they are given ([ADR-0026](../adr/0026-audit-integrity.md)) |
+| The version of gefe | Allowed, and announced. The version is part of the definition, and all crates of gefe have one version. `repeat`, a review and a check on receipt compute only with the version that made what they are given ([ADR-0026](../adr/0026-audit-integrity.md)). Proposed with the plan: releases with the same first two numbers compute the same, and count as that version ([ADR-0034](../adr/0034-releases-and-distribution.md)) |
 
 What a repeated run shows: an equal result digest means the same computation, as far as SHA-256 distinguishes. It does not mean a good result.
 

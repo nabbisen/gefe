@@ -5,7 +5,8 @@
 - **Decision owner:** Architect
 - **Answers:** Q-12
 - **Requirements:** GA-03, GA-04, GA-05, EVL-07
-- **Related:** [ADR-0004](0004-core-abstraction.md); [Representations and Evaluation](../design/representations.md#ga)
+- **Related:** [ADR-0004](0004-core-abstraction.md), [ADR-0031](0031-milestones.md); [Representations and Evaluation](../design/representations.md#ga)
+- **Superseded in part by:** [ADR-0031](0031-milestones.md), which is proposed: the mutations of real vectors and of integer vectors. Uniform reset is added for real vectors, and uniform reset and step for integer vectors
 
 ## Context
 

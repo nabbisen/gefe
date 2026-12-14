@@ -81,7 +81,7 @@ A question that exceeds a role's decision rights goes up one level. The developm
 5. **Review.** The architect reviews against requirements and design. Completion is accepted on evidence, never on a report alone: changed files, test and build results, static analysis, traceability to requirements, known limitations.
 6. **Release.** The architect recommends; the owner approves.
 
-The format and location of handoffs and review requests are fixed in stage S4 of the roadmap, before the first implementation task.
+The form and the place of RFCs, handoffs and review requests are fixed in [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md). The templates are in the [RFC directory](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md).
 
 ## Limits of authority
 

@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-33
 - **Requirements:** QLT-07, QLT-08, CON-04
-- **Related:** D-09, D-11; [ADR-0009](0009-numerics.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0028](0028-testing-strategy.md), [ADR-0029](0029-code-policies.md); [Threat Model](../design/threat-model.md)
+- **Related:** D-09, D-11; [ADR-0009](0009-numerics.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0028](0028-testing-strategy.md), [ADR-0029](0029-code-policies.md), [ADR-0033](0033-ci-and-gates.md), [ADR-0034](0034-releases-and-distribution.md); [Threat Model](../design/threat-model.md)
 
 ## Context
 

@@ -5,7 +5,7 @@
 - **Decision owner:** Architect
 - **Answers:** Q-20. Settles conflicts X-28 and X-35
 - **Requirements:** QLT-04, QLT-05, QLT-06, QLT-07, QLT-08, ARC-07, ARC-08, ARC-09, ARC-11, CLI-11
-- **Related:** D-03; [ADR-0002](0002-workspace-layout.md), [ADR-0030](0030-supply-chain.md); [Architecture](../design/architecture.md#dependencies-and-features)
+- **Related:** D-03; [ADR-0002](0002-workspace-layout.md), [ADR-0030](0030-supply-chain.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0034](0034-releases-and-distribution.md); [Architecture](../design/architecture.md#dependencies-and-features)
 
 ## Context
 

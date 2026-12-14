@@ -127,6 +127,8 @@ environment      target platform, threads, start time, durations
 result_digest
 ```
 
+**Proposed with the plan.** [ADR-0034](../adr/0034-releases-and-distribution.md) proposes that releases with the same first two numbers, a *version line* such as `0.3`, compute the same results. The definition then names the version line, and the environment part names the full version. `repeat`, a review and a check on receipt then compute on what a release of their own line made, and `gefe-job compare` compares two jobs of one line. Until the owner decides this, the definition names the full version, and only the identical version computes again ([ADR-0026](../adr/0026-audit-integrity.md)).
+
 Limits on a candidate, such as its maximum size, the maximum complexity and the budget of one evaluation, decide which candidates are valid. They belong to the definition. The limits of the run decide only how far it goes.
 
 A part of a definition is either one that gefe ships, recorded by its identifier and its settings, or `custom`: code of the caller's own, recorded by the name the caller gave it. gefe cannot tell whether two custom parts of one name are the same code.

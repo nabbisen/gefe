@@ -27,10 +27,10 @@ Nothing on this page is a design. A row says what gefe has to be or do. The [Arc
 | Add | Added by the architect, and adopted |
 | Change (ID) | The objective is kept. The means is replaced by the requirement named, or settled by the question named |
 | Decide (ID) | Open. It waits for the decision or question named |
-| Backlog | A candidate without commitment. Stage S4 decides whether and when |
+| Backlog | A candidate without commitment. It is in no milestone of the [Implementation Plan](implementation-plan.md), and enters one only by a decision |
 | Decline | Not adopted. The note gives the reason |
 
-The baseline is the rows marked Binding, Keep and Add: 277 of 314.
+The baseline is the rows marked Binding, Keep and Add: 277 of 315.
 
 | Status | Owner | Proposal | Architect | Total |
 |---|---:|---:|---:|---:|
@@ -38,10 +38,10 @@ The baseline is the rows marked Binding, Keep and Add: 277 of 314.
 | Keep | 3 | 156 | – | 159 |
 | Add | – | – | 44 | 44 |
 | Change | – | 9 | – | 9 |
-| Decide | – | 5 | – | 5 |
-| Backlog | – | 20 | – | 20 |
+| Decide | – | 9 | 1 | 10 |
+| Backlog | – | 16 | – | 16 |
 | Decline | – | 3 | – | 3 |
-| **Total** | **77** | **193** | **44** | **314** |
+| **Total** | **77** | **193** | **45** | **315** |
 
 "Proposal" counts the rows whose origin is A, B or C alone.
 
@@ -199,10 +199,10 @@ The owner asks for a working GA first. The detail below comes almost entirely fr
 |---|---|---|---|
 | GA-01 | **GA foundation first.** A working genetic algorithm on the shared engine is the first implementation goal. | Owner | Binding |
 | GA-02 | **First slice.** A fixed-length real-valued genotype with one-point crossover and random mutation, verified on a function with a known optimum. | B | Keep |
-| GA-03 | **Standard genotypes.** Binary; bounded numeric; per-gene bounds of mixed kind; finite alphabet; permutation. | C | Backlog |
+| GA-03 | **Standard genotypes.** Binary; bounded numeric; per-gene bounds of mixed kind; finite alphabet; permutation. | C | Decide (D-13) |
 | GA-04 | **Domain mapping.** A codec maps a genotype to a domain type, and the fitness function evaluates the domain type. | C | Keep |
 | GA-05 | **Operator compatibility.** An operator that would break a genotype's invariants, such as uniform crossover on a permutation, is rejected at compile time. | C | Change (Q-12) |
-| GA-06 | **Selection and survival.** Parent selection: elite, tournament, roulette wheel, rank. Survivor policies: fitness, age, (μ+λ), (μ,λ), deterministic crowding. Optional elitism and parsimony pressure. | A, C | Backlog |
+| GA-06 | **Selection and survival.** Parent selection: elite, tournament, roulette wheel, rank. Survivor policies: fitness, age, (μ+λ), (μ,λ), deterministic crowding. Optional elitism and parsimony pressure. | A, C | Decide (D-13) |
 | GA-07 | **Mutation modes.** Random, range, scaled range, step, scaled step, discrete. Adaptive crossover and mutation probabilities. | C | Backlog |
 | GA-08 | **Other search engines.** Exhaustive enumeration for small spaces; hill climbing; an island model with migration. | C | Backlog |
 | GA-09 | **Multi-objective engines.** NSGA-II and NSGA-III. Later: differential evolution, ALPS, MOEA/D, SPEA2, CMA-ES. | C | Backlog |
@@ -210,10 +210,10 @@ The owner asks for a working GA first. The detail below comes almost entirely fr
 
 Notes:
 
-- **GA-03.** The first set is chosen in S4. The architect suggests bit strings, real vectors, integer vectors and permutations (ADR-0013).
+- **GA-03.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. The first set is bit strings, real vectors, integer vectors and permutations (ADR-0013, ADR-0031). Bounds of mixed kind in one genotype and finite alphabets would stay in the backlog.
 - **GA-04.** It is the mapping of the core model: a step of its own, which can fail (ADR-0004). Where the genotype is already the domain type, none is written (ADR-0013).
 - **GA-05.** The objective is kept. An operator is implemented only for the genotypes it is valid for, so an invalid pairing does not compile. No marker trait is needed (ADR-0013).
-- **GA-06.** The first set is chosen in S4. Tournament selection with elitism is the usual minimum.
+- **GA-06.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. The first set is tournament selection, and the three schemes of the engine: generational with elites, parents plus offspring, and offspring only (ADR-0005, ADR-0031). Roulette wheel and rank selection, age, crowding and pressure on size would stay in the backlog.
 
 ### GP: Genetic programming
 
@@ -249,7 +249,7 @@ Notes:
 - **GP-12.** Adopted for safety: no operation on a tree recurses (GP-21). SRC-C argues by performance and says it has no measurement; no speed is claimed (ADR-0011).
 - **GP-16.** The format is a tree grammar in a text form of gefe's own: each alternative is an expression pattern with holes. The concrete syntax is fixed with the milestone that implements it (ADR-0012).
 - **GP-17.** The owner asks for a graph representation. Its form is the Cartesian one, which cannot contain a cycle (ADR-0012).
-- **GP-18.** The Cartesian form is adopted for GP-17, with point mutation and the engine's scheme of parents plus offspring (ADR-0012). The further operators of this row stay in the backlog.
+- **GP-18.** The Cartesian form is adopted for GP-17, with point mutation and the engine's scheme of parents plus offspring (ADR-0012). The further operators of this row stay in the backlog, and are in no milestone (ADR-0031).
 - **GP-20.** Declined by ADR-0012. The graph form is the Cartesian one, which needs an array and no library. Neural architectures are a non-goal (N-08).
 
 ### EVL: Evaluation
@@ -287,7 +287,7 @@ All examples in SRC-A are symbolic regression. That makes this area the best spe
 | SR-06 | **Simplification.** Expressions are simplified for reading: constant folding and algebraic rules. Raw and simplified forms are both available. | A, B | Keep |
 | SR-07 | **Meaning preserved.** Simplification does not change what an expression computes. | A | Keep |
 | SR-08 | **Complexity limit.** A maximum complexity can be set, and complexity is reported. | A | Keep |
-| SR-09 | **Benchmark sets.** Symbolic regression is checked on Keijzer-6, Koza-3, Nguyen-7 and Pagie-1; boolean synthesis and classification on standard sets. | C | Backlog |
+| SR-09 | **Benchmark sets.** Symbolic regression is checked on Keijzer-6, Koza-3, Nguyen-7 and Pagie-1; boolean synthesis and classification on standard sets. | C | Decide (D-13) |
 | SR-10 | **Reproducible split.** The assignment of rows to training, validation and test sets is fixed by a seed and recorded. | Architect | Add |
 | SR-11 | **One definition.** The expression that is validated, shown and exported is one and the same. A simplified form offered for adoption is validated itself. | Architect | Add |
 
@@ -296,7 +296,7 @@ Notes:
 - **SR-02.** Files are read as CSV, by a strict reader. JSON input is deferred (ADR-0020).
 - **SR-07.** "The same" needs a definition under floating-point arithmetic (Q-15).
 - **SR-08.** No source defines the measure. The values in SRC-A's example fit neither node count nor operator count (investigation, check 6). The measure is defined in ADR-0010: the number of operations, inputs and constants of the expression written out in full.
-- **SR-09.** Third-party data sets need a license check before they are bundled.
+- **SR-09.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. Symbolic regression is checked on a fixed set of formulas, with data generated from a seed. A problem carries a published name only after its definition was compared with the publication, and gefe bundles no data from a third party (ADR-0031, ADR-0032). Boolean synthesis and classification would stay in the backlog.
 - **SR-10.** The seed is the split's own, apart from the seed of the search, so that runs with different seeds work on the same rows (ADR-0014).
 
 ## Governed execution
@@ -371,6 +371,7 @@ Every source asks for reproducibility and none defines it. Rows REP-09 to REP-13
 | REP-13 | **No hidden inputs.** No result depends on hash-map iteration order, memory addresses or the clock. A stop by time limit is the one exception, and it is reported. | Architect | Add |
 | REP-14 | **Math functions in software.** Built-in evaluation computes math functions in software, so that a result does not depend on the platform's math library. The same functions are offered to evaluators that users supply. | Architect | Add |
 | REP-15 | **Floating-point environment.** Results are promised for the default floating-point environment: rounding to nearest, with subnormal numbers. Every driver checks for it before a run, and every worker before its first evaluation, and a run gives no result where the check sees a difference. | Architect | Add |
+| REP-16 | **Versions and results.** Releases with the same first two numbers compute the same results. A release that changes a result changes the second number, and says what changed. A build between two releases carries a version that says so. | Architect | Decide (D-13) |
 
 Notes:
 
@@ -381,6 +382,7 @@ Notes:
 - **REP-12.** What is reported is the number of the last completed generation, and the repeat takes it as its generation limit (ADR-0005).
 - **REP-14.** Follows from D-03. The platform's functions gave different results in two builds on one machine (investigation, check 9).
 - **REP-15.** A host program can change the environment of a thread, and results then change without a word. The check sees the moments at which it runs, not what happens between them. Rust itself assumes the default environment, so a program that changed it is outside what the language defines: the check is a help against a mistake, and no guarantee (ADR-0029).
+- **REP-16.** The promise of REP-09 holds for one gefe version. This row says which versions count as one for it: those of one version line. It is proposed in ADR-0034, and waits for the owner's decision on the plan. Until then, only the identical version counts (ADR-0026).
 
 ### TEL: Telemetry
 
@@ -401,7 +403,7 @@ Notes:
 - **TEL-02.** Time is measured by the driver, because the core layer has no clock. Memory use is not measured in the first design: the standard library has no portable way to ask for it (ADR-0016).
 - **TEL-03.** The objective is kept: a caller can observe a run. The means is the report that every generation returns, and one observer in the run driver. The engine calls no foreign code, so there are no hooks (ADR-0016).
 - **TEL-05.** The commands write progress lines and records; the libraries write nothing. Kept out of both: data rows, file contents, environment variables, and paths beyond a file name (ADR-0016, ADR-0017).
-- **TEL-08.** SRC-C says "zero". A check per hook remains; the requirement is that it cannot be measured.
+- **TEL-08.** SRC-C says "zero". A check per hook remains; the requirement is that it cannot be measured. The measurable form that the plan proposes: the pass that builds a generation report takes at most 5% of the engine's own time for a generation, at three sizes of population (ADR-0032).
 
 ### ART: Artifacts and output
 
@@ -452,9 +454,10 @@ Notes:
 
 Notes:
 
-- **CLI-05.** Needs a measurable form; see the section on requirements that cannot be tested as written.
-- **CLI-09.** SRC-A's examples cover symbolic regression only. This row keeps GA and every GP representation reachable from the command line (PRN-10).
-- **CLI-12.** Publishing a crate, a binary or an image needs the owner's authorization (CON-09).
+- **CLI-02.** The measurable form that the plan proposes: the first-use path of the guide runs as a script, from a fresh copy of the repository to the first summary, within an allowance of five minutes on the reference platform (ADR-0032).
+- **CLI-05.** The measurable form that the plan proposes: a run with default settings ends within an allowance of ten seconds on one thread of the reference platform, and the caps of the experiment command bound every other run of it (ADR-0022, ADR-0032).
+- **CLI-09.** SRC-A's examples cover symbolic regression only. This row keeps GA and every GP representation reachable from the command line (PRN-10). The plan schedules a part of it: a sample for each GA genotype and each GP form, a fit with each GP form, and options for the seed, the population, the limits, the threads, the result file and the form of the output. A choice of operators and levels of verbosity are not scheduled: the Rust API offers every operator. The owner decides that with the plan (D-13, ADR-0031).
+- **CLI-12.** Publishing a crate, a binary or an image needs the owner's authorization (CON-09). The plan schedules a part of this row: the repository at a tag, and the package registry on an authorization of its own. Prebuilt programs and container images are not scheduled. The owner decides that with the plan (D-13, ADR-0031, ADR-0034).
 - **CLI-13.** Job and policy files are JSON, read by the bounded reader that reads every artifact. The experiment command takes options, or a result file to repeat (ADR-0018, ADR-0019).
 
 ### API: Rust API
@@ -661,7 +664,7 @@ Notes:
 | VER-14 | **Pass or fail.** Every feature has explicit pass and fail conditions. | B | Keep |
 | VER-15 | **CI matrix.** CI runs the tests on every change, with no default features and with all features, with lints treated as errors and a clean advisory check. | B, C | Keep |
 | VER-16 | **Benchmarks.** Allocation and throughput benchmarks; scaling over population sizes from 100 to 100,000; a published baseline. | C | Backlog |
-| VER-17 | **Standard problems.** GA is checked on Sphere, Rastrigin and Rosenbrock; N-Queens, knapsack and TSP; ZDT and DTLZ. | C | Backlog |
+| VER-17 | **Standard problems.** GA is checked on Sphere, Rastrigin and Rosenbrock; N-Queens, knapsack and TSP; ZDT and DTLZ. | C | Decide (D-13) |
 | VER-18 | **Monotonic improvement.** Tests show that the best fitness improves monotonically and that the search converges. | B | Decline |
 | VER-19 | **Whole-run determinism tests.** Determinism tests compare complete run records, across repeated runs and across thread counts. | Architect | Add |
 | VER-20 | **Generator quality.** Property-test generators are measured (sizes, depths, special values) and produce boundary cases on purpose. | Architect | Add |
@@ -671,7 +674,9 @@ Notes:
 Notes:
 
 - **VER-12.** Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated in the testing strategy and put to the owner (D-12).
-- **VER-15.** SRC-C adds a feature powerset, a WebAssembly target and a minimum-version job. D-06 settles the target: one job builds the core layer for a target without the standard library (QLT-09). The other two depend on D-09.
+- **VER-15.** SRC-C adds a feature powerset, a WebAssembly target and a minimum-version job. D-06 settles the target: one job builds the core layer for a target without the standard library (QLT-09). gefe has one feature, so the tests run with it and without it. One job builds and tests with the minimum Rust version (D-09, ADR-0033).
+- **VER-16.** Benchmarks with a recorded baseline come with every milestone (QLT-03, ADR-0032). What this row adds stays in the backlog: counts of allocations, and populations up to 100,000.
+- **VER-17.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. GA is checked on problems with a known optimum over each of the four genotypes, defined by code in the repository. A problem carries a published name only after its definition was compared with the publication (ADR-0031, ADR-0032). The sets for several objectives would wait for an engine that selects by dominance (GA-09).
 - **VER-18.** Neither is a property of an evolutionary run. The valid forms are ENG-09 and a seeded regression on a problem with a known optimum (VER-08).
 - **VER-21.** All three are adopted, each for a stated use (ADR-0028).
 - **VER-22.** A value typed from memory agrees with a wrong implementation as readily as with a right one (ADR-0028).
@@ -694,7 +699,9 @@ Notes:
 
 Notes:
 
-- **QLT-02.** SRC-C reports that fitness evaluation takes over 80% of run time in typical workloads. Not checked.
+- **QLT-01.** No source gives a number. The plan proposes four allowances of time and memory, four targets that a measurement can miss, and for each benchmark a recorded baseline with a tolerance. The owner sets a target for each benchmark at the release review of its phase (ADR-0032).
+- **QLT-02.** SRC-C reports that fitness evaluation takes over 80% of run time in typical workloads. Not checked. The time of the engine and the driver for each individual and generation is measured and published, and the guide says for which cost of an evaluation it stays below 5% of a run (ADR-0032).
+- **QLT-03.** The benchmarks are programs in the repository, with a harness of gefe's own. Their results are recorded with the machine they were taken on (ADR-0032).
 - **QLT-06.** Every crate that the sources name has a recorded decision (ADR-0018). Admitted at run time: `clap`, for the commands. Admitted for tests: `proptest`. The others are not admitted.
 - **QLT-09.** The owner's decision D-06, option d. Narrower than SRC-C, which asks for WebAssembly and embedded targets as platforms.
 - **QLT-10.** The resolver statement is verified (investigation, check 1). The minimum version is D-09.
@@ -741,8 +748,8 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 
 | Requirement | Source wording | Why it cannot be tested | Route |
 |---|---|---|---|
-| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | A scripted first-use path with an allowance of time, measured in CI (Q-21, S4) |
-| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | Defined in stage S3: a default run ends by a count, the same on every machine, and the caps are compiled into the experiment command. The values come with the first milestone (ADR-0022) |
+| CLI-02 | "try within minutes" | No starting point, no machine and no path are defined | Proposed in stage S4: the first-use path of the guide as a script, within an allowance of time, measured in CI (ADR-0032) |
+| CLI-05 | "seconds to tens of seconds" | The time depends on the machine | Defined in stage S3: caps that are compiled into the experiment command (ADR-0022). Proposed in stage S4: defaults that fit a stated allowance of time on the reference platform (ADR-0032). The values come with the milestone that introduces each limit |
 | EVL-03 | A timeout of 50 ms per evaluation | A process has no means to interrupt its own computation | Replaced by EVL-09. The cost of an evaluation is known before it runs, and the clock limits the search (ADR-0022) |
 | REP-02 | "same seed, same result" | It does not say across what: thread counts, platforms, versions | The reproducibility promise (D-03, REP-09) |
 | SR-08 | "complexity" | No measure is defined. The example values are neither node counts nor operator counts | Defined in stage S2: the size of the expression written out in full (ADR-0010) |
@@ -750,10 +757,10 @@ These rows are kept, but their source wording cannot be turned into a test. Each
 | SAF-13 | "never production data" | Software cannot tell what a file contains | A documented boundary plus an enforced size limit (SAF-06) |
 | ART-08, REV-05 | "near-immutable", "append-only" | A file on a writable file system can always be rewritten | Defined in stage S3 as what can hold and be tested: gefe writes a file once, only adds records, and a change is detected (REV-25, ADR-0026) |
 | PRN-11, QLT-04 | "lightweight", "minimal" | No measure | Defined in stage S2: the core layer has no third-party dependency and no standard library, and both are checked by tools (ADR-0002, ADR-0018) |
-| QLT-01 | Performance as a priority | No source gives a number | Targets set from measured baselines (QLT-03, Q-35) |
+| QLT-01 | Performance as a priority | No source gives a number | Proposed in stage S4: allowances of time and memory, four targets that a measurement can miss, and for each benchmark a measured baseline with a tolerance (QLT-03, ADR-0032) |
 | TEL-01 | "diversity" | Each representation needs its own measure, and none is defined | Defined in stage S2 for every representation: the number of distinct fitness values (ADR-0016). Measures on genotypes are deferred |
 | TEL-05 | "sensitive information" | Not defined | Defined in stage S2: what an artifact and a progress line never contain (ADR-0016, ADR-0017) |
-| TEL-08 | "zero overhead" | Zero cannot be shown | A benchmark with a stated tolerance (Q-17, Q-35) |
+| TEL-08 | "zero overhead" | Zero cannot be shown | Proposed in stage S4: the pass that builds a generation report, as a share of the time that the engine itself takes, with a stated maximum (ADR-0032) |
 | EVL-04, EVL-05 | Evaluators are pure and deterministic | gefe cannot inspect user code | True by construction for built-in evaluation. For a user's own code: a documented contract, and the reported candidates are measured again (D-08, ADR-0021) |
 | REV-15 | The receiving system "must reject" | gefe does not control the receiver | Defined in stage S3: a bundle has no form of the rule without its guard, and a checker runs on the receiving side (ADR-0027) |
 | PRN-02 | Interfaces "do not confuse users" | It is a judgment | Each ADR for something a user sees says how it could be misread and what prevents it (D-05). Review criteria for each interface, and first-use tests (S4) |

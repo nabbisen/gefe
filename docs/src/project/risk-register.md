@@ -1,6 +1,6 @@
 # Risk Register
 
-*Started in stage S1, the initial investigation. Status: reviewed at the end of stage S3. It is reviewed at every stage gate and at every release.*
+*Started in stage S1, the initial investigation. Status: reviewed at the end of stage S4. It is reviewed at every stage gate and at every release.*
 
 The register lists what could make gefe fail its goals: as a product, as a design, and as a project. It differs from the [Threat Inventory](threat-inventory.md), which lists what can go wrong inside the running software. Several threats usually stand behind one product risk, and the entries name them.
 
@@ -29,6 +29,7 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 | R-13 | Data disclosed through artifacts | Medium | Medium | Architect |
 | R-33 | A governed result rests on a policy that nobody approved | Medium | High | Owner (D-12) |
 | R-34 | A rule is used beyond what was validated | Medium | High | Owner (D-12) |
+| R-36 | Results, jobs and bundles outlive the version line that made them | Medium | Medium | Owner (D-13) |
 
 ### Design risks
 
@@ -58,11 +59,14 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 | R-27 | Documents drift from each other | High | Medium | Architect |
 | R-28 | Tests give false confidence | Medium | High | Architect |
 | R-29 | Licenses of third-party material | Medium | Medium | Owner, architect |
+| R-35 | The plan has no measured pace | High | Medium | Owner (D-13) |
+| R-37 | The gates run on a service that the project does not control | Low | High | Architect, owner |
 
 ### What needs the owner first
 
 - **R-01.** Decision D-08 accepts, or does not accept, that a user's own evaluator can hang a run. Stage S3 proposes the answer in [ADR-0021](../adr/0021-trust-boundaries.md): such code is trusted, and governed execution takes none.
-- **R-17.** The scope is large. Stage S4 proposes milestones; the owner authorizes them.
+- **R-17, R-35.** The scope is large, and no pace is known. Stage S4 proposes twelve milestones with sizes and without dates. The owner authorizes them: decision D-13 in [Open Decisions](open-decisions.md).
+- **R-28.** The plan asks that someone outside the project reviews the governed path before a release on which others rely for governed results. Before which release, and by whom, is the owner's: decision D-14.
 - **R-05, R-07, R-33, R-34.** Residual risks that no design removes. Stage S3 lists eleven of them in one place, for the owner to accept or to send back: decision D-12 in [Open Decisions](open-decisions.md).
 - **R-29.** `gefe-math` carries code under the MIT license, so the license expression of that one crate is not Apache-2.0 alone ([ADR-0009](../adr/0009-numerics.md)). The owner's rules name one license.
 - **R-30.** gefe maintains four pieces of code where a crate is the usual choice: a generator, math functions, SHA-256 and a CSV reader ([ADR-0018](../adr/0018-dependencies-and-features.md)). The architect decided so within the owner's promise on reproducibility, and reports it because it departs from common practice.
@@ -100,7 +104,7 @@ Stage S3 designed the safeguards and reviewed the architecture ([Security and Re
 
 | Risk | What stage S3 does | What remains |
 |---|---|---|
-| R-01 | Every limit has a row, a mechanism and a ceiling. The cost of validation and an estimate of memory are checked at admission. A search cannot be configured so that no candidate fits ([ADR-0022](../adr/0022-limits.md)) | The numbers, which each milestone sets by measurement. A user's own evaluator (D-08) |
+| R-01 | Every limit has a row, a mechanism and a ceiling. The cost of validation and an estimate of memory are checked at admission. A search cannot be configured so that no candidate fits ([ADR-0022](../adr/0022-limits.md)) | The numbers, which each milestone sets: see the row of stage S4 below. A user's own evaluator (D-08) |
 | R-02 | A check of the floating-point environment, a minimum and a maximum that are fixed for zeros, one version for all crates, and tests that compare whole runs across threads, builds and targets ([ADR-0028](../adr/0028-testing-strategy.md), [ADR-0029](../adr/0029-code-policies.md)) | The comparison on each platform, when CI exists |
 | R-03 | A stress test with the deepest candidate on a small stack ([Testing Strategy](../design/testing.md#stress-tests)) | It runs when the code exists |
 | R-05 | Seven gates in a fixed order, a declared domain, held-out rows that no request can choose, and a verdict that needs a validation record ([ADR-0024](../adr/0024-validation-gates.md), [ADR-0025](../adr/0025-review-model.md)) | A candidate that passes every gate and is wrong. It is residual risk 3 of D-12 |
@@ -114,6 +118,28 @@ Stage S3 designed the safeguards and reviewed the architecture ([Security and Re
 | R-13 | No row of data in any artifact, record or bundle; a row is named by its number (ART-12). What a person writes in a note or a memo is theirs | As before |
 | R-28 | Five kinds of test, each with what it has to show. Generators that are measured. Mutation testing. A table of what tests cannot show ([ADR-0028](../adr/0028-testing-strategy.md)) | A green result that is read as "safe" |
 | R-31 | A prototype of a job directory: runner, status reader and verifier, in fourteen cases ([Security and Reliability Review](../design/security-review.md#evidence), check 6) | Admission, gates, review and the bundle have no prototype. A third reading of the pages found 18 points, a fourth 30 more and a fifth 33, several of which a prototype of the review path would have met. What was designed after the prototype and never run is listed under "Not verified" on the review page. The lock between a runner and its readers, and the lock of a review, were each tried by themselves, on Linux (checks 10 and 11). The review's first condition asks each milestone to read its records against working code first |
+
+### What stage S4 changed
+
+Stage S4 turned the design into a plan ([Implementation Plan](implementation-plan.md)). The table says what the plan does for each risk and what remains. Nothing here is built yet.
+
+| Risk | What the plan does | What remains |
+|---|---|---|
+| R-01 | Each limit gets its default, its cap and its ceiling in the milestone that introduces it. A default, a cap and the ceiling of a size come from a measurement against a stated allowance: the ceiling of a size is a value at which a stress run has ended. The ceiling of a limit on an amount of work follows from the arithmetic ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | The numbers, until each milestone |
+| R-02 | Whole runs are compared across platforms, builds and numbers of threads with every change, from the first milestone. Releases of one version line compute the same, and a build between two releases says so ([ADR-0033](../adr/0033-ci-and-gates.md), [ADR-0034](../adr/0034-releases-and-distribution.md)) | A platform is named only after the comparison has passed there. What an older line made: R-36 |
+| R-11 | The checks of the supply chain run in CI with every change, and weekly without one ([ADR-0033](../adr/0033-ci-and-gates.md)) | The service itself: R-37 |
+| R-14, R-16 | Every representation has the same standing: the same kinds of test, problems with known answers, a sample of its own. That the engine is not changed for GP is an acceptance criterion ([ADR-0031](../adr/0031-milestones.md)) | — |
+| R-17 | Twelve milestones in five phases. Each is whole, so the work can stop after any of them with something that runs. The first sets are small ([ADR-0031](../adr/0031-milestones.md)) | The first milestone is among the largest. No pace is known: R-35 |
+| R-18 | Allowances for what a user waits for, four targets that a measurement can miss, a recorded baseline with a tolerance for each benchmark, and no claim about speed without a benchmark ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | No number exists before the first milestone. The allowances and targets are proposals until the owner authorizes the plan |
+| R-19 | At the end of phase 1 the whole path of an experiment has run on real output: a search is defined, run, validated, recorded, summarized and repeated. Formats are unstable before version 1.0, a change of format is a minor release, and every later release reads the results and the job directories that an earlier one wrote ([ADR-0034](../adr/0034-releases-and-distribution.md)) | The result format is extended in later milestones, and each extension can meet an early mistake |
+| R-22 | Reports without a display come before the viewer, which is planned after decision D-10 | As before |
+| R-25 | The names are needed for the first manifest. Publishing on the registry is asked for by itself ([ADR-0034](../adr/0034-releases-and-distribution.md)) | A name is held only once a crate is published under it |
+| R-26 | CI is designed: the platforms of decision D-09, each gate a script in the repository, a weekly schedule ([ADR-0033](../adr/0033-ci-and-gates.md)). It is set up in the first milestone | Until then every gate is run by hand. From then on a push is checked, and a check after a push finds a fault without keeping it out. Only the end of a milestone and a release claim that the gates have passed. The properties and the cost of the hosted service were not verified |
+| R-27 | The check of the pages now also holds the plan, the roadmap and the matrix against each other, and reports a record that names a milestone | Meanings can drift where names match |
+| R-28 | Measured generators, and mutation testing of the code that enforces, are criteria of every milestone. A review of the governed path from outside is asked for before others rely on governed results (decision D-14) | Until that review has taken place, every release that brings governed execution says so |
+| R-29 | gefe bundles no data from a third party. Samples and test problems are formulas and seeds ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | The license expression of `gefe-math`, as before |
+| R-31 | Eight milestones start by reading their design records against working code: M2, M3, M6, M7, M8, M9, M10 and M11, and M12 does when it is planned. The reading is the first unit of its milestone, and nothing else starts before it is approved ([Implementation Plan](implementation-plan.md#what-holds-for-every-milestone)) | What such a reading finds changes the records, and the milestones after it. Governed execution and review meet code last, in phase 4. Three points of the design are open: Q-42, Q-43 and Q-44 |
+| R-32 | How often a search recovers a known formula is measured and published as it is, for trees and then for the three other forms ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | The rates can be low. Improvements such as fitted constants are decided on that evidence |
 
 ## Product risks
 
@@ -238,6 +264,14 @@ Stage S3 designed the safeguards and reviewed the architecture ([Security and Re
 - **Residual risk.** A receiving system that does not run the check, takes the digest of the bundle from the bundle at hand, drops the guard, or computes differently at a point that no vector holds. A verdict given later does not reach a bundle that has left.
 - **Related.** Threats TH-19, TH-20, TH-33, TH-44; R-08.
 
+### R-36: Results, jobs and bundles outlive the version line that made them
+
+- **Description.** A result may change with a minor release. A job, a review and a bundle are therefore computed again only by a release of the version line that made them. An organization that keeps records for years, and moves to newer lines, loses the means to run gates or test vectors on what it kept, unless it keeps the old release as well.
+- **Detection.** The command refuses, names both versions and ends with status 2. Nothing is compared, so no difference is reported that only the version explains.
+- **Mitigation.** REP-16, as proposed. Reading and verifying go by the version of a format: every later release reads and verifies the results and the job directories that an earlier one wrote. A review and a bundle are read only by a release of their own line, because none of their commands reads without computing. Releases of one line compute the same, so a fix reaches a line without cutting it off from what it made. Jobs and their review are released together, so no job is released that no release can review. Every release says what it does to results, and stays available as its tag ([ADR-0026](../adr/0026-audit-integrity.md), [ADR-0034](../adr/0034-releases-and-distribution.md)).
+- **Residual risk.** Only the latest line gets fixes. An older line stays as its last release, with the defects that are known by then, and that release is the only program that computes again on what the line made. What a report can show for a result or a job of an earlier line is open (Q-42). A comparison of results across lines is deferred.
+- **Related.** Threat TH-30; R-02, R-19.
+
 ## Design risks
 
 ### R-14: The core abstraction misses
@@ -266,11 +300,11 @@ Stage S3 designed the safeguards and reviewed the architecture ([Security and Re
 
 ### R-17: Scope exceeds capacity
 
-- **Description.** The baseline has 277 rows. Step 1 of the outline alone carries 91, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. Step 3 joins two unrelated bodies of work, three representations and governance. SRC-C adds a catalog of algorithms.
+- **Description.** The baseline has 277 rows. Phase 1 of the plan alone first meets 126 of them, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. The owner's third group joins two unrelated bodies of work, three representations and governance, and the plan cuts it in two. SRC-C adds a catalog of algorithms.
 - **Detection.** Rows per milestone. Acceptance criteria per milestone.
-- **Mitigation.** S4 splits the steps into milestones (Q-34). Backlog rows stay backlog until scheduled. Non-goals are stated.
-- **Residual risk.** The first milestone stays the largest. The architecture adds to step 1: eight of its fifteen crates are created there ([ADR-0002](../adr/0002-workspace-layout.md)).
-- **Related.** [Traceability Matrix](traceability.md), load per step.
+- **Mitigation.** The plan cuts five phases into twelve milestones, each whole and each with criteria of its own, and schedules small first sets ([ADR-0031](../adr/0031-milestones.md)). Backlog rows are in no milestone. Non-goals are stated.
+- **Residual risk.** The first milestone is among the largest: it carries the workspace, CI and the code policies besides four crates. Phase 1 creates nine of the fifteen crates. No pace is known (R-35).
+- **Related.** [Traceability Matrix](traceability.md), load per milestone.
 
 ### R-18: Performance without measurement
 
@@ -324,14 +358,14 @@ Stage S3 designed the safeguards and reviewed the architecture ([Security and Re
 
 - **Description.** The core layer was sketched and run before its ADRs were written. The crates above it were not: artifacts, gates, reports, jobs and review exist as designs only. A design that has not met code usually changes when it does.
 - **Detection.** The first milestone that implements each crate reviews its ADR first. A change found then goes through an ADR that supersedes the old one. Stage S3 prototyped one part, the life of a job directory, and it changed one rule: what is validated after a stop request ([ADR-0024](../adr/0024-validation-gates.md)).
-- **Mitigation.** The formats are marked unstable until a stated release. The layers are behind narrow crate boundaries, so a change stays local. Stage S4 puts the artifact crate into the first milestone, where it meets a real result early.
-- **Residual risk.** Rework in step 3, where governance is built on formats that were fixed in steps 1 and 2.
+- **Mitigation.** The formats are marked unstable until a stated release. The layers are behind narrow crate boundaries, so a change stays local. The plan puts the artifact crate into phase 1, where it meets a real result early, and that milestone starts with a check of the formats against working code.
+- **Residual risk.** Rework in phase 4, where governed execution is built on formats that the earlier phases fixed.
 - **Related.** R-19; [ADR-0017](../adr/0017-artifacts-and-persistence.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md).
 
 ### R-32: The first searches are weaker than users expect
 
 - **Description.** The first design chooses what is simple and exact over what searches best. Constants in symbolic regression are found by mutation, not fitted. The standard engine ranks objectives by priority, and engines that select by dominance are deferred. Simplification applies exact rules only. A user who compares gefe with a specialized tool may find worse formulas for the same budget, and judge the framework by that.
-- **Detection.** Benchmarks on known problems, with stated limits (Q-35). The first-use path is tried by someone who did not write it.
+- **Detection.** Benchmarks on known problems, with stated limits ([ADR-0032](../adr/0032-measurement-and-allowances.md)). The first-use path is tried by someone who did not write it.
 - **Mitigation.** The documentation says what the first design does not do, and [Deferred Functionality](../design/deferred.md) lists it. Each deferred part has a place in the design: a fitting step is one more operator, a dominance engine is one more implementation of the search protocol.
 - **Residual risk.** Search quality is not a correctness property and cannot be promised. It is measured, and improved when measured.
 - **Related.** PRN-10; [ADR-0014](../adr/0014-symbolic-regression.md), [ADR-0007](../adr/0007-fitness-and-ordering.md).
@@ -366,13 +400,13 @@ Stage S3 designed the safeguards and reviewed the architecture ([Security and Re
 
 - **Description.** The repository has no CI. Every check runs only when someone runs it by hand. The impact is low while the repository holds documents, and high once it holds code.
 - **Detection.** Not applicable: this is the present state.
-- **Mitigation.** CI is designed in S4 (Q-36) and exists before the first code milestone is accepted. Setting it up uses an outside service and needs the owner's authorization. Until then, the checks run by hand are listed in the [Initial Investigation](investigation.md).
+- **Mitigation.** CI is designed in [ADR-0033](../adr/0033-ci-and-gates.md), and is set up in the first milestone, before any of gefe's own code is accepted. Setting it up uses an outside service and needs the owner's authorization. Until then, the checks run by hand are listed in the [Initial Investigation](investigation.md).
 - **Residual risk.** None once CI exists.
 - **Related.** VER-15, CON-18.
 
 ### R-27: Documents drift from each other
 
-- **Description.** Requirements, matrix, decisions, roadmap and ADRs refer to each other by identifier, and later RFCs and handoffs will too. The requirements page and the matrix repeat 314 identifiers and titles. Edits by hand will make them disagree.
+- **Description.** Requirements, matrix, decisions, roadmap and ADRs refer to each other by identifier, and later RFCs and handoffs will too. The requirements page and the matrix repeat 315 identifiers and titles. Edits by hand will make them disagree.
 - **Detection.** A consistency check over identifiers, numbers, ADR headers and links. It is run before every commit of these pages.
 - **Mitigation.** Since stage S2, requirement records are kept as data, and both pages are generated from them (`docs/tools`). The check becomes part of CI (Q-36).
 - **Residual risk.** Meanings can drift even where identifiers match.
@@ -393,3 +427,19 @@ Stage S3 designed the safeguards and reviewed the architecture ([Security and Re
 - **Mitigation.** Questions Q-33 and Q-35. Generated sample data is preferred (CLI-04). Algorithms are written from published descriptions, not from another library's code, with one exception that is decided and recorded: the math functions of `gefe-math` are ported from the `libm` crate, which is under the MIT license ([ADR-0009](../adr/0009-numerics.md)). Every carried file keeps its notice, `NOTICE` names the origin, and the license of each file is checked when it is taken in.
 - **Residual risk.** `gefe-math` is the one crate whose license expression is not Apache-2.0 alone. The project's license does not change. The owner's rules name one license, so this is reported to the owner.
 - **Related.** SR-09.
+
+### R-35: The plan has no measured pace
+
+- **Description.** The plan orders twelve milestones and gives their relative sizes. It gives no dates: no code exists, and nobody has worked on this code base yet. The sizes are estimates, and the first milestone is among the largest.
+- **Detection.** The end of each milestone: what was planned, what was delivered, and how long it took. The review of the plan at the end of each phase.
+- **Mitigation.** Sizes in place of dates. Every milestone is whole, so the work can stop after any of them with something that runs. The first milestone is cut into units that are reviewed one by one ([ADR-0031](../adr/0031-milestones.md), [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md)).
+- **Residual risk.** The later milestones are planned on an architecture that the earlier ones may change. A date that someone derives from the sizes has no basis.
+- **Related.** R-17, R-31.
+
+### R-37: The gates run on a service that the project does not control
+
+- **Description.** The full matrix of platforms exists only in the CI of the repository's host. Whoever can change a workflow, an action that it uses or the machine it runs on can make a failing change look as if it had passed. Nothing about the service was verified in stage S4: which machines it offers, what is installed on them, and what it costs. The owner is told what is known of both before authorizing its use.
+- **Detection.** A gate that passes in CI and fails where a person runs the same script. The review of every change to a workflow, or to a script that a gate runs.
+- **Mitigation.** Each gate is a script in the repository that runs anywhere, and a workflow only calls it. A workflow can read the repository and nothing more, holds no secret, publishes nothing, and uses actions of the host only, each pinned to a commit. The release review runs the gates again on the reference platform, on a machine of the project ([ADR-0033](../adr/0033-ci-and-gates.md), [ADR-0034](../adr/0034-releases-and-distribution.md)).
+- **Residual risk.** The host itself. macOS and Windows are checked by the service alone. A gate that runs after a push finds a fault, and does not keep it out.
+- **Related.** Threat TH-49; R-11, R-26.
