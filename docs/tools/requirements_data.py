@@ -254,8 +254,8 @@ r("GA-02", "First slice",
   "B", "Keep", "B10 B11", "S4", "Q-12 Q-34", "M1", "REG PBT")
 r("GA-03", "Standard genotypes",
   "Binary; bounded numeric; per-gene bounds of mixed kind; finite alphabet; permutation.",
-  "C", "Decide:D-13", "C2.1:FR-GA-01 C4.2", "S2", "D-13 Q-12", "M1+", "PBT",
-  note="Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. The first set is bit strings, real vectors, integer vectors and permutations (ADR-0013, ADR-0031). Bounds of mixed kind in one genotype and finite alphabets would stay in the backlog.")
+  "C", "Keep", "C2.1:FR-GA-01 C4.2", "S2", "D-13 Q-12", "M1+", "PBT",
+  note="Decided with the plan on 2026-12-15 (D-13). The objective is kept. The first set is bit strings, real vectors, integer vectors and permutations (ADR-0013, ADR-0031). Bounds of mixed kind in one genotype and finite alphabets would stay in the backlog.")
 r("GA-04", "Domain mapping",
   "A codec maps a genotype to a domain type, and the fitness function evaluates the domain type.",
   "C", "Keep", "C2.1:FR-GA-02 C3.2", "S2", "Q-02", "M2", "PBT",
@@ -266,8 +266,8 @@ r("GA-05", "Operator compatibility",
   note="The objective is kept. An operator is implemented only for the genotypes it is valid for, so an invalid pairing does not compile. No marker trait is needed (ADR-0013).")
 r("GA-06", "Selection and survival",
   "Parent selection: elite, tournament, roulette wheel, rank. Survivor policies: fitness, age, (μ+λ), (μ,λ), deterministic crowding. Optional elitism and parsimony pressure.",
-  "A, C", "Decide:D-13", "A2§3 C2.1:FR-GA-04", "S4", "D-13 Q-12 Q-34", "M1", "PBT DET",
-  note="Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. The first set is tournament selection, and the three schemes of the engine: generational with elites, parents plus offspring, and offspring only (ADR-0005, ADR-0031). Roulette wheel and rank selection, age, crowding and pressure on size would stay in the backlog.")
+  "A, C", "Keep", "A2§3 C2.1:FR-GA-04", "S4", "D-13 Q-12 Q-34", "M1", "PBT DET",
+  note="Decided with the plan on 2026-12-15 (D-13). The objective is kept. The first set is tournament selection, and the three schemes of the engine: generational with elites, parents plus offspring, and offspring only (ADR-0005, ADR-0031). Roulette wheel and rank selection, age, crowding and pressure on size would stay in the backlog.")
 r("GA-07", "Mutation modes",
   "Random, range, scaled range, step, scaled step, discrete. Adaptive crossover and mutation probabilities.",
   "C", "Backlog", "C2.1:FR-GA-05", "S4", "Q-34", "L", "PBT")
@@ -375,8 +375,8 @@ r("EVL-05", "Deterministic fitness",
   note="For user-supplied functions this is a documented contract, not something gefe can enforce.")
 r("EVL-06", "Isolation of foreign evaluators",
   "Evaluators that run external code run isolated: in a separate process with operating-system limits, or in a WebAssembly runtime.",
-  "A, B", "Decide:D-08", "A3§3 B3 B6 B12", "S3", "D-08 Q-25", "L", "",
-  note="Stays open with D-08. Governed execution takes no code of the user's own (SAF-29), so the question arises only for a program that calls the Rust API (ADR-0021).")
+  "A, B", "Decide:D-08", "A3§3 B3 B6 B12", "S3", "D-08 Q-25 Q-45 Q-46", "M11", "",
+  note="Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for evaluation in a worker process (ADR-0037). Until it exists, governed execution takes no code of the user's own (SAF-29).")
 r("EVL-07", "User fitness functions",
   "A user supplies a fitness function through the Rust API with little ceremony. Closures are accepted.",
   "B, C", "Keep", "B8 C4.1", "S2", "Q-02", "M1", "DET")
@@ -386,6 +386,15 @@ r("EVL-08", "Common metrics",
 r("EVL-09", "Bounded by construction",
   "Built-in evaluation is total and bounded by construction: closed primitive sets, checked arithmetic, a step budget and size limits. Wall-clock limits apply to jobs.",
   "Architect", "Add", "S0§6", "S2", "Q-13 Q-25", "M4", "PBT")
+
+r("EVL-10", "Stated answers",
+  "A caller can state what an evaluator has to give: a candidate with its value, or two candidates with their order. A run evaluates what was stated before its first generation, and does not start when an answer differs. Every result states how many answers were stated.",
+  "Architect", "Decide:D-08", "—", "S4", "D-08", "M2", "DET",
+  note="Proposed with D-08 as revised on 2026-12-15, after the owner asked for guards against a user's mistakes (ADR-0037). It is the one check on whether an evaluator is right, and it checks what the caller states.")
+r("EVL-11", "Asked twice",
+  "The drivers evaluate a fixed, small number of candidates a second time, and compare the whole answer bit for bit. A difference ends the run as a broken contract, with no result. These check evaluations are counted by themselves, and every result states their number.",
+  "Architect", "Decide:D-08", "—", "S4", "D-08", "M2", "DET PBT",
+  note="Proposed with D-08 as revised on 2026-12-15 (ADR-0037). It finds an evaluator that keeps state or draws random numbers of its own, which would otherwise break the reproducibility promise without a sign (EVL-05).")
 
 # ---------------------------------------------------------------- SR
 r("SR-01", "Symbolic regression",
@@ -417,8 +426,8 @@ r("SR-08", "Complexity limit",
   note="No source defines the measure. The values in SRC-A's example fit neither node count nor operator count (investigation, check 6). The measure is defined in ADR-0010: the number of operations, inputs and constants of the expression written out in full.")
 r("SR-09", "Benchmark sets",
   "Symbolic regression is checked on Keijzer-6, Koza-3, Nguyen-7 and Pagie-1; boolean synthesis and classification on standard sets.",
-  "C", "Decide:D-13", "C1.4 C2.5", "S4", "D-13 Q-35", "M5+", "REG",
-  note="Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. Symbolic regression is checked on a fixed set of formulas, with data generated from a seed. A problem carries a published name only after its definition was compared with the publication, and gefe bundles no data from a third party (ADR-0031, ADR-0032). Boolean synthesis and classification would stay in the backlog.")
+  "C", "Keep", "C1.4 C2.5", "S4", "D-13 Q-35", "M5+", "REG",
+  note="Decided with the plan on 2026-12-15 (D-13). The objective is kept. Symbolic regression is checked on a fixed set of formulas, with data generated from a seed. A problem carries a published name only after its definition was compared with the publication, and gefe bundles no data from a third party (ADR-0031, ADR-0032). Boolean synthesis and classification would stay in the backlog.")
 r("SR-10", "Reproducible split",
   "The assignment of rows to training, validation and test sets is fixed by a seed and recorded.",
   "Architect", "Add", "—", "S2", "Q-14", "M5", "DET",
@@ -485,8 +494,8 @@ r("JOB-07", "Job records",
   "A", "Keep", "A7§1 A7§4", "S2", "Q-18 Q-22", "M9", "DET")
 r("JOB-08", "Worker isolation",
   "Evaluation runs in isolated workers or processes.",
-  "A", "Decide:D-08", "A2§1 A3§3", "S3", "D-08 Q-22", "L", "",
-  note="Stays open with D-08. The boundary is reserved: a job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).")
+  "A", "Decide:D-08", "A2§1 A3§3", "S3", "D-08 Q-22 Q-45 Q-46", "M11", "",
+  note="Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for it (ADR-0037). A job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).")
 r("JOB-09", "Consistent after interruption",
   "A cancelled or crashed job leaves records that are consistent and visibly incomplete, never a truncated record that reads as complete.",
   "Architect", "Add", "~A3§2", "S3", "Q-22", "M9", "DET STR",
@@ -555,8 +564,8 @@ r("REP-15", "Floating-point environment",
   note="A host program can change the environment of a thread, and results then change without a word. The check sees the moments at which it runs, not what happens between them. Rust itself assumes the default environment, so a program that changed it is outside what the language defines: the check is a help against a mistake, and no guarantee (ADR-0029).")
 r("REP-16", "Versions and results",
   "Releases with the same first two numbers compute the same results. A release that changes a result changes the second number, and says what changed. A build between two releases carries a version that says so.",
-  "Architect", "Decide:D-13", "—", "S4", "D-03 D-13 Q-37", "M3", "DET DOC",
-  note="The promise of REP-09 holds for one gefe version. This row says which versions count as one for it: those of one version line. It is proposed in ADR-0034, and waits for the owner's decision on the plan. Until then, only the identical version counts (ADR-0026).")
+  "Architect", "Add", "—", "S4", "D-03 D-13 Q-37", "M3", "DET DOC",
+  note="The promise of REP-09 holds for one gefe version. This row says which versions count as one for it: those of one version line. Decided with the plan on 2026-12-15 (D-13, ADR-0034).")
 
 # ---------------------------------------------------------------- TEL
 r("TEL-01", "Generation statistics",
@@ -711,54 +720,54 @@ r("API-06", "Composable traits",
 # ---------------------------------------------------------------- VIS
 r("VIS-01", "Visualization matters",
   "Visualization and GUI support are part of verifying results.",
-  "Owner", "Binding", "A8q T2", "S2", "", "M11+", "INS")
+  "Owner", "Binding", "A8q T2", "S2", "", "M12+", "INS")
 r("VIS-02", "Independent viewer",
   "Visualization and human review are separate from the search engine.",
   "Owner", "Binding", "T7", "S2", "Q-07", "M10+", "STA")
 r("VIS-03", "Views",
   "Pareto fronts, fitness progression, diversity, expression trees, prediction curves, residuals and extrapolation behavior.",
-  "Owner", "Binding", "T7", "S4", "Q-40 Q-42", "M11+", "DEM DET")
+  "Owner", "Binding", "T7", "S4", "Q-40 Q-42", "M12+", "DEM DET")
 r("VIS-04", "Comparison and summaries",
   "Candidates can be compared, and validation is summarized.",
   "Owner", "Binding", "T7 A9q", "S4", "Q-40 Q-42", "M10+", "DEM")
 r("VIS-05", "Languages",
   "Any GUI supports several languages.",
-  "Owner", "Binding", "RULES-U", "Later", "Q-40", "M12", "DET")
+  "Owner", "Binding", "RULES-U", "Later", "Q-40", "M13", "DET")
 r("VIS-06", "Testable GUI",
   "GUI behavior is checked at the cheapest level that can prove it: state logic without a UI, then a headless UI, then the real UI. Layout holds for every text size, language, theme and window size.",
-  "Owner", "Binding", "RULES-U", "S3", "Q-31 Q-40", "M12", "DET DEM")
+  "Owner", "Binding", "RULES-U", "S3", "Q-31 Q-40", "M13", "DET DEM")
 r("VIS-07", "Automation hooks",
   "The window size is set at launch. Every directory the application reads can be redirected. Theme and locale are fixed by its own configuration file. Actions are reachable through the accessibility interface.",
-  "Owner", "Binding", "RULES-U", "Later", "D-10 Q-40", "M12", "DEM",
+  "Owner", "Binding", "RULES-U", "Later", "D-10 Q-40", "M13", "DEM",
   note="These rules constrain the choice of toolkit (D-10).")
 r("VIS-08", "Reviewers",
   "The viewer serves field staff and domain experts who compare, verify and adopt candidates.",
   "Owner", "Binding", "A9q", "S4", "Q-40", "M10+", "INS")
 r("VIS-09", "Artifacts only",
   "The viewer reads artifacts: candidates, Pareto fronts, validation reports, generation histories and metadata.",
-  "A", "Keep", "A8§2 A9§1", "S2", "Q-18", "M11+", "STA")
+  "A", "Keep", "A8§2 A9§1", "S2", "Q-18", "M12+", "STA")
 r("VIS-10", "Static reports",
   "Reports are generated without a display (SVG, HTML, Markdown or chart data) and can be used in CI and batch work. The same figures can be produced again later.",
-  "A", "Keep", "A8§2 A8§3", "S2", "Q-42", "M11", "DET")
+  "A", "Keep", "A8§2 A8§3", "S2", "Q-42", "M12", "DET")
 r("VIS-11", "Interaction",
   "Select candidates on the Pareto front, expand expression trees, explore extrapolation with sliders, and overlay several candidates.",
-  "A", "Keep", "A8§2", "Later", "Q-40", "M12", "DEM")
+  "A", "Keep", "A8§2", "Later", "Q-40", "M13", "DEM")
 r("VIS-12", "Layout",
   "A summary band (job identity, reproducibility data, guardrail and validation badges, adoption status) above three panes: Pareto front and candidate list; behavior, fit and extrapolation; validation, provenance and decision.",
-  "A", "Keep", "A9§1", "Later", "Q-40", "M12", "DEM",
+  "A", "Keep", "A9§1", "Later", "Q-40", "M13", "DEM",
   note="To be checked against PRN-07 when the viewer is designed: the layout shows a great deal at once.")
 r("VIS-13", "Extrapolation view",
   "The view extends beyond the training range by a chosen amount. With several inputs, one is varied while the others are fixed.",
-  "A", "Keep", "A8§1 A9§1", "S4", "Q-40 Q-42", "M11+", "DEM DET")
+  "A", "Keep", "A8§1 A9§1", "S4", "Q-40 Q-42", "M12+", "DEM DET")
 r("VIS-14", "Two levels of detail",
   "The display switches between raw detail for experts and a readable form for field staff.",
-  "A", "Keep", "A9§3", "Later", "Q-40", "M12", "DEM")
+  "A", "Keep", "A9§3", "Later", "Q-40", "M13", "DEM")
 r("VIS-15", "Review flow",
   "Check the run's health; narrow candidates from the Pareto front; compare behavior and structure; examine gates and provenance; decide and export.",
   "A", "Keep", "A9§2", "S4", "Q-28 Q-40", "M10+", "DEM")
 r("VIS-16", "Balanced candidates marked",
   "Candidates that balance simplicity and accuracy are marked.",
-  "A", "Keep", "A8§1 A9§1", "Later", "Q-40", "M12", "DET",
+  "A", "Keep", "A8§1 A9§1", "Later", "Q-40", "M13", "DET",
   note="SRC-A calls this the elbow point and gives no definition.")
 r("VIS-17", "Live progress",
   "The viewer can load progress snapshots of a running job.",
@@ -766,7 +775,8 @@ r("VIS-17", "Live progress",
   note="SRC-B puts real-time interaction out of scope (conflict X-31).")
 r("VIS-18", "Viewer technology",
   "A native toolkit or a browser-based viewer. Either can be replaced, since the artifact schema is the contract.",
-  "A, B", "Decide:D-10", "A8§2 B7 B12", "Later", "D-10", "M12", "")
+  "A, B", "Keep", "A8§2 B7 B12", "Later", "D-10", "M13", "",
+  note="By the owner's decision D-10 of 2026-12-15 the toolkit is chosen by a trial against the GUI rules, when the viewer is planned.")
 r("VIS-19", "External tools",
   "Output can be read by external tools such as notebooks and dashboards.",
   "B", "Keep", "B7 B11", "S2", "Q-18", "M3+", "INS",
@@ -1070,8 +1080,8 @@ r("VER-16", "Benchmarks",
   note="Benchmarks with a recorded baseline come with every milestone (QLT-03, ADR-0032). What this row adds stays in the backlog: counts of allocations, and populations up to 100,000.")
 r("VER-17", "Standard problems",
   "GA is checked on Sphere, Rastrigin and Rosenbrock; N-Queens, knapsack and TSP; ZDT and DTLZ.",
-  "C", "Decide:D-13", "C1.4 C2.5", "S4", "D-13 Q-35", "M1+", "REG",
-  note="Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. GA is checked on problems with a known optimum over each of the four genotypes, defined by code in the repository. A problem carries a published name only after its definition was compared with the publication (ADR-0031, ADR-0032). The sets for several objectives would wait for an engine that selects by dominance (GA-09).")
+  "C", "Keep", "C1.4 C2.5", "S4", "D-13 Q-35", "M1+", "REG",
+  note="Decided with the plan on 2026-12-15 (D-13). The objective is kept. GA is checked on problems with a known optimum over each of the four genotypes, defined by code in the repository. A problem carries a published name only after its definition was compared with the publication (ADR-0031, ADR-0032). The sets for several objectives would wait for an engine that selects by dominance (GA-09).")
 r("VER-18", "Monotonic improvement",
   "Tests show that the best fitness improves monotonically and that the search converges.",
   "B", "Decline", "B10", "—", "", "—", "",
@@ -1126,8 +1136,8 @@ r("QLT-09", "`no_std` core layer",
   note="The owner's decision D-06, option d. Narrower than SRC-C, which asks for WebAssembly and embedded targets as platforms.")
 r("QLT-10", "Toolchain",
   "Minimum Rust version 1.85. `resolver = \"3\"` is declared in the workspace root.",
-  "C", "Decide:D-09", "C1.3", "S4", "D-09", "M1", "STA",
-  note="The resolver statement is verified (investigation, check 1). The minimum version is D-09.")
+  "C", "Change:D-09", "C1.3", "S4", "D-09", "M1", "STA",
+  note="The resolver statement is verified (investigation, check 1). The number 1.85 is the source's, and it does not stand. By the owner's decision D-09 of 2026-12-15 the minimum version is not set for good: it is determined flexibly and looked at again as things change. ADR-0036 proposes how: one stated number at any time, 1.89 at the start.")
 r("QLT-11", "Stated support",
   "Supported platforms and the minimum Rust version are stated.",
   "Architect", "Add", "—", "S4", "D-09", "M1+", "DOC")

@@ -30,18 +30,18 @@ Nothing on this page is a design. A row says what gefe has to be or do. The [Arc
 | Backlog | A candidate without commitment. It is in no milestone of the [Implementation Plan](implementation-plan.md), and enters one only by a decision |
 | Decline | Not adopted. The note gives the reason |
 
-The baseline is the rows marked Binding, Keep and Add: 277 of 315.
+The baseline is the rows marked Binding, Keep and Add: 283 of 317.
 
 | Status | Owner | Proposal | Architect | Total |
 |---|---:|---:|---:|---:|
 | Binding | 74 | – | – | 74 |
-| Keep | 3 | 156 | – | 159 |
-| Add | – | – | 44 | 44 |
-| Change | – | 9 | – | 9 |
-| Decide | – | 9 | 1 | 10 |
+| Keep | 3 | 161 | – | 164 |
+| Add | – | – | 45 | 45 |
+| Change | – | 10 | – | 10 |
+| Decide | – | 3 | 2 | 5 |
 | Backlog | – | 16 | – | 16 |
 | Decline | – | 3 | – | 3 |
-| **Total** | **77** | **193** | **45** | **315** |
+| **Total** | **77** | **193** | **47** | **317** |
 
 "Proposal" counts the rows whose origin is A, B or C alone.
 
@@ -199,10 +199,10 @@ The owner asks for a working GA first. The detail below comes almost entirely fr
 |---|---|---|---|
 | GA-01 | **GA foundation first.** A working genetic algorithm on the shared engine is the first implementation goal. | Owner | Binding |
 | GA-02 | **First slice.** A fixed-length real-valued genotype with one-point crossover and random mutation, verified on a function with a known optimum. | B | Keep |
-| GA-03 | **Standard genotypes.** Binary; bounded numeric; per-gene bounds of mixed kind; finite alphabet; permutation. | C | Decide (D-13) |
+| GA-03 | **Standard genotypes.** Binary; bounded numeric; per-gene bounds of mixed kind; finite alphabet; permutation. | C | Keep |
 | GA-04 | **Domain mapping.** A codec maps a genotype to a domain type, and the fitness function evaluates the domain type. | C | Keep |
 | GA-05 | **Operator compatibility.** An operator that would break a genotype's invariants, such as uniform crossover on a permutation, is rejected at compile time. | C | Change (Q-12) |
-| GA-06 | **Selection and survival.** Parent selection: elite, tournament, roulette wheel, rank. Survivor policies: fitness, age, (μ+λ), (μ,λ), deterministic crowding. Optional elitism and parsimony pressure. | A, C | Decide (D-13) |
+| GA-06 | **Selection and survival.** Parent selection: elite, tournament, roulette wheel, rank. Survivor policies: fitness, age, (μ+λ), (μ,λ), deterministic crowding. Optional elitism and parsimony pressure. | A, C | Keep |
 | GA-07 | **Mutation modes.** Random, range, scaled range, step, scaled step, discrete. Adaptive crossover and mutation probabilities. | C | Backlog |
 | GA-08 | **Other search engines.** Exhaustive enumeration for small spaces; hill climbing; an island model with migration. | C | Backlog |
 | GA-09 | **Multi-objective engines.** NSGA-II and NSGA-III. Later: differential evolution, ALPS, MOEA/D, SPEA2, CMA-ES. | C | Backlog |
@@ -210,10 +210,10 @@ The owner asks for a working GA first. The detail below comes almost entirely fr
 
 Notes:
 
-- **GA-03.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. The first set is bit strings, real vectors, integer vectors and permutations (ADR-0013, ADR-0031). Bounds of mixed kind in one genotype and finite alphabets would stay in the backlog.
+- **GA-03.** Decided with the plan on 2026-12-15 (D-13). The objective is kept. The first set is bit strings, real vectors, integer vectors and permutations (ADR-0013, ADR-0031). Bounds of mixed kind in one genotype and finite alphabets would stay in the backlog.
 - **GA-04.** It is the mapping of the core model: a step of its own, which can fail (ADR-0004). Where the genotype is already the domain type, none is written (ADR-0013).
 - **GA-05.** The objective is kept. An operator is implemented only for the genotypes it is valid for, so an invalid pairing does not compile. No marker trait is needed (ADR-0013).
-- **GA-06.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. The first set is tournament selection, and the three schemes of the engine: generational with elites, parents plus offspring, and offspring only (ADR-0005, ADR-0031). Roulette wheel and rank selection, age, crowding and pressure on size would stay in the backlog.
+- **GA-06.** Decided with the plan on 2026-12-15 (D-13). The objective is kept. The first set is tournament selection, and the three schemes of the engine: generational with elites, parents plus offspring, and offspring only (ADR-0005, ADR-0031). Roulette wheel and rank selection, age, crowding and pressure on size would stay in the backlog.
 
 ### GP: Genetic programming
 
@@ -265,13 +265,17 @@ Notes:
 | EVL-07 | **User fitness functions.** A user supplies a fitness function through the Rust API with little ceremony. Closures are accepted. | B, C | Keep |
 | EVL-08 | **Common metrics.** Common fitness functions and error metrics are provided. | A, B | Keep |
 | EVL-09 | **Bounded by construction.** Built-in evaluation is total and bounded by construction: closed primitive sets, checked arithmetic, a step budget and size limits. Wall-clock limits apply to jobs. | Architect | Add |
+| EVL-10 | **Stated answers.** A caller can state what an evaluator has to give: a candidate with its value, or two candidates with their order. A run evaluates what was stated before its first generation, and does not start when an answer differs. Every result states how many answers were stated. | Architect | Decide (D-08) |
+| EVL-11 | **Asked twice.** The drivers evaluate a fixed, small number of candidates a second time, and compare the whole answer bit for bit. A difference ends the run as a broken contract, with no result. These check evaluations are counted by themselves, and every result states their number. | Architect | Decide (D-08) |
 
 Notes:
 
 - **EVL-03.** A process cannot stop its own computation by the clock: the means SRC-B names do not interrupt anything (source materials review, section 3). Built-in evaluation is bounded by steps instead, and the clock limits the job.
 - **EVL-04.** Holds by construction for built-in evaluators. User-supplied code cannot be checked (D-08).
 - **EVL-05.** For user-supplied functions this is a documented contract, not something gefe can enforce.
-- **EVL-06.** Stays open with D-08. Governed execution takes no code of the user's own (SAF-29), so the question arises only for a program that calls the Rust API (ADR-0021).
+- **EVL-06.** Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for evaluation in a worker process (ADR-0037). Until it exists, governed execution takes no code of the user's own (SAF-29).
+- **EVL-10.** Proposed with D-08 as revised on 2026-12-15, after the owner asked for guards against a user's mistakes (ADR-0037). It is the one check on whether an evaluator is right, and it checks what the caller states.
+- **EVL-11.** Proposed with D-08 as revised on 2026-12-15 (ADR-0037). It finds an evaluator that keeps state or draws random numbers of its own, which would otherwise break the reproducibility promise without a sign (EVL-05).
 
 ### SR: Symbolic regression
 
@@ -287,7 +291,7 @@ All examples in SRC-A are symbolic regression. That makes this area the best spe
 | SR-06 | **Simplification.** Expressions are simplified for reading: constant folding and algebraic rules. Raw and simplified forms are both available. | A, B | Keep |
 | SR-07 | **Meaning preserved.** Simplification does not change what an expression computes. | A | Keep |
 | SR-08 | **Complexity limit.** A maximum complexity can be set, and complexity is reported. | A | Keep |
-| SR-09 | **Benchmark sets.** Symbolic regression is checked on Keijzer-6, Koza-3, Nguyen-7 and Pagie-1; boolean synthesis and classification on standard sets. | C | Decide (D-13) |
+| SR-09 | **Benchmark sets.** Symbolic regression is checked on Keijzer-6, Koza-3, Nguyen-7 and Pagie-1; boolean synthesis and classification on standard sets. | C | Keep |
 | SR-10 | **Reproducible split.** The assignment of rows to training, validation and test sets is fixed by a seed and recorded. | Architect | Add |
 | SR-11 | **One definition.** The expression that is validated, shown and exported is one and the same. A simplified form offered for adoption is validated itself. | Architect | Add |
 
@@ -296,7 +300,7 @@ Notes:
 - **SR-02.** Files are read as CSV, by a strict reader. JSON input is deferred (ADR-0020).
 - **SR-07.** "The same" needs a definition under floating-point arithmetic (Q-15).
 - **SR-08.** No source defines the measure. The values in SRC-A's example fit neither node count nor operator count (investigation, check 6). The measure is defined in ADR-0010: the number of operations, inputs and constants of the expression written out in full.
-- **SR-09.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. Symbolic regression is checked on a fixed set of formulas, with data generated from a seed. A problem carries a published name only after its definition was compared with the publication, and gefe bundles no data from a third party (ADR-0031, ADR-0032). Boolean synthesis and classification would stay in the backlog.
+- **SR-09.** Decided with the plan on 2026-12-15 (D-13). The objective is kept. Symbolic regression is checked on a fixed set of formulas, with data generated from a seed. A problem carries a published name only after its definition was compared with the publication, and gefe bundles no data from a third party (ADR-0031, ADR-0032). Boolean synthesis and classification would stay in the backlog.
 - **SR-10.** The seed is the split's own, apart from the seed of the search, so that runs with different seeds work on the same rows (ADR-0014).
 
 ## Governed execution
@@ -343,7 +347,7 @@ Notes:
 - **JOB-02.** The time limit bounds the search, and validation is bounded by its cost. A stop request is a file beside the job directory: the command places it only where a job is at work, and a second request changes nothing (ADR-0022, ADR-0026).
 - **JOB-03.** The owner names memory limits (T3). A process cannot cap the memory of a single evaluation. Admission computes an upper estimate of gefe's own data and refuses a job above the policy's maximum; a real cap needs the operating system (ADR-0022).
 - **JOB-04.** A request beyond the policy is rejected, with every violation listed. Nothing is reduced (ADR-0023).
-- **JOB-08.** Stays open with D-08. The boundary is reserved: a job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).
+- **JOB-08.** Open with D-08. As revised on 2026-12-15, the request proposes a milestone of its own for it (ADR-0037). A job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).
 - **JOB-09.** A directory verifies in each state in which a job can end, and holds the files of that state. A directory without a manifest is not verified, and reads as at work or as interrupted (ADR-0026).
 - **JOB-10.** Answers threat TH-35, which the investigation left open, as far as gefe can: whoever relies on a result states the policy they rely on (ADR-0023).
 - **JOB-11.** What ran can then be read from the request alone. A job always has a generation limit and a time limit (ADR-0022, ADR-0023).
@@ -371,7 +375,7 @@ Every source asks for reproducibility and none defines it. Rows REP-09 to REP-13
 | REP-13 | **No hidden inputs.** No result depends on hash-map iteration order, memory addresses or the clock. A stop by time limit is the one exception, and it is reported. | Architect | Add |
 | REP-14 | **Math functions in software.** Built-in evaluation computes math functions in software, so that a result does not depend on the platform's math library. The same functions are offered to evaluators that users supply. | Architect | Add |
 | REP-15 | **Floating-point environment.** Results are promised for the default floating-point environment: rounding to nearest, with subnormal numbers. Every driver checks for it before a run, and every worker before its first evaluation, and a run gives no result where the check sees a difference. | Architect | Add |
-| REP-16 | **Versions and results.** Releases with the same first two numbers compute the same results. A release that changes a result changes the second number, and says what changed. A build between two releases carries a version that says so. | Architect | Decide (D-13) |
+| REP-16 | **Versions and results.** Releases with the same first two numbers compute the same results. A release that changes a result changes the second number, and says what changed. A build between two releases carries a version that says so. | Architect | Add |
 
 Notes:
 
@@ -382,7 +386,7 @@ Notes:
 - **REP-12.** What is reported is the number of the last completed generation, and the repeat takes it as its generation limit (ADR-0005).
 - **REP-14.** Follows from D-03. The platform's functions gave different results in two builds on one machine (investigation, check 9).
 - **REP-15.** A host program can change the environment of a thread, and results then change without a word. The check sees the moments at which it runs, not what happens between them. Rust itself assumes the default environment, so a program that changed it is outside what the language defines: the check is a help against a mistake, and no guarantee (ADR-0029).
-- **REP-16.** The promise of REP-09 holds for one gefe version. This row says which versions count as one for it: those of one version line. It is proposed in ADR-0034, and waits for the owner's decision on the plan. Until then, only the identical version counts (ADR-0026).
+- **REP-16.** The promise of REP-09 holds for one gefe version. This row says which versions count as one for it: those of one version line. Decided with the plan on 2026-12-15 (D-13, ADR-0034).
 
 ### TEL: Telemetry
 
@@ -499,7 +503,7 @@ The owner states that visualization matters (SRC-A, exchange 8) and names its co
 | VIS-15 | **Review flow.** Check the run's health; narrow candidates from the Pareto front; compare behavior and structure; examine gates and provenance; decide and export. | A | Keep |
 | VIS-16 | **Balanced candidates marked.** Candidates that balance simplicity and accuracy are marked. | A | Keep |
 | VIS-17 | **Live progress.** The viewer can load progress snapshots of a running job. | A | Backlog |
-| VIS-18 | **Viewer technology.** A native toolkit or a browser-based viewer. Either can be replaced, since the artifact schema is the contract. | A, B | Decide (D-10) |
+| VIS-18 | **Viewer technology.** A native toolkit or a browser-based viewer. Either can be replaced, since the artifact schema is the contract. | A, B | Keep |
 | VIS-19 | **External tools.** Output can be read by external tools such as notebooks and dashboards. | B | Keep |
 
 Notes:
@@ -508,6 +512,7 @@ Notes:
 - **VIS-12.** To be checked against PRN-07 when the viewer is designed: the layout shows a great deal at once.
 - **VIS-16.** SRC-A calls this the elbow point and gives no definition.
 - **VIS-17.** SRC-B puts real-time interaction out of scope (conflict X-31).
+- **VIS-18.** By the owner's decision D-10 of 2026-12-15 the toolkit is chosen by a trial against the GUI rules, when the viewer is planned.
 - **VIS-19.** This follows from open formats (ART-03). gefe ships no such tool.
 
 ### REV: Review, adoption and handoff
@@ -664,7 +669,7 @@ Notes:
 | VER-14 | **Pass or fail.** Every feature has explicit pass and fail conditions. | B | Keep |
 | VER-15 | **CI matrix.** CI runs the tests on every change, with no default features and with all features, with lints treated as errors and a clean advisory check. | B, C | Keep |
 | VER-16 | **Benchmarks.** Allocation and throughput benchmarks; scaling over population sizes from 100 to 100,000; a published baseline. | C | Backlog |
-| VER-17 | **Standard problems.** GA is checked on Sphere, Rastrigin and Rosenbrock; N-Queens, knapsack and TSP; ZDT and DTLZ. | C | Decide (D-13) |
+| VER-17 | **Standard problems.** GA is checked on Sphere, Rastrigin and Rosenbrock; N-Queens, knapsack and TSP; ZDT and DTLZ. | C | Keep |
 | VER-18 | **Monotonic improvement.** Tests show that the best fitness improves monotonically and that the search converges. | B | Decline |
 | VER-19 | **Whole-run determinism tests.** Determinism tests compare complete run records, across repeated runs and across thread counts. | Architect | Add |
 | VER-20 | **Generator quality.** Property-test generators are measured (sizes, depths, special values) and produce boundary cases on purpose. | Architect | Add |
@@ -676,7 +681,7 @@ Notes:
 - **VER-12.** Each limit is answered elsewhere: by construction (EVL-09), by stress tests (VER-11), by validation gates and human review (GRD-02, REV-01). What remains is stated in the testing strategy and put to the owner (D-12).
 - **VER-15.** SRC-C adds a feature powerset, a WebAssembly target and a minimum-version job. D-06 settles the target: one job builds the core layer for a target without the standard library (QLT-09). gefe has one feature, so the tests run with it and without it. One job builds and tests with the minimum Rust version (D-09, ADR-0033).
 - **VER-16.** Benchmarks with a recorded baseline come with every milestone (QLT-03, ADR-0032). What this row adds stays in the backlog: counts of allocations, and populations up to 100,000.
-- **VER-17.** Proposed with the plan, and open until the owner decides it (D-13). The objective is kept. GA is checked on problems with a known optimum over each of the four genotypes, defined by code in the repository. A problem carries a published name only after its definition was compared with the publication (ADR-0031, ADR-0032). The sets for several objectives would wait for an engine that selects by dominance (GA-09).
+- **VER-17.** Decided with the plan on 2026-12-15 (D-13). The objective is kept. GA is checked on problems with a known optimum over each of the four genotypes, defined by code in the repository. A problem carries a published name only after its definition was compared with the publication (ADR-0031, ADR-0032). The sets for several objectives would wait for an engine that selects by dominance (GA-09).
 - **VER-18.** Neither is a property of an evolutionary run. The valid forms are ENG-09 and a seeded regression on a problem with a known optimum (VER-08).
 - **VER-21.** All three are adopted, each for a stated use (ADR-0028).
 - **VER-22.** A value typed from memory agrees with a wrong implementation as readily as with a right one (ADR-0028).
@@ -694,7 +699,7 @@ Notes:
 | QLT-07 | **No default features.** Dependencies of core crates are taken without their default features. | C | Keep |
 | QLT-08 | **Admission of dependencies.** A dependency is admitted by a recorded decision: need, alternatives, maintenance and license. Advisories and licenses are checked automatically. | Architect | Add |
 | QLT-09 | **`no_std` core layer.** The core layer builds with `no_std` and `alloc`: engine, representations and built-in evaluation. One CI job builds it for a target that has no standard library. No embedded platform is promised. | A, C | Keep |
-| QLT-10 | **Toolchain.** Minimum Rust version 1.85. `resolver = "3"` is declared in the workspace root. | C | Decide (D-09) |
+| QLT-10 | **Toolchain.** Minimum Rust version 1.85. `resolver = "3"` is declared in the workspace root. | C | Change (D-09) |
 | QLT-11 | **Stated support.** Supported platforms and the minimum Rust version are stated. | Architect | Add |
 
 Notes:
@@ -704,7 +709,7 @@ Notes:
 - **QLT-03.** The benchmarks are programs in the repository, with a harness of gefe's own. Their results are recorded with the machine they were taken on (ADR-0032).
 - **QLT-06.** Every crate that the sources name has a recorded decision (ADR-0018). Admitted at run time: `clap`, for the commands. Admitted for tests: `proptest`. The others are not admitted.
 - **QLT-09.** The owner's decision D-06, option d. Narrower than SRC-C, which asks for WebAssembly and embedded targets as platforms.
-- **QLT-10.** The resolver statement is verified (investigation, check 1). The minimum version is D-09.
+- **QLT-10.** The resolver statement is verified (investigation, check 1). The number 1.85 is the source's, and it does not stand. By the owner's decision D-09 of 2026-12-15 the minimum version is not set for good: it is determined flexibly and looked at again as things change. ADR-0036 proposes how: one stated number at any time, 1.89 at the start.
 
 ### DOC: Documentation
 

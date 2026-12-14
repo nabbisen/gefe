@@ -1,6 +1,6 @@
 # Risk Register
 
-*Started in stage S1, the initial investigation. Status: reviewed at the end of stage S4. It is reviewed at every stage gate and at every release.*
+*Started in stage S1, the initial investigation. Status: reviewed at the end of stage S4, and again after the owner's review of 2026-12-15. It is reviewed at every stage gate and at every release. The risks that the owner is asked to accept are kept in the ledger of [Residual Risks](residual-risks.md).*
 
 The register lists what could make gefe fail its goals: as a product, as a design, and as a project. It differs from the [Threat Inventory](threat-inventory.md), which lists what can go wrong inside the running software. Several threats usually stand behind one product risk, and the entries name them.
 
@@ -29,7 +29,7 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 | R-13 | Data disclosed through artifacts | Medium | Medium | Architect |
 | R-33 | A governed result rests on a policy that nobody approved | Medium | High | Owner (D-12) |
 | R-34 | A rule is used beyond what was validated | Medium | High | Owner (D-12) |
-| R-36 | Results, jobs and bundles outlive the version line that made them | Medium | Medium | Owner (D-13) |
+| R-36 | Results, jobs and bundles outlive the version line that made them | Medium | Medium | Owner (D-13, decided) |
 
 ### Design risks
 
@@ -59,15 +59,15 @@ Likelihood and impact are the architect's judgment **before** mitigation, on thr
 | R-27 | Documents drift from each other | High | Medium | Architect |
 | R-28 | Tests give false confidence | Medium | High | Architect |
 | R-29 | Licenses of third-party material | Medium | Medium | Owner, architect |
-| R-35 | The plan has no measured pace | High | Medium | Owner (D-13) |
+| R-35 | The plan has no measured pace | High | Medium | Owner (D-13, decided) |
 | R-37 | The gates run on a service that the project does not control | Low | High | Architect, owner |
 
 ### What needs the owner first
 
-- **R-01.** Decision D-08 accepts, or does not accept, that a user's own evaluator can hang a run. Stage S3 proposes the answer in [ADR-0021](../adr/0021-trust-boundaries.md): such code is trusted, and governed execution takes none.
-- **R-17, R-35.** The scope is large, and no pace is known. Stage S4 proposes twelve milestones with sizes and without dates. The owner authorizes them: decision D-13 in [Open Decisions](open-decisions.md).
-- **R-28.** The plan asks that someone outside the project reviews the governed path before a release on which others rely for governed results. Before which release, and by whom, is the owner's: decision D-14.
-- **R-05, R-07, R-33, R-34.** Residual risks that no design removes. Stage S3 lists eleven of them in one place, for the owner to accept or to send back: decision D-12 in [Open Decisions](open-decisions.md).
+- **R-01.** Decision D-08 says how gefe treats a user's own evaluator. The owner asked whether the first answer was safe enough, and it was not. The revised answer is [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), with [ADR-0021](../adr/0021-trust-boundaries.md): such code is trusted and guarded by checks from the first release, evaluation in a worker process is a milestone, and governed execution takes no such code before it.
+- **R-17, R-35.** The scope is large, and no pace is known. The owner authorized the plan on 2026-12-15 (decision D-13), and suggested a somewhat finer and more specific cut into phases. A cut into eight phases waits for the owner's confirmation ([ADR-0031](../adr/0031-milestones.md)).
+- **R-28.** Someone outside the project reviews the governed path before a release that the owner names later, and before version 1.0 at the latest (decision D-14, decided). Each release review of a release with governed jobs asks the owner again.
+- **R-05, R-07, R-33, R-34.** Residual risks. Eleven are put to the owner, eight as lasting and three for a time, in a ledger that brings each back at every release: decision D-12 in [Open Decisions](open-decisions.md), [Residual Risks](residual-risks.md) and [ADR-0038](../adr/0038-residual-risk-ledger.md).
 - **R-29.** `gefe-math` carries code under the MIT license, so the license expression of that one crate is not Apache-2.0 alone ([ADR-0009](../adr/0009-numerics.md)). The owner's rules name one license.
 - **R-30.** gefe maintains four pieces of code where a crate is the usual choice: a generator, math functions, SHA-256 and a CSV reader ([ADR-0018](../adr/0018-dependencies-and-features.md)). The architect decided so within the owner's promise on reproducibility, and reports it because it departs from common practice.
 
@@ -138,8 +138,26 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 | R-27 | The check of the pages now also holds the plan, the roadmap and the matrix against each other, and reports a record that names a milestone | Meanings can drift where names match |
 | R-28 | Measured generators, and mutation testing of the code that enforces, are criteria of every milestone. A review of the governed path from outside is asked for before others rely on governed results (decision D-14) | Until that review has taken place, every release that brings governed execution says so |
 | R-29 | gefe bundles no data from a third party. Samples and test problems are formulas and seeds ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | The license expression of `gefe-math`, as before |
-| R-31 | Eight milestones start by reading their design records against working code: M2, M3, M6, M7, M8, M9, M10 and M11, and M12 does when it is planned. The reading is the first unit of its milestone, and nothing else starts before it is approved ([Implementation Plan](implementation-plan.md#what-holds-for-every-milestone)) | What such a reading finds changes the records, and the milestones after it. Governed execution and review meet code last, in phase 4. Three points of the design are open: Q-42, Q-43 and Q-44 |
+| R-31 | Eight milestones start by reading their design records against working code: M2, M3, M6, M7, M8, M9, M10 and M12, and M13 does when it is planned. The reading is the first unit of its milestone, and nothing else starts before it is approved ([Implementation Plan](implementation-plan.md#what-holds-for-every-milestone)) | What such a reading finds changes the records, and the milestones after it. Governed execution and review meet code last, in phase 4. Three points of the design are open: Q-42, Q-43 and Q-44 |
 | R-32 | How often a search recovers a known formula is measured and published as it is, for trees and then for the three other forms ([ADR-0032](../adr/0032-measurement-and-allowances.md)) | The rates can be low. Improvements such as fitted constants are decided on that evidence |
+
+### What the owner's review of 2026-12-15 changed
+
+The owner authorized the plan, decided six decisions, and sent two back. The table says what changed for each risk, and most of it is proposed and waits for the owner. The rows of the stages above stand as they were written, with two exceptions: the reports and the viewer are named by their milestone numbers of today, M12 and M13, and where a row speaks of five phases, of phase 1 or of phase 4, the phases of that day are meant.
+
+| Risk | What changed | What remains |
+|---|---|---|
+| R-01 | Proposed with decision D-08: a user's own evaluator is checked inside the process from the first release, by the answers that the caller states and by a sample that is evaluated twice. Evaluation in a worker process is milestone M11, and it ends an evaluator that does not return, in a run that uses it ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) | A run inside the process cannot be ended, also afterwards. A function that is wrong in the same way every time. A limit on memory may need an exception to gefe's own rules. Entries 1 and 2 of the ledger |
+| R-02, R-26 | By decision D-09, macOS and Windows are supported as Linux is, or as close to it as is possible. As proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md): the gates that test behavior, the stress tests among them, run on all three from the first milestone, every difference between the platforms is in a table with its reason, and the minimum Rust version is looked at again at every release | More machine time on a service whose properties and cost were not looked at: R-37 |
+| R-12 | A job that is interrupted is still lost. Proposed with decision D-12: it is accepted only for a time, and the owner decides again at the release review that follows the first release with governed jobs, and before version 1.0 at the latest | Entry 8 of the ledger |
+| R-17 | Eight phases in the place of five, each with rules that cut it and seven points that define it ([ADR-0031](../adr/0031-milestones.md)). Proposed: it waits for the owner's confirmation | The first milestone is among the largest |
+| R-19 | The first release comes after two milestones, and the result format has a release of its own before expressions are built on it | A fault in a format is still carried by what was written with it |
+| R-28 | The review from outside is decided: before a release that the owner names later, and version 1.0 at the latest (D-14) | Until then every release that brings governed jobs says that it has not taken place. Entry 12 of the ledger |
+| R-31 | Nine milestones start by reading their design against working code: M11 is added. Governed execution and review meet code in phase 5. What isolated evaluation needs of the formats is answered before the first format is built (Q-46) | Five points of the design are open: Q-42 to Q-46 |
+| R-35 | A pace is known after the first phase, which is two milestones and not three | No date before that |
+| R-36 | Seven releases before the viewer in the place of five, and so two more version lines | A user who moves to a newer line keeps the older release for what the older line made |
+| R-37 | Three platforms run the same gates, so more depends on the hosted service | Its properties and its cost are found out before the workflows are written, and the owner is told before authorizing its use |
+| Residual risks | A ledger with rules: lasting or for a time, a date of acceptance, a review at every release, a trigger, the place where a user is told ([Residual Risks](residual-risks.md), [ADR-0038](../adr/0038-residual-risk-ledger.md)). Proposed with decision D-12 | The ledger has to be kept true |
 
 ## Product risks
 
@@ -148,7 +166,7 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 - **Description.** A candidate or a population takes unbounded time or memory: bloat, an evaluation that does not end, archives and histories that grow. The run hangs, or the host runs out of memory.
 - **Detection.** Property tests of step budgets and size limits. Stress tests with candidates built to be as large and as slow as the limits allow. Memory measured over long runs.
 - **Mitigation.** Evaluation bounded by construction (EVL-09). Size limits (GP-04). Bounded collections (ENG-20). A clock on the job (JOB-02). Every limit listed with the mechanism that holds it (SAF-21).
-- **Residual risk.** A user-supplied evaluator can still hang or exhaust memory. Memory is bounded by counts and sizes, not capped by the operating system.
+- **Residual risk.** A user-supplied evaluator can still hang or exhaust memory, until evaluation in a worker process exists ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)). Memory is bounded by counts and sizes, not capped by the operating system. Entries 1 and 2 of the ledger of [Residual Risks](residual-risks.md).
 - **Related.** A3§2; SRC-C's RSK-04; threats TH-01, TH-02, TH-26.
 
 ### R-02: Loss of reproducibility
@@ -172,7 +190,7 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 - **Description.** A NaN, an infinity, an overflow or a truncating conversion enters a fitness value, an ordering or a size, and corrupts a result without a crash. A wrong result that looks right is the worst failure for the first priority, correctness.
 - **Detection.** Property tests with special values (VER-20). Lints against lossy conversions (Q-32). Fuzzing of evaluators.
 - **Mitigation.** A validated fitness type (ENG-11). Evaluation defined for every input (EVL-01). Fixed-width types wherever a result depends on them.
-- **Residual risk.** A user's fitness function can return a value that is finite and wrong.
+- **Residual risk.** A user's fitness function can return a value that is finite and wrong. The answers that its author states, and a sample that is evaluated twice, find some of these ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), proposed).
 - **Related.** A3§2, C4.1; threats TH-04, TH-24, TH-31.
 
 ### R-05: Bad solutions pass
@@ -300,10 +318,10 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 
 ### R-17: Scope exceeds capacity
 
-- **Description.** The baseline has 277 rows. Phase 1 of the plan alone first meets 126 of them, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. The owner's third group joins two unrelated bodies of work, three representations and governance, and the plan cuts it in two. SRC-C adds a catalog of algorithms.
+- **Description.** The baseline has 283 rows. Phases 1 and 2 of the plan alone first meet 130 of them, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. The owner's third group joins two unrelated bodies of work, three representations and governance, and the plan cuts it in two. SRC-C adds a catalog of algorithms.
 - **Detection.** Rows per milestone. Acceptance criteria per milestone.
-- **Mitigation.** The plan cuts five phases into twelve milestones, each whole and each with criteria of its own, and schedules small first sets ([ADR-0031](../adr/0031-milestones.md)). Backlog rows are in no milestone. Non-goals are stated.
-- **Residual risk.** The first milestone is among the largest: it carries the workspace, CI and the code policies besides four crates. Phase 1 creates nine of the fifteen crates. No pace is known (R-35).
+- **Mitigation.** The plan has eight phases and thirteen milestones, each milestone whole and with criteria of its own, and schedules small first sets ([ADR-0031](../adr/0031-milestones.md)). Backlog rows are in no milestone. Non-goals are stated.
+- **Residual risk.** The first milestone is among the largest: it carries the workspace, CI and the code policies besides four crates. Phases 1 and 2 create nine of the fifteen crates. No pace is known (R-35).
 - **Related.** [Traceability Matrix](traceability.md), load per milestone.
 
 ### R-18: Performance without measurement
@@ -358,8 +376,8 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 
 - **Description.** The core layer was sketched and run before its ADRs were written. The crates above it were not: artifacts, gates, reports, jobs and review exist as designs only. A design that has not met code usually changes when it does.
 - **Detection.** The first milestone that implements each crate reviews its ADR first. A change found then goes through an ADR that supersedes the old one. Stage S3 prototyped one part, the life of a job directory, and it changed one rule: what is validated after a stop request ([ADR-0024](../adr/0024-validation-gates.md)).
-- **Mitigation.** The formats are marked unstable until a stated release. The layers are behind narrow crate boundaries, so a change stays local. The plan puts the artifact crate into phase 1, where it meets a real result early, and that milestone starts with a check of the formats against working code.
-- **Residual risk.** Rework in phase 4, where governed execution is built on formats that the earlier phases fixed.
+- **Mitigation.** The formats are marked unstable until a stated release. The layers are behind narrow crate boundaries, so a change stays local. The plan puts the artifact crate into phase 2, where it meets a real result early, and that milestone starts with a check of the formats against working code.
+- **Residual risk.** Rework in phase 5, where governed execution is built on formats that the earlier phases fixed.
 - **Related.** R-19; [ADR-0017](../adr/0017-artifacts-and-persistence.md), [ADR-0019](../adr/0019-entry-points-and-jobs.md).
 
 ### R-32: The first searches are weaker than users expect
@@ -406,7 +424,7 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 
 ### R-27: Documents drift from each other
 
-- **Description.** Requirements, matrix, decisions, roadmap and ADRs refer to each other by identifier, and later RFCs and handoffs will too. The requirements page and the matrix repeat 315 identifiers and titles. Edits by hand will make them disagree.
+- **Description.** Requirements, matrix, decisions, roadmap and ADRs refer to each other by identifier, and later RFCs and handoffs will too. The requirements page and the matrix repeat 317 identifiers and titles. Edits by hand will make them disagree.
 - **Detection.** A consistency check over identifiers, numbers, ADR headers and links. It is run before every commit of these pages.
 - **Mitigation.** Since stage S2, requirement records are kept as data, and both pages are generated from them (`docs/tools`). The check becomes part of CI (Q-36).
 - **Residual risk.** Meanings can drift even where identifiers match.
@@ -430,7 +448,7 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 
 ### R-35: The plan has no measured pace
 
-- **Description.** The plan orders twelve milestones and gives their relative sizes. It gives no dates: no code exists, and nobody has worked on this code base yet. The sizes are estimates, and the first milestone is among the largest.
+- **Description.** The plan orders thirteen milestones and gives their relative sizes. It gives no dates: no code exists, and nobody has worked on this code base yet. The sizes are estimates, and the first milestone is among the largest.
 - **Detection.** The end of each milestone: what was planned, what was delivered, and how long it took. The review of the plan at the end of each phase.
 - **Mitigation.** Sizes in place of dates. Every milestone is whole, so the work can stop after any of them with something that runs. The first milestone is cut into units that are reviewed one by one ([ADR-0031](../adr/0031-milestones.md), [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md)).
 - **Residual risk.** The later milestones are planned on an architecture that the earlier ones may change. A date that someone derives from the sizes has no basis.
@@ -441,5 +459,5 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 - **Description.** The full matrix of platforms exists only in the CI of the repository's host. Whoever can change a workflow, an action that it uses or the machine it runs on can make a failing change look as if it had passed. Nothing about the service was verified in stage S4: which machines it offers, what is installed on them, and what it costs. The owner is told what is known of both before authorizing its use.
 - **Detection.** A gate that passes in CI and fails where a person runs the same script. The review of every change to a workflow, or to a script that a gate runs.
 - **Mitigation.** Each gate is a script in the repository that runs anywhere, and a workflow only calls it. A workflow can read the repository and nothing more, holds no secret, publishes nothing, and uses actions of the host only, each pinned to a commit. The release review runs the gates again on the reference platform, on a machine of the project ([ADR-0033](../adr/0033-ci-and-gates.md), [ADR-0034](../adr/0034-releases-and-distribution.md)).
-- **Residual risk.** The host itself. macOS and Windows are checked by the service alone. A gate that runs after a push finds a fault, and does not keep it out.
+- **Residual risk.** The host itself. macOS and Windows are checked by the service alone, and they are supported platforms like Linux (decision D-09). A gate that runs after a push finds a fault, and does not keep it out.
 - **Related.** Threat TH-49; R-11, R-26.

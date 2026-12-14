@@ -1,6 +1,6 @@
 # Requirements Traceability Matrix
 
-*Established in stage S1, the initial investigation. The matrix covers all 315 rows of the [Requirements](requirements.md) page, with the same identifiers and titles.*
+*Established in stage S1, the initial investigation. The matrix covers all 317 rows of the [Requirements](requirements.md) page, with the same identifiers and titles.*
 
 The matrix traces in two directions. Forward: from each requirement to its sources, to the stage that designs it, to the ADRs that design it, to the decisions it depends on, to the milestone that first meets it, and to the way it is verified. Backward: from each section of each source to the requirements taken from it, so that nothing in the sources is dropped without a record.
 
@@ -14,10 +14,10 @@ The ADR column was added in stage S2, and stage S3 filled it for the rows it des
 | Design | The startup stage that designs or settles the requirement: S2 architecture, S3 security and quality, S4 planning. "Later" is a row whose design waits for a decision that follows the startup: the viewer (D-10, Q-40) or a listener (Q-41). "—" is a standing rule that applies everywhere |
 | ADR | The [architecture decision records](../adr/README.md) that design the requirement. The column is taken from the "Requirements" line of each record. "—" means that no record names the row yet: its stage has not designed it, or it is a standing rule or a backlog row |
 | Decisions | The owner decisions (D) and design questions (Q) in [Open Decisions](open-decisions.md) that the requirement depends on |
-| Milestone | The milestone of the [Implementation Plan](implementation-plan.md) that first meets the requirement. "M3+" means from M3 on, growing with later milestones. "L" means later than the twelve milestones: a backlog row, or a row that waits for a decision. "—" means not tied to a milestone: a standing rule, or a row that is not adopted as it stands |
+| Milestone | The milestone of the [Implementation Plan](implementation-plan.md) that first meets the requirement. "M3+" means from M3 on, growing with later milestones. "L" means later than the thirteen milestones: a backlog row, or a row that waits for a decision. "—" means not tied to a milestone: a standing rule, or a row that is not adopted as it stands |
 | Verify | How the requirement is verified; see the codes below. "—" means there is nothing to verify until the row's status is settled |
 
-The milestones are proposed. The owner authorizes them with decision D-13, and a row moves only together with the plan.
+The owner authorized the plan with decision D-13 on 2026-12-15. Milestone M11, and the place of each milestone in a phase, are proposed. A row moves only together with the plan.
 
 | Code | Verified by |
 |---|---|
@@ -73,11 +73,11 @@ The milestones are proposed. The owner authorizes them with decision D-13, and a
 | CON-10 | Startup gate | T0, TP | — | — | — | — | INS |
 | CON-11 | Decisions on record | T0, T2, A2q | S2 | — | — | — | INS |
 | CON-12 | Evidence | T6, TP, ROLES | — | [0028](../adr/0028-testing-strategy.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
-| CON-13 | Whole snapshots | T5, T8, TP | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
+| CON-13 | Whole snapshots | T5, T8, TP | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0038](../adr/0038-residual-risk-ledger.md) | — | — | INS |
 | CON-14 | No silent change | T5 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
 | CON-15 | Release duties | RULES-G | S4 | [0034](../adr/0034-releases-and-distribution.md) | Q-37 | — | INS |
 | CON-16 | Traceability | ROLES | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
-| CON-17 | Release content | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md) | Q-37 | — | DOC, INS |
+| CON-17 | Release content | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | DOC, INS |
 | CON-18 | Where tests run | RULES-R | S4 | [0033](../adr/0033-ci-and-gates.md) | Q-36 | — | INS |
 
 ### ARC: Architecture
@@ -169,12 +169,14 @@ The milestones are proposed. The owner authorizes them with decision D-13, and a
 | EVL-01 | Defined everywhere | A1§1, A3§3, B6 | S2 | [0009](../adr/0009-numerics.md), [0010](../adr/0010-expression-language.md) | Q-13 | M4 | PBT |
 | EVL-02 | Step budget | A1§1, A3§3 | S3 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT |
 | EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | [0022](../adr/0022-limits.md) | Q-25 | — | — |
-| EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | M4 | INS |
-| EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md) | Q-13 | M1+ | PBT |
-| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-25 | L | — |
-| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-02 | M1 | DET |
+| EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS |
+| EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT |
+| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M11 | — |
+| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET |
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT |
+| EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET |
+| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET, PBT |
 
 ### SR: Symbolic regression
 
@@ -216,7 +218,7 @@ The milestones are proposed. The owner authorizes them with decision D-13, and a
 | JOB-05 | No relaxation field | T3, A6§2, A7§2 | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | STA, INS |
 | JOB-06 | Validated requests | A3§3, A7§4 | S3 | [0023](../adr/0023-policy.md) | Q-22 | M8 | PBT, FUZ |
 | JOB-07 | Job records | A7§1, A7§4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-22 | M9 | DET |
-| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-22 | L | — |
+| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-22, Q-45, Q-46 | M11 | — |
 | JOB-09 | Consistent after interruption | from A3§2 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-22 | M9 | DET, STR |
 | JOB-10 | Policy identity | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8+ | DET, PBT |
 | JOB-11 | No defaults in governed files | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | PBT, DET |
@@ -307,24 +309,24 @@ The milestones are proposed. The owner authorizes them with decision D-13, and a
 
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
 |---|---|---|---|---|---|---|---|
-| VIS-01 | Visualization matters | A8q, T2 | S2 | [0002](../adr/0002-workspace-layout.md) | — | M11+ | INS |
+| VIS-01 | Visualization matters | A8q, T2 | S2 | [0002](../adr/0002-workspace-layout.md) | — | M12+ | INS |
 | VIS-02 | Independent viewer | T7 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M10+ | STA |
-| VIS-03 | Views | T7 | S4 | [0031](../adr/0031-milestones.md) | Q-40, Q-42 | M11+ | DEM, DET |
+| VIS-03 | Views | T7 | S4 | [0031](../adr/0031-milestones.md) | Q-40, Q-42 | M12+ | DEM, DET |
 | VIS-04 | Comparison and summaries | T7, A9q | S4 | [0031](../adr/0031-milestones.md) | Q-40, Q-42 | M10+ | DEM |
-| VIS-05 | Languages | RULES-U | Later | — | Q-40 | M12 | DET |
-| VIS-06 | Testable GUI | RULES-U | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31, Q-40 | M12 | DET, DEM |
-| VIS-07 | Automation hooks | RULES-U | Later | — | D-10, Q-40 | M12 | DEM |
+| VIS-05 | Languages | RULES-U | Later | — | Q-40 | M13 | DET |
+| VIS-06 | Testable GUI | RULES-U | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31, Q-40 | M13 | DET, DEM |
+| VIS-07 | Automation hooks | RULES-U | Later | — | D-10, Q-40 | M13 | DEM |
 | VIS-08 | Reviewers | A9q | S4 | — | Q-40 | M10+ | INS |
-| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M11+ | STA |
-| VIS-10 | Static reports | A8§2, A8§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-42 | M11 | DET |
-| VIS-11 | Interaction | A8§2 | Later | — | Q-40 | M12 | DEM |
-| VIS-12 | Layout | A9§1 | Later | — | Q-40 | M12 | DEM |
-| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | — | Q-40, Q-42 | M11+ | DEM, DET |
-| VIS-14 | Two levels of detail | A9§3 | Later | — | Q-40 | M12 | DEM |
+| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M12+ | STA |
+| VIS-10 | Static reports | A8§2, A8§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-42 | M12 | DET |
+| VIS-11 | Interaction | A8§2 | Later | — | Q-40 | M13 | DEM |
+| VIS-12 | Layout | A9§1 | Later | — | Q-40 | M13 | DEM |
+| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | — | Q-40, Q-42 | M12+ | DEM, DET |
+| VIS-14 | Two levels of detail | A9§3 | Later | — | Q-40 | M13 | DEM |
 | VIS-15 | Review flow | A9§2 | S4 | — | Q-28, Q-40 | M10+ | DEM |
-| VIS-16 | Balanced candidates marked | A8§1, A9§1 | Later | — | Q-40 | M12 | DET |
+| VIS-16 | Balanced candidates marked | A8§1, A9§1 | Later | — | Q-40 | M13 | DET |
 | VIS-17 | Live progress | A8§2 | Later | — | Q-40 | L | — |
-| VIS-18 | Viewer technology | A8§2, B7, B12 | Later | — | D-10 | M12 | — |
+| VIS-18 | Viewer technology | A8§2, B7, B12 | Later | — | D-10 | M13 | — |
 | VIS-19 | External tools | B7, B11 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | INS |
 
 ### REV: Review, adoption and handoff
@@ -418,16 +420,16 @@ The milestones are proposed. The owner authorizes them with decision D-13, and a
 | VER-03 | Tests over proofs | A1q | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS |
 | VER-04 | Tests per milestone | T5 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | INS |
 | VER-05 | Acceptance criteria | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS |
-| VER-06 | Release review | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md) | Q-37 | — | INS |
+| VER-06 | Release review | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | INS |
 | VER-07 | Properties | A1§1, A1§4, B2, B3, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | PBT |
 | VER-08 | Regression tests | A1§4, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | REG |
 | VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-31, Q-36 | M1+ | SMK |
 | VER-10 | Workspace-wide | A7§3 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-36 | M1+ | INS |
 | VER-11 | Stress tests | A1§2, B10, C2.4 (NFR-CONC-01) | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | STR |
-| VER-12 | Known limits | A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | DOC |
+| VER-12 | Known limits | A1§2 | S3 | [0028](../adr/0028-testing-strategy.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-31 | — | DOC |
 | VER-13 | Proofs for the remainder | A1§3, A1§4 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | L | INS |
 | VER-14 | Pass or fail | B10 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS |
-| VER-15 | CI matrix | B2, B10, C1.4 | S4 | [0033](../adr/0033-ci-and-gates.md) | D-06, D-09, Q-36 | M1 | STA |
+| VER-15 | CI matrix | B2, B10, C1.4 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-06, D-09, Q-36 | M1 | STA |
 | VER-16 | Benchmarks | C1.4, C2.4 (NFR-PERF-01, NFR-PERF-02), C2.5 | S4 | — | Q-35 | L | BEN |
 | VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — |
@@ -449,8 +451,8 @@ The milestones are proposed. The owner authorizes them with decision D-13, and a
 | QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20 | M1+ | STA |
 | QLT-08 | Admission of dependencies | — | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20, Q-33 | M1+ | STA, INS |
 | QLT-09 | `no_std` core layer | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | [0002](../adr/0002-workspace-layout.md), [0033](../adr/0033-ci-and-gates.md) | D-06 | M1+ | STA |
-| QLT-10 | Toolchain | C1.3 | S4 | [0033](../adr/0033-ci-and-gates.md) | D-09 | M1 | STA |
-| QLT-11 | Stated support | — | S4 | [0033](../adr/0033-ci-and-gates.md) | D-09 | M1+ | DOC |
+| QLT-10 | Toolchain | C1.3 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-09 | M1 | STA |
+| QLT-11 | Stated support | — | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-09 | M1+ | DOC |
 
 ### DOC: Documentation
 
@@ -595,10 +597,10 @@ SRC-C numbers its own requirements and risks. This table maps each of them.
 
 | SRC-C identifier | gefe requirement | Status there | Remark |
 |---|---|---|---|
-| FR-GA-01 | GA-03 | Decide (D-13) | — |
+| FR-GA-01 | GA-03 | Keep | — |
 | FR-GA-02 | GA-04 | Keep | — |
 | FR-GA-03 | GA-05 | Change (Q-12) | — |
-| FR-GA-04 | GA-06 | Decide (D-13) | — |
+| FR-GA-04 | GA-06 | Keep | — |
 | FR-GA-05 | GA-07 | Backlog | — |
 | FR-GA-06 | GA-08 | Backlog | — |
 | FR-GA-07 | GA-09 | Backlog | — |
@@ -628,21 +630,22 @@ How many rows each milestone carries. A row marked with a plus sign is counted o
 
 | Phase | Milestone | Baseline rows (Binding, Keep, Add) | Other rows |
 |---|---|---:|---:|
-| 1. GA foundation | M1 Kernel | 68 | 4 |
-|  | M2 Library | 15 | 2 |
-|  | M3 Results and the experiment command | 43 | 1 |
-| 2. Tree GP and symbolic regression | M4 Expression language | 11 | 0 |
-|  | M5 Tree GP and symbolic regression | 16 | 1 |
+| 1. GA from Rust | M1 Kernel | 71 | 1 |
+|  | M2 Library | 15 | 4 |
+| 2. Experiments from the command line | M3 Results and the experiment command | 44 | 0 |
+| 3. Tree GP and symbolic regression | M4 Expression language | 11 | 0 |
+|  | M5 Tree GP and symbolic regression | 17 | 0 |
 |  | M6 Fitting from the command line | 2 | 0 |
-| 3. More representations | M7 Linear, grammar and graph GP | 5 | 0 |
-| 4. Governed execution and review | M8 Policy, gates and admission | 16 | 0 |
+| 4. More GP representations | M7 Linear, grammar and graph GP | 5 | 0 |
+| 5. Governed execution and review | M8 Policy, gates and admission | 16 | 0 |
 |  | M9 Jobs and records | 8 | 0 |
 |  | M10 Review and handoff | 29 | 1 |
-| 5. Visualization | M11 Reports without a display | 5 | 0 |
-|  | M12 Interactive viewer | 7 | 1 |
-| | Later | 5 | 19 |
+| 6. Isolated evaluation | M11 Isolated evaluation | 0 | 2 |
+| 7. Reports | M12 Reports without a display | 5 | 0 |
+| 8. Viewer | M13 Interactive viewer | 8 | 0 |
+| | Later | 5 | 17 |
 | | Not tied to a milestone | 47 | 9 |
-| | **Total** | **277** | **38** |
+| | **Total** | **283** | **34** |
 
 ## Decisions and the requirements behind them
 
@@ -656,21 +659,21 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | D-04 | Decided 2026-12-14 | 7 | INT-01, INT-02, INT-03, INT-04, INT-05, INT-07, INT-08 |
 | D-05 | Decided 2026-12-14 | 2 | PRN-02, PRN-08 |
 | D-06 | Decided 2026-12-14 | 2 | VER-15, QLT-09 |
-| D-07 | Open | 0 | — |
-| D-08 | Open | 7 | EVL-04, EVL-06, JOB-08, SAF-14, SAF-18, SAF-25, SAF-29 |
-| D-09 | Open | 3 | VER-15, QLT-10, QLT-11 |
-| D-10 | Open | 2 | VIS-07, VIS-18 |
-| D-11 | Open | 0 | — |
+| D-07 | Decided 2026-12-15 | 0 | — |
+| D-08 | Open | 9 | EVL-04, EVL-06, EVL-10, EVL-11, JOB-08, SAF-14, SAF-18, SAF-25, SAF-29 |
+| D-09 | Decided 2026-12-15 | 3 | VER-15, QLT-10, QLT-11 |
+| D-10 | Decided 2026-12-15 | 2 | VIS-07, VIS-18 |
+| D-11 | Decided 2026-12-15 | 0 | — |
 | D-12 | Open | 0 | — |
-| D-13 | Open | 7 | GA-03, GA-06, SR-09, REP-16, CLI-09, CLI-12, VER-17 |
-| D-14 | Open | 0 | — |
+| D-13 | Decided 2026-12-15 | 7 | GA-03, GA-06, SR-09, REP-16, CLI-09, CLI-12, VER-17 |
+| D-14 | Decided 2026-12-15 | 0 | — |
 | Q-01 | Answered: [0003](../adr/0003-vocabulary.md) | 0 | — |
 | Q-02 | Answered: [0004](../adr/0004-core-abstraction.md) | 9 | ARC-02, ARC-05, ENG-01, ENG-04, GA-04, GP-05, GP-07, EVL-07, API-06 |
 | Q-03 | Answered: [0006](../adr/0006-random-numbers.md) | 6 | REP-03, REP-04, REP-08, REP-10, REP-11, REP-13 |
 | Q-04 | Answered: [0007](../adr/0007-fitness-and-ordering.md) | 4 | ENG-09, ENG-10, ENG-11, ENG-13 |
 | Q-05 | Answered: [0008](../adr/0008-faults-and-errors.md) | 5 | ENG-12, ENG-14, ENG-15, SAF-11, SAF-19 |
 | Q-06 | Answered: [0005](../adr/0005-engine-control.md) | 9 | ENG-02, ENG-03, ENG-05, ENG-06, ENG-07, ENG-08, ENG-16, GA-08, REP-12 |
-| Q-07 | Answered in a proposed record: [0002](../adr/0002-workspace-layout.md) | 15 | PRN-11, PRN-17, ARC-01, ARC-02, ARC-03, ARC-04, ARC-06, ARC-07, ARC-08, ARC-09, ARC-10, ARC-11, VIS-02, INT-01, SAF-12 |
+| Q-07 | Answered: [0002](../adr/0002-workspace-layout.md) | 15 | PRN-11, PRN-17, ARC-01, ARC-02, ARC-03, ARC-04, ARC-06, ARC-07, ARC-08, ARC-09, ARC-10, ARC-11, VIS-02, INT-01, SAF-12 |
 | Q-08 | Answered: [0011](../adr/0011-tree-gp.md) | 9 | GP-01, GP-03, GP-04, GP-08, GP-09, GP-10, GP-11, GP-12, GP-21 |
 | Q-09 | Answered: [0012](../adr/0012-linear-grammar-graph-gp.md) | 3 | GP-01, GP-13, GP-14 |
 | Q-10 | Answered: [0012](../adr/0012-linear-grammar-graph-gp.md) | 3 | GP-01, GP-15, GP-16 |
@@ -698,16 +701,18 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | Q-32 | Answered: [0029](../adr/0029-code-policies.md) | 5 | REP-15, SAF-16, SAF-22, SAF-26, SAF-28 |
 | Q-33 | Answered: [0030](../adr/0030-supply-chain.md) | 1 | QLT-08 |
 | Q-34 | Answered in a proposed record: [0031](../adr/0031-milestones.md) | 15 | PRN-12, PRN-15, GA-01, GA-02, GA-06, GA-07, GA-08, GA-09, GA-10, GP-02, API-05, VER-04, VER-05, VER-14, DOC-03 |
-| Q-35 | Answered in a proposed record: [0032](../adr/0032-measurement-and-allowances.md) | 9 | ENG-19, SR-09, TEL-08, CLI-04, VER-16, VER-17, QLT-01, QLT-02, QLT-03 |
+| Q-35 | Answered: [0032](../adr/0032-measurement-and-allowances.md) | 9 | ENG-19, SR-09, TEL-08, CLI-04, VER-16, VER-17, QLT-01, QLT-02, QLT-03 |
 | Q-36 | Answered: [0033](../adr/0033-ci-and-gates.md) | 4 | CON-18, VER-09, VER-10, VER-15 |
-| Q-37 | Answered in a proposed record: [0034](../adr/0034-releases-and-distribution.md) | 4 | CON-15, CON-17, REP-16, VER-06 |
+| Q-37 | Answered: [0034](../adr/0034-releases-and-distribution.md) | 4 | CON-15, CON-17, REP-16, VER-06 |
 | Q-38 | Answered: [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | 0 | — |
-| Q-39 | Answered in a proposed record: [0034](../adr/0034-releases-and-distribution.md) | 1 | CLI-12 |
+| Q-39 | Answered: [0034](../adr/0034-releases-and-distribution.md) | 1 | CLI-12 |
 | Q-40 | Open (later) | 13 | VIS-03, VIS-04, VIS-05, VIS-06, VIS-07, VIS-08, VIS-11, VIS-12, VIS-13, VIS-14, VIS-15, VIS-16, VIS-17 |
 | Q-41 | Open (later) | 3 | INT-02, INT-04, INT-05 |
-| Q-42 | Open (before the RFC of M11) | 4 | VIS-03, VIS-04, VIS-10, VIS-13 |
+| Q-42 | Open (before the RFC of M12) | 4 | VIS-03, VIS-04, VIS-10, VIS-13 |
 | Q-43 | Open (before the RFC of M8) | 1 | JOB-04 |
 | Q-44 | Open (before the RFC of M3) | 1 | GRD-04 |
+| Q-45 | Open (before the RFC of M11) | 2 | EVL-06, JOB-08 |
+| Q-46 | Open (before the RFC of M3) | 2 | EVL-06, JOB-08 |
 
 D-01 and D-02 concern every row. D-07, D-11, D-12, D-14, Q-01 and Q-38 are not tied to single rows.
 

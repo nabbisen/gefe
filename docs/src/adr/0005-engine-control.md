@@ -6,6 +6,7 @@
 - **Answers:** Q-06. Settles conflicts X-07, X-09, X-30 and X-33
 - **Requirements:** ENG-02, ENG-03, ENG-05, ENG-06, ENG-07, ENG-08, ENG-09, ENG-15, ENG-16, ENG-20, REP-12
 - **Related:** D-03, D-06; [ADR-0004](0004-core-abstraction.md), [ADR-0007](0007-fitness-and-ordering.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0016](0016-observation-and-telemetry.md)
+- **Superseded in part by:** [ADR-0037](0037-evaluator-checks-and-isolation.md), which is proposed: what the evaluation limit bounds. It bounds the evaluations of the search, and a run also makes check evaluations, which are counted and stated by themselves
 
 ## Context
 

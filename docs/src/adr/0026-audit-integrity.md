@@ -7,7 +7,7 @@
 - **Requirements:** JOB-07, JOB-09, ART-07, ART-08, REV-01, REV-05, REV-17, REV-22, REV-23, REV-24, REV-25, REV-26, SAF-03
 - **Related:** D-04, D-09; [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0025](0025-review-model.md), [ADR-0027](0027-handoff.md), [ADR-0034](0034-releases-and-distribution.md); [Safety Design](../design/safety.md#records)
 - **Supersedes in part:** [ADR-0017](0017-artifacts-and-persistence.md): the form of the records of a review, what the manifest of a job directory names, and what a reader does with a file or a line that was cut short. [ADR-0019](0019-entry-points-and-jobs.md): the files of a job directory, how a stop request is looked for and placed and when it takes effect, which result files `repeat` refuses, which jobs `compare` compares, and what exit status 2 covers
-- **Superseded in part by:** [ADR-0034](0034-releases-and-distribution.md), which is proposed: which jobs `gefe-job compare` compares. It compares two jobs of one version line
+- **Superseded in part by:** [ADR-0034](0034-releases-and-distribution.md): which jobs `gefe-job compare` compares. It compares two jobs of one version line
 
 ## Context
 

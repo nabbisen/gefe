@@ -14,10 +14,10 @@ The ADR column was added in stage S2, and stage S3 filled it for the rows it des
 | Design | The startup stage that designs or settles the requirement: S2 architecture, S3 security and quality, S4 planning. "Later" is a row whose design waits for a decision that follows the startup: the viewer (D-10, Q-40) or a listener (Q-41). "—" is a standing rule that applies everywhere |
 | ADR | The [architecture decision records](../adr/README.md) that design the requirement. The column is taken from the "Requirements" line of each record. "—" means that no record names the row yet: its stage has not designed it, or it is a standing rule or a backlog row |
 | Decisions | The owner decisions (D) and design questions (Q) in [Open Decisions](open-decisions.md) that the requirement depends on |
-| Milestone | The milestone of the [Implementation Plan](implementation-plan.md) that first meets the requirement. "M3+" means from M3 on, growing with later milestones. "L" means later than the twelve milestones: a backlog row, or a row that waits for a decision. "—" means not tied to a milestone: a standing rule, or a row that is not adopted as it stands |
+| Milestone | The milestone of the [Implementation Plan](implementation-plan.md) that first meets the requirement. "M3+" means from M3 on, growing with later milestones. "L" means later than the thirteen milestones: a backlog row, or a row that waits for a decision. "—" means not tied to a milestone: a standing rule, or a row that is not adopted as it stands |
 | Verify | How the requirement is verified; see the codes below. "—" means there is nothing to verify until the row's status is settled |
 
-The milestones are proposed. The owner authorizes them with decision D-13, and a row moves only together with the plan.
+The owner authorized the plan with decision D-13 on 2026-12-15. Milestone M11, and the place of each milestone in a phase, are proposed. A row moves only together with the plan.
 
 <<VERIFY>>
 

@@ -26,16 +26,19 @@ from requirements_data import REQS  # noqa: E402
 ROOT = pathlib.Path(sys.argv[1]).resolve()
 OUT = ROOT / "docs" / "src" / "project"
 
-N_D, N_Q = 14, 44
+N_D, N_Q = 14, 46
 # Owner decisions that are taken, with the date of the decision.
 DECIDED = {"D-01": "2026-12-14", "D-02": "2026-12-14", "D-03": "2026-12-14",
-           "D-04": "2026-12-14", "D-05": "2026-12-14", "D-06": "2026-12-14"}
+           "D-04": "2026-12-14", "D-05": "2026-12-14", "D-06": "2026-12-14",
+           "D-07": "2026-12-15", "D-09": "2026-12-15", "D-10": "2026-12-15", "D-11": "2026-12-15",
+           "D-13": "2026-12-15", "D-14": "2026-12-15"}
 # The stage in which each design question is answered.
 Q_STAGE = {}
 for _n in range(1, N_Q + 1):
     Q_STAGE["Q-%02d" % _n] = "S2" if _n <= 23 else "S3" if _n <= 33 else "S4" if _n <= 39 else "later"
 # Questions that stage S4 left open, each with the milestone whose RFC needs the answer.
-Q_STAGE.update({"Q-42": "before the RFC of M11", "Q-43": "before the RFC of M8", "Q-44": "before the RFC of M3"})
+Q_STAGE.update({"Q-42": "before the RFC of M12", "Q-43": "before the RFC of M8", "Q-44": "before the RFC of M3",
+                "Q-45": "before the RFC of M11", "Q-46": "before the RFC of M3"})
 
 AREAS = collections.OrderedDict([
     ("PRN", "Principles"),
@@ -225,18 +228,22 @@ VERIFY = collections.OrderedDict([
 ])
 # The milestones of the implementation plan, in their phases.
 PHASES = collections.OrderedDict([
-    ("1. GA foundation", ["M1", "M2", "M3"]),
-    ("2. Tree GP and symbolic regression", ["M4", "M5", "M6"]),
-    ("3. More representations", ["M7"]),
-    ("4. Governed execution and review", ["M8", "M9", "M10"]),
-    ("5. Visualization", ["M11", "M12"]),
+    ("1. GA from Rust", ["M1", "M2"]),
+    ("2. Experiments from the command line", ["M3"]),
+    ("3. Tree GP and symbolic regression", ["M4", "M5", "M6"]),
+    ("4. More GP representations", ["M7"]),
+    ("5. Governed execution and review", ["M8", "M9", "M10"]),
+    ("6. Isolated evaluation", ["M11"]),
+    ("7. Reports", ["M12"]),
+    ("8. Viewer", ["M13"]),
 ])
 MS_TITLES = collections.OrderedDict([
     ("M1", "Kernel"), ("M2", "Library"), ("M3", "Results and the experiment command"),
     ("M4", "Expression language"), ("M5", "Tree GP and symbolic regression"),
     ("M6", "Fitting from the command line"), ("M7", "Linear, grammar and graph GP"),
     ("M8", "Policy, gates and admission"), ("M9", "Jobs and records"),
-    ("M10", "Review and handoff"), ("M11", "Reports without a display"), ("M12", "Interactive viewer"),
+    ("M10", "Review and handoff"), ("M11", "Isolated evaluation"), ("M12", "Reports without a display"),
+    ("M13", "Interactive viewer"),
 ])
 MILESTONES = [m + plus for m in MS_TITLES for plus in ("", "+")] + ["L", "—"]
 STAGES = ["S2", "S3", "S4", "Later", "—"]

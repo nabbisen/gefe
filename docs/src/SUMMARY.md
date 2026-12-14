@@ -58,6 +58,9 @@
   - [ADR-0033: CI and the gates](adr/0033-ci-and-gates.md)
   - [ADR-0034: Releases and distribution](adr/0034-releases-and-distribution.md)
   - [ADR-0035: RFCs, handoffs and review requests](adr/0035-rfcs-handoffs-and-reviews.md)
+  - [ADR-0036: Supported platforms and the minimum Rust version](adr/0036-platforms-and-rust-version.md)
+  - [ADR-0037: Checks on a caller's evaluator, and isolated evaluation](adr/0037-evaluator-checks-and-isolation.md)
+  - [ADR-0038: A ledger of residual risks](adr/0038-residual-risk-ledger.md)
   - [Template](adr/template.md)
 
 # Project
@@ -66,6 +69,7 @@
 - [Requirements](project/requirements.md)
   - [Traceability Matrix](project/traceability.md)
 - [Risk Register](project/risk-register.md)
+- [Residual Risks](project/residual-risks.md)
 - [Open Decisions](project/open-decisions.md)
 - [Implementation Plan](project/implementation-plan.md)
 - [Source Materials Review](project/source-materials.md)

@@ -35,11 +35,17 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - ADR-0021 to ADR-0030. ADR-0021, the trust boundaries, is proposed for the owner's decision.
   - Decision request D-12: acceptance of the residual risks.
 - Implementation planning. No code yet.
-  - Implementation plan: twelve milestones in five phases, each with what it delivers and the criteria by which it is accepted, and with the requirements for testing and documentation and the targets for performance and security.
-  - ADR-0031 to ADR-0035: the milestones; measurement, allowances and sample data; CI and the gates; releases and distribution; RFCs, handoffs and review requests. ADR-0031, ADR-0032 and ADR-0034 are proposed for the owner's decision.
+  - Implementation plan: milestones in phases, each milestone with what it delivers and the criteria by which it is accepted, and with the requirements for testing and documentation and the targets for performance and security.
+  - ADR-0031 to ADR-0035: the milestones; measurement, allowances and sample data; CI and the gates; releases and distribution; RFCs, handoffs and review requests.
   - Templates for an RFC, a handoff, a unit of work, a review request and a review, under `rfcs/templates`.
   - Decision requests D-13, the implementation plan, and D-14, the review of the governed path from outside. Three open questions of the design: reports (Q-42), bundled problems in a job (Q-43), and the validation record outside a job (Q-44).
   - How the plan was reviewed, and what the review changed, is the last section of the plan.
+
+- After the owner's review of the design and the plan on 2026-12-15. No code yet. Each of these is proposed, and waits for the owner.
+  - A ledger of residual risks: each risk that the owner is asked to accept, as lasting or for a time, with what keeps it small, where a user is told, when it is looked at again and what would end or change it. ADR-0038 has its rules.
+  - ADR-0036, which carries out the owner's decision on platforms: three supported platforms with the same gates, a table of every difference between them, and a minimum Rust version that is looked at again at every release.
+  - ADR-0037: checks on a fitness function of the user's own inside the process, by stated answers and by a sample that is evaluated twice, each counted and stated in every result, and evaluation in a worker process as a milestone of its own.
+  - Requirements EVL-10 and EVL-11, and the design questions Q-45 and Q-46.
 
 ### Changed
 
@@ -67,6 +73,12 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
 - The traceability matrix names the milestone that first meets each requirement, in place of the step of the outline.
 - Requirements touched by the plan: four backlog rows have a proposed first set and wait for decision D-13, as does one new row (REP-16). The baseline stays at 277 rows, of 315.
 - Proposed with the plan, and not yet part of the design: a result names its version line, such as `0.3`, in its definition and the full version beside it, and releases of one line compute the same results (ADR-0034, which would change one point each of ADR-0017 and ADR-0026). The ceiling of a limit on an amount of work, such as a number of generations, follows from the arithmetic and is not measured (ADR-0032, which would change one point of ADR-0022).
-- Architecture, after planning: the crate `gefe-gate` is created in the first phase. In the workspace layout as proposed (ADR-0002), `gefe-artifact` holds every file format and the verification of a directory, and the bundled problems are in the library `gefe`.
+- Architecture, after planning: the crate `gefe-gate` is created with the experiment command. In the workspace layout as proposed (ADR-0002), `gefe-artifact` holds every file format and the verification of a directory, and the bundled problems are in the library `gefe`.
 - Proposed with the plan: hoist mutation for trees, uniform reset for real vectors, and uniform reset and step for integer vectors (ADR-0031, which would change one point each of ADR-0011 and ADR-0013).
 - Risk register: what the plan changes for each risk, and three new risks (R-35 to R-37). Threat model: one new threat (TH-49).
+- The owner authorized the implementation plan on 2026-12-15 and decided D-07, D-09, D-10, D-11, D-13 and D-14. ADR-0002, ADR-0032 and ADR-0034 are accepted, as they were put.
+  - Proposed after the owner's suggestion: eight phases in the place of five, and thirteen milestones. Each phase is defined by the same seven points, and a release closes each. The first release comes after the second milestone.
+  - By the owner's decision, macOS and Windows are supported as Linux is, or as close to it as is possible, and the minimum Rust version is not fixed.
+  - The reports are milestone M12 and the viewer is M13, after the proposed milestone M11 for isolated evaluation.
+  - Revised requests for D-08, trust in a user's own evaluator, and D-12, the residual risks. The first recommendation for each is withdrawn.
+  - Requirements: six rows that waited for one of these decisions join the baseline, which is 283 of 317 rows, and the row on the minimum Rust version is changed.

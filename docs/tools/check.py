@@ -19,7 +19,7 @@ ROOT = pathlib.Path(sys.argv[1]).resolve()
 SRC = ROOT / "docs" / "src"
 P = SRC / "project"
 AREAS = "PRN CON ARC ENG GA GP EVL SR GRD JOB REP TEL ART CLI API VIS REV INT SAF VER QLT DOC".split()
-EXPECT = {"D": 14, "Q": 44, "X": 38, "TH": 49, "R": 37, "N": 12}
+EXPECT = {"D": 14, "Q": 46, "X": 38, "TH": 49, "R": 37, "N": 12}
 # Threats up to this number are defined in the threat inventory of stage S1; later ones in the threat model.
 TH_INVENTORY = 39
 # Design questions up to this number have to be answered by an ADR.
@@ -380,7 +380,7 @@ expect("inventory", inv_md, r"\| Conflicting assumptions \| (\d+) \|", S1["X"])
 expect("inventory", inv_md, r"\| Threats \| (\d+) \|", S1["TH"])
 expect("inventory", inv_md, r"\| Risks \| (\d+) \|", S1["R"])
 expect("risk-register", rsk_md, r"The baseline has (\d+) rows", NUM["baseline"])
-expect("risk-register", rsk_md, r"Phase 1 of the plan alone first meets (\d+)", NUM["phase1"])
+expect("risk-register", rsk_md, r"Phases 1 and 2 of the plan alone first meet (\d+)", NUM["phase1"])
 expect("risk-register", rsk_md, r"repeat (\d+) identifiers and titles", NUM["requirements"])
 expect("requirements", req_md, r"Binding, Keep and Add: (\d+) of \d+", NUM["baseline"])
 expect("requirements", req_md, r"Binding, Keep and Add: \d+ of (\d+)", NUM["requirements"])
@@ -407,15 +407,15 @@ for k in table:
 plan_md = read(P / "implementation-plan.md")
 road_md = read(ROOT / "ROADMAP.md")
 plan_ms = collections.OrderedDict(re.findall(r"^#### (M\d+) (.+)$", plan_md, re.M))
-if list(plan_ms) != ["M%d" % n for n in range(1, 13)]:
-    bad("implementation plan: its milestone headings are %s, expected M1..M12" % list(plan_ms))
+if list(plan_ms) != ["M%d" % n for n in range(1, 14)]:
+    bad("implementation plan: its milestone headings are %s, expected M1..M13" % list(plan_ms))
 for where, text in (("the plan's own table", plan_md.split("#### M1 ")[0]), ("ROADMAP.md", road_md),
                     ("the load table of the matrix", rtm_md)):
     for ms, title in plan_ms.items():
         if not re.search(r"\b%s %s\b" % (ms, re.escape(title)), text):
             bad("%s does not name milestone %s %s" % (where, ms, title))
 for adr_file in sorted((SRC / "adr").glob("00*.md")):
-    if re.search(r"\bM(?:[1-9]|1[0-2])\b", read(adr_file).split("## Context", 1)[-1]):
+    if re.search(r"\bM(?:[1-9]|1[0-3])\b", read(adr_file).split("## Context", 1)[-1]):
         bad("%s names a milestone: a record carries no schedule" % adr_file.name)
 for rid, t in rtm_rows.items():
     ms = t["milestone"].strip()
@@ -433,7 +433,7 @@ if not releases(plan_md) or releases(plan_md) != releases(road_md):
 for ms in plan_ms:
     sec = plan_md.split("#### %s " % ms, 1)[1].split("\n#### ", 1)[0].split("\n### ", 1)[0].split("\n## ", 1)[0]
     if "**Accepted when" not in sec:
-        if ms != "M12":
+        if ms != "M13":
             bad("implementation plan: %s has no acceptance criteria" % ms)
         continue
     crit = sec.split("**Accepted when", 1)[1]
@@ -443,7 +443,7 @@ for ms in plan_ms:
 
 print("requirements %d (baseline %d); by status %s; by origin %s" % (total, baseline, dict(status), dict(origin)))
 print("definitions: " + ", ".join("%s %d" % (k, len(v)) for k, v in defs.items()))
-print("threats named by sources %d, added %d, gaps %d; untestable rows %d; baseline rows first met in phase 1: %d; source keys %d" % (th_src, th_add, len(gap_rows), untestable, phase1, NUM["keys"]))
+print("threats named by sources %d, added %d, gaps %d; untestable rows %d; baseline rows first met in phases 1 and 2: %d; source keys %d" % (th_src, th_add, len(gap_rows), untestable, phase1, NUM["keys"]))
 print("ADRs %d; questions answered %d of %d; requirements named by an ADR %d; references to evidence checks %d" % (
     len(adrs), sum(1 for q in defs["Q"] if q_adrs.get(q)), len(defs["Q"]), sum(1 for i in REQ if req_adrs.get(i)), check_refs))
 print("identifier references checked: %d; citation-key references checked: %d; files: %d" % (refcount, keyrefs, len(files)))

@@ -1,8 +1,8 @@
 # ADR-0002: Workspace layout and dependency direction
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
-- **Decision owner:** Owner. The layout is major architecture, and it uses the names of decision D-07, which is open
+- **Decision owner:** Owner. Decided on 2026-12-15, together with the names of decision D-07
 - **Answers:** Q-07. Settles conflicts X-02 and X-36
 - **Requirements:** PRN-11, PRN-13, PRN-16, PRN-17, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, ARC-09, ARC-10, ARC-11, ENG-01, ENG-04, VIS-01, VIS-02, SAF-01, SAF-08, SAF-12, INT-01, INT-06, QLT-09
 - **Related:** D-04, D-06, D-07; [ADR-0004](0004-core-abstraction.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0024](0024-validation-gates.md), [ADR-0025](0025-review-model.md), [ADR-0031](0031-milestones.md)

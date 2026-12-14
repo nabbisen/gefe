@@ -1,11 +1,12 @@
 # ADR-0034: Releases and distribution
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
-- **Decision owner:** Owner. The approval of a release, the timing of a major version, and every route of publication are reserved to the owner. The record is decided together with decision D-13
+- **Decision owner:** Owner. Decided on 2026-12-15, with decision D-13, as the record was put. The approval of each release, the timing of a major version, and every route of publication stay reserved to the owner
 - **Answers:** Q-37, Q-39
 - **Requirements:** CON-08, CON-09, CON-15, CON-17, VER-06, CLI-12, REP-09, REP-16
 - **Related:** D-03, D-09, D-11, D-13, D-14; [ADR-0018](0018-dependencies-and-features.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0026](0026-audit-integrity.md), [ADR-0030](0030-supply-chain.md), [ADR-0031](0031-milestones.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0033](0033-ci-and-gates.md), [ADR-0035](0035-rfcs-handoffs-and-reviews.md); [Implementation Plan](../project/implementation-plan.md)
+- **Superseded in part by:** [ADR-0036](0036-platforms-and-rust-version.md), which is proposed: rule 10 on the minimum Rust version, which the owner's decision D-09 does not fix, and what the release report says about it and about the platforms. [ADR-0038](0038-residual-risk-ledger.md), which is proposed: the release report also gives the state of each residual risk, and the release review looks at each
 - **Supersedes in part:** [ADR-0017](0017-artifacts-and-persistence.md): what a definition records as the gefe version. It records the version line, and the environment part of a result records the full version. [ADR-0026](0026-audit-integrity.md): which jobs `gefe-job compare` compares. It compares two jobs of one version line
 
 ## Context

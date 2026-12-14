@@ -181,7 +181,7 @@ Concrete cases, and what happens.
 
 ## Residual risks
 
-What remains after the design, in one place. These are put to the owner for acceptance in decision D-12.
+What remains after the design, in one place. These are put to the owner for acceptance in decision D-12. The list is as stage S3 wrote it. The ledger of [Residual Risks](../project/residual-risks.md) holds each of them as it is put to the owner since the review of 2026-12-15: as lasting or for a time, with what keeps it small, when it is looked at again and what would close it. For the first two, [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) proposes checks from the first release and a process boundary.
 
 1. Code that a user supplies can hang, exhaust memory, or break its contract, and gefe cannot stop it (D-08).
 2. Memory is bounded by settings and estimated at admission. It is not capped.

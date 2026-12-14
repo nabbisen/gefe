@@ -1,16 +1,16 @@
 # Open Decisions
 
-*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs, and stage S3 answered Q-24 to Q-33 and added decision D-12. Stage S4 answered Q-34 to Q-39, four of them in records that the owner decides, and added the decisions D-13 and D-14 and the questions Q-42 to Q-44. Every other item on this page is open.*
+*Started in stage S1, the initial investigation. Status: the owner decided D-01 to D-06 on 2026-12-14, each as recommended. Stage S2 answered the design questions Q-01 to Q-23 through ADRs, and stage S3 answered Q-24 to Q-33 and added decision D-12. Stage S4 answered Q-34 to Q-39, and added the decisions D-13 and D-14 and the questions Q-42 to Q-44. On 2026-12-15 the owner reviewed the design and the plan, and decided D-07, D-09, D-10, D-11, D-13 and D-14. The owner sent D-08 and D-12 back: each has a revised request below, and the questions Q-45 and Q-46 came out of the first. Every other item on this page is open.*
 
 The investigation left three kinds of open item.
 
 | Kind | What it is | Who settles it | Count |
 |---|---|---|---:|
 | Owner decision (D) | A matter the [charter](charter.md) reserves to the owner: scope, priorities, important technology choices, acceptance of significant risk | The owner | 14 |
-| Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 44 |
+| Design question (Q) | A matter of design within the owner's direction | The architect, through an ADR in the stage named. The owner sees every ADR and can reopen it | 46 |
 | Conflicting assumption (X) | A point on which the sources disagree | The decision or question it is routed to | 38 |
 
-Six of the fourteen owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 44 design questions, 39 are answered: the tables below name the ADR for each.
+Twelve of the fourteen owner decisions are taken. They stay on this page, as the record of what was asked and what was decided. Of the 46 design questions, 39 are answered: the tables below name the ADR for each.
 
 The [Traceability Matrix](traceability.md) shows which requirements depend on each decision.
 
@@ -26,14 +26,14 @@ Priority 1 was needed before stage S2 could start, and is decided. Priority 2 is
 | 1 | D-04 | Governed execution and external interfaces: how far, and when | Library and CLI now. Listeners only when scheduled | Decided 2026-12-14 |
 | 1 | D-05 | The six priorities as a tie-break | The order is the default tie-break. Clarity for users is a condition, not a trade-off | Decided 2026-12-14 |
 | 1 | D-06 | `no_std` and embedded targets | A rule for the core layer. No embedded platform is promised | Decided 2026-12-14 |
-| 2 | D-07 | Names | `gefe` and `gefe-*`. The owner has checked that the names are free | Open. ADR-0002 uses the names, and is decided together with them |
-| 2 | D-08 | Trust in user-supplied evaluators | Trusted code. Containment covers what gefe interprets, and governed execution takes no code | Open. ADR-0021 proposes the answer, and is decided together with it |
-| 3 | D-09 | Supported platforms and minimum Rust version | Rust 1.89 for every crate. Linux, macOS and Windows are tested, and Linux on x86-64 is the reference | Open. Needed before the RFC of the first milestone is accepted |
-| 3 | D-10 | Viewer technology | Reports first. Choose the toolkit when the viewer is planned | Open. Needed before milestone M12 is planned |
-| 3 | D-11 | Public policies | A vulnerability-reporting policy before the first release | Open. Needed by the first release |
-| 2 | D-12 | Acceptance of the residual risks | Accept the eleven as stated, each kept visible where a user decides | Open. Needed before implementation is authorized |
-| 2 | D-13 | The implementation plan | Authorize the twelve milestones in five phases, their criteria, the allowances and targets, and the release rules as proposed | Open. Needed before the RFC of the first milestone is written. ADR-0031, ADR-0032 and ADR-0034 are decided together with it |
-| 3 | D-14 | The review from outside | Before a release that the owner names, and before version 1.0 at the latest. Until then every release that brings governed execution says that the review has not taken place | Open. Needed by the release that closes phase 4, the first with governed execution |
+| 2 | D-07 | Names | `gefe` and `gefe-*` | Decided 2026-12-15, with ADR-0002 |
+| 2 | D-08 | Trust in user-supplied evaluators | Trusted, and guarded: two checks inside the process from the first release, and evaluation in a worker process as a milestone of its own. Governed execution takes no such code before that | Open, with a revised request. ADR-0021 and ADR-0037 propose the answer, and are decided together with it. Needed before the RFC of milestone M2 is written |
+| 3 | D-09 | Supported platforms and minimum Rust version | Linux first. Through the 0.x versions, macOS and Windows equivalent, or as close as is possible. A minimum Rust version that is determined flexibly, and looked at again as things change | Decided 2026-12-15, in the owner's own terms. ADR-0036 proposes how it is carried out, and waits for the owner's confirmation |
+| 3 | D-10 | Viewer technology | Reports first. The toolkit is chosen by a trial, when the viewer is planned | Decided 2026-12-15 |
+| 3 | D-11 | Public policies | A vulnerability-reporting policy before the first release. A contribution policy when the first crate exists | Decided 2026-12-15 |
+| 2 | D-12 | Acceptance of the residual risks | Accept eight as lasting and three for a time, and keep them in a ledger that the owner sees at every release | Open, with a revised request. ADR-0038 proposes the ledger, and is decided together with it. Needed before work on milestone M1 starts |
+| 2 | D-13 | The implementation plan | Authorized, with the allowances, the targets and the release rules. The owner suggested to break the plan down into phases a little more, and to define the phases more specifically | Decided 2026-12-15, with ADR-0032 and ADR-0034. A cut into eight phases, in ADR-0031, waits for the owner's confirmation |
+| 3 | D-14 | The review from outside | Before a release that the owner names later, and before version 1.0 at the latest. Until then every release that brings governed jobs says that the review has not taken place | Decided 2026-12-15 |
 
 Each decision below follows one form: the decision required, background, options with benefits and drawbacks, risks, effect on schedule and scope, recommendation, and the consequence of delay. The recommendations are the architect's. Where a recommendation rests on something that was not verified, the text says so.
 
@@ -236,6 +236,8 @@ The cost is real. A `no_std` crate cannot use the standard hash map, clock, thre
 
 ### D-07: Names
 
+**Decided by the owner on 2026-12-15: option a.** The crates are `gefe` and `gefe-*`, and the commands are `gefe`, `gefe-job`, `gefe-review` and `gefe-check`. [ADR-0002](../adr/0002-workspace-layout.md) is accepted with it. Reserving the names is decided when the first crate exists: it means publishing, and needs the owner's authorization for that route.
+
 **Decision required.** The names of crates and commands.
 
 **Background.** Every name in the sources is a placeholder: `gp-*` and `evosr` in SRC-A, `evo_core` and `repr_*` in SRC-B, `evo-*` in SRC-C. A name that says only GP, or only symbolic regression, contradicts the scope. Proposed: `gefe` for the facade crate and the command, `gefe-*` for member crates.
@@ -263,44 +265,64 @@ A separate matter is whether to reserve the names early. Reserving means publish
 
 ### D-08: Trust in user-supplied evaluators
 
-**Decision required.** Whether fitness functions and observers that a user writes in Rust count as trusted code.
+*Revised on 2026-12-15. The first request recommended to say plainly that such code is trusted, and to defer isolation. The owner asked: "Is it safe enough? Guards, validation and so on sometimes work well. Human can make mistakes and we should consider to care for it." The answer is that it was not, and the first recommendation is withdrawn.*
 
-**Background.** SRC-B lists user-supplied fitness code as untrusted and proposes a sandbox, while its own API takes a closure that runs inside the process. SRC-A wants evaluators without side effects and without access to network or files. A Rust closure compiled into the user's program can do whatever the program can, and gefe cannot restrict it. A containment guarantee can therefore cover only what gefe itself interprets: the evolved candidates, run by gefe's own interpreters.
+**Decision required.** How gefe treats fitness functions and observers that a user writes in Rust: what it trusts, what it checks, and whether it builds a process boundary for them.
 
-The owner asks for attention to "evaluator isolation" and to "memory and execution limits" (T3). Within one process, a thread that does not cooperate cannot be stopped, and memory cannot be capped per evaluation. So this decision is also the acceptance of a risk, which is the owner's to make.
+**Background.** SRC-B lists user-supplied fitness code as untrusted and proposes a sandbox, while its own API takes a closure that runs inside the process. SRC-A wants evaluators without side effects and without access to network or files. A Rust closure compiled into the user's program can do whatever the program can, and gefe cannot restrict it. The owner asks for attention to "evaluator isolation" and to "memory and execution limits" (T3).
+
+The first request treated this as one question: trusted or not. It is two, and they have different answers.
+
+| What a mistake in an evaluator does | Can gefe see it from inside the process? | What answers it |
+|---|---|---|
+| It returns something that contradicts itself or its contract: a value that is not finite, a wrong number of values, a different value for the same candidate, a value that depends on the thread or on the order | Yes, most of it | Checks that gefe makes itself, in every run |
+| It is wrong in the same way every time: a sign, an index, the direction of better | No. Only the author knows the right answer | The author states answers that they know, and gefe checks them before the run |
+| It takes what it should not: it never returns, or it uses up memory | It can be seen, and not ended. A thread that does not cooperate cannot be stopped, and a process cannot cap the memory of one call | A boundary between processes |
+| It does what it should not: it reads files, or uses the network | No | Nothing in gefe. The rights of the process are the user's to set |
+
+A user who makes one of these mistakes is not an attacker. They are the person gefe is for, and the commonest of the mistakes, a fitness function that is not a pure function of its candidate, is silent: the run ends, and its result is wrong and cannot be repeated. A statement in the documentation does not help someone who does not know that they made a mistake.
 
 | Option | Benefits | Drawbacks |
 |---|---|---|
-| a. Say it plainly: user-supplied Rust code is trusted and runs in the process. gefe's guarantee covers evolved candidates and built-in interpreters. Process isolation is deferred, with the boundary reserved | Honest and small. No dependency | A user's evaluator that hangs or exhausts memory takes the run with it |
-| b. Process isolation for evaluators in the governed layer: worker processes under operating-system limits | Real limits on time and memory, for any code | Serialization of candidates and data, code per platform, a real cost per evaluation |
-| c. A WebAssembly sandbox | Strong isolation inside one process | A heavy dependency. Users must compile their evaluators for it |
+| a. Trusted, and said plainly. Isolation deferred. The first recommendation | Small. No dependency | Nothing catches a mistake. The reproducibility promise, which is gefe's first, fails silently for whoever makes the commonest one |
+| b. Trusted, and guarded. Checks inside the process from the first release: answers that the caller states, a sample of candidates that is evaluated twice, and the checks on values that the design already has. Evaluation in a worker process is planned as a milestone of its own, after governed jobs. Governed execution takes no such code before that | The mistakes that can be seen are caught from the first release, by default and without a switch. The ones that cannot are answered by a boundary that has a place in the plan. "Governed" keeps one meaning | A second evaluation for a few candidates. One more milestone and one more release. A hang is ended only in a run that uses workers, and only from that milestone on |
+| c. A process boundary for every evaluation, from the first release | The strongest answer at once | The boundary would be designed before gefe has a result format, a job or a measured cost of an evaluation. A fitness function as a closure, in fifteen lines, would not be possible as designed |
+| d. A WebAssembly sandbox | Strong isolation inside one process | A heavy dependency. Users must compile their evaluators for it. Rejected in stage S2 for candidates, for the same reasons |
 
-**Risks.** Option a leaves the residual risk named in its drawback. It is stated in the documentation, not hidden.
+**Risks.** Option b does not make a user's own code safe. What remains is entry 1 of the ledger of [Residual Risks](residual-risks.md), and the record lists it:
 
-**Schedule and scope.** Option b adds a body of work to phase 4 of the plan.
+- An evaluator that never returns cannot be ended inside the process. Isolated evaluation ends it for a run that uses workers. A run inside the process stays as it is, also afterwards.
+- A function that is wrong in the same way every time passes every check, unless its author states an answer that shows it.
+- The second evaluation samples, and stays inside one process. It does not find a difference on a candidate that was not chosen, one that shows only between two processes, or one that an evaluator's own cache hides. A repeated run finds the first two.
+- The checks ask the evaluator. An operator or a mapping of the user's own that draws its own random numbers is found only by a repeated run.
+- **The limit on memory may not be reachable.** Ending a process needs only the standard library. Limiting its memory needs `unsafe` code or a dependency at run time, and gefe's rules exclude both today. The design of isolation has to choose among a limit set from outside, an exception that the owner decides, and no limit on a platform.
 
-**Recommendation.** Option a. The job runner is designed so that a governed job can later run in a child process without a change to the job model.
+The checks are a help against a mistake. They are not a defense against someone who wants to pass them.
 
-**If delayed.** S3 cannot state the containment guarantee.
+**Schedule and scope.** Option b adds four criteria to milestone M2 and one to M3, and one milestone, M11, with a release of its own. The checks cost a second evaluation for a fixed, small number of candidates: some at the start of a run, and one in each later batch. The RFC of M2 names the number, and M2 measures what it costs as a share of the time of a run. Two questions of design follow. Q-46 asks what the formats have to leave room for, and is answered before the result format is built, so that isolation adds to the formats later and reverses nothing. Q-45 is the mechanism, and is answered before the RFC of M11.
 
-**From stage S3.** [ADR-0021](../adr/0021-trust-boundaries.md) is written on option a, and is proposed for the owner together with this decision. It draws one consequence that the options above do not show: **governed execution takes no code of the user's own.** A job that runs such code in its process cannot promise its limits, its gates or its records, so the governed command and its library accept none.
+**Recommendation.** Option b. Its design is [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), and [ADR-0021](../adr/0021-trust-boundaries.md) is revised to agree with it. Both are proposed, and are decided together with this decision. The record changes one point of two accepted records, and says so: the evaluation limit bounds the evaluations of the search, and the check evaluations are counted and stated beside them.
 
-What that means for users, as long as option a stands: a GA with a fitness function of the user's own runs through the Rust API, and its result says `library`. It is not available as a governed job. Symbolic regression and the bundled problems are.
+What the first recommendation got wrong: it counted the cost of the checks and of the boundary, and not the cost of a silent wrong result over the life of the project. A framework whose first promise is that a run can be repeated has to notice when the user's own function breaks that promise.
 
-The second review proposed another way, and the choice is the owner's:
+Three points of the design are choices that the owner may want to see:
 
-| Way | Benefits | Drawbacks |
-|---|---|---|
-| No code in governed execution (ADR-0021) | "Governed" has one meaning, and it can be stated exactly | A governed GA job on a user's own problem waits for isolation, which is option b above |
-| A second kind of governed result for a job with user code, marked as "configuration governed only" | Such a job gets admission, records and a manifest now | Two kinds of result under one word. A reader of a summary has to know which kind they hold |
+1. **The checks have no switch.** A check that can be turned off is turned off where it is needed most, and a result would then have to say which kind it is. The cost is bounded instead.
+2. **A difference ends the run.** It is not a warning. A run whose evaluator gave two values for one candidate has no result that means anything.
+3. **Stated answers are asked for, and not required.** A run without them starts. Every result states how many were stated, also when it is none, and the summary of a result with a user's own evaluator says it in a sentence. Requiring them would make the first search longer than the fifteen lines that the owner's requirements ask for, and an author who has to invent an answer learns nothing from it.
+4. **The check evaluations are counted by themselves.** Counting them as evaluations of the search would make a run differ from the same search driven by hand, and a limit on evaluations would buy fewer than it says.
 
-**Assessment.** The architect recommends the first: the second invites the misreading that the separation exists to prevent (D-05).
+**Not verified.** No code exists. Whether a second evaluation on another thread finds the common mistakes, and whether it can be made without a step in sequence after each batch, is checked against working code at the start of milestone M2. What each platform offers to limit the memory of a process has not been looked at: it is part of question Q-45.
 
-**From stage S4.** The plan is written on option a. It needs the decision before the first release, for what the documentation says about a fitness function of the user's own, and before the RFC of milestone M8, where governed execution is built on it ([Implementation Plan](implementation-plan.md#what-the-plan-assumes)). Under option b, isolation is a body of work of its own in phase 4.
+**If delayed.** The RFC of milestone M2 cannot be written, because its criteria depend on the answer. Milestone M1 does not depend on it.
+
+**What stays from the first request.** Governed execution takes no code of the user's own until a boundary exists: a job that runs such code in its process cannot promise its limits, its gates or its records. A GA with a fitness function of the user's own runs through the Rust API, and its result says `library`. Symbolic regression and the bundled problems are available as governed jobs. The second review proposed a second kind of governed result, marked as "configuration governed only", for a job with user code. The architect still recommends against it: two kinds of result under one word invite the misreading that the separation exists to prevent (D-05). With isolated evaluation in the plan, the reason for that second kind is also weaker than it was.
 
 ## Priority 3: needed by S4 or later
 
 ### D-09: Supported platforms and minimum Rust version
+
+**Decided by the owner on 2026-12-15, in the owner's own terms and not as recommended.** Starting with Linux is a good approach. During the development of the 0.x versions it is essential to ensure support for Windows and macOS that is equivalent, or as close to equivalent as possible. The minimum Rust version need not be set in stone: it is determined flexibly, by reassessing the situation and seeking the best answer as things evolve. This is the decision. How it is carried out is proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md), which waits for the owner's confirmation, because it goes beyond these words at four points: which three pairs of system and processor are supported; what stays on Linux alone, which is the deciding measurements and the gates that examine the code; that the minimum version starts at 1.89; and that it never changes within a version line. The recommendation below gave macOS and Windows a lesser role, and it does not stand.
 
 **Decision required.** The platforms gefe supports, and the oldest Rust version it builds with.
 
@@ -324,6 +346,8 @@ The second review proposed another way, and the choice is the owner's:
 
 ### D-10: Viewer technology
 
+**Decided by the owner on 2026-12-15: option a.** Reports without a display come first. The toolkit of the viewer is chosen by a trial against the GUI rules, when the viewer is planned. The request below names the milestones by their numbers of that day: the reports are M12 today, and the viewer is M13.
+
 **Decision required.** The technology of the interactive viewer: a native toolkit, or a web or hybrid one.
 
 **Background.** The owner's GUI rules apply to either kind. They require several languages, and hooks for automated tests: a window size set at launch, redirectable directories, theme and locale fixed by the application's own configuration file, and actions reachable through the accessibility interface (VIS-05 to VIS-07). These rules narrow the choice more than the sources do. SRC-A leaves the choice open, because the artifact schema is the contract and the viewer is replaceable.
@@ -341,6 +365,8 @@ The second review proposed another way, and the choice is the owner's:
 **If delayed.** Nothing before milestone M12, as long as artifacts carry what the views need (ART-05).
 
 ### D-11: Public policies
+
+**Decided by the owner on 2026-12-15: option a.** A policy for reporting vulnerabilities is in the repository before the first release. A contribution policy is written when the first crate exists.
 
 **Decision required.** Whether and when the repository gets a contribution policy and a policy for reporting vulnerabilities.
 
@@ -362,43 +388,54 @@ The second review proposed another way, and the choice is the owner's:
 
 ### D-12: Acceptance of the residual risks
 
-**Decision required.** Whether the owner accepts the residual risks that remain after the design of stage S3, as the basis for the plan and for later implementation.
+*Revised on 2026-12-15. The first request recommended to accept the eleven risks as stated. The owner asked for a careful review against what the owner wants of the design, and whether accepted risks should be documented and managed in a schedule or a ledger. The first recommendation is withdrawn.*
 
-**Background.** The charter reserves the acceptance of significant risk to the owner. Stage S3 designed the safeguards, reviewed them twice, and had its pages read three more times for consistency ([Security and Reliability Review](../design/security-review.md)). Eleven risks remain that no design removes. Each is stated where it arises, and all are listed in the [Threat Model](../design/threat-model.md#residual-risks). None is hidden behind a mechanism that only appears to answer it.
+**Decision required.** Whether the owner accepts the residual risks that remain after the design, in the form in which the ledger of [Residual Risks](residual-risks.md) holds them: eight as lasting, three for a time, and every one with a point at which it is looked at again. And whether accepted risks are kept in that ledger, by the rules of [ADR-0038](../adr/0038-residual-risk-ledger.md).
 
-| # | What remains | Why no design removes it | What reduces it | See |
-|---:|---|---|---|---|
-| 1 | Code that a user supplies can hang, use up memory or break its contract, and gefe cannot stop it | Code in a process has the rights of the process | Governed execution takes no such code. The contract is documented, and reported candidates are measured again | D-08, R-01 |
-| 2 | Memory is bounded by settings and estimated at admission. It is not capped | A process cannot cap its own memory without platform calls | A ceiling on every count. A limit of the operating system, set by whoever runs the job | R-01 |
-| 3 | A candidate that passes every gate can still be wrong for its purpose | A gate checks domain rules and bounds that someone wrote, at a finite number of points | Held-out rows, a declared domain, human review, the check on receipt | R-05 |
-| 4 | Whoever starts a job names its policy. gefe cannot know who has seen the held-out rows, nor how often they were used to choose: among the candidates of a review, or among many jobs | gefe has no identities and no keys, and keeps no register of jobs | The digest of the policy, stated by whoever relies on the result. The review sheet says what the rows are for. Rows that no policy names, kept by the organization | R-33 |
-| 5 | A consistent rewrite of records is not found without a digest kept outside, and a directory or a bundle that someone put together by hand agrees with itself. A reviewer's name is not verified, and gefe keeps no register of jobs or reviews | Files on a file system that the user can write | The digest of a manifest, kept where approvals are kept, and stated by the receiving side to the check on receipt. Authority stays with the receiving system | R-07 |
-| 6 | A receiving system can drop a guard, skip the check, or compute the rule with another math library | gefe does not control the receiver | A bundle without a form of the rule that lacks its guard. Test vectors. `gefe-check` | R-34 |
-| 7 | A bundle that has left is not reached by a later verdict | A file can be copied | A date to review by. One digest that identifies the bundle | R-34 |
-| 8 | A job that a signal, a crash or a power failure ends is lost, and is run again | A signal handler needs platform code or `unsafe`. There is no checkpoint | A directory without a manifest is never a result. The stop request ends a job in order | R-12 |
-| 9 | The reproducibility promise is shown only where the comparison ran, and it assumes a process whose floating-point environment nobody changed | Evidence exists per platform. A program that changes the environment is outside what the language defines | The promise is published per platform (D-03). A check at the start of a run and of each worker, as a help against a mistake | R-02 |
-| 10 | Carried code can hold a defect that its reference does not reveal | It has fewer users than a common crate | Pinned references, fuzzing, mutation testing | R-30 |
-| 11 | Tests do not show the absence of defects | The inputs are without number | The table of what tests cannot show, and what answers each limit | R-28 |
+**Background.** The charter reserves the acceptance of significant risk to the owner. Stage S3 designed the safeguards and reviewed them ([Security and Reliability Review](../design/security-review.md)). Eleven risks remained, each stated where it arises ([Threat Model](../design/threat-model.md#residual-risks)).
+
+The review of 2026-12-15 asked three things of each. Can a design remove it, at a cost that is worth it over the life of the project, and not only at the start? If not, what keeps it small, and is that enough? Would a user be confused or misled if nobody told them?
+
+| # | What remains | Can a design remove it? | Result of the review |
+|---:|---|---|---|
+| 1 | Code that a user supplies can hang, use up memory, break its contract, or do what it should not with files and the network | Partly, inside the process. For time, by a process boundary, in a run that uses it. For memory, perhaps not on every platform | **For a time, in part.** Checks from the first release, and isolated evaluation as a milestone (D-08). What then remains becomes a lasting entry, and is put to the owner then. The first request accepted all of it for good, and that was too early |
+| 2 | Memory is bounded by settings and estimated at admission. It is not capped | Perhaps: by a limit that a supervising process sets, where the platform offers one and gefe's own rules allow the call | **For a time.** The design of isolated evaluation says whether gefe sets such a limit (Q-45). The owner decides again with that design, and may then accept the risk as lasting |
+| 3 | A candidate that passes every gate can still be wrong for its purpose | No. A gate checks what someone wrote, at a finite number of points | **Lasting.** It is the reason for human review and for the check on receipt |
+| 4 | Whoever starts a job names its policy. gefe cannot know who has seen the held-out rows, nor how often they were used to choose | Not without identities and a register of jobs, which D-04 keeps out until a listener is scheduled | **Lasting**, and looked at again with the design of a listener (Q-41) |
+| 5 | A consistent rewrite of records is not found without a digest kept outside. A reviewer's name is not verified | Signed records would need keys and their management. An unverified signature would claim more than it shows | **Lasting**, and looked at again before version 1.0 |
+| 6 | A receiving system can drop a guard, skip the check, or compute the rule with another math library | No. gefe does not control the receiver | **Lasting** |
+| 7 | A bundle that has left is not reached by a later verdict | No. A file can be copied | **Lasting** |
+| 8 | A job that a signal, a crash or a power failure ends is lost, and is run again | Yes: a signal handler in platform code, or checkpoints, which are in the backlog | **For a time.** What is lost is time, and never a wrong result. The owner decides again at the release review that follows the first release with governed jobs, when jobs have been run with a release, and before version 1.0 at the latest |
+| 9 | The reproducibility promise is shown only where the comparison ran, and it assumes a process whose floating-point environment nobody changed | No. Evidence exists per platform | **Lasting, and smaller than it was:** the comparison runs on three platforms from the first milestone (D-09) |
+| 10 | Carried code can hold a defect that its reference does not reveal | No | **Lasting** |
+| 11 | Tests do not show the absence of defects | No | **Lasting** |
+
+**One risk was missing from the list.** Governed jobs are released before anyone outside the project has reviewed the governed path. The owner accepted that with D-14, for a time. It is entry 12 of the ledger. The risk is not part of this decision. The terms of the entry are, like those of every other entry: what reopens it, and where a user is told.
+
+**Why risk 8 is not removed now.** Ending a job in order on a signal needs platform code in the one program that writes records, and checkpoints need a format for the state of a search. Neither changes what a result is: a lost job is repeated bit for bit. And nothing is known yet about how long jobs run in use. Deciding it with that knowledge costs nothing meanwhile, as long as the point of the decision is fixed and cannot be forgotten. If the owner wants it removed before governed jobs are first released, it is a body of work in the milestone that builds jobs.
+
+**The ledger.** The owner asked the architect to consider whether accepted risks should be documented and managed in a schedule or some kind of ledger. They should. A risk that is accepted and then forgotten is the danger. The first request tied each risk to the risk register, which holds every risk of the project, of every kind, and nothing brought one of them back to the owner. The ledger is one page with only these risks. Its rules are a record of their own, [ADR-0038](../adr/0038-residual-risk-ledger.md), because they change the release procedure: only the owner accepts, with a date; an entry is lasting or for a time; each is looked at again at every release review, and the release report gives its state; each names what reopens it at once; each names where a user is told, and the release review checks that the page says it; a new residual risk enters through a milestone and is put to the owner by the next release; nothing is deleted. The entries for a time are also in the [roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md), with the point at which each comes back.
 
 | Option | Benefits | Drawbacks |
 |---|---|---|
-| a. Accept the eleven as stated | The plan covers every layer. Each risk stays in the register and is reviewed at every gate and release | The risks stay, and users have to be told plainly |
-| b. Accept, and name risks to be reduced before the first release that others rely on | A stronger product at that release | Work is added to the plan: process isolation for risk 1, a signal handler for risk 8, a proof over a domain for risk 3 |
-| c. Do not accept one or more | No implementation on a basis the owner rejects | The design of the part concerned is reopened, and the plan is revised for it |
+| a. Accept the eleven as stated. The first recommendation | Nothing is added | Three risks are accepted for good that a design can reduce or end. Nothing brings any of them back to the owner |
+| b. Accept as the ledger has them: eight as lasting, three for a time, each with its review and its trigger | Each risk is accepted for what it is. The three that can be reduced have a point of decision. The owner sees all of them at every release | A step at every release review. One page to keep true |
+| c. As b, and remove risk 8 before governed jobs are first released | No job is lost to a signal | Platform code in the runner, built before anything is known about how long jobs run |
+| d. Do not accept one or more | No implementation on a basis the owner rejects | The design of the part concerned is reopened, and the plan is revised for it |
 
-**Risks.** Acceptance is not an end. A risk that is accepted and then forgotten is the danger, which is why each one is tied to an entry of the [Risk Register](risk-register.md). Risks 1, 4 and 6 are those a user most easily overlooks, because each lies just outside what the software can see.
+**Risks.** Under option b the ledger can become a form that is filled in. Two things work against that: the release report cannot be complete without the state of every entry, and an entry for a time names the milestone or the decision that ends it, so that a milestone which is moved shows in the entry. Risks 1, 4 and 6 are those a user most easily overlooks, because each lies just outside what the software can see.
 
-**Schedule and scope.** Option a changes nothing. Under option b each named reduction is a body of work of its own, and the plan is revised to place it. Under option c the design of the part concerned is reopened.
+**Schedule and scope.** Option b adds nothing to a milestone beyond what D-08 adds. It adds a step to every release review. Under option c the milestone that builds jobs grows. Under option d the design of the part concerned is reopened.
 
-**Recommendation.** Option a, with one condition on the documentation: risks 1, 4 and 6 are stated on the first page of what they concern, in the words a user needs at the moment of deciding. **Not verified:** the recommendation rests on a design. No code exists, and the reviews share one method ([Security and Reliability Review](../design/security-review.md#limits-of-this-review)).
+**Recommendation.** Option b. **Not verified:** the recommendation rests on a design. No code exists, and the reviews of stage S3 share one method ([Security and Reliability Review](../design/security-review.md#limits-of-this-review)).
 
-**If delayed.** The plan stands as written. Work on the first milestone cannot start without this decision, because it would be implementation on risks that nobody accepted.
-
-**From stage S4.** The plan is written on option a, with its condition: what users have to be told enters the guide with the milestone that builds the part concerned, and is complete with milestone M10. The plan adds one thing that bears on this decision. The release of phase 4 is the first that brings governed execution. Until someone outside the project has reviewed the governed path, every release that brings governed execution says that this review has not taken place. Before which release it is needed, and who reviews, is decision D-14.
+**If delayed.** Work on the first milestone cannot start without this decision, because it would be implementation on risks that nobody accepted. The RFC of the first milestone can be written.
 
 ## Added in stage S4
 
 ### D-13: The implementation plan
+
+**Decided by the owner on 2026-12-15: option a.** The plan is authorized, with the allowances and targets of [ADR-0032](../adr/0032-measurement-and-allowances.md) and the release rules of [ADR-0034](../adr/0034-releases-and-distribution.md), which are accepted with it as they were put. The owner added: "It's generally good, but it might be a good idea to break it down into phases a little more and define the phases more specifically." The architect proposes eight phases in the place of five, each with rules that cut it and seven points that define it ([ADR-0031](../adr/0031-milestones.md), [Implementation Plan](implementation-plan.md)). That cut is the architect's answer to the suggestion. It waits for the owner's confirmation, and [ADR-0031](../adr/0031-milestones.md) stays proposed until then. The request below is as it was put: it speaks of twelve milestones in five phases.
 
 **Decision required.** Whether the owner authorizes the plan of work: twelve milestones in five phases, the criteria by which each is accepted, the allowances and targets, a release at the end of each phase, and what a version of gefe means. Three records are decided with it: [ADR-0031](../adr/0031-milestones.md) on the milestones, [ADR-0032](../adr/0032-measurement-and-allowances.md) on measurement, allowances and targets, and [ADR-0034](../adr/0034-releases-and-distribution.md) on releases and distribution. The decision authorizes the plan. It does not start implementation.
 
@@ -424,7 +461,7 @@ Eight parts of the plan are choices of the architect, and do not follow from an 
 | c. Authorize with changes | The owner's order, cut, first sets or values. Three such changes were weighed, and are not proposed: an early, small part of governed execution in phase 1 or 2; a smaller first milestone, with the workspace, CI, the math and the vocabulary alone; and a release of jobs before review exists | The plan is revised before the RFC of the first milestone. An early part of governed execution would be built around GA candidates, for which one gate exists, and built again for expressions. A smaller first milestone would end with nothing that runs a search, and with the traits of the core accepted before an engine and a genotype had used them: the first milestone is cut into units instead, each reviewed by itself. Jobs that are released before review exists could never be reviewed |
 | d. Do not authorize | Nothing is built on a plan that the owner does not want | No implementation |
 
-**Risks.** No pace is known (R-35). Formats are used from the third milestone on, and an early mistake is carried (R-19). What an older version line made is computed again only by the last release of that line, which gets no fixes (R-36). The full set of tests exists only on a hosted service, whose properties and cost were not verified (R-37). The run and review layers have no prototype beyond the life of a job directory (R-31), which is why eight milestones start by reading their records against working code, and M12 does when it is planned. Three points of the design are open, and each is answered by an ADR before the RFC that needs it: Q-42, Q-43 and Q-44.
+**Risks.** No pace is known (R-35). Formats are used from the third milestone on, and an early mistake is carried (R-19). What an older version line made is computed again only by the last release of that line, which gets no fixes (R-36). The full set of tests exists only on a hosted service, whose properties and cost were not verified (R-37). The run and review layers have no prototype beyond the life of a job directory (R-31), which is why eight milestones start by reading their records against working code, and M13 does when it is planned. Three points of the design are open, and each is answered by an ADR before the RFC that needs it: Q-42, Q-43 and Q-44.
 
 **Schedule and scope.** Options a and b begin with the same work. Under option b, the owner decides again at each of four releases. Authorizing the plan does not start implementation: the architect then writes the RFC of the first milestone and its handoff, and work starts on the owner's word ([ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md)).
 
@@ -433,6 +470,8 @@ Eight parts of the plan are choices of the architect, and do not follow from an 
 **If delayed.** No RFC is written, and nothing is implemented. The other open decisions can still be taken.
 
 ### D-14: The review from outside
+
+**Decided by the owner on 2026-12-15: option b.** The review from outside takes place before a release that the owner names later, and before version 1.0 at the latest. Until it has taken place, the README and the notes of every release that brings governed jobs say so. Each release review of such a release asks the owner again. The request below speaks of phase 4 and of release 0.4.0: governed jobs are first released at the end of phase 5 in the cut that is proposed today, as 0.5.0.
 
 **Decision required.** Before which release someone outside the project reviews the governed path, and who that is.
 
@@ -470,7 +509,7 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 | Q-04 | **Fitness model.** Direction, validity, one or several objectives, ordering | B: a bare `f64`. C: validated, scaled and vector types. A: error metrics and complexity | X-29 | [0007](../adr/0007-fitness-and-ordering.md) |
 | Q-05 | **Fault model and errors.** Candidate faults and system faults; error types | A contains candidate faults. B aborts. C raises an engine error | X-06 | [0008](../adr/0008-faults-and-errors.md) |
 | Q-06 | **Engine control.** Stepwise or to completion; strategies; replacement; stop conditions and stop reasons | A: a job with progress. B: a state machine. C: a pull-based iterator | X-07, X-09, X-30, X-33 | [0005](../adr/0005-engine-control.md) |
-| Q-07 | **Workspace.** Crates, dependency direction, facade | See [Architectural Proposals](architecture-proposals.md) | X-02, X-36 | [0002](../adr/0002-workspace-layout.md). Proposed: the owner decides |
+| Q-07 | **Workspace.** Crates, dependency direction, facade | See [Architectural Proposals](architecture-proposals.md) | X-02, X-36 | [0002](../adr/0002-workspace-layout.md) |
 
 ### S2: representations
 
@@ -522,12 +561,12 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 | ID | Question | Starting points in the sources | Conflicts | Answer |
 |---|---|---|---|---|
-| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 | [0031](../adr/0031-milestones.md). Proposed: the owner decides |
-| Q-35 | **Benchmarks, performance targets, sample data.** Including the licenses of third-party data | C names benchmark sets. No source gives a target | X-37 | [0032](../adr/0032-measurement-and-allowances.md). Proposed: the owner decides |
+| Q-34 | **Milestones.** Contents, order, acceptance criteria | The owner's order (T4). The phase plans of A, B and C | X-22 | [0031](../adr/0031-milestones.md). Proposed: it waits for the owner's confirmation of the eight phases |
+| Q-35 | **Benchmarks, performance targets, sample data.** Including the licenses of third-party data | C names benchmark sets. No source gives a target | X-37 | [0032](../adr/0032-measurement-and-allowances.md) |
 | Q-36 | **CI.** Matrix, gates, what runs locally | B and C; the owner's rules on local runs | — | [0033](../adr/0033-ci-and-gates.md) |
-| Q-37 | **Release cycle** and versioning before 1.0 | The owner's rules on tags and release duties | — | [0034](../adr/0034-releases-and-distribution.md). Proposed: the owner decides |
+| Q-37 | **Release cycle** and versioning before 1.0 | The owner's rules on tags and release duties | — | [0034](../adr/0034-releases-and-distribution.md) |
 | Q-38 | **Formats and locations** of handoffs and review requests | The charter defers this to S4 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) |
-| Q-39 | **Distribution routes.** | A: `cargo install`, binaries, containers. Each needs the owner's authorization | — | [0034](../adr/0034-releases-and-distribution.md). Proposed: the owner decides |
+| Q-39 | **Distribution routes.** | A: `cargo install`, binaries, containers. Each needs the owner's authorization | — | [0034](../adr/0034-releases-and-distribution.md) |
 
 ### Later
 
@@ -538,13 +577,15 @@ Each question becomes one or more ADRs in the stage named. "Conflicts" lists the
 
 ### Left open by stage S4
 
-Stage S4 found these three. Each is needed by a milestone, and an ADR answers it before the RFC of that milestone is written. Q-44 is needed first, then Q-43, then Q-42.
+Stage S4 found the first three, and the owner's review of 2026-12-15 led to the other two. Each is needed by a milestone, and an ADR answers it before the RFC of that milestone is written. Q-44 and Q-46 are needed first, then Q-43, then Q-45, then Q-42.
 
 | ID | Question | Starting points in the sources | Conflicts | Answer |
 |---|---|---|---|---|
 | Q-42 | **Reports.** The command and its arguments, the format of a report, the exit statuses, the content of each view, and what a report shows for a result that holds no expression. Also what a report can show for a result or a job of an earlier version line: three views evaluate a candidate, and computing again stays within a line ([ADR-0034](../adr/0034-releases-and-distribution.md)). Needed before the RFC of the milestone that builds reports | A, exchanges 8 and 9. The design so far names the crate and the seven views, and nothing more | — | Open |
 | Q-43 | **Bundled problems in a job.** How a job names a bundled problem, how a policy permits one, and what its maxima, its gates and its validation are without inputs and without data. Needed before the RFC of the milestone that builds policy and admission | The design itself. It promises governed jobs on the bundled problems ([ADR-0021](../adr/0021-trust-boundaries.md)), and the policy and the job file have no field for them ([ADR-0023](../adr/0023-policy.md)). Found by a reading of the plan | — | Open |
 | Q-44 | **The validation record outside a job.** What the record names as its producer, and in the place of a policy, when the experiment command or the library made it. Needed before the RFC of the milestone that builds the result format | The record knows a job or a review, and the digest of a policy ([ADR-0024](../adr/0024-validation-gates.md)). A result names the entry point that made it ([ADR-0017](../adr/0017-artifacts-and-persistence.md)). Found by a reading of the plan | — | Open |
+| Q-45 | **Isolated evaluation: the mechanism.** How a program offers its evaluator to a worker process; the protocol between the two; the limits on time and memory, what each supported platform offers for them, and how a limit on memory is set within the code policies and the dependency rules, or by which exception to them; whether the runner of a governed job runs under the same supervisor; and what a governed job with an evaluator of the user's own promises, and says about itself. Its answer changes what the trust record says governed execution takes, so the owner decides it. Needed before the RFC of the milestone that builds it | The owner's question on D-08, and [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md). A and B: timeouts per evaluation, and B a sandbox | — | Open |
+| Q-46 | **Room for isolated evaluation.** What the formats and the words have to leave room for, so that isolated evaluation adds to them later and reverses nothing that a release fixed: a stop reason and a status, what a result says about where its evaluator ran, what a policy can permit, and what a job records when code of the user's own ran. Needed before the RFC of the milestone that builds the result format, and read again before the one that builds the policy and the job file | [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), and the reading of 2026-12-15: the phase of isolation follows the releases of every format that it touches | — | Open |
 
 ### Positions that follow from the design principles
 

@@ -145,7 +145,7 @@ Decided in [ADR-0015](../adr/0015-parallel-evaluation.md).
 - No random number is drawn in a worker.
 - **Threads are started through a builder, with a fixed stack size.** A thread that the system refuses is a system fault with a message. The other way of starting a thread panics in that case, and takes its stack size from an environment variable ([Security and Reliability Review](security-review.md#evidence), check 8).
 - **A panic in one worker stops the others before their next evaluation.** A worker that unwinds raises the driver's flag, which every worker reads before it takes the next item. Without this, the others finish the whole batch before the panic is seen (check 2 of the same review). The caller's stop request is not touched: a panic is not a request to stop.
-- **A worker that never returns cannot be stopped.** With built-in evaluation this cannot happen, because every evaluation is bounded. With a user's own evaluator it can (D-08).
+- **A worker that never returns cannot be stopped.** With built-in evaluation this cannot happen, because every evaluation is bounded. With a user's own evaluator it can (D-08). The owner asked on 2026-12-15 whether this is safe enough. The answer that is proposed since then: checks inside the process from the first release, and evaluation in a worker process as a milestone of its own ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)). This page is completed for both when the owner has decided.
 - A request to stop a job reaches the workers through the stop request in memory. One thread of the runner asks at a fixed interval whether the request file exists, and sets the request in memory. Workers never touch the file system.
 
 ## Cancellation and interruption

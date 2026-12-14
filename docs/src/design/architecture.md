@@ -69,7 +69,7 @@ The picture is simplified. The exact dependencies of each crate, the six rules t
 | Review | `gefe-review` | Review, the export of a bundle and the check on receipt, with the commands `gefe-review` and `gefe-check` |
 | | `gefe-viewer` | The interactive viewer |
 
-A crate is created by the milestone that gives it its first content. Phase 1 of the [Implementation Plan](../project/implementation-plan.md#crates-by-milestone) creates nine of the fifteen.
+A crate is created by the milestone that gives it its first content. Phases 1 and 2 of the [Implementation Plan](../project/implementation-plan.md#crates-by-milestone) create nine of the fifteen.
 
 ## The nine areas
 
@@ -284,10 +284,10 @@ One row of the architect's own was reworded. **SR-10 Reproducible split** said t
 
 | Item | Who | When |
 |---|---|---|
-| The workspace layout, [ADR-0002](../adr/0002-workspace-layout.md), with the names (D-07) | The owner | Now |
-| Trust in user-supplied evaluators (D-08), with the trust boundaries of [ADR-0021](../adr/0021-trust-boundaries.md) | The owner | Now |
-| Supported platforms and minimum Rust version (D-09). Input from this stage: the admitted crates need Rust 1.85 at run time and 1.88 for the tests. From stage S3: the lock of a job directory needs 1.89 | The owner | Before the RFC of the first milestone is accepted. The plan recommends Rust 1.89 for every crate |
-| Viewer technology (D-10) | The owner | Before milestone M12 is planned |
+| The workspace layout, [ADR-0002](../adr/0002-workspace-layout.md), with the names (D-07) | The owner | Decided on 2026-12-15 |
+| Trust in user-supplied evaluators (D-08), with the trust boundaries of [ADR-0021](../adr/0021-trust-boundaries.md) and the checks and the isolation of [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) | The owner | Open, with a request that was revised on 2026-12-15. Needed before the RFC of the second milestone is written |
+| Supported platforms and minimum Rust version (D-09) | The owner | Decided on 2026-12-15: Linux first, macOS and Windows equivalent or as close as is possible through the 0.x versions, and a minimum Rust version that is looked at again as things change. How it is carried out is proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md) |
+| Viewer technology (D-10) | The owner | Decided on 2026-12-15: the toolkit is chosen by a trial, when the viewer is planned |
 | Trust boundaries, limits, policy, gates, review, audit, handoff, testing, code policies, supply chain | The architect | Decided in stage S3: [ADR-0021](../adr/0021-trust-boundaries.md) to [ADR-0030](../adr/0030-supply-chain.md) |
-| The residual risks that no design removes (D-12) | The owner | Now |
-| Milestones, first sets, allowances, CI, releases | The architect, for the owner's authorization (D-13) | Planned in stage S4: [Implementation Plan](../project/implementation-plan.md), [ADR-0031](../adr/0031-milestones.md) to [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md). Each limit gets its value in the milestone that introduces it: its RFC names what sets the value and a provisional one, and its outcome records the result. A measurement sets it. The ceiling of a limit on an amount of work is proposed as an exception, and follows from the arithmetic |
+| The residual risks that no design removes (D-12) | The owner | Open, with a request that was revised on 2026-12-15, and a ledger: [Residual Risks](../project/residual-risks.md), [ADR-0038](../adr/0038-residual-risk-ledger.md). Needed before work on the first milestone starts |
+| Milestones, first sets, allowances, CI, releases | The architect, for the owner's authorization (D-13) | Authorized on 2026-12-15. A cut into eight phases waits for the owner's confirmation. Planned in stage S4: [Implementation Plan](../project/implementation-plan.md), [ADR-0031](../adr/0031-milestones.md) to [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md). Each limit gets its value in the milestone that introduces it: its RFC names what sets the value and a provisional one, and its outcome records the result. A measurement sets it. The ceiling of a limit on an amount of work is proposed as an exception, and follows from the arithmetic |

@@ -5,7 +5,7 @@
 - **Decision owner:** Owner. A security boundary is the owner's to authorize, and the part on code that a user supplies follows decision D-08, which is open
 - **Answers:** Q-24. Settles conflict X-13
 - **Requirements:** PRN-15, EVL-04, EVL-06, JOB-08, INT-06, SAF-01, SAF-04, SAF-05, SAF-08, SAF-14, SAF-15, SAF-17, SAF-18, SAF-20, SAF-25, SAF-27, SAF-29, REV-26
-- **Related:** D-04, D-08, D-12; [ADR-0002](0002-workspace-layout.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0022](0022-limits.md), [ADR-0023](0023-policy.md), [ADR-0024](0024-validation-gates.md), [ADR-0025](0025-review-model.md), [ADR-0026](0026-audit-integrity.md), [ADR-0027](0027-handoff.md), [ADR-0029](0029-code-policies.md), [ADR-0030](0030-supply-chain.md); [Threat Model](../design/threat-model.md)
+- **Related:** D-04, D-08, D-12; [ADR-0002](0002-workspace-layout.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0022](0022-limits.md), [ADR-0023](0023-policy.md), [ADR-0024](0024-validation-gates.md), [ADR-0025](0025-review-model.md), [ADR-0026](0026-audit-integrity.md), [ADR-0027](0027-handoff.md), [ADR-0029](0029-code-policies.md), [ADR-0030](0030-supply-chain.md), [ADR-0037](0037-evaluator-checks-and-isolation.md); [Threat Model](../design/threat-model.md)
 
 ## Context
 
@@ -24,7 +24,7 @@ The owner asks for attention to evaluator isolation and to misuse of external in
 | Boundary | Who or what is on the other side | Trust | What gefe does at the boundary |
 |---|---|---|---|
 | The Rust API | A developer's own program | Trusted. gefe guards against mistakes, not against intent | Checks every setting. Starts every search bounded. Checks what an evaluator returns |
-| Code that a user supplies, at every extension point of the Rust API | The same developer | Trusted, and it runs inside the process (D-08, proposed option a) | Checks what it returns. Cannot limit what it does |
+| Code that a user supplies, at every extension point of the Rust API | The same developer | Trusted, and it runs inside the process (D-08, as proposed) | Checks what an evaluator returns, asks it twice for a sample of candidates, and checks the answers that the caller states ([ADR-0037](0037-evaluator-checks-and-isolation.md)). Cannot limit the time or the memory it takes, until evaluation in a worker process exists |
 | The experiment command | A person at a terminal, with the rights of their account | The person is trusted. What they pass in is data | Caps that are compiled in. Strict readers for every file |
 | Governed execution: the requester | Whoever writes the job file | Of limited trust | Admission against the policy. Nothing in a job file can widen a limit, or change a gate or the rows that a gate uses |
 | Governed execution: the policy | Whoever writes the policy file | Trusted. gefe cannot know who that was | Takes a policy only together with its digest: when a job is started, when a review is opened, and when a bundle is checked on receipt |
@@ -51,11 +51,11 @@ Governed execution runs gefe's own code only.
 
 For governed execution, the question of isolating an evaluator therefore does not arise: there is no foreign evaluator. Evaluation is bounded by construction ([ADR-0010](0010-expression-language.md), [ADR-0022](0022-limits.md)).
 
-A search with code of the user's own runs through the Rust API, and its result says `library`. It cannot be a governed job in the first design. Offering that needs the isolation that D-08 defers, because none of the guarantees below can be given for code that gefe cannot bound.
+A search with code of the user's own runs through the Rust API, and its result says `library`. It cannot be a governed job in the first design. Offering that needs evaluation in a worker process, which [ADR-0037](0037-evaluator-checks-and-isolation.md) proposes as a milestone of its own, because none of the guarantees below can be given for code that gefe cannot bound.
 
 ### Code that a user supplies
 
-This part follows D-08 and is written for its proposed option a.
+This part follows D-08. It is written for the option that is proposed there since the owner's review of 2026-12-15: such code is trusted, gefe guards against the mistakes in it that it can see, and isolation in a worker process is a milestone of its own ([ADR-0037](0037-evaluator-checks-and-isolation.md)).
 
 Code that a user supplies is trusted. It runs in the process, with the rights of the process. These are all the places where it can enter:
 
@@ -63,7 +63,7 @@ Code that a user supplies is trusted. It runs in the process, with the rights of
 |---|---|---|
 | `Init`, `Crossover`, `Mutate`, `Vary` | Makes genotypes | For a genotype type of gefe's own: that the genotype lies in its search space or within its limits. One that does not is not evaluated ([ADR-0013](0013-ga-genotypes-and-operators.md)) |
 | `Mapping` | Turns a genotype into a phenotype | Nothing beyond the type: it returns a phenotype or a fault |
-| `Evaluate` | Gives a fitness | The number of values, and that each is finite. Its objectives are compared with those of the search |
+| `Evaluate` | Gives a fitness | The number of values, and that each is finite. Its objectives are compared with those of the search. In the drivers of the library: a sample of candidates is evaluated twice, and the answers that the caller states are checked before the run ([ADR-0037](0037-evaluator-checks-and-isolation.md)) |
 | `Select` | Chooses a parent | Nothing is needed: it can only return a rank of the population it was given ([ADR-0005](0005-engine-control.md)) |
 | `Collect` | Sees every evaluated individual | Nothing. It returns nothing to the search |
 | An observer | Sees every report | Nothing. It returns nothing to the search |
@@ -75,11 +75,11 @@ What gefe can and cannot do about such code:
 
 | gefe checks | gefe cannot check or prevent |
 |---|---|
-| The number of values an evaluator returns, and that each is finite | That the values are right |
-| That a genotype of gefe's own types is valid | That the code is free of side effects |
-| The metrics of the reported candidates, by computing them again | That it gives the same answer every time, for candidates that are not reported |
+| The number of values an evaluator returns, and that each is finite | That the values are right, beyond the answers that the caller stated as known |
+| That an evaluator gives the same values when a candidate of the sample is evaluated a second time | That it gives the same answer every time, for the candidates outside the sample |
+| That a genotype of gefe's own types is valid | How much memory it uses |
+| The metrics of the reported candidates, by computing them again | That the code is free of side effects |
 | Whether a repeated run gives the same result digest | That it returns at all, or within any time |
-| | How much memory it uses |
 
 What a run promises therefore depends on what it is made of:
 
@@ -95,10 +95,10 @@ What a run promises therefore depends on what it is made of:
 A result shows which kind it is: a part of the caller's own is recorded as `custom` in the definition ([ADR-0017](0017-artifacts-and-persistence.md)).
 
 - A panic in such code ends the run as a system fault ([ADR-0008](0008-faults-and-errors.md)). When one worker panics, the others stop before their next evaluation ([ADR-0015](0015-parallel-evaluation.md)).
-- The time limit of a run holds only if every evaluation returns. A run whose evaluator never returns cannot be stopped from inside the process, and has to be ended from outside.
+- The time limit of a run holds only if every evaluation returns. A run whose evaluator never returns cannot be stopped from inside the process, and has to be ended from outside. Evaluation in a worker process ends that ([ADR-0037](0037-evaluator-checks-and-isolation.md)).
 - The contract for such code is documented with the traits: pure, deterministic, and bounded in time and memory.
 
-EVL-06 and JOB-08, isolation in a separate process, stay open with D-08. The boundary is reserved: a job is described completely by its directory, so a supervising process can later start the runner as a child under operating-system limits without a change to the job model.
+EVL-06 and JOB-08, isolation in a separate process, are open with D-08. As proposed, they get a milestone of their own ([ADR-0037](0037-evaluator-checks-and-isolation.md)). The job model does not change for it: a job is described completely by its directory, so a supervising process can start the runner as a child under operating-system limits.
 
 ### The governed guarantee
 
@@ -158,8 +158,8 @@ For the scope of the guarantee:
 
 - Governed execution covers the problems that can be declared. In the first design these are symbolic regression on a data file, and the bundled problems.
 - Review and handoff cover expressions. A governed job on a bundled problem of a genetic algorithm ends with a directory that verifies, and with no review and no bundle ([ADR-0025](0025-review-model.md)).
-- **A genetic algorithm with a fitness function of the user's own is not available as a governed job.** It runs through the Rust API, bounded by the caller. This is the main cost of the decision, and it lasts until isolation is designed (D-08).
-- A user's evaluator that hangs takes the run with it. The documentation says so where the traits are described, and the risk is put to the owner (D-12).
+- **A genetic algorithm with a fitness function of the user's own is not available as a governed job.** It runs through the Rust API, bounded by the caller. This is the main cost of the decision, and it lasts until evaluation in a worker process is built ([ADR-0037](0037-evaluator-checks-and-isolation.md)).
+- A user's evaluator that hangs takes the run with it, until evaluation in a worker process is built. The documentation says so on the first page about an evaluator, and the risk is put to the owner (D-12).
 - Whoever controls the invocation names the policy. The digest makes the choice visible to everyone who reviews or receives the result, and they state the digest that they expect. Nothing prevents a job under a weak policy from being run.
 
 ## How it could be misread
@@ -173,5 +173,5 @@ For the scope of the guarantee:
 
 ## Open points
 
-- D-08 decides the part on code that a user supplies. If the owner chooses isolation, that part is replaced by a new record, and governed jobs with a user's evaluator can be designed on it.
+- D-08 decides the part on code that a user supplies, together with [ADR-0037](0037-evaluator-checks-and-isolation.md). When evaluation in a worker process is designed (question Q-45), a new record says what a governed job with an evaluator of the user's own promises.
 - Trust for remote clients is designed when a listener is scheduled (Q-41). INT-02, INT-04 and INT-05 wait for it.

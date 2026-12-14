@@ -71,6 +71,8 @@ A finding says what the architecture of stage S2 would have done if it had been 
 
 ### 1. Evaluator isolation
 
+*After this review, on 2026-12-15, the owner asked whether the answer to this topic is safe enough. It was not: the review had looked at what a user's own code can do to a governed job, and not at what a user's own mistake does to a user's own run. [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md) proposes the answer, with decision D-08. The findings below are as the review made them.*
+
 | # | Finding | Severity | Source | Answer | Where |
 |---:|---|---|---|---|---|
 | 1 | No page said how code of the user's own could enter a governed job, or what the word `job` would then promise. With one such part, none of the properties of a run can be given | High | Second review | Governed execution takes no code. Every extension point of the Rust API is listed, with what a run promises with and without a part of the user's own | [ADR-0021](../adr/0021-trust-boundaries.md) |

@@ -34,7 +34,7 @@ New ADRs start from the [template](template.md).
 | ADR | Title | Status | Decision owner |
 |---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | Architect |
-| [0002](0002-workspace-layout.md) | Workspace layout and dependency direction | Proposed | Owner |
+| [0002](0002-workspace-layout.md) | Workspace layout and dependency direction | Accepted | Owner |
 | [0003](0003-vocabulary.md) | One vocabulary | Accepted | Architect |
 | [0004](0004-core-abstraction.md) | Core abstraction | Accepted | Architect |
 | [0005](0005-engine-control.md) | Engine control, strategies and stop reasons | Accepted | Architect |
@@ -64,7 +64,10 @@ New ADRs start from the [template](template.md).
 | [0029](0029-code-policies.md) | Code policies | Accepted | Architect |
 | [0030](0030-supply-chain.md) | Supply chain | Accepted | Architect |
 | [0031](0031-milestones.md) | How the work is cut into milestones | Proposed | Owner |
-| [0032](0032-measurement-and-allowances.md) | Measurement, allowances and sample data | Proposed | Owner |
+| [0032](0032-measurement-and-allowances.md) | Measurement, allowances and sample data | Accepted | Owner |
 | [0033](0033-ci-and-gates.md) | CI and the gates | Accepted | Architect |
-| [0034](0034-releases-and-distribution.md) | Releases and distribution | Proposed | Owner |
+| [0034](0034-releases-and-distribution.md) | Releases and distribution | Accepted | Owner |
 | [0035](0035-rfcs-handoffs-and-reviews.md) | RFCs, handoffs and review requests | Accepted | Architect |
+| [0036](0036-platforms-and-rust-version.md) | Supported platforms and the minimum Rust version | Proposed | Owner |
+| [0037](0037-evaluator-checks-and-isolation.md) | Checks on a caller's evaluator, and isolated evaluation | Proposed | Owner |
+| [0038](0038-residual-risk-ledger.md) | A ledger of residual risks | Proposed | Owner |

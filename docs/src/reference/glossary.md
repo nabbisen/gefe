@@ -24,6 +24,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Cap | A fixed maximum of the experiment command. No option changes it |
 | Ceiling | The largest value of a limit that the code supports. No setting and no policy goes above it |
 | Champion | The best valid individual a run has seen, by the order of the run. There is none until a valid individual has been seen |
+| Check evaluation | A call to an evaluator that gefe makes to check it, and not for the search: for an answer that the caller stated, or a second time for a candidate. Counted by itself, and stated in every result. Proposed with decision D-08 |
 | Collector | A part of the engine that is offered every evaluated individual and keeps some of them, within a bound that it states |
 | Complexity | Of an expression: the number of operations, inputs and constants in it when written out in full. A shared part counts each time it is used |
 | Condition | A structured part of a conditional adoption: where the rule applies, what it gives elsewhere, and the date to review by |
@@ -62,6 +63,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Individual | A candidate as a member of a population, with the engine's record of it: identifier, generation of birth, parents, evaluation |
 | Interrupted | Of a job directory: it has no manifest, and no runner is working in it. It is what a reader concludes; no job records it as a state |
 | Invalid | Of an individual: it has a fault in place of a fitness |
+| Isolated evaluation | Evaluation in a worker process, which gefe can end when an evaluation does not return. A driver that a caller chooses. Planned as a milestone of its own, and proposed with decision D-08 |
 | Job | One governed execution under a policy: admission, a search, and validation. Its records and its result are in a job directory |
 | Limit | A value that a user sets and that bounds a run or a candidate. A limit on a size always has a value. A limit that only ends a search can be left unused, but for the generation limit |
 | Manifest | The list of the files of a directory with their file digests. Written last; its presence means the directory is complete. In a job directory it names every file but the lock file, which is empty and which nobody reads |
@@ -70,7 +72,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Milestone | A whole state of the project that the plan names: it builds, it is tested and documented, and it has acceptance criteria. Not a release |
 | Objective | A named quantity that a search optimizes, with a direction |
 | Operation | One function of the expression language |
-| Phase | One of the five groups of milestones in the plan. They follow the owner's order, and each ends with a release |
+| Phase | The work of the plan up to one release. It is cut so that what is costly to change gets its first users early, and it is defined by the same seven points each time. Eight are proposed, in the owner's order |
 | Phenotype | What a genotype is mapped to, and what is evaluated. Where no mapping is given, the genotype is its own phenotype |
 | Policy | What governed execution allows and requires for one problem: its maxima, the declared domain, the gates with their parameters, and the held-out rows. Meant to be written by someone other than the requester, which gefe cannot check. Identified by its digest, never by the name it gives itself |
 | Policy digest | The SHA-256 digest of the bytes of a policy file. A policy is named together with it: when a job is started, when a review is opened, when a bundle is checked |
@@ -78,7 +80,8 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Program | An expression in the form gefe evaluates: a list of instructions without jumps, and an output |
 | Recommended | Of a candidate in a front: the one with the least value of the training measure of error on the validation set, and among equals the least complex. None where no candidate has such a value |
 | Records | The events of a job or of a review together, each linked to the one before it by a digest. One entry is an event |
-| Reference platform | The platform on which every gate runs, and with which results on other platforms are compared. The plan assumes Linux on x86-64, and the owner decides it (D-09) |
+| Reference platform | The supported platform on which work starts, on which the deciding numbers of gefe are taken, and on which a gate that examines the code runs once: Linux on x86-64. It is not the only platform whose gates count. Proposed in [ADR-0036](../adr/0036-platforms-and-rust-version.md), which carries out the owner's decision D-09 |
+| Residual risk | A risk that remains after the design has done what it can. The owner accepts it or does not, as lasting or for a time. The ledger of [Residual Risks](../project/residual-risks.md) holds them, as proposed with decision D-12 |
 | Result | The artifact that describes one run |
 | Result digest | The digest of what a run computed. Equal for two runs with the same definition that completed the same generation |
 | Review | The recorded examination of the candidates of a job by people. It ends in verdicts, and it deploys nothing |
@@ -96,7 +99,8 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Sort | The kind of a value in the expression language: a number or a truth value. In typed trees: the kind a place requires |
 | Split seed | The 64-bit number from which the assignment of rows to sets is derived. A setting of its own, apart from the seed |
 | Stop request | A request from outside to end a run or a job at the next point at which gefe looks for one, keeping what is complete. For a job: a file beside the job directory |
-| Stress run | A run of gefe's own that sets one limit on a size to its ceiling, and every other setting to its default, or to the least value at which that ceiling is reached. The ceiling of a size is a value at which such a run has ended within its allowance. Proposed with the plan |
+| Stated answer | What a caller says an evaluator has to give: a candidate with its value, or two candidates with their order. A run checks the stated answers before its first generation. Proposed with decision D-08 |
+| Stress run | A run of gefe's own that sets one limit on a size to its ceiling, and every other setting to its default, or to the least value at which that ceiling is reached. The ceiling of a size is a value at which such a run has ended within its allowance. |
 | Stream | A sequence of random values that belongs to one logical unit of a run |
 | Symbol | An entry of the table from which trees are built: an operation, an input or a constant |
 | System fault | Why a run cannot go on. It ends the run with an error, and no result is given |
