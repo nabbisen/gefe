@@ -34,6 +34,9 @@ mod fresh_pass {
 }
 """
 
+# What git says of a tree, which a gate does not ask: the tests show what it does not see.
+STATUS = ("status", "--porcelain", "--untracked-files=all")
+
 # A line that does not compile where a flag of the caller reaches the build.
 CALLER_FLAG = '//! A fixture.\n#[cfg(caller_flag)]\ncompile_error!("a flag of the caller reached the build");\n'
 
@@ -199,6 +202,8 @@ class Environment(unittest.TestCase):
         self.assertEqual((env["CARGO_TERM_QUIET"], env["CARGO_TERM_VERBOSE"], env["CARGO_TERM_COLOR"]),
                          ("false", "false", "never"))
         self.assertEqual(env["CARGO_TERM_PROGRESS_WHEN"], "never")
+        self.assertEqual((env["CARGO_TERM_PROGRESS_TERM_INTEGRATION"], env["CARGO_TERM_HYPERLINKS"],
+                          env["CARGO_TERM_UNICODE"]), ("false", "false", "false"))
 
     def test_every_variable_that_is_passed_on_has_its_reason(self):
         for system, names in gate.PASSED_ON.items():
@@ -295,24 +300,184 @@ class BeforeAPush(unittest.TestCase):
                 made = plan(self.root)
         self.assertEqual(made, [("fmt", None), ("rules", None), ("docs", None)])
 
-    def test_a_file_that_git_was_told_not_to_compare_is_refused(self):
-        # A change to such a file shows in no status.
+    def other(self):
+        return gate.other_than_the_commit(self.root, gate.passed_on(dict(os.environ)))
+
+    def assert_seen(self, name, what):
+        """The change is in no status, and the gate finds it, refuses the push and says so in a last line."""
+        self.assertEqual(fixtures.git(self.root, *STATUS).strip(), "", "the status shows the change")
+        self.assertEqual(self.other(), ["%s (%s)" % (name, what)])
+        with self.assertRaises(gate.Refused) as refused:
+            plan(self.root)
+        self.assertIn("changes that are not committed", str(refused.exception))
+        self.assertIn("%s (%s)" % (name, what), str(refused.exception))
+        status, said = call("fmt", self.root)
+        self.assertIn("with changes that are not committed |", said.splitlines()[-1])
+
+    def test_a_tree_that_is_its_commit_holds_nothing_else(self):
+        self.assertEqual(self.other(), [])
+
+    def test_a_change_to_a_file_that_git_was_told_not_to_compare_is_seen(self):
+        name = "crates/gefe-ga/src/lib.rs"
         for mark, back in (("--skip-worktree", "--no-skip-worktree"),
                            ("--assume-unchanged", "--no-assume-unchanged")):
             with self.subTest(mark):
-                fixtures.git(self.root, "update-index", mark, "crates/gefe-ga/src/lib.rs")
+                fixtures.git(self.root, "update-index", mark, name)
                 try:
-                    put(self.root, "crates/gefe-ga/src/lib.rs", "//! Changed, and not compared.\n")
-                    self.assertEqual(fixtures.git(self.root, *gate.UNCOMMITTED).strip(), "")
-                    self.assertEqual(gate.not_compared(self.root, dict(os.environ)), ["crates/gefe-ga/src/lib.rs"])
-                    with self.assertRaises(gate.Refused) as refused:
-                        plan(self.root)
-                    self.assertIn("git was told not to compare crates/gefe-ga/src/lib.rs", str(refused.exception))
-                    status, said = call("fmt", self.root)
-                    self.assertIn("with changes that are not committed |", said.splitlines()[-1])
+                    # The mark alone changes nothing.
+                    self.assertEqual(self.other(), [])
+                    put(self.root, name, "//! Changed, and not compared.\n")
+                    self.assert_seen(name, "changed")
                 finally:
-                    fixtures.git(self.root, "update-index", back, "crates/gefe-ga/src/lib.rs")
-        self.assertEqual(gate.not_compared(self.root, dict(os.environ)), [])
+                    fixtures.git(self.root, "update-index", back, name)
+                    fixtures.git(self.root, "checkout", "--", name)
+
+    @unittest.skipUnless(os.name == "posix", "the program that reports is a shell script")
+    def test_a_change_that_a_program_which_watches_the_files_does_not_report_is_seen(self):
+        name = "crates/gefe-ga/src/lib.rs"
+        hook = self.root / ".git" / "reports-nothing"
+        hook.write_text("#!/bin/sh\nprintf 'token\\0'\n", encoding="utf-8")
+        hook.chmod(0o755)
+        fixtures.git(self.root, "config", "core.fsmonitor", str(hook))
+        fixtures.git(self.root, "config", "core.fsmonitorHookVersion", "2")
+        try:
+            # git takes the mark of the program into its index.
+            fixtures.git(self.root, "status")
+            put(self.root, name, "//! Changed, and not reported.\n")
+            self.assert_seen(name, "changed")
+        finally:
+            fixtures.git(self.root, "config", "--unset", "core.fsmonitor")
+            fixtures.git(self.root, "config", "--unset", "core.fsmonitorHookVersion")
+            fixtures.git(self.root, "update-index", "--no-fsmonitor")
+            hook.unlink()
+
+    @unittest.skipUnless(os.name == "posix", "the program that reports is a shell script")
+    def test_a_new_file_that_such_a_program_does_not_report_is_seen(self):
+        hook = self.root / ".git" / "reports-nothing"
+        hook.write_text("#!/bin/sh\nprintf 'token\\0'\n", encoding="utf-8")
+        hook.chmod(0o755)
+        for name, value in (("core.fsmonitor", str(hook)), ("core.fsmonitorHookVersion", "2"),
+                            ("core.untrackedCache", "true")):
+            fixtures.git(self.root, "config", name, value)
+        try:
+            # git takes into its index what the program said, and the files that it has not seen.
+            fixtures.git(self.root, "status")
+            put(self.root, "crates/gefe-ga/src/new.rs", "//! New, and not reported.\n")
+            self.assertEqual(fixtures.git(self.root, "status", "--porcelain").strip(), "", "the status shows it")
+            self.assertEqual(self.other(), ["crates/gefe-ga/src/new.rs (git has not seen it)"])
+        finally:
+            for name in ("core.fsmonitor", "core.fsmonitorHookVersion", "core.untrackedCache"):
+                fixtures.git(self.root, "config", "--unset", name)
+            fixtures.git(self.root, "update-index", "--no-fsmonitor", "--no-untracked-cache")
+            hook.unlink()
+
+    @unittest.skipUnless(os.name == "posix", "a link is made without a right of its own")
+    def test_a_link_is_compared_as_a_link(self):
+        (self.root / "link.txt").symlink_to("notes.txt")
+        fixtures.commit(self.root, "a link")
+        self.assertEqual(self.other(), [])
+        (self.root / "link.txt").unlink()
+        (self.root / "link.txt").symlink_to("other.txt")
+        self.assertEqual(self.other(), ["link.txt (changed)"])
+        # A file that holds the name of the target is what a system without links checks out.
+        (self.root / "link.txt").unlink()
+        put(self.root, "link.txt", "notes.txt")
+        self.assertEqual(self.other(), ["link.txt (of another kind)"])
+
+    @unittest.skipUnless(os.name == "posix", "a system with modes of files")
+    def test_a_mode_that_git_was_told_not_to_look_at_is_seen(self):
+        name = "crates/gefe-ga/src/lib.rs"
+        fixtures.git(self.root, "config", "core.fileMode", "false")
+        try:
+            (self.root / name).chmod(0o755)
+            self.assert_seen(name, "of another mode")
+        finally:
+            (self.root / name).chmod(0o644)
+            fixtures.git(self.root, "config", "--unset", "core.fileMode")
+
+    def test_another_folder_that_git_takes_as_the_tree_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            elsewhere = pathlib.Path(folder).resolve() / "elsewhere"
+            shutil.copytree(self.root, elsewhere, ignore=shutil.ignore_patterns(".git", "target"))
+            fixtures.git(self.root, "config", "core.worktree", str(elsewhere))
+            try:
+                put(self.root, "crates/gefe-ga/src/lib.rs", "//! Changed, where git does not look.\n")
+                self.assertEqual(fixtures.git(self.root, *STATUS).strip(), "")
+                found = self.other()
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("git takes %s as the tree" % elsewhere, found[0])
+                with self.assertRaises(gate.Refused):
+                    plan(self.root)
+            finally:
+                fixtures.git(self.root, "config", "--unset", "core.worktree")
+
+    def test_each_way_in_which_a_tree_is_not_its_commit_is_named(self):
+        put(self.root, "notes.txt", "New.\n")
+        self.assertEqual(self.other(), ["notes.txt (git has not seen it)"])
+        fixtures.git(self.root, "add", "notes.txt")
+        self.assertEqual(self.other(), ["notes.txt (the index holds another state)"])
+        fixtures.git(self.root, "reset", "--quiet")
+        (self.root / "notes.txt").unlink()
+        # A change that is in the index, and taken back in the tree: the tree is the commit, the index is not.
+        name = "crates/gefe-ga/src/lib.rs"
+        before = (self.root / name).read_bytes()
+        put(self.root, name, "//! Changed.\n")
+        fixtures.git(self.root, "add", name)
+        (self.root / name).write_bytes(before)
+        self.assertEqual(self.other(), ["%s (the index holds another state)" % name])
+        fixtures.git(self.root, "reset", "--quiet")
+        (self.root / name).unlink()
+        self.assertEqual(self.other(), ["%s (missing)" % name])
+        (self.root / name).mkdir()
+        self.assertEqual(self.other(), ["%s (of another kind)" % name])
+        (self.root / name).rmdir()
+        # The same length, and another byte.
+        (self.root / name).write_bytes(before[:-2] + b"?\n")
+        self.assertEqual(self.other(), ["%s (changed)" % name])
+        # An end of line of another system is another byte.
+        (self.root / name).write_bytes(before.replace(b"\n", b"\r\n"))
+        self.assertEqual(self.other(), ["%s (changed)" % name])
+
+    def test_a_file_that_a_rule_of_ignoring_names_does_not_count(self):
+        put(self.root, "target/debug/built", "Built.\n")
+        self.assertEqual(self.other(), [])
+
+    def test_the_commit_is_read_as_it_is_stored(self):
+        # A machine can keep an object in the place of another one. What is pushed is what is stored.
+        name = "crates/gefe-ga/src/lib.rs"
+        stored = fixtures.git(self.root, "rev-parse", "HEAD:" + name).strip()
+        put(self.root, "other.txt", "//! Another content.\n")
+        other = fixtures.git(self.root, "hash-object", "-w", "other.txt").strip()
+        (self.root / "other.txt").unlink()
+        fixtures.git(self.root, "replace", stored, other)
+        try:
+            self.assertEqual(self.other(), [])
+        finally:
+            fixtures.git(self.root, "replace", "-d", stored)
+
+    def test_a_tree_that_cannot_be_compared_counts_as_changed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            found = gate.other_than_the_commit(pathlib.Path(folder), gate.passed_on(dict(os.environ)))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("could not be compared", found[0])
+
+    def test_the_comparison_is_of_this_repository_whatever_git_is_told_by_the_caller(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = workspace(pathlib.Path(folder) / "other")
+            put(self.root, "notes.txt", "New.\n")
+            # The caller's variables name the other repository, whose tree is its commit.
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+                with self.assertRaises(gate.Refused) as refused:
+                    plan(self.root)
+                status, said = call("fmt", self.root)
+        self.assertIn("notes.txt (git has not seen it)", str(refused.exception))
+        self.assertIn("with changes that are not committed |", said.splitlines()[-1])
+
+    def test_a_file_with_a_letter_outside_ascii_in_its_name_changes_its_package(self):
+        # In lines, git writes such a name in another form, which would be the name of no package.
+        put(self.root, "crates/gefe-ga/src/caf\u00e9.rs", "//! A module.\n")
+        fixtures.commit(self.root, "a module")
+        self.assertIn(("test", ["gefe-ga", "joint-tests"]), plan(self.root))
 
     def test_a_change_to_a_document_runs_the_gates_of_the_whole(self):
         put(self.root, "docs/src/page.md", "A page.\n")
@@ -761,7 +926,7 @@ class SettingsFromOutside(unittest.TestCase):
             self.assertEqual(found(), [own])
             # A rule of ignoring of this machine hides the file from a status, and not from Cargo.
             put(root, ".git/info/exclude", ".cargo/\n")
-            self.assertEqual(fixtures.git(root, *gate.UNCOMMITTED).strip(), "")
+            self.assertEqual(fixtures.git(root, *STATUS).strip(), "")
             self.assertEqual(found(), [own])
             # Once it is committed it is a file of the project, which a review reads.
             fixtures.git(root, "add", "--force", ".cargo/config.toml")
@@ -810,9 +975,11 @@ class SettingsFromOutside(unittest.TestCase):
             caller = dict(os.environ, CARGO_HOME=str(root / "no-such-folder"))
             caller[name] = str(temporary)
             self.assertEqual(gate.temporary_folder(gate.passed_on(caller)), temporary)
-            status, said = call("mutants", root, caller=caller)
-            self.assertEqual(status, 2, said)
-            self.assertIn("NOT RUN: Cargo reads %s" % (temporary / ".cargo" / "config.toml"), said)
+            # Only the step that reads the settings: a gate that went on would start the tool.
+            with contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(gate.Refused) as refused:
+                    gate.Gate("mutants", root=root, offline=True, caller=caller).use_stable()
+            self.assertIn("NOT RUN: Cargo reads %s" % (temporary / ".cargo" / "config.toml"), str(refused.exception))
             # A gate that builds in the repository does not read them, and neither does Cargo.
             status, said = call("fmt", root, caller=caller)
             self.assertEqual(status, 0, said)
@@ -954,11 +1121,21 @@ class SettingsOfTheFormatterAndTheLinter(unittest.TestCase):
             put(root, ".clippy.toml", "")
             # Hidden from a status, and read by Clippy all the same.
             put(root, ".git/info/exclude", ".clippy.toml\n")
-            self.assertEqual(fixtures.git(root, *gate.UNCOMMITTED).strip(), "")
+            self.assertEqual(fixtures.git(root, *STATUS).strip(), "")
             status, said = call("lint", root)
             self.assertEqual(status, 2, said)
             self.assertIn("NOT RUN: the repository holds `.clippy.toml`", said)
             self.assertNotIn("$ cargo clippy", said)
+
+    @unittest.skipUnless(os.name == "posix", "a link is made without a right of its own")
+    def test_such_a_file_that_is_a_link_to_nothing_is_refused_too(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            (root / ".clippy.toml").symlink_to(root / "not-there-yet.toml")
+            put(root, ".git/info/exclude", ".clippy.toml\n")
+            status, said = call("lint", root)
+            self.assertEqual(status, 2, said)
+            self.assertIn("NOT RUN: the repository holds `.clippy.toml`", said)
 
     def test_a_gate_says_that_such_a_file_was_read_and_keeps_its_path_out_of_the_last_line(self):
         with tempfile.TemporaryDirectory() as folder:

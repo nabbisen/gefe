@@ -43,6 +43,7 @@ import os
 import pathlib
 import platform
 import re
+import stat
 import subprocess
 import sys
 
@@ -329,7 +330,7 @@ def settings_from_outside(caller, root, beside=()):
 def tracked(root, path, caller):
     """Whether git tracks `path` in the repository at `root`."""
     try:
-        done = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "--",
+        done = subprocess.run([*GIT, "-C", str(root), "ls-files", "--error-unmatch", "--",
                                path.relative_to(root).as_posix()], capture_output=True, env=passed_on(caller))
     except OSError:
         return False
@@ -359,21 +360,103 @@ def set_from_outside(path):
     return found
 
 
-def not_compared(root, env):
-    """The files that git was told not to compare with what is committed.
+# How a gate asks git. The objects are read as they are stored: a machine can
+# keep an object in the place of another one, and what is pushed is what is
+# stored. A program that watches the files for git, and git's list of the
+# files that it has not seen, are not asked: either can be out of date. The
+# two settings are a precaution. With the git that this was written with, the
+# commands below ask neither, so no self-test fails without them.
+GIT = ("git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
 
-    A file can be marked so that a change to it shows in no status
-    (`assume-unchanged`, `skip-worktree`). git lists every file that it
-    tracks with a letter: `H` for one that it compares.
+
+def other_than_the_commit(root, env):
+    """What the tree at `root` holds other than its commit: a list, each a path with what is other.
+
+    The files are compared here, byte for byte, with what the commit holds,
+    and with their mode where the system has one. git is not asked for a
+    status. A status takes shortcuts, and a setting of a machine turns each
+    into a place where a change is not seen: a mark on a file that tells git
+    not to compare it, a program that watches the files and reports nothing,
+    the times of a file taken in the place of its content, another folder
+    named as the tree.
+
+    A file that git has not seen yet counts, and so does a file that the index
+    holds in another state than the commit. A file that a rule of ignoring
+    names does not: a rule of the repository, or one that a machine keeps for
+    itself. Where the comparison cannot be made, that is what the list says:
+    it is never empty for a tree that nobody compared.
     """
+    def ask(*arguments, given=None):
+        done = subprocess.run([*GIT, "-C", str(root), *arguments], capture_output=True, env=env, input=given)
+        if done.returncode != 0:
+            raise OSError("git %s: %s" % (arguments[0], done.stderr.decode("utf-8", "replace").strip()))
+        return done.stdout
+
+    def names(listed):
+        return [os.fsdecode(name) for name in listed.split(b"\0") if name]
+
     try:
-        done = subprocess.run(["git", "-C", str(root), "ls-files", "-v", "-z"], capture_output=True, env=env)
+        top = os.fsdecode(ask("rev-parse", "--show-toplevel")).rstrip("\r\n")
+        if not os.path.samefile(top, root):
+            return ["git takes %s as the tree, and the gate runs in %s" % (top, root)]
+        entries = []
+        for entry in ask("ls-tree", "-r", "-z", "HEAD").split(b"\0"):
+            if entry:
+                facts, _, name = entry.partition(b"\t")
+                mode, kind, identity = facts.split()
+                entries.append((mode.decode("ascii"), kind.decode("ascii"), identity, os.fsdecode(name)))
+        files = [entry for entry in entries if entry[1] == "blob"]
+        stored = stored_contents(ask("cat-file", "--batch", given=b"".join(e[2] + b"\n" for e in files)), len(files))
+        found = ["%s (another repository, which is not compared)" % name
+                 for _, kind, _, name in entries if kind != "blob"]
+        for (mode, _, _, name), content in zip(files, stored):
+            other = other_than_stored(pathlib.Path(root) / name, mode, content)
+            if other:
+                found.append("%s (%s)" % (name, other))
+        seen = {entry[3] for entry in entries}
+        named = {text.rsplit(" (", 1)[0] for text in found}
+        found += ["%s (the index holds another state)" % name
+                  for name in names(ask("diff-index", "--cached", "--name-only", "--no-renames", "-z", "HEAD"))
+                  if name not in named]
+        found += ["%s (git has not seen it)" % name
+                  for name in names(ask("ls-files", "--others", "--exclude-standard", "-z")) if name not in seen]
+    except (OSError, ValueError) as error:
+        return ["the tree could not be compared with the commit (%s)" % error]
+    return found
+
+
+def stored_contents(answer, count):
+    """The contents of `count` objects, from what `git cat-file --batch` answered."""
+    found, at = [], 0
+    for _ in range(count):
+        end = answer.index(b"\n", at)
+        _, _, size = answer[at:end].split()
+        found.append(answer[end + 1:end + 1 + int(size)])
+        at = end + 1 + int(size) + 1
+    return found
+
+
+def other_than_stored(path, mode, content):
+    """What is other about the file at `path` than the mode and the content that the commit holds, or None."""
+    try:
+        state = os.lstat(path)
     except OSError:
-        return []
-    if done.returncode != 0:
-        return []
-    entries = [entry for entry in done.stdout.decode("utf-8", "replace").split("\0") if entry]
-    return [entry[2:] for entry in entries if entry[:1] != "H"]
+        return "missing"
+    link = mode == "120000"
+    if link and stat.S_ISLNK(state.st_mode):
+        return None if os.fsencode(os.readlink(path)) == content else "changed"
+    # A system without links checks a link out as a file that holds its target.
+    if not stat.S_ISREG(state.st_mode) or (link and os.name == "posix"):
+        return "of another kind"
+    try:
+        held = path.read_bytes()
+    except OSError:
+        return "not to be read"
+    if held != content:
+        return "changed"
+    if os.name == "posix" and not link and (mode == "100755") != bool(state.st_mode & stat.S_IXUSR):
+        return "of another mode"
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -571,17 +654,13 @@ class Gate:
         try:
             # Without the caller's variables of git, which can name another repository.
             env = passed_on(self.caller)
-            head = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"],
+            head = subprocess.run([*GIT, "-C", str(self.root), "rev-parse", "HEAD"],
                                   capture_output=True, text=True, env=env)
-            if head.returncode != 0:
-                return "no commit"
-            status = subprocess.run(["git", "-C", str(self.root), *UNCOMMITTED], capture_output=True, text=True,
-                                    env=env)
         except OSError:
             return "no commit"
-        # A file that git was told not to compare may hold a change that no status shows.
-        changed = " with changes that are not committed" if status.stdout.strip() or not_compared(self.root, env) \
-            else ""
+        if head.returncode != 0:
+            return "no commit"
+        changed = " with changes that are not committed" if other_than_the_commit(self.root, env) else ""
         return "commit %s%s" % (head.stdout.strip()[:12], changed)
 
     def last_line(self, result):
@@ -808,8 +887,8 @@ class Gate:
     # -- the gate before a push ---------------------------------------------
 
     def git(self, *arguments):
-        done = subprocess.run(["git", "-C", str(self.root), *arguments], capture_output=True, text=True,
-                              encoding="utf-8", env=passed_on(self.caller))
+        done = subprocess.run([*GIT, "-C", str(self.root), *arguments], capture_output=True, text=True,
+                              encoding="utf-8", errors="surrogateescape", env=passed_on(self.caller))
         if done.returncode != 0:
             raise Failed("git %s failed: %s" % (" ".join(arguments), done.stderr.strip()))
         return done.stdout
@@ -821,17 +900,10 @@ class Gate:
         a push of another commit than the one that is checked out.
         """
         self.use_stable()
-        dirty = self.git(*UNCOMMITTED).splitlines()
-        if dirty:
+        other = other_than_the_commit(self.root, passed_on(self.caller))
+        if other:
             raise Refused("REFUSED: the tree holds changes that are not committed, so what would pass is not "
-                          "what would be pushed: %s%s" % (", ".join(line[3:] for line in dirty[:5]),
-                                                          " and more" if len(dirty) > 5 else ""))
-        hidden = not_compared(self.root, passed_on(self.caller))
-        if hidden:
-            raise Refused("REFUSED: git was told not to compare %s%s with what is committed "
-                          "(`assume-unchanged` or `skip-worktree`), so a change there shows in no status, and "
-                          "what would pass is not what would be pushed. `git update-index` takes the mark off"
-                          % (", ".join(hidden[:5]), " and more" if len(hidden) > 5 else ""))
+                          "what would be pushed: %s%s" % (", ".join(other[:5]), " and more" if len(other) > 5 else ""))
         head = self.git("rev-parse", "HEAD").strip()
         for name in pushed or []:
             # A tag with a message is an object of its own: what counts is the commit that it names.
@@ -840,7 +912,7 @@ class Gate:
                 raise Refused("REFUSED: the push sends commit %s, and commit %s is checked out. The gates "
                               "check what is checked out" % (commit[:12], head[:12]))
         packages = self.packages()
-        known = subprocess.run(["git", "-C", str(self.root), "rev-parse", "--verify", "--quiet",
+        known = subprocess.run([*GIT, "-C", str(self.root), "rev-parse", "--verify", "--quiet",
                                 REMOTE_MAIN + "^{commit}"], capture_output=True, text=True,
                                env=passed_on(self.caller))
         if known.returncode != 0:
@@ -848,9 +920,10 @@ class Gate:
             paths = None
         else:
             # Without the pairing of renames: a file that moved out of a package changed that
-            # package, and the pairing would name the new place only.
-            paths = [p for p in self.git("diff", "--name-only", "--no-renames", REMOTE_MAIN, "HEAD").splitlines()
-                     if p.strip()]
+            # package, and the pairing would name the new place only. With the names as they
+            # are: in lines, git writes a name with a letter outside ASCII in another form.
+            paths = [p for p in self.git("diff-tree", "-r", "--name-only", "--no-renames", "-z", REMOTE_MAIN,
+                                         "HEAD").split("\0") if p]
         changed, manifests = changed_packages(paths, packages)
         plan = [("fmt", None), ("rules", None), ("docs", None)]
         if changed:
@@ -896,14 +969,6 @@ class Gate:
             return 1
         say(self.last_line("PASSED"))
         return 0
-
-
-# What git is asked for the changes that are not committed. A file that git
-# does not track yet counts, also where the caller's settings keep such files
-# out of a status. A file that a rule of ignoring names does not count: a rule
-# of the repository, or one that a machine keeps for itself. A file that git
-# was told not to compare is asked for apart: `not_compared`.
-UNCOMMITTED = ("status", "--porcelain", "--untracked-files=all")
 
 
 def fresh_marker_ran(output):

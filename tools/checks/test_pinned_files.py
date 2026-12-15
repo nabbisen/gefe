@@ -157,8 +157,113 @@ class PinnedFiles(unittest.TestCase):
             self.one(pinned_files.problems(shallow), "whole history")
 
 
+LINE = "# Changelog\n\n## Unreleased\n- Pinned: `%s`.\n"
+
+
+class TheFirstCommitAndMerges(unittest.TestCase):
+    def test_the_first_commit_is_a_change_against_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = fixtures.repository(pathlib.Path(folder))
+            put(root, "joint-tests/pinned/onemax.txt", "1\n")
+            commit = fixtures.commit(root, "the start, with a pinned file")
+            problems = pinned_files.problems(root)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn(commit[:12], problems[0])
+            self.assertIn("onemax.txt", problems[0])
+        with tempfile.TemporaryDirectory() as folder:
+            root = fixtures.repository(pathlib.Path(folder))
+            put(root, "joint-tests/pinned/onemax.txt", "1\n")
+            put(root, "CHANGELOG.md", LINE % "onemax.txt")
+            fixtures.commit(root, "the start, with a pinned file and its line")
+            self.assertEqual(pinned_files.problems(root), [])
+
+    def merged(self, folder, line_of_the_merge):
+        """A main line with one pinned file and its line, and a side that pins another without a line.
+
+        The merge writes the changelog `line_of_the_merge`, or leaves it as the main line has it.
+        """
+        root = start(folder)
+        fixtures.git(root, "branch", "side")
+        put(root, "joint-tests/pinned/main.txt", "1\n")
+        put(root, "CHANGELOG.md", LINE % "main.txt")
+        fixtures.commit(root, "a pinned file of the main line")
+        fixtures.git(root, "checkout", "--quiet", "side")
+        put(root, "joint-tests/pinned/side.txt", "2\n")
+        fixtures.commit(root, "a pinned file of the side, without a line")
+        fixtures.git(root, "checkout", "--quiet", "main")
+        fixtures.git(root, "merge", "--quiet", "--no-ff", "--no-commit", "side")
+        if line_of_the_merge:
+            put(root, "CHANGELOG.md", LINE % "main.txt" + line_of_the_merge)
+        return root, fixtures.commit(root, "the merge")
+
+    def test_a_merge_is_one_change_against_its_first_parent(self):
+        # The commit of the side has no line. The merge is what the main line gets, and it has one.
+        with tempfile.TemporaryDirectory() as folder:
+            root, _ = self.merged(folder, "- Pinned: `side.txt`.\n")
+            self.assertEqual(pinned_files.problems(root), [])
+
+    def test_a_merge_that_brings_a_pinned_file_without_a_line_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, merge = self.merged(folder, None)
+            problems = pinned_files.problems(root)
+        # One problem, of the merge. Against its second parent the merge would bring `main.txt`
+        # with its line, and pass.
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(merge[:12], problems[0])
+        self.assertIn("side.txt", problems[0])
+
+    def test_a_merge_that_takes_nothing_of_the_side_is_no_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = start(folder)
+            fixtures.git(root, "branch", "side")
+            put(root, "notes.txt", "The main line goes on.\n")
+            fixtures.commit(root, "the main line")
+            fixtures.git(root, "checkout", "--quiet", "side")
+            put(root, "joint-tests/pinned/side.txt", "2\n")
+            fixtures.commit(root, "a pinned file of the side, without a line")
+            fixtures.git(root, "checkout", "--quiet", "main")
+            fixtures.git(root, "merge", "--quiet", "--strategy=ours", "-m", "the merge", "side")
+            self.assertEqual(pinned_files.problems(root), [])
+
+
+class TheHistoryAsItIsStored(unittest.TestCase):
+    def wrong(self, folder):
+        """A history whose second commit changes a pinned file without a line, and one commit after it."""
+        root = start(folder)
+        put(root, "joint-tests/pinned/onemax.txt", "1\n")
+        put(root, "CHANGELOG.md", LINE % "onemax.txt")
+        fixtures.commit(root, "a pinned file")
+        put(root, "joint-tests/pinned/onemax.txt", "2\n")
+        wrong = fixtures.commit(root, "changed, without a line")
+        put(root, "notes.txt", "Later.\n")
+        fixtures.commit(root, "later")
+        self.assertEqual(len(pinned_files.problems(root)), 1)
+        return root, wrong
+
+    def test_a_commit_that_a_machine_keeps_in_the_place_of_another_one_is_not_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, wrong = self.wrong(folder)
+            # The last commit gets no parent, on this machine only: the wrong commit is out of sight.
+            fixtures.git(root, "replace", "--graft", "HEAD")
+            problems = pinned_files.problems(root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(wrong[:12], problems[0])
+
+    def test_a_copy_in_which_a_file_gives_a_commit_other_parents_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, _ = self.wrong(folder)
+            put(root, ".git/info/grafts", fixtures.git(root, "rev-parse", "HEAD"))
+            problems = pinned_files.problems(root)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn("gives commits other parents", problems[0])
+            # A file that names nothing changes nothing.
+            put(root, ".git/info/grafts", "\n")
+            self.assertEqual(len(pinned_files.problems(root)), 1)
+            self.assertNotIn("other parents", pinned_files.problems(root)[0])
+
+
 class SettingsOfTheMachine(unittest.TestCase):
-    """What git is set to on a machine changes nothing of what the check finds."""
+    """What git is set to on a machine for colours, renames, signatures and comparing changes nothing."""
 
     SETTINGS = (("color.ui", "always"), ("color.diff", "always"), ("diff.renames", "copies"),
                 ("log.showSignature", "true"), ("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),

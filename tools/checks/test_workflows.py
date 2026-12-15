@@ -740,9 +740,22 @@ class WhatIsAcceptedIsYaml(unittest.TestCase):
                          ("name: push\n", "name: |\n  push\n"),
                          ("          persist-credentials: false\n", "          persist-credentials: |\n            false\n"),
                          ("      - uses: actions/cache@" + COMMIT + "\n", "      - uses: |\n          actions/cache@" + COMMIT + "\n"),
-                         (KEY, "          key: |\n  " + KEY)):
+                         (KEY, "          key: |\n  " + KEY),
+                         ("          fetch-depth: 0\n", "          fetch-depth: |\n            0\n"),
+                         ("    timeout-minutes: 60\n", "    timeout-minutes: |\n      60\n")):
             with self.subTest(new):
                 self.unreadable(changed(old, new), "a block of lines, `|`, for")
+        self.unreadable(changed("  push:\n", "  push:\n  schedule:\n    - cron: |\n        17 3 * * 1\n"),
+                        "a block of lines, `|`, for `cron`")
+        # And the table itself: a key that is added to it is a decision, with its own test.
+        self.assertEqual(workflows.BLOCKS, ("run", "path"))
+
+    def test_a_block_of_lines_in_another_form_is_named_as_one(self):
+        # A maintainer who wrote a block is told about blocks, and not about quotes.
+        for form in ("|-", "|+", ">", ">-", "|2"):
+            with self.subTest(form):
+                self.unreadable(changed("        run: |\n", "        run: %s\n" % form),
+                                "a block of lines in a form that this check does not read: %s" % form)
 
     def test_the_other_forms_of_a_block_are_refused(self):
         for mark in ("|-", "|+", "|2", ">", ">-"):
@@ -775,8 +788,8 @@ class WhatNeverStarts(unittest.TestCase):
                 self.assertEqual(found(self.scheduled(cron)), [])
 
     def test_a_schedule_of_another_form_is_refused(self):
-        # The 31st of February never comes.
-        for cron in ("0 0 31 2 *", "0 0 * * *", "*/5 * * * *", "60 3 * * 1", "17 24 * * 1", "17 3 * * 7",
+        # The 31st of February never comes, and a 31st that is also a Monday comes seldom.
+        for cron in ("0 0 31 2 *", "17 3 31 * 1", "17 3 1 * 1", "0 0 * * *", "*/5 * * * *", "60 3 * * 1", "17 24 * * 1", "17 3 * * 7",
                      "17 3 * 2 1", "17 3 * * 1-5", "17 3 * * 1,3", "17 3 * * MON", "17 3 * * 1 ", " 17 3 * * 1",
                      "17  3 * * 1", "017 3 * * 1", "@weekly", ""):
             with self.subTest(cron):

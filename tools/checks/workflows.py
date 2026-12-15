@@ -102,6 +102,9 @@ def scalar(text, number):
         if text[0] in text[1:-1]:
             raise Unreadable(number, "a quoted text that holds its own quote: %s" % text)
         return text[1:-1]
+    if text[:1] in ("|", ">"):
+        raise Unreadable(number, "a block of lines in a form that this check does not read: %s. It reads `|` "
+                                 "alone, with the lines below it" % text)
     if not PLAIN_START.match(text):
         raise Unreadable(number, "a value without quotes begins with a letter, a digit, `$` or `~`: %s" % text)
     if ": " in text or text.endswith(":"):
