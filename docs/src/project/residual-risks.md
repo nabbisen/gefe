@@ -56,35 +56,35 @@ The rules are those of [ADR-0038](../adr/0038-residual-risk-ledger.md), in short
 ### 3. A candidate that passes every gate can still be wrong
 
 - **What keeps it small.** Held-out rows, a declared domain, human review, the check on receipt. A bundle calls itself a decision aid.
-- **Where a user is told.** The page on what "validated" says, with the gates on a fit, from M6. The reviewer's guide, from M10.
+- **Where a user is told.** The page on what "validated" says, with the gates on a fit, from M6. The reviewer's guide, from M11.
 - **Looked at again.** Every release. The review from outside (D-14).
 - **Reopened at once when** a candidate that passed every gate is found wrong in use.
 
 ### 4. gefe does not know who approved a policy, or who has seen the held-out rows
 
 - **What keeps it small.** The digest of the policy, stated by whoever relies on the result. The review sheet says what the rows are for.
-- **Where a user is told.** The guide to writing a policy, from M8. The reviewer's guide, from M10.
+- **Where a user is told.** The guide to writing a policy, from M8. The reviewer's guide, from M11.
 - **Looked at again.** Every release. The design of a listener, if one is scheduled (question Q-41).
 - **Reopened at once when** gefe gets identities or a register of jobs.
 
 ### 5. Records can be rewritten consistently
 
 - **What keeps it small.** The digest of a manifest, kept where approvals are kept, and stated to the check on receipt. Authority stays with the receiving system.
-- **Where a user is told.** The operations guide, from M9. The guide for the receiving side, from M10.
+- **Where a user is told.** The operations guide, from M9. The guide for the receiving side, from M11.
 - **Looked at again.** Every release. Before version 1.0, with the question of signed records.
 - **Reopened at once when** records are found rewritten in use.
 
 ### 6. A receiving system can drop a guard
 
 - **What keeps it small.** A bundle has no form of the rule that lacks its guard. Test vectors. The check on receipt.
-- **Where a user is told.** The guide for the receiving side, from M10.
+- **Where a user is told.** The guide for the receiving side, from M11.
 - **Looked at again.** Every release.
 - **Reopened at once when** a receiving system is found to use a rule without its guard.
 
 ### 7. A bundle that has left is not reached by a later verdict
 
 - **What keeps it small.** A date to review by. One digest that identifies the bundle.
-- **Where a user is told.** The guide for the receiving side, from M10.
+- **Where a user is told.** The guide for the receiving side, from M11.
 - **Looked at again.** Every release.
 - **Reopened at once when** a withdrawn candidate is found in use.
 
@@ -120,7 +120,7 @@ The rules are those of [ADR-0038](../adr/0038-residual-risk-ledger.md), in short
 ### 12. Governed jobs before the review from outside
 
 - **What keeps it small.** The README and the notes of every release that brings governed jobs say that the review has not taken place ([ADR-0034](../adr/0034-releases-and-distribution.md)).
-- **Where a user is told.** The README, the release notes, and the first page of the operations guide, from the first release with governed jobs, which follows M10.
+- **Where a user is told.** The README, the release notes, and the first page of the operations guide, from the first release with governed jobs, which follows M11.
 - **Looked at again.** Every release review of a release with governed jobs asks the owner to name the release before which the review is needed (decision D-14).
 - **Reopened at once when** someone is found to rely on a governed result for a decision that matters.
 - **Ends when** the review from outside has taken place and its findings are answered. Version 1.0 at the latest.
@@ -142,3 +142,4 @@ The first request for D-12 proposed to accept eleven risks as stated. The owner 
 | 2026-12-15 | 1 to 11 | Entered as proposed, with decision D-12 as revised |
 | 2026-12-15 | 12 | Entered. The owner decided D-14: the review from outside takes place before a release that the owner names later, and before version 1.0 at the latest. The terms of the entry are proposed with decision D-12 |
 | 2026-12-15 | 1 to 12 | Accepted by the owner. 1 to 11 with decision D-12, on the revised request: eight as lasting, and 1, 2 and 8 for a time. Entry 1 also rests on decision D-08, which was taken on the same day. The terms of entry 12 were confirmed with them |
+| 2026-12-15 | 3 to 7, and 12 | The milestone from which a page has to exist is named anew: review and handoff is M11, after the owner's decision that the reports come in the release that brings review ([ADR-0039](../adr/0039-reports-with-review.md)). No entry changed in what it says |

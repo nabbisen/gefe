@@ -6,6 +6,7 @@
 - **Answers:** Q-34. Settles conflict X-22
 - **Requirements:** PRN-12, PRN-15, CON-13, CON-16, GA-01, GA-02, GA-03, GA-06, GP-02, GP-09, EVL-08, VIS-03, VIS-04, CLI-09, CLI-12, API-05, VER-04, VER-05, VER-14, VER-17, DOC-01, DOC-02, DOC-03
 - **Related:** D-08, D-10, D-13; [ADR-0002](0002-workspace-layout.md), [ADR-0011](0011-tree-gp.md), [ADR-0013](0013-ga-genotypes-and-operators.md), [ADR-0022](0022-limits.md), [ADR-0024](0024-validation-gates.md), [ADR-0028](0028-testing-strategy.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0034](0034-releases-and-distribution.md), [ADR-0035](0035-rfcs-handoffs-and-reviews.md), [ADR-0037](0037-evaluator-checks-and-isolation.md); [Implementation Plan](../project/implementation-plan.md)
+- **Superseded in part by:** [ADR-0039](0039-reports-with-review.md): the reports are part of the fifth phase and are built before review, so there are seven phases and not eight; the fifth phase holds four milestones, as the one exception to rule 3 of "What a phase is"; and the reports have no release of their own
 - **Supersedes in part:** [ADR-0011](0011-tree-gp.md): the list of tree mutations. Hoist mutation is added. [ADR-0013](0013-ga-genotypes-and-operators.md): the list of mutations. Uniform reset is added for real vectors, and uniform reset and step for integer vectors
 
 ## Context

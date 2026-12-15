@@ -171,7 +171,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | [0022](../adr/0022-limits.md) | Q-25 | — | — |
 | EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS |
 | EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT |
-| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M11 | — |
+| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M12 | — |
 | EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET |
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT |
@@ -218,7 +218,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | JOB-05 | No relaxation field | T3, A6§2, A7§2 | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | STA, INS |
 | JOB-06 | Validated requests | A3§3, A7§4 | S3 | [0023](../adr/0023-policy.md) | Q-22 | M8 | PBT, FUZ |
 | JOB-07 | Job records | A7§1, A7§4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-22 | M9 | DET |
-| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-22, Q-45, Q-46 | M11 | — |
+| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-22, Q-45, Q-46 | M12 | — |
 | JOB-09 | Consistent after interruption | from A3§2 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-22 | M9 | DET, STR |
 | JOB-10 | Policy identity | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8+ | DET, PBT |
 | JOB-11 | No defaults in governed files | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | PBT, DET |
@@ -309,19 +309,19 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
 |---|---|---|---|---|---|---|---|
-| VIS-01 | Visualization matters | A8q, T2 | S2 | [0002](../adr/0002-workspace-layout.md) | — | M12+ | INS |
+| VIS-01 | Visualization matters | A8q, T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0039](../adr/0039-reports-with-review.md) | — | M10+ | INS |
 | VIS-02 | Independent viewer | T7 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M10+ | STA |
-| VIS-03 | Views | T7 | S4 | [0031](../adr/0031-milestones.md) | Q-40, Q-42 | M12+ | DEM, DET |
-| VIS-04 | Comparison and summaries | T7, A9q | S4 | [0031](../adr/0031-milestones.md) | Q-40, Q-42 | M10+ | DEM |
+| VIS-03 | Views | T7 | S4 | [0031](../adr/0031-milestones.md), [0039](../adr/0039-reports-with-review.md) | Q-40, Q-42 | M10+ | DEM, DET |
+| VIS-04 | Comparison and summaries | T7, A9q | S4 | [0031](../adr/0031-milestones.md), [0039](../adr/0039-reports-with-review.md) | Q-40, Q-42 | M10+ | DEM |
 | VIS-05 | Languages | RULES-U | Later | — | Q-40 | M13 | DET |
 | VIS-06 | Testable GUI | RULES-U | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31, Q-40 | M13 | DET, DEM |
 | VIS-07 | Automation hooks | RULES-U | Later | — | D-10, Q-40 | M13 | DEM |
 | VIS-08 | Reviewers | A9q | S4 | — | Q-40 | M10+ | INS |
-| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M12+ | STA |
-| VIS-10 | Static reports | A8§2, A8§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-42 | M12 | DET |
+| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M10+ | STA |
+| VIS-10 | Static reports | A8§2, A8§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0039](../adr/0039-reports-with-review.md) | Q-42 | M10 | DET |
 | VIS-11 | Interaction | A8§2 | Later | — | Q-40 | M13 | DEM |
 | VIS-12 | Layout | A9§1 | Later | — | Q-40 | M13 | DEM |
-| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | — | Q-40, Q-42 | M12+ | DEM, DET |
+| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | — | Q-40, Q-42 | M10+ | DEM, DET |
 | VIS-14 | Two levels of detail | A9§3 | Later | — | Q-40 | M13 | DEM |
 | VIS-15 | Review flow | A9§2 | S4 | — | Q-28, Q-40 | M10+ | DEM |
 | VIS-16 | Balanced candidates marked | A8§1, A9§1 | Later | — | Q-40 | M13 | DET |
@@ -333,35 +333,35 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
 |---|---|---|---|---|---|---|---|
-| REV-01 | Records | T7 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-28 | M10 | DET |
-| REV-02 | Edited means new | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | PBT, DET |
-| REV-03 | Structured conditions | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | DET |
-| REV-04 | No write to production | T7 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M10+ | STA, INS |
+| REV-01 | Records | T7 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-28 | M11 | DET |
+| REV-02 | Edited means new | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT, DET |
+| REV-03 | Structured conditions | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
+| REV-04 | No write to production | T7 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11+ | STA, INS |
 | REV-05 | Append-only audit | T7 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M9+ | PBT |
-| REV-06 | Handoff artifacts | T7, A10q | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M10 | DET |
-| REV-07 | Decision aid | A9§3, A10§1 | S3 | [0025](../adr/0025-review-model.md), [0027](../adr/0027-handoff.md) | Q-30 | M10 | INS |
-| REV-08 | States and verdicts | A9§1, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | PBT |
-| REV-09 | Decision record | A10§2, A11§3 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | DET |
-| REV-10 | Edit lineage | A10§4, A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | DET |
-| REV-11 | Validation revoked on change | A11§1 | S3 | [0024](../adr/0024-validation-gates.md), [0025](../adr/0025-review-model.md) | Q-27, Q-28 | M10 | PBT |
-| REV-12 | Scores kept apart | A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | DET |
-| REV-13 | Mandatory condition fields | A11§2, A11§4 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | PBT |
-| REV-14 | Gate for conditions | A11§2, A11§3 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M10 | DET |
-| REV-15 | Guarded handoff | A11§2 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M10 | DET |
-| REV-16 | Locked until validated | A11§4, B9 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | PBT |
-| REV-17 | History kept | A11§4, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M10 | PBT |
-| REV-18 | Handoff patterns | A10§3, B9 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M10 | DET |
-| REV-19 | Re-validation on receipt | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M10 | DET |
-| REV-20 | Fallback handed over | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-28, Q-30 | M10 | DET |
-| REV-21 | Send-back notes | A9§2, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | DET |
-| REV-22 | Signatures | A10§1, A10§3, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M10 | — |
-| REV-23 | Reviewer identity | A10§2, A11§3, B9 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M10 | DET |
+| REV-06 | Handoff artifacts | T7, A10q | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
+| REV-07 | Decision aid | A9§3, A10§1 | S3 | [0025](../adr/0025-review-model.md), [0027](../adr/0027-handoff.md) | Q-30 | M11 | INS |
+| REV-08 | States and verdicts | A9§1, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT |
+| REV-09 | Decision record | A10§2, A11§3 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
+| REV-10 | Edit lineage | A10§4, A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
+| REV-11 | Validation revoked on change | A11§1 | S3 | [0024](../adr/0024-validation-gates.md), [0025](../adr/0025-review-model.md) | Q-27, Q-28 | M11 | PBT |
+| REV-12 | Scores kept apart | A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
+| REV-13 | Mandatory condition fields | A11§2, A11§4 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT |
+| REV-14 | Gate for conditions | A11§2, A11§3 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M11 | DET |
+| REV-15 | Guarded handoff | A11§2 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
+| REV-16 | Locked until validated | A11§4, B9 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT |
+| REV-17 | History kept | A11§4, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | PBT |
+| REV-18 | Handoff patterns | A10§3, B9 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
+| REV-19 | Re-validation on receipt | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
+| REV-20 | Fallback handed over | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-28, Q-30 | M11 | DET |
+| REV-21 | Send-back notes | A9§2, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
+| REV-22 | Signatures | A10§1, A10§3, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | — |
+| REV-23 | Reviewer identity | A10§2, A11§3, B9 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | DET |
 | REV-24 | Run ledger | B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | L | — |
 | REV-25 | Tamper-evident records | S0 §6 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M9+ | PBT |
-| REV-26 | Authority stays outside | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M10 | DOC |
-| REV-27 | Given dates | — | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M10 | DET, PBT |
-| REV-28 | Bundle identity | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M10 | DET |
-| REV-29 | Test vectors | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M10 | PBT, DET |
+| REV-26 | Authority stays outside | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | DOC |
+| REV-27 | Given dates | — | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET, PBT |
+| REV-28 | Bundle identity | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
+| REV-29 | Test vectors | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | PBT, DET |
 
 ### INT: External interfaces
 
@@ -639,10 +639,10 @@ How many rows each milestone carries. A row marked with a plus sign is counted o
 | 4. More GP representations | M7 Linear, grammar and graph GP | 5 | 0 |
 | 5. Governed execution and review | M8 Policy, gates and admission | 16 | 0 |
 |  | M9 Jobs and records | 8 | 0 |
-|  | M10 Review and handoff | 29 | 1 |
-| 6. Isolated evaluation | M11 Isolated evaluation | 0 | 2 |
-| 7. Reports | M12 Reports without a display | 5 | 0 |
-| 8. Viewer | M13 Interactive viewer | 8 | 0 |
+|  | M10 Reports without a display | 9 | 0 |
+|  | M11 Review and handoff | 25 | 1 |
+| 6. Isolated evaluation | M12 Isolated evaluation | 0 | 2 |
+| 7. Viewer | M13 Interactive viewer | 8 | 0 |
 | | Later | 5 | 17 |
 | | Not tied to a milestone | 47 | 9 |
 | | **Total** | **285** | **32** |
@@ -708,10 +708,10 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | Q-39 | Answered: [0034](../adr/0034-releases-and-distribution.md) | 1 | CLI-12 |
 | Q-40 | Open (later) | 13 | VIS-03, VIS-04, VIS-05, VIS-06, VIS-07, VIS-08, VIS-11, VIS-12, VIS-13, VIS-14, VIS-15, VIS-16, VIS-17 |
 | Q-41 | Open (later) | 3 | INT-02, INT-04, INT-05 |
-| Q-42 | Open (before the RFC of M12) | 4 | VIS-03, VIS-04, VIS-10, VIS-13 |
+| Q-42 | Open (before the RFC of M10) | 4 | VIS-03, VIS-04, VIS-10, VIS-13 |
 | Q-43 | Open (before the RFC of M8) | 1 | JOB-04 |
 | Q-44 | Open (before the RFC of M3) | 1 | GRD-04 |
-| Q-45 | Open (before the RFC of M11) | 2 | EVL-06, JOB-08 |
+| Q-45 | Open (before the RFC of M12) | 2 | EVL-06, JOB-08 |
 | Q-46 | Open (before the RFC of M3) | 2 | EVL-06, JOB-08 |
 | Q-47 | Open (before the RFC of M2) | 1 | EVL-11 |
 

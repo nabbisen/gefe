@@ -72,7 +72,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Milestone | A whole state of the project that the plan names: it builds, it is tested and documented, and it has acceptance criteria. Not a release |
 | Objective | A named quantity that a search optimizes, with a direction |
 | Operation | One function of the expression language |
-| Phase | The work of the plan up to one release. It is cut so that what is costly to change gets its first users early, and it is defined by the same seven points each time. There are eight, in the owner's order |
+| Phase | The work of the plan up to one release. It is cut so that what is costly to change gets its first users early, and it is defined by the same seven points each time. There are seven, in the owner's order |
 | Phenotype | What a genotype is mapped to, and what is evaluated. Where no mapping is given, the genotype is its own phenotype |
 | Policy | What governed execution allows and requires for one problem: its maxima, the declared domain, the gates with their parameters, and the held-out rows. Meant to be written by someone other than the requester, which gefe cannot check. Identified by its digest, never by the name it gives itself |
 | Policy digest | The SHA-256 digest of the bytes of a policy file. A policy is named together with it: when a job is started, when a review is opened, when a bundle is checked |

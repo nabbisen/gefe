@@ -37,8 +37,8 @@ Q_STAGE = {}
 for _n in range(1, N_Q + 1):
     Q_STAGE["Q-%02d" % _n] = "S2" if _n <= 23 else "S3" if _n <= 33 else "S4" if _n <= 39 else "later"
 # Questions that stage S4 left open, each with the milestone whose RFC needs the answer.
-Q_STAGE.update({"Q-42": "before the RFC of M12", "Q-43": "before the RFC of M8", "Q-44": "before the RFC of M3",
-                "Q-45": "before the RFC of M11", "Q-46": "before the RFC of M3", "Q-47": "before the RFC of M2"})
+Q_STAGE.update({"Q-42": "before the RFC of M10", "Q-43": "before the RFC of M8", "Q-44": "before the RFC of M3",
+                "Q-45": "before the RFC of M12", "Q-46": "before the RFC of M3", "Q-47": "before the RFC of M2"})
 
 AREAS = collections.OrderedDict([
     ("PRN", "Principles"),
@@ -232,17 +232,16 @@ PHASES = collections.OrderedDict([
     ("2. Experiments from the command line", ["M3"]),
     ("3. Tree GP and symbolic regression", ["M4", "M5", "M6"]),
     ("4. More GP representations", ["M7"]),
-    ("5. Governed execution and review", ["M8", "M9", "M10"]),
-    ("6. Isolated evaluation", ["M11"]),
-    ("7. Reports", ["M12"]),
-    ("8. Viewer", ["M13"]),
+    ("5. Governed execution and review", ["M8", "M9", "M10", "M11"]),
+    ("6. Isolated evaluation", ["M12"]),
+    ("7. Viewer", ["M13"]),
 ])
 MS_TITLES = collections.OrderedDict([
     ("M1", "Kernel"), ("M2", "Library"), ("M3", "Results and the experiment command"),
     ("M4", "Expression language"), ("M5", "Tree GP and symbolic regression"),
     ("M6", "Fitting from the command line"), ("M7", "Linear, grammar and graph GP"),
     ("M8", "Policy, gates and admission"), ("M9", "Jobs and records"),
-    ("M10", "Review and handoff"), ("M11", "Isolated evaluation"), ("M12", "Reports without a display"),
+    ("M10", "Reports without a display"), ("M11", "Review and handoff"), ("M12", "Isolated evaluation"),
     ("M13", "Interactive viewer"),
 ])
 MILESTONES = [m + plus for m in MS_TITLES for plus in ("", "+")] + ["L", "—"]

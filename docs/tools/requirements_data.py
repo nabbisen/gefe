@@ -375,7 +375,7 @@ r("EVL-05", "Deterministic fitness",
   note="For user-supplied functions this is a documented contract, which gefe cannot enforce. The drivers of the library check a part of it in every run, by evaluating a sample of candidates twice (EVL-11, ADR-0037).")
 r("EVL-06", "Isolation of foreign evaluators",
   "Evaluators that run external code run isolated: in a separate process with operating-system limits, or in a WebAssembly runtime.",
-  "A, B", "Change:Q-45", "A3§3 B3 B6 B12", "S3", "D-08 Q-25 Q-45 Q-46", "M11", "",
+  "A, B", "Change:Q-45", "A3§3 B3 B6 B12", "S3", "D-08 Q-25 Q-45 Q-46", "M12", "",
   note="Decided with D-08 on 2026-12-15: evaluation in a worker process is a milestone of its own (ADR-0037). The row is met more narrowly than it reads: isolation is a driver that the caller chooses, and a run inside the process stays as it is. Its design is open (Q-45, Q-46), a limit on memory is not certain, and a WebAssembly runtime stays out. Until it exists, governed execution takes no code of the user's own (SAF-29).")
 r("EVL-07", "User fitness functions",
   "A user supplies a fitness function through the Rust API with little ceremony. Closures are accepted.",
@@ -494,7 +494,7 @@ r("JOB-07", "Job records",
   "A", "Keep", "A7§1 A7§4", "S2", "Q-18 Q-22", "M9", "DET")
 r("JOB-08", "Worker isolation",
   "Evaluation runs in isolated workers or processes.",
-  "A", "Change:Q-45", "A2§1 A3§3", "S3", "D-08 Q-22 Q-45 Q-46", "M11", "",
+  "A", "Change:Q-45", "A2§1 A3§3", "S3", "D-08 Q-22 Q-45 Q-46", "M12", "",
   note="Decided with D-08 on 2026-12-15: a milestone of its own (ADR-0037), with its design open (Q-45, Q-46). Whether the runner of a governed job evaluates in worker processes is part of Q-45, so the row is not met as it reads until that is answered. A job is described completely by its files, so a supervising process can start the runner as a child (ADR-0021).")
 r("JOB-09", "Consistent after interruption",
   "A cancelled or crashed job leaves records that are consistent and visibly incomplete, never a truncated record that reads as complete.",
@@ -720,13 +720,13 @@ r("API-06", "Composable traits",
 # ---------------------------------------------------------------- VIS
 r("VIS-01", "Visualization matters",
   "Visualization and GUI support are part of verifying results.",
-  "Owner", "Binding", "A8q T2", "S2", "", "M12+", "INS")
+  "Owner", "Binding", "A8q T2", "S2", "", "M10+", "INS")
 r("VIS-02", "Independent viewer",
   "Visualization and human review are separate from the search engine.",
   "Owner", "Binding", "T7", "S2", "Q-07", "M10+", "STA")
 r("VIS-03", "Views",
   "Pareto fronts, fitness progression, diversity, expression trees, prediction curves, residuals and extrapolation behavior.",
-  "Owner", "Binding", "T7", "S4", "Q-40 Q-42", "M12+", "DEM DET")
+  "Owner", "Binding", "T7", "S4", "Q-40 Q-42", "M10+", "DEM DET")
 r("VIS-04", "Comparison and summaries",
   "Candidates can be compared, and validation is summarized.",
   "Owner", "Binding", "T7 A9q", "S4", "Q-40 Q-42", "M10+", "DEM")
@@ -745,10 +745,10 @@ r("VIS-08", "Reviewers",
   "Owner", "Binding", "A9q", "S4", "Q-40", "M10+", "INS")
 r("VIS-09", "Artifacts only",
   "The viewer reads artifacts: candidates, Pareto fronts, validation reports, generation histories and metadata.",
-  "A", "Keep", "A8§2 A9§1", "S2", "Q-18", "M12+", "STA")
+  "A", "Keep", "A8§2 A9§1", "S2", "Q-18", "M10+", "STA")
 r("VIS-10", "Static reports",
   "Reports are generated without a display (SVG, HTML, Markdown or chart data) and can be used in CI and batch work. The same figures can be produced again later.",
-  "A", "Keep", "A8§2 A8§3", "S2", "Q-42", "M12", "DET")
+  "A", "Keep", "A8§2 A8§3", "S2", "Q-42", "M10", "DET")
 r("VIS-11", "Interaction",
   "Select candidates on the Pareto front, expand expression trees, explore extrapolation with sliders, and overlay several candidates.",
   "A", "Keep", "A8§2", "Later", "Q-40", "M13", "DEM")
@@ -758,7 +758,7 @@ r("VIS-12", "Layout",
   note="To be checked against PRN-07 when the viewer is designed: the layout shows a great deal at once.")
 r("VIS-13", "Extrapolation view",
   "The view extends beyond the training range by a chosen amount. With several inputs, one is varied while the others are fixed.",
-  "A", "Keep", "A8§1 A9§1", "S4", "Q-40 Q-42", "M12+", "DEM DET")
+  "A", "Keep", "A8§1 A9§1", "S4", "Q-40 Q-42", "M10+", "DEM DET")
 r("VIS-14", "Two levels of detail",
   "The display switches between raw detail for experts and a readable form for field staff.",
   "A", "Keep", "A9§3", "Later", "Q-40", "M13", "DEM")
@@ -785,86 +785,86 @@ r("VIS-19", "External tools",
 # ---------------------------------------------------------------- REV
 r("REV-01", "Records",
   "Review notes and adoption records are kept.",
-  "Owner", "Binding", "T7", "S3", "Q-28", "M10", "DET",
+  "Owner", "Binding", "T7", "S3", "Q-28", "M11", "DET",
   note="Review and handoff are designed for expressions, which are what leaves gefe as a rule. A job whose candidates have another form ends with its verified directory, and has no review in this design (ADR-0025).")
 r("REV-02", "Edited means new",
   "A candidate modified by a person receives a new identity and is validated afresh.",
-  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "M10", "PBT DET",
+  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "M11", "PBT DET",
   note="Met for expressions: review is designed for them (REV-01, ADR-0025).")
 r("REV-03", "Structured conditions",
   "Conditional adoption uses structured applicability conditions, fallback behavior and review deadlines.",
-  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "M10", "DET",
+  "Owner", "Binding", "T7 A11q", "S3", "Q-28", "M11", "DET",
   note="Met for expressions: review is designed for them (REV-01, ADR-0025).")
 r("REV-04", "No write to production",
   "The viewer never modifies production configuration directly.",
-  "Owner", "Binding", "T7", "S3", "Q-30", "M10+", "STA INS")
+  "Owner", "Binding", "T7", "S3", "Q-30", "M11+", "STA INS")
 r("REV-05", "Append-only audit",
   "Audit records are append-only.",
   "Owner", "Binding", "T7", "S3", "Q-29", "M9+", "PBT",
   note="gefe only adds records, and has no code that changes one. A file system cannot hold that against its own user, so each record is linked to the one before it, and a change shows to whoever kept the digest of the manifest (REV-25, ADR-0026).")
 r("REV-06", "Handoff artifacts",
   "Validated handoff artifacts are provided for existing approval and configuration-management systems.",
-  "Owner", "Binding", "T7 A10q", "S3", "Q-30", "M10", "DET",
+  "Owner", "Binding", "T7 A10q", "S3", "Q-30", "M11", "DET",
   note="Met for expressions: handoff is designed for them. The artifact is a bundle, from which an organization makes what its systems take (REV-01, REV-18, ADR-0027).")
 r("REV-07", "Decision aid",
   "Recording an adoption deploys nothing. Deployment stays with the existing release and approval flow.",
-  "A", "Keep", "A9§3 A10§1", "S3", "Q-30", "M10", "INS")
+  "A", "Keep", "A9§3 A10§1", "S3", "Q-30", "M11", "INS")
 r("REV-08", "States and verdicts",
   "Review states: unreviewed, pending, adopted, sent back. Verdicts: adopted, adopted with conditions, rejected.",
-  "A", "Keep", "A9§1 A10§2", "S3", "Q-28", "M10", "PBT",
+  "A", "Keep", "A9§1 A10§2", "S3", "Q-28", "M11", "PBT",
   note="Two vocabularies from two exchanges (conflict X-20) became one list of four verdicts: adopted, adopted with conditions, sent back, declined. The state of a candidate is read from the events and is never stored. \"Pending\" is not kept, and \"rejected\" stays the word for a job that was not admitted (ADR-0025).")
 r("REV-09", "Decision record",
   "A record links the job (ID, seed, versions) and the candidate (ID, rank, raw and simplified expression, complexity). It carries hashes of the job artifact and the data set, a snapshot of validation results, and the decision: verdict, reviewer, time, rationale, caveats and comparison notes.",
-  "A", "Keep", "A10§2 A11§3", "S3", "Q-28", "M10", "DET")
+  "A", "Keep", "A10§2 A11§3", "S3", "Q-28", "M11", "DET")
 r("REV-10", "Edit lineage",
   "An edited candidate records its origin as human-modified, the candidate it derives from, the difference, the editor, the time and the reason.",
-  "A", "Keep", "A10§4 A11§1", "S3", "Q-28", "M10", "DET")
+  "A", "Keep", "A10§4 A11§1", "S3", "Q-28", "M11", "DET")
 r("REV-11", "Validation revoked on change",
   "Any change to a candidate's expression, coefficients or structure revokes its validated status at once. The same gates run again, and their result is a new snapshot.",
-  "A", "Keep", "A11§1", "S3", "Q-27 Q-28", "M10", "PBT")
+  "A", "Keep", "A11§1", "S3", "Q-27 Q-28", "M11", "PBT")
 r("REV-12", "Scores kept apart",
   "An edited candidate does not inherit the search metrics of the original. Reference scores and re-evaluation scores are recorded separately.",
-  "A", "Keep", "A11§1", "S3", "Q-28", "M10", "DET")
+  "A", "Keep", "A11§1", "S3", "Q-28", "M11", "DET")
 r("REV-13", "Mandatory condition fields",
   "Applicable range, fallback outside the range, and review deadline are mandatory structured fields. A memo for people is separate.",
-  "A", "Keep", "A11§2 A11§4", "S3", "Q-28", "M10", "PBT")
+  "A", "Keep", "A11§2 A11§4", "S3", "Q-28", "M11", "PBT")
 r("REV-14", "Gate for conditions",
   "All gates pass within the applicable range, and the fallback outside it is defined and tested.",
-  "A", "Keep", "A11§2 A11§3", "S3", "Q-27", "M10", "DET",
+  "A", "Keep", "A11§2 A11§3", "S3", "Q-27", "M11", "DET",
   note="The gates run again for the narrower domain. What the rule gives outside it is a fixed value or `no_answer`: it is checked when the verdict is recorded and again on receipt, and the test vectors hold points outside (ADR-0024, ADR-0025, ADR-0027).")
 r("REV-15", "Guarded handoff",
   "Conditions, expression, fallback and deadline are handed over as one rule definition. A receiving system that cannot interpret the guard must reject it.",
-  "A", "Keep", "A11§2", "S3", "Q-30", "M10", "DET",
+  "A", "Keep", "A11§2", "S3", "Q-30", "M11", "DET",
   note="gefe cannot enforce what a receiving system does. A bundle has no form of the rule without where it applies and what it gives elsewhere, and a checker runs on receipt (ADR-0027).")
 r("REV-16", "Locked until validated",
   "Adoption and export stay locked, in the interface and behind it, until validation of the exact candidate has completed.",
-  "A, B", "Keep", "A11§4 B9", "S3", "Q-28", "M10", "PBT")
+  "A, B", "Keep", "A11§4 B9", "S3", "Q-28", "M11", "PBT")
 r("REV-17", "History kept",
   "Edits and changed conditions never overwrite earlier judgments or validation results.",
-  "A, B", "Keep", "A11§4 B9", "S3", "Q-29", "M10", "PBT")
+  "A, B", "Keep", "A11§4 B9", "S3", "Q-29", "M11", "PBT")
 r("REV-18", "Handoff patterns",
   "(A) A pull request to configuration management. (B) A change request or ticket. (C) A self-contained bundle with a checksum.",
-  "A, B", "Keep", "A10§3 B9", "S3", "Q-30", "M10", "DET",
+  "A, B", "Keep", "A10§3 B9", "S3", "Q-30", "M11", "DET",
   note="The bundle is built: it needs no other system. A pull request or a ticket is made from it by the organization, because gefe talks to no other system (ADR-0027).")
 r("REV-19", "Re-validation on receipt",
   "Before deployment, the receiving side validates again: schema, basic tests and constraint checks.",
-  "A", "Keep", "A10§4", "S3", "Q-30", "M10", "DET",
+  "A", "Keep", "A10§4", "S3", "Q-30", "M11", "DET",
   note="The check on receipt takes the digest of the bundle that the receiving side expects, verifies the bundle, holds the rule against the verdict, evaluates every test vector, and runs again the gates that need no data. The results that need data are read from the events, and the output says which. It is run with the gefe version that made the bundle (ADR-0026, ADR-0027).")
 r("REV-20", "Fallback handed over",
   "The rule or model to return to, and the conditions for retreat, are part of the handoff.",
-  "A", "Keep", "A10§4", "S3", "Q-28 Q-30", "M10", "DET",
+  "A", "Keep", "A10§4", "S3", "Q-28 Q-30", "M11", "DET",
   note="What a rule gives where it does not apply is a fixed value, or `no_answer`: the receiving system goes on as before. A second formula as a fallback is deferred (ADR-0025).")
 r("REV-21", "Send-back notes",
   "A candidate that is sent back carries notes that feed the next search.",
-  "A", "Keep", "A9§2 A10§2", "S3", "Q-28", "M10", "DET",
+  "A", "Keep", "A9§2 A10§2", "S3", "Q-28", "M11", "DET",
   note="The notes are the rationale of the verdict `sent_back`. A person reads them and writes the next request: gefe carries nothing into a search by itself (ADR-0025).")
 r("REV-22", "Signatures",
   "Records and bundles are signed.",
-  "A, B", "Change:REV-26", "A10§1 A10§3 B9", "S3", "Q-29", "M10", "",
+  "A, B", "Change:REV-26", "A10§1 A10§3 B9", "S3", "Q-29", "M11", "",
   note="No source says who holds the keys. gefe signs nothing, because it holds no key. It produces one digest that stands for a directory, and an organization signs that with its own tools and keys (ADR-0026).")
 r("REV-23", "Reviewer identity",
   "Review events record who acted and when.",
-  "A, B", "Keep", "A10§2 A11§3 B9", "S3", "Q-29", "M10", "DET",
+  "A, B", "Keep", "A10§2 A11§3 B9", "S3", "Q-29", "M11", "DET",
   note="The identity is whatever is stated, and records call it so; see REV-26.")
 r("REV-24", "Run ledger",
   "Each run's configuration and results are appended to a ledger file or a database.",
@@ -875,18 +875,18 @@ r("REV-25", "Tamper-evident records",
   "Architect", "Add", "S0§6", "S3", "Q-29", "M9+", "PBT")
 r("REV-26", "Authority stays outside",
   "gefe records the identity it is given. Authentication and approval authority stay with the receiving system.",
-  "Architect", "Add", "S0§6", "S3", "Q-29", "M10", "DOC")
+  "Architect", "Add", "S0§6", "S3", "Q-29", "M11", "DOC")
 r("REV-27", "Given dates",
   "A deadline is judged against a date that the caller gives. No decision about a deadline reads the clock.",
-  "Architect", "Add", "—", "S3", "Q-28", "M10", "DET PBT",
+  "Architect", "Add", "—", "S3", "Q-28", "M11", "DET PBT",
   note="Answers threat TH-39, which the investigation left open (ADR-0025).")
 r("REV-28", "Bundle identity",
   "A bundle is identified by the digest of its manifest. The export prints it, the receiving side states it to the check on receipt, and the check prints it again for the receiving system to record.",
-  "Architect", "Add", "—", "S3", "Q-30", "M10", "DET",
+  "Architect", "Add", "—", "S3", "Q-30", "M11", "DET",
   note="Answers threat TH-33 as far as gefe can. A verdict given after a bundle has left does not reach it. The stated digest is also what holds a bundle to its origin: a bundle that someone put together by hand agrees with itself (ADR-0027).")
 r("REV-29", "Test vectors",
   "A bundle carries test vectors at points inside, on the border of and outside the domain in which its rule applies, with each expected answer as the exact bits of a number or as `no_answer`. The check on receipt evaluates every one.",
-  "Architect", "Add", "—", "S3", "Q-30", "M10", "PBT DET",
+  "Architect", "Add", "—", "S3", "Q-30", "M11", "PBT DET",
   note="The validated function is the one that gefe's evaluator computes. The vectors show where another implementation differs, at the points they hold (ADR-0027).")
 
 # ---------------------------------------------------------------- INT

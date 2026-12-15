@@ -143,7 +143,7 @@ Stage S4 turned the design into a plan ([Implementation Plan](implementation-pla
 
 ### What the owner's review of 2026-12-15 changed
 
-The owner authorized the plan, decided six decisions, and sent two back. The table says what changed for each risk. It was written as a set of proposals, and the owner accepted them on the same day. The rows of the stages above stand as they were written, with two exceptions: the reports and the viewer are named by their milestone numbers of today, M12 and M13, and where a row speaks of five phases, of phase 1 or of phase 4, the phases of that day are meant.
+The owner authorized the plan, decided six decisions, and sent two back. The table says what changed for each risk. It was written as a set of proposals, and the owner accepted them on the same day. The rows of the stages above stand as they were written, with two exceptions: the reports and the viewer are named by the milestone numbers that they had after that review, M12 and M13, and where a row speaks of five phases, of phase 1 or of phase 4, the phases of that day are meant.
 
 | Risk | What changed | What remains |
 |---|---|---|
@@ -158,6 +158,17 @@ The owner authorized the plan, decided six decisions, and sent two back. The tab
 | R-36 | Seven releases before the viewer in the place of five, and so two more version lines | A user who moves to a newer line keeps the older release for what the older line made |
 | R-37 | Three platforms run the same gates, so more depends on the hosted service | Its properties and its cost are found out before the workflows are written, and the owner is told before authorizing its use |
 | Residual risks | A ledger with rules: lasting or for a time, a date of acceptance, a review at every release, a trigger, the place where a user is told ([Residual Risks](residual-risks.md), [ADR-0038](../adr/0038-residual-risk-ledger.md)), by decision D-12 | The ledger has to be kept true |
+
+### What the owner's decision on the reports changed
+
+On 2026-12-15 the owner decided that the reports come in the release that brings review ([ADR-0039](../adr/0039-reports-with-review.md)). The rows above stand as they were written, and name the milestones by the numbers of their day: there the reports are M12, review and handoff is M10, and isolated evaluation is M11. Since this decision the reports are M10, review and handoff is M11, and isolated evaluation is M12.
+
+| Risk | What changed | What remains |
+|---|---|---|
+| R-17 | Seven phases in the place of eight. Phase 5 holds four milestones, three of them large, as the one exception to the rule of three | Phase 5 is the longest stretch between two releases, and shows the most at once. Each of its milestones is accepted by itself |
+| R-31 | The same nine milestones start by reading their design against working code. The design of the reports is needed earlier, before the RFC of M10 (Q-42) | Six points of the design are open: Q-42 to Q-47 |
+| R-35 | Governed jobs reach users one milestone later than before, because their release waits for the reports | No pace is known, so nothing is claimed about how long that is |
+| R-36 | Six releases before the viewer in the place of seven, and so one version line fewer. Every job has a release of its own line that makes every view of it | What a report can show for a result file of an earlier line is open (Q-42) |
 
 ## Product risks
 
@@ -287,7 +298,7 @@ The owner authorized the plan, decided six decisions, and sent two back. The tab
 - **Description.** A result may change with a minor release. A job, a review and a bundle are therefore computed again only by a release of the version line that made them. An organization that keeps records for years, and moves to newer lines, loses the means to run gates or test vectors on what it kept, unless it keeps the old release as well.
 - **Detection.** The command refuses, names both versions and ends with status 2. Nothing is compared, so no difference is reported that only the version explains.
 - **Mitigation.** REP-16. Reading and verifying go by the version of a format: every later release reads and verifies the results and the job directories that an earlier one wrote. A review and a bundle are read only by a release of their own line, because none of their commands reads without computing. Releases of one line compute the same, so a fix reaches a line without cutting it off from what it made. Jobs and their review are released together, so no job is released that no release can review. Every release says what it does to results, and stays available as its tag ([ADR-0026](../adr/0026-audit-integrity.md), [ADR-0034](../adr/0034-releases-and-distribution.md)).
-- **Residual risk.** Only the latest line gets fixes. An older line stays as its last release, with the defects that are known by then, and that release is the only program that computes again on what the line made. What a report can show for a result or a job of an earlier line is open (Q-42). A comparison of results across lines is deferred.
+- **Residual risk.** Only the latest line gets fixes. An older line stays as its last release, with the defects that are known by then, and that release is the only program that computes again on what the line made. What a report can show for a result of an earlier line is open (Q-42). Every job has a release of its own line that makes every view of it, because the reports come with the release that first brings jobs ([ADR-0039](../adr/0039-reports-with-review.md)). A comparison of results across lines is deferred.
 - **Related.** Threat TH-30; R-02, R-19.
 
 ## Design risks
@@ -320,8 +331,8 @@ The owner authorized the plan, decided six decisions, and sent two back. The tab
 
 - **Description.** The baseline has 285 rows. Phases 1 and 2 of the plan alone first meet 132 of them, because every cross-cutting foundation starts there: reproducibility, the fault model, limits, artifacts. The owner's third group joins two unrelated bodies of work, three representations and governance, and the plan cuts it in two. SRC-C adds a catalog of algorithms.
 - **Detection.** Rows per milestone. Acceptance criteria per milestone.
-- **Mitigation.** The plan has eight phases and thirteen milestones, each milestone whole and with criteria of its own, and schedules small first sets ([ADR-0031](../adr/0031-milestones.md)). Backlog rows are in no milestone. Non-goals are stated.
-- **Residual risk.** The first milestone is among the largest: it carries the workspace, CI and the code policies besides four crates. Phases 1 and 2 create nine of the fifteen crates. No pace is known (R-35).
+- **Mitigation.** The plan has seven phases and thirteen milestones, each milestone whole and with criteria of its own, and schedules small first sets ([ADR-0031](../adr/0031-milestones.md), [ADR-0039](../adr/0039-reports-with-review.md)). Backlog rows are in no milestone. Non-goals are stated.
+- **Residual risk.** The first milestone is among the largest: it carries the workspace, CI and the code policies besides four crates. Phases 1 and 2 create nine of the fifteen crates. Phase 5 holds four milestones, three of them large, and is the longest stretch between two releases. No pace is known (R-35).
 - **Related.** [Traceability Matrix](traceability.md), load per milestone.
 
 ### R-18: Performance without measurement

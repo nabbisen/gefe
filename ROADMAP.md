@@ -6,7 +6,7 @@ Last updated: 2026-12-15.
 
 ## Current position
 
-gefe is in its **startup phase**. No implementation exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms. No decision of the startup stages is open.
+gefe is in its **startup phase**. No implementation exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms, and then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). No decision of the startup stages is open.
 
 **Next:** [RFC 001](rfcs/proposed/001-kernel.md), the program design of the first milestone, is proposed. The development team reads it and asks its questions. When they are answered, the architect accepts the RFC and writes its handoff. Work on the milestone starts on the owner's word.
 
@@ -20,7 +20,7 @@ Implementation does not begin until stages S1 to S4 are documented and the owner
 | S1 Initial investigation | Extract and organize the requirements. Keep source-derived requirements apart from recommendations | [Investigation report](docs/src/project/investigation.md), [requirements](docs/src/project/requirements.md) with their [traceability matrix](docs/src/project/traceability.md), [risk register](docs/src/project/risk-register.md), [open decisions](docs/src/project/open-decisions.md), [project inventory](docs/src/project/inventory.md) | Done; baseline approved 2026-12-14 |
 | S2 Architecture and technical design | Define the architecture: crate responsibilities, dependency direction, core traits, data structures, Cargo features | [Architecture](docs/src/design/architecture.md) with its detail pages, ADR-0002 to ADR-0020 in the [ADR log](docs/src/adr/README.md), [deferred functionality](docs/src/design/deferred.md), [glossary](docs/src/reference/glossary.md) | Documented 2026-12-14. Reviewed by the owner on 2026-12-15; ADR-0002 is accepted with the names (D-07) |
 | S3 Security and quality foundations | Review security and reliability. Define fail-closed behavior, validation gates, audit trails and the testing strategy | [Safety design](docs/src/design/safety.md), [threat model](docs/src/design/threat-model.md), [testing strategy](docs/src/design/testing.md) with its stated limits, [security and reliability review](docs/src/design/security-review.md), ADR-0021 to ADR-0030 | Documented 2026-12-14. Reviewed by the owner on 2026-12-15, who asked for more on two points and decided both on revised requests: ADR-0021 and ADR-0037 with decision D-08, and the ledger of residual risks with decision D-12 |
-| S4 Implementation planning | Turn the architecture into milestones | [Implementation plan](docs/src/project/implementation-plan.md), ADR-0031 to ADR-0035, the templates for RFCs and handoffs in the [RFC directory](rfcs/README.md) | Documented 2026-12-15, and authorized by the owner on the same day (D-13), with ADR-0032 and ADR-0034. The owner suggested a somewhat finer cut into phases, and confirmed the cut into eight, ADR-0031, on the same day |
+| S4 Implementation planning | Turn the architecture into milestones | [Implementation plan](docs/src/project/implementation-plan.md), ADR-0031 to ADR-0035, the templates for RFCs and handoffs in the [RFC directory](rfcs/README.md) | Documented 2026-12-15, and authorized by the owner on the same day (D-13), with ADR-0032 and ADR-0034. The owner suggested a somewhat finer cut into phases, and confirmed the cut into eight, ADR-0031, on the same day. With ADR-0039 the owner moved the reports into the phase of review, and the phases are seven |
 
 ## After the startup phase
 
@@ -30,18 +30,18 @@ The owner's staged tasks (TASKS) go on after the startup stages with four more. 
 |---|---|---|---|
 | Implementation | For every milestone | The RFC of the milestone, its handoff, the units of work, and the architect's review of each unit. What the stage asks of every milestone is in the rules that hold for every milestone, and in the form of a review: the functionality; unit, property-based and regression tests; a review of safety, determinism and error handling; formatting, lints, tests and the checks of the documentation; the documentation brought up to date; deviations and debt on record. The first milestone is large, and its first units are the smallest foundation that can be tested by itself: the workspace with its gates, the math functions, the random streams | At the end of each milestone, a whole state of the main branch at a named commit, and the outcome in the RFC: what changed, what was verified and how, the risks that remain, and the next steps |
 | Quality assurance and release review | At the end of every phase | The release review of the nine areas, with the gates run again on a machine of the project. A defect that it finds is resolved before the candidate is put to the owner ([ADR-0034](docs/src/adr/0034-releases-and-distribution.md)) | A release candidate with its release report: the documentation, the evidence of the tests, the known limitations, and the instructions by which anyone repeats the verification. The owner approves it or does not |
-| Visualization and governance | Phases 5, 7 and 8 | Review, adoption and handoff are milestone M10: notes and verdicts on record, a new identity and a fresh validation for a candidate that a person changed, conditional adoption with where it applies, what holds elsewhere and a date to review by, records that are only added to, and a bundle that the receiving side checks. The seven views, the comparison of candidates and the summaries of validation are milestone M12. The viewer is milestone M13: it reads artifacts only, and changes nothing outside a review | The releases 0.5.0 and 0.7.0, and the viewer after them |
+| Visualization and governance | Phases 5 and 7 | The seven views, the comparison of candidates and the summaries of validation are milestone M10. Review, adoption and handoff are milestone M11: notes and verdicts on record, a new identity and a fresh validation for a candidate that a person changed, conditional adoption with where it applies, what holds elsewhere and a date to review by, records that are only added to, and a bundle that the receiving side checks. The viewer is milestone M13: it reads artifacts only, and changes nothing outside a review | The release 0.5.0, which brings the views together with review, and the viewer after it |
 | Ongoing development | At the end of every milestone, and when the plan is done | The architect looks at the roadmap, the requirements that are not yet met, the open debt, the results of the tests, the security risks and the decisions on record, and names the next step. Inside the plan the next milestone is the one that follows. Where the review speaks for another order, that is put to the owner, who alone changes it | A short report with the outcome, and a recommendation for the next step |
 
-One point of this staging is cut differently in the plan, and stays the owner's to weigh. The staged tasks name visualization and human review together. The plan builds review in phase 5, in one release with the jobs that it reviews, and the views two releases later, in phase 7. Until then a reviewer decides from the review sheet and the records of the gates, as text. The milestone of reports needs only the milestone of jobs, so the owner can ask for the views in the release that brings review.
+One point of this staging was cut differently in the plan. The staged tasks name visualization and human review together, and the plan released review two releases before the views. On 2026-12-15 the owner decided that the views come in the release that brings review: the reports are built in phase 5, before review ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). From the first release with governed jobs on, a reviewer has the views of a candidate at hand, and does not adopt a rule from numbers and text alone.
 
 ## Development plan
 
-**Authorized by the owner on 2026-12-15** (decision D-13), with the cut into eight phases that the owner confirmed on the same day. Thirteen milestones, in the owner's order. What each milestone delivers, and the criteria by which it is accepted, are in the [Implementation Plan](docs/src/project/implementation-plan.md). The plan has an order and relative sizes. It has no dates, because no pace has been measured: the first milestone gives one.
+**Authorized by the owner on 2026-12-15** (decision D-13). The cut is seven phases: the owner confirmed eight on the same day, and then moved the reports into the phase of review ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). Thirteen milestones, in the owner's order. What each milestone delivers, and the criteria by which it is accepted, are in the [Implementation Plan](docs/src/project/implementation-plan.md). The plan has an order and relative sizes. It has no dates, because no pace has been measured: the first milestone gives one.
 
 ### The phases
 
-A phase is the work up to one release. It is cut so that what is costly to change afterwards gets its first users early: an API, a file format, a command, a boundary between processes. What a phase releases is whole, and things that are of no use without each other are one phase. Each phase is defined by the same seven points in the plan: its purpose, what it first shows, what it needs before it starts, its milestones, what one can do at its end, its release, and what it leaves out ([ADR-0031](docs/src/adr/0031-milestones.md)).
+A phase is the work up to one release. It is cut so that what is costly to change afterwards gets its first users early: an API, a file format, a command, a boundary between processes. What a phase releases is whole, and things that are of no use without each other are one phase. Each phase is defined by the same seven points in the plan: its purpose, what it first shows, what it needs before it starts, its milestones, what one can do at its end, its release, and what it leaves out ([ADR-0031](docs/src/adr/0031-milestones.md)). A phase holds at most three milestones, and phase 5 is the one exception ([ADR-0039](docs/src/adr/0039-reports-with-review.md)).
 
 | Phase | First shows | At its end, one can | Needs before it starts | Release |
 |---|---|---|---|---|
@@ -49,12 +49,11 @@ A phase is the work up to one release. It is cut so that what is costly to chang
 | 2. Experiments from the command line | The result format, and a command | Run a bundled sample with one command, read its summary, keep its result, and repeat it | The answers to Q-44 and Q-46 | 0.2.0 |
 | 3. Tree GP and symbolic regression | The text form of an expression, and the reading of a data file | Fit a formula to data, from Rust and from the command line, and see which checks each candidate passed | — | 0.3.0 |
 | 4. More GP representations | The format of a grammar | Search with each of the four GP forms | — | 0.4.0 |
-| 5. Governed execution and review | The policy file and the job file; the job directory and its records; the bundle | Write a policy, run a governed job under it, review it, and hand its result over with a bundle that the receiving side checks | The answer to Q-43 | 0.5.0 |
+| 5. Governed execution and review | The policy file and the job file; the job directory and its records; the report; the bundle | Write a policy, run a governed job under it, produce the seven views of its result as a file, review it, and hand its result over with a bundle that the receiving side checks | The answer to Q-43. The answer to Q-42, before its third milestone | 0.5.0 |
 | 6. Isolated evaluation | The boundary between two processes | Run a search in worker processes, where an evaluator that does not return is ended | The answers to Q-45 and Q-46. The owner decides the record that answers Q-45 | 0.6.0 |
-| 7. Reports | The report | Produce the seven views of a result as a file | The answer to Q-42 | 0.7.0 |
-| 8. Viewer | The interface | Explore and review a result in a graphical interface | A trial of toolkits (D-10), and the answer to Q-40 | Later |
+| 7. Viewer | The interface | Explore and review a result in a graphical interface | A trial of toolkits (D-10), and the answer to Q-40 | Later |
 
-The first cut had five phases. Its first phase is now two, so that the first release comes after the second milestone. Visualization is two phases, one for each of its releases. Isolated evaluation is new. A phase ends with a review of the plan: the owner approves the release or does not, and decides what the next phase needs.
+The first cut had five phases. Its first phase is now two, so that the first release comes after the second milestone. Isolated evaluation is new. The reports moved into phase 5, so that the views come with review, and the viewer is a phase of its own. A phase ends with a review of the plan: the owner approves the release or does not, and decides what the next phase needs.
 
 ### The milestones
 
@@ -69,10 +68,10 @@ The first cut had five phases. Its first phase is now two, so that the first rel
 | 4. More GP representations | M7 Linear, grammar and graph GP | Search with each of the four GP forms, from Rust and from the command line | Large | Planned |
 | 5. Governed execution and review | M8 Policy, gates and admission | Write a policy, and learn whether a request would be admitted under it, and why not | Large | Planned |
 | | M9 Jobs and records | Run a governed job, stop it, read its state, and verify its directory | Large | Planned |
-| | M10 Review and handoff | Review a job, record a verdict, export a bundle, and check the bundle where it is received | Large | Planned |
-| 6. Isolated evaluation | M11 Isolated evaluation | Run a search in worker processes, where an evaluator that does not return is ended | Large | Planned |
-| 7. Reports | M12 Reports without a display | Produce the seven views of a result as a file, in a batch | Medium | Planned |
-| 8. Viewer | M13 Interactive viewer | Explore and review a result in a graphical interface | Not estimated | Planned in detail after the trial of toolkits (D-10) |
+| | M10 Reports without a display | Produce the seven views of a result as a file, in a batch | Medium | Planned |
+| | M11 Review and handoff | Review a job, record a verdict, export a bundle, and check the bundle where it is received | Large | Planned |
+| 6. Isolated evaluation | M12 Isolated evaluation | Run a search in worker processes, where an evaluator that does not return is ended | Large | Planned |
+| 7. Viewer | M13 Interactive viewer | Explore and review a result in a graphical interface | Not estimated | Planned in detail after the trial of toolkits (D-10) |
 
 Sizes compare the milestones with each other. They are not durations. "Planned" means authorized with the plan, and not started.
 
@@ -88,7 +87,7 @@ What the plan leaves out, and where each part would go, is in [Deferred Function
 
 ## Releases
 
-A release closes each phase. Governed execution is released whole, so that a job can be reviewed with the release that ran it. The architect prepares a candidate with its release report, and the owner approves it or does not ([ADR-0034](docs/src/adr/0034-releases-and-distribution.md)).
+A release closes each phase. Governed execution is released whole, so that a job can be shown in its views and reviewed with the release that ran it. The architect prepares a candidate with its release report, and the owner approves it or does not ([ADR-0034](docs/src/adr/0034-releases-and-distribution.md)).
 
 | Release | After | Brings |
 |---|---|---|
@@ -96,9 +95,8 @@ A release closes each phase. Governed execution is released whole, so that a job
 | 0.2.0 | M3 | Results and the experiment command |
 | 0.3.0 | M6 | Tree GP and symbolic regression, from Rust and from the command line |
 | 0.4.0 | M7 | The four GP forms, from Rust and from the command line |
-| 0.5.0 | M10 | Governed execution, whole: policy, jobs and their records, review and handoff |
-| 0.6.0 | M11 | Isolated evaluation |
-| 0.7.0 | M12 | Reports |
+| 0.5.0 | M11 | Governed execution, whole: policy, jobs and their records, the reports, review and handoff |
+| 0.6.0 | M12 | Isolated evaluation |
 | Later | M13 | The interactive viewer |
 
 - Versions follow Semantic Versioning. Tags are `X.Y.Z`, without a `v` prefix.
@@ -106,7 +104,7 @@ A release closes each phase. Governed execution is released whole, so that a job
 - The owner approves every release, and alone decides the timing of a major version.
 - A release is a tag in the repository. Nothing is published to a package registry, or anywhere else, without the owner's explicit authorization for that route.
 - Every release needs its gates to pass on Linux, macOS and Windows. Its report states the minimum Rust version, which is looked at again at each release, and every difference between the platforms ([ADR-0036](docs/src/adr/0036-platforms-and-rust-version.md)).
-- Reports come two releases after governed execution. What a report can show for a job of an earlier release is part of question Q-42.
+- The reports come with the release that brings governed jobs and review ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). What a report can show for a result file of an earlier release is part of question Q-42.
 
 The numbers are those expected today. A release that has to change results between two phases takes the next number, and the later ones move up.
 
@@ -127,7 +125,7 @@ Four entries are for a time, and each comes back to the owner at a stated point:
 
 One RFC for each milestone, with the milestone's title, and one handoff for it with a file for each unit of work ([ADR-0035](docs/src/adr/0035-rfcs-handoffs-and-reviews.md)). An RFC is written one milestone ahead: the RFC of M1 when the plan is authorized, each later one while the milestone before it is under review. Work on a milestone starts on the owner's word, when its handoff is ready. Numbers are given when an RFC is written, so the planned RFCs are listed here by milestone, and in the [RFC index](rfcs/README.md) by number once they exist.
 
-Eight questions of the design are open. Six are answered by an ADR before the RFC that needs it is written: what the second check of an evaluator needs of a driver (Q-47), before M2; what a validation record names when no job made it (Q-44) and what isolated evaluation needs of the formats (Q-46), before M3; bundled problems in a job (Q-43), before M8; evaluation in a worker process (Q-45), before M11; reports (Q-42), before M12. Two belong to work that is not planned in detail: the design of the viewer (Q-40) and external listeners (Q-41).
+Eight questions of the design are open. Six are answered by an ADR before the RFC that needs it is written: what the second check of an evaluator needs of a driver (Q-47), before M2; what a validation record names when no job made it (Q-44) and what isolated evaluation needs of the formats (Q-46), before M3; bundled problems in a job (Q-43), before M8; reports (Q-42), before M10; evaluation in a worker process (Q-45), before M12. Two belong to work that is not planned in detail: the design of the viewer (Q-40) and external listeners (Q-41).
 
 | RFC | Milestone | State |
 |---|---|---|
@@ -148,7 +146,7 @@ Every decision that the startup stages put to the owner is taken. The record of 
 | D-10 | Viewer technology | 2026-12-15: the toolkit is chosen by a trial, when the viewer is planned |
 | D-11 | Public policies | 2026-12-15: a policy for reporting vulnerabilities before the first release, and a contribution policy when the first crate exists |
 | D-12 | The residual risks | 2026-12-15, on a revised request: eight accepted as lasting and three for a time, kept in a ledger ([ADR-0038](docs/src/adr/0038-residual-risk-ledger.md)) |
-| D-13 | The implementation plan | 2026-12-15: authorized, with the allowances, the targets and the release rules. The owner suggested a somewhat finer and more specific cut into phases, and confirmed the cut into eight ([ADR-0031](docs/src/adr/0031-milestones.md)) |
+| D-13 | The implementation plan | 2026-12-15: authorized, with the allowances, the targets and the release rules. The owner suggested a somewhat finer and more specific cut into phases, and confirmed the cut into eight ([ADR-0031](docs/src/adr/0031-milestones.md)). On a question of the architect's, the owner then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)) |
 | D-14 | The review from outside | 2026-12-15: before a release that the owner names later, and version 1.0 at the latest |
 
 What comes back to the owner next, as far as it is known:
@@ -158,8 +156,7 @@ What comes back to the owner next, as far as it is known:
 | The word that work on a milestone may start. For M1 it is the authorization of implementation, and the use of hosted CI is asked for with it, with what is known by then about the service and its cost | When the handoff of the milestone is ready |
 | The place where review requests and reviews are exchanged | Before the handoff of M1 is worked on |
 | The approval of each release, with the state of every residual risk | At the end of each phase |
-| Whether the views of a report come in the release that brings review, and not two releases after it | At the review of the plan that ends phase 4, at the latest. Earlier if the owner wishes |
-| The record that answers question Q-45: how isolated evaluation limits memory, and what a governed job with a user's own code promises | Before the RFC of M11 is written |
+| The record that answers question Q-45: how isolated evaluation limits memory, and what a governed job with a user's own code promises | Before the RFC of M12 is written |
 | The release before which the review from outside is needed (D-14) | At each release review from phase 5 on |
 | Reserving the names on a package registry (D-07) | When the first crate exists |
 | Publishing on a package registry | Asked for by itself, at the review of the first release |
