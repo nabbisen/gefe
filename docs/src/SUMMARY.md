@@ -65,6 +65,7 @@
   - [ADR-0039: The reports come with the release that brings review](adr/0039-reports-with-review.md)
   - [ADR-0040: A NaN result of a math function is compared as a NaN](adr/0040-nan-results.md)
   - [ADR-0041: The architect builds the first foundation](adr/0041-architect-builds-the-foundation.md)
+  - [ADR-0042: The reference of the generator is the `chacha20` crate](adr/0042-reference-of-the-generator.md)
   - [Template](adr/template.md)
 
 # Project

@@ -20,7 +20,7 @@ The construction is part of the reproducibility promise. Changing any line of it
 
 ## What changes
 
-`crates/gefe-core/`: the modules `rng`, `probability` and `error`, each with its tests; the test-only module with the configuration of the property tests; the manifest, with `rand_chacha` and `proptest` as dependencies of development. `Cargo.lock`. The page for contributors: the entry of `rand_chacha`. `CHANGELOG.md`.
+`crates/gefe-core/`: the modules `rng`, `probability` and `error`, each with its tests; the test-only module with the configuration of the property tests; the manifest, with `gefe-math` as its dependency, and with `chacha20` and `proptest` as dependencies of development. `Cargo.lock`. The page for contributors: the entry of `chacha20`. `CHANGELOG.md`.
 
 **Reviewed before the main branch: yes.** The unit builds the generator.
 
@@ -45,7 +45,7 @@ What holds for every public type of the RFC holds here: `Debug` for each, and `#
 
 ## Required tests
 
-- **Regression, against `rand_chacha`, word for word** (`// trace: REP-10 TH-23`): the stream of a key equals the output of the reference, for many keys and over long streams. The numbers of keys and of words are stated in the test.
+- **Regression, against `chacha20`, word for word** (`// trace: REP-10 TH-23`): the stream of a key equals the output of the reference, for many keys and over long streams. The numbers of keys and of words are stated in the test.
 - **The derivation, against its definition:** the root key of a seed and of a digest, and `derive`, each computed a second time in the test from the block function of the reference.
 - **Each sampling routine against its definition**, computed a second way in the test:
   - `next_u64`: two words, the first as the low half.
@@ -98,7 +98,7 @@ Threat TH-23. A seed is no secret. Nothing here reads a clock, the environment o
 
 ## Required evidence
 
-As in the README, and: the version of `rand_chacha` that is proposed, with its features and its tree of packages; the numbers of keys and words that were compared.
+As in the README, and: the version of `chacha20` that is proposed, with its features and its tree of packages; the numbers of keys and words that were compared.
 
 ## Form of the review request
 

@@ -594,7 +594,7 @@ tools/          versions, gate.py, heavy.py, child.py, checks/, hooks/
 
 The crates of gefe require each other by exact version, `=0.1.0-dev`, and by path. A dependency between two of them is written into a manifest by the unit whose code first uses it: the compiler of the gates reports a dependency that nothing uses, and the gates treat every warning as an error. Which edges may exist is held by the dependency rules from the start. `.gitattributes` gives every text file line feeds on every platform, so that a file which a test compares is the same bytes everywhere.
 
-**Dependencies.** None at run time. For development, as [ADR-0018](../../docs/src/adr/0018-dependencies-and-features.md) admits them: `proptest`; `rand_chacha` and `libm`, each pinned to an exact version. Each is taken without its default features, with the features that are used named one by one. The page for contributors keeps, for each of them, the exact version, the features and the tree of packages that it brings, and the unit that adds one writes that entry. `sha2` is not needed before M3.
+**Dependencies.** None at run time. For development, as [ADR-0018](../../docs/src/adr/0018-dependencies-and-features.md) and [ADR-0042](../../docs/src/adr/0042-reference-of-the-generator.md) admit them: `proptest`; `chacha20` and `libm`, each pinned to an exact version. `chacha20` is the reference of the generator in the place of `rand_chacha`: the crate for property tests brings it already, so it adds no package, and the two were found to give the same words. Each is taken without its default features, with the features that are used named one by one. The page for contributors keeps, for each of them, the exact version, the features and the tree of packages that it brings, and the unit that adds one writes that entry. `sha2` is not needed before M3.
 
 **Lints.** The workspace's manifest carries one table of lints, and every package states that it inherits it, which the check of the manifests holds. The starting set, each line with the rule of [ADR-0029](../../docs/src/adr/0029-code-policies.md) that it enforces:
 
@@ -832,7 +832,7 @@ An operator of gefe has nothing to tell an operator of a machine yet: M1 has no 
 | Kind | In M1 |
 |---|---|
 | Property-based | The rows of the Testing Strategy for `gefe-math`, `gefe-core`, `gefe-engine` and `gefe-ga`, without what belongs to permutations and to the facade. One property test for each of the twelve invariants |
-| Regression | The generator against `rand_chacha`; `sqrt` and `ln` against `libm` on a table of special values and on generated arguments; the known optima; the pinned runs |
+| Regression | The generator against `chacha20`; `sqrt` and `ln` against `libm` on a table of special values and on generated arguments; the known optima; the pinned runs |
 | Deterministic | A run twice; in a debug and in a release build; on every platform; a batch evaluated in a changed order; a run stopped after generation `n` against a run limited to `n` |
 | Smoke | The example |
 | Stress | The four ceilings of sizes that the plan names, each by itself, and likewise the ceiling of the number of objectives |
@@ -910,7 +910,7 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 - **Other RFCs.** None.
 - **Open decisions.** None blocks M1. Question Q-47 is answered before the RFC of M2.
 - **A precondition of unit 02.** The owner's authorization of hosted CI. It is asked for with the word that starts the work, as [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it.
-- **Third-party crates.** `proptest`, `rand_chacha` and `libm`, for tests only.
+- **Third-party crates.** `proptest`, `chacha20` and `libm`, for tests only.
 - **R-17, R-35: the scope is large, and no pace is known.** M1 gives the first measure of pace. The review of the plan at the end of the phase uses it.
 - **R-02, R-26: the platforms differ.** All three run from unit 02 on, so a difference is met when it is made.
 - **R-29: `gefe-math` carries code under a second license.** The record of carried code and `NOTICE` hold it.
@@ -923,7 +923,7 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 
 | Question | Who decides | Blocks |
 |---|---|---|
-| The exact versions of `proptest`, `rand_chacha` and `libm` | The architect, on the proposal of the unit that adds each | Nothing: the unit proposes the newest version that builds with the minimum Rust version |
+| The exact versions of `proptest`, `chacha20` and `libm` | The architect, on the proposal of the unit that adds each | Nothing: the unit proposes the newest version that builds with the minimum Rust version |
 | The date of the nightly toolchain for the interpreter | The architect, on the proposal of unit 01 | Nothing |
 | The variables that a gate passes on to what it runs | The architect, on the proposal of unit 01, for each of the three platforms | Nothing |
 
