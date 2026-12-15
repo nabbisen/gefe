@@ -22,7 +22,8 @@ The history is read as it is stored. A machine can keep an object in the
 place of another one, and such an object is not read. A file of the
 repository's own folder can give a commit other parents, and a copy with such
 a file is refused: the history that would be read is not the one that a push
-sends.
+sends. The summary of the history that git keeps in a file beside the objects
+is not asked: a damaged one gives a commit other parents without a word.
 
 Standard library only.
 """
@@ -38,8 +39,8 @@ CHANGELOG = "CHANGELOG.md"
 
 
 def git(root, *args, input=None):
-    done = subprocess.run(["git", "--no-replace-objects", "-C", str(root), *args], capture_output=True, text=True,
-                          encoding="utf-8", input=input)
+    done = subprocess.run(["git", "--no-replace-objects", "-c", "core.commitGraph=false", "-C", str(root), *args],
+                          capture_output=True, text=True, encoding="utf-8", input=input)
     if done.returncode != 0:
         raise CheckError("git %s failed: %s" % (" ".join(args), done.stderr.strip()))
     return done.stdout
@@ -67,7 +68,12 @@ def problems(root):
                 "cannot be read"]
     # Parents that a file of this copy gives a commit, in the place of those that are stored.
     other_parents = root / git(root, "rev-parse", "--git-path", "info/grafts").strip()
-    if other_parents.is_file() and other_parents.read_bytes().strip():
+    try:
+        given = other_parents.is_file() and other_parents.read_bytes().strip()
+    except OSError:
+        # A file that is there and cannot be read is taken as one that gives parents.
+        given = True
+    if given:
         return ["%s gives commits other parents than those that are stored, so the history that would be read "
                 "is not the one that a push sends. Remove the file" % other_parents]
     if not git(root, "rev-list", "--max-count=1", "--all").strip():

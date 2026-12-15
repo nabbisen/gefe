@@ -48,6 +48,23 @@ class LockFile(unittest.TestCase):
                 lock.write("\n")
             self.one(lock_file.problems(root), "differs from the commit")
 
+    def test_a_lock_file_that_is_added_and_not_committed_differs_from_the_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = committed(folder)
+            with open(root / "Cargo.lock", "a", encoding="utf-8") as lock:
+                lock.write("\n")
+            fixtures.git(root, "add", "Cargo.lock")
+            self.one(lock_file.problems(root), "differs from the commit")
+
+    def test_a_change_to_a_lock_file_that_git_was_told_not_to_compare_is_seen(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = committed(folder)
+            fixtures.git(root, "update-index", "--assume-unchanged", "Cargo.lock")
+            with open(root / "Cargo.lock", "a", encoding="utf-8") as lock:
+                lock.write("\n")
+            self.assertEqual(fixtures.git(root, "status", "--porcelain").strip(), "")
+            self.one(lock_file.problems(root), "differs from the commit")
+
     def test_a_lock_file_that_does_not_agree_with_the_manifests_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             root = committed(folder)

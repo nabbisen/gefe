@@ -27,13 +27,12 @@ def problems(root):
                      "be read: %s" % " ".join(line.strip() for line in str(error).splitlines()[1:]))
     if lock.read_bytes() != before:
         found.append("Cargo.lock was changed by reading the workspace")
-    tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "Cargo.lock"],
-                             capture_output=True, text=True)
-    if tracked.returncode != 0:
+    # The file is compared here with what the commit holds, as it is stored. git is not asked
+    # for a status: a mark on the file, or a setting of a machine, keeps a change out of one.
+    stored = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "cat-file", "blob", "HEAD:Cargo.lock"],
+                            capture_output=True)
+    if stored.returncode != 0:
         found.append("Cargo.lock is not committed")
-    else:
-        changed = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", "Cargo.lock"],
-                                 capture_output=True, text=True)
-        if changed.stdout.strip():
-            found.append("Cargo.lock differs from the commit: %s" % changed.stdout.strip())
+    elif stored.stdout != before:
+        found.append("Cargo.lock differs from the commit")
     return found

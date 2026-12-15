@@ -362,11 +362,22 @@ def set_from_outside(path):
 
 # How a gate asks git. The objects are read as they are stored: a machine can
 # keep an object in the place of another one, and what is pushed is what is
-# stored. A program that watches the files for git, and git's list of the
-# files that it has not seen, are not asked: either can be out of date. The
-# two settings are a precaution. With the git that this was written with, the
-# commands below ask neither, so no self-test fails without them.
-GIT = ("git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
+# stored. Two names that differ in the case of a letter are two names: a
+# machine that takes them for one hides a new file beside a committed one.
+#
+# The other three settings are a precaution, which no self-test holds: with
+# the git that this was written with, the commands below ask neither a program
+# that watches the files, nor git's list of the files that it has not seen,
+# nor the summary of the history that git keeps in a file.
+GIT = ("git", "--no-replace-objects", "-c", "core.ignoreCase=false", "-c", "core.fsmonitor=false",
+       "-c", "core.untrackedCache=false", "-c", "core.commitGraph=false")
+
+# The file in which a folder lists what git ignores below it.
+IGNORE_LIST = ".gitignore"
+
+
+class NotCompared(str):
+    """Why a tree could not be compared with its commit, where a list names what the tree holds other than it."""
 
 
 def other_than_the_commit(root, env):
@@ -382,9 +393,13 @@ def other_than_the_commit(root, env):
 
     A file that git has not seen yet counts, and so does a file that the index
     holds in another state than the commit. A file that a rule of ignoring
-    names does not: a rule of the repository, or one that a machine keeps for
-    itself. Where the comparison cannot be made, that is what the list says:
-    it is never empty for a tree that nobody compared.
+    names does not: a rule that the commit holds, or one that a machine keeps
+    for itself. A list of such rules that the commit does not hold counts,
+    also where a rule of its own hides it. A folder of the commit that is a
+    link counts: its files would be read from another place.
+
+    Where the comparison cannot be made, the list holds one `NotCompared`,
+    which says why: it is never empty for a tree that nobody compared.
     """
     def ask(*arguments, given=None):
         done = subprocess.run([*GIT, "-C", str(root), *arguments], capture_output=True, env=env, input=given)
@@ -396,9 +411,11 @@ def other_than_the_commit(root, env):
         return [os.fsdecode(name) for name in listed.split(b"\0") if name]
 
     try:
-        top = os.fsdecode(ask("rev-parse", "--show-toplevel")).rstrip("\r\n")
-        if not os.path.samefile(top, root):
-            return ["git takes %s as the tree, and the gate runs in %s" % (top, root)]
+        # git says so itself, and in no form of a path that would have to be read here: a
+        # git of another kind than the Python writes the same folder in another way.
+        if ask("rev-parse", "--is-inside-work-tree").strip() != b"true" or ask("rev-parse", "--show-prefix").strip():
+            top = os.fsdecode(ask("rev-parse", "--show-toplevel")).rstrip("\r\n")
+            return [NotCompared("git takes %s as the tree, and the gate runs in %s" % (top, root))]
         entries = []
         for entry in ask("ls-tree", "-r", "-z", "HEAD").split(b"\0"):
             if entry:
@@ -406,9 +423,14 @@ def other_than_the_commit(root, env):
                 mode, kind, identity = facts.split()
                 entries.append((mode.decode("ascii"), kind.decode("ascii"), identity, os.fsdecode(name)))
         files = [entry for entry in entries if entry[1] == "blob"]
-        stored = stored_contents(ask("cat-file", "--batch", given=b"".join(e[2] + b"\n" for e in files)), len(files))
+        stored = stored_contents(ask("cat-file", "--batch", given=b"".join(e[2] + b"\n" for e in files)),
+                                 [entry[2] for entry in files])
         found = ["%s (another repository, which is not compared)" % name
                  for _, kind, _, name in entries if kind != "blob"]
+        folders = sorted({str(folder) for entry in entries for folder in pathlib.PurePosixPath(entry[3]).parents}
+                         - {"."})
+        found += ["%s (a link, where the commit holds a folder)" % folder for folder in folders
+                  if os.path.islink(pathlib.Path(root) / folder)]
         for (mode, _, _, name), content in zip(files, stored):
             other = other_than_stored(pathlib.Path(root) / name, mode, content)
             if other:
@@ -420,17 +442,37 @@ def other_than_the_commit(root, env):
                   if name not in named]
         found += ["%s (git has not seen it)" % name
                   for name in names(ask("ls-files", "--others", "--exclude-standard", "-z")) if name not in seen]
+        # Every list of rules that git has not seen, also one that a rule hides. For each, git
+        # says which list holds the rule that hides it: the source, a line, the rule, the name.
+        lists = ask("ls-files", "--others", "-z", "--", ":(glob)**/" + IGNORE_LIST)
+        hidden = ask("check-ignore", "--verbose", "-z", "--stdin", given=lists).split(b"\0") if lists else []
+        for source, name in zip(hidden[0::4], hidden[3::4]):
+            source = os.fsdecode(source)
+            # A list of the commit or of the machine may hide a folder with a list of its own in it.
+            if pathlib.PurePosixPath(source).name == IGNORE_LIST and not os.path.isabs(source) and source not in seen:
+                found.append("%s (a list of ignored files that the commit does not hold)" % os.fsdecode(name))
     except (OSError, ValueError) as error:
-        return ["the tree could not be compared with the commit (%s)" % error]
+        return [NotCompared("the tree could not be compared with the commit (%s)" % error)]
     return found
 
 
-def stored_contents(answer, count):
-    """The contents of `count` objects, from what `git cat-file --batch` answered."""
+def shortly(found):
+    """The first five of what was found, and whether there is more."""
+    return ", ".join(found[:5]) + (" and more" if len(found) > 5 else "")
+
+
+def stored_contents(answer, asked):
+    """The contents of the objects that were asked for, from what `git cat-file --batch` answered."""
     found, at = [], 0
-    for _ in range(count):
+    for identity in asked:
         end = answer.index(b"\n", at)
-        _, _, size = answer[at:end].split()
+        if answer[at:end].endswith(b" missing"):
+            raise ValueError("git does not hold the object %s" % answer[at:end].split()[0].decode("ascii"))
+        answered, _, size = answer[at:end].split()
+        # Each answer is read at the place that the one before it gives. A place that is off by
+        # a byte gives another name, and then no content is taken for that of another object.
+        if answered != identity:
+            raise ValueError("git answered for another object than %s" % identity.decode("ascii"))
         found.append(answer[end + 1:end + 1 + int(size)])
         at = end + 1 + int(size) + 1
     return found
@@ -901,10 +943,12 @@ class Gate:
         """
         self.use_stable()
         other = other_than_the_commit(self.root, passed_on(self.caller))
+        if other and isinstance(other[0], NotCompared):
+            raise Refused("REFUSED: %s, so nothing shows that what would pass is what would be pushed" % other[0])
         if other:
             raise Refused("REFUSED: the tree holds changes that are not committed, so what would pass is not "
-                          "what would be pushed: %s%s" % (", ".join(other[:5]), " and more" if len(other) > 5 else ""))
-        head = self.git("rev-parse", "HEAD").strip()
+                          "what would be pushed: %s" % shortly(other))
+        head = self.head = self.git("rev-parse", "HEAD").strip()
         for name in pushed or []:
             # A tag with a message is an object of its own: what counts is the commit that it names.
             commit = self.git("rev-parse", "--verify", name + "^{commit}").strip()
@@ -944,6 +988,15 @@ class Gate:
             status = part.call(packages=packages)
             if status != 0:
                 raise Failed("the gate %s did not pass" % name)
+        # The gates ran for minutes. What they checked has to be what is there now.
+        other = other_than_the_commit(self.root, passed_on(self.caller))
+        if other:
+            raise Failed("the tree changed while the gates ran, so what passed is not what would be pushed: %s"
+                         % shortly(other))
+        head = self.git("rev-parse", "HEAD").strip()
+        if head != self.head:
+            raise Failed("commit %s was checked out when the gates began, and commit %s is now, so what passed "
+                         "is not what would be pushed" % (self.head[:12], head[:12]))
         self.notes.append("ran " + ", ".join(name for name, _ in plan))
 
     # -- one call -----------------------------------------------------------
