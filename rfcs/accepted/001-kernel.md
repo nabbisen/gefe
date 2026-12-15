@@ -574,7 +574,7 @@ Cargo.toml  Cargo.lock  clippy.toml  deny.toml  .gitattributes
 crates/gefe-math/  crates/gefe-core/  crates/gefe-engine/  crates/gefe-ga/
 joint-tests/    not published; tests that need crates which may not depend on each other; the example
 benches/        not published; the benchmark programs with their harness
-tools/          versions, gate.py, heavy.py, checks/, hooks/
+tools/          versions, gate.py, heavy.py, child.py, checks/, hooks/
 .github/workflows/
 ```
 
@@ -589,7 +589,7 @@ tools/          versions, gate.py, heavy.py, checks/, hooks/
 | `license` | `Apache-2.0`; for `gefe-math`, `Apache-2.0 AND MIT` | [ADR-0030](../../docs/src/adr/0030-supply-chain.md) |
 | `publish` | `false`, in every package | Nothing is published before the owner authorizes it. The release procedure removes the line for the crates that are published |
 
-The crates of gefe require each other by exact version, `=0.1.0-dev`, and by path. `.gitattributes` gives every text file line feeds on every platform, so that a file which a test compares is the same bytes everywhere.
+The crates of gefe require each other by exact version, `=0.1.0-dev`, and by path. A dependency between two of them is written into a manifest by the unit whose code first uses it: the compiler of the gates reports a dependency that nothing uses, and the gates treat every warning as an error. Which edges may exist is held by the dependency rules from the start. `.gitattributes` gives every text file line feeds on every platform, so that a file which a test compares is the same bytes everywhere.
 
 **Dependencies.** None at run time. For development, as [ADR-0018](../../docs/src/adr/0018-dependencies-and-features.md) admits them: `proptest`; `rand_chacha` and `libm`, each pinned to an exact version. Each is taken without its default features, with the features that are used named one by one. The page for contributors keeps, for each of them, the exact version, the features and the tree of packages that it brings, and the unit that adds one writes that entry. `sha2` is not needed before M3.
 
@@ -627,10 +627,15 @@ The lints on indexing and on unchecked arithmetic are errors only in the crates 
 What code of tests may do, and what it may not:
 
 - Inside a test function or a test module, `clippy.toml` allows unwrapping, expecting, panicking and indexing. The other rules hold in tests as well.
-- A file of an integration test, whose helpers stand outside a test function, carries one reviewed line at its top that allows the same four, with the reason.
+- A file of an integration test, whose helpers stand outside a test function, carries one reviewed line at its top, with the reason: `#![expect(...)]`, naming those of the four that its helpers use. It names no other, because the compiler reports an expectation that nothing meets, and indexing is no lint of M1. An example is held to the rules like any code.
 - The benchmarks have two reviewed exemptions: the one place that reads the monotonic clock, and the one module that calls the platform's math functions for comparison.
 
-**Not tried.** These names are from reading. Two independent readings of this RFC confirmed with the compiler of the gates that each lint exists. Not tried: whether a forbidden path that does not exist in a crate without the standard library is accepted by the tool, and how far the allowances for tests reach. Unit 01 tries both, and reports a rule that cannot be enforced as written. It is not dropped.
+**Tried in unit 01,** with the compiler of the gates, and kept as a self-test that `gate.py rules` runs: each lint of the starting set reports a line that is written to break it, and so does each forbidden method and macro; a twin without those lines is reported nowhere. What the trials showed:
+
+- A forbidden path that does not exist in a crate without the standard library is accepted without a word. Such a crate has three of the forbidden methods, `min`, `max` and `clamp`, and each is reported there. The others cannot be called there at all.
+- The allowances for tests reach a test function and everything inside a module that is compiled for tests only, a helper of that module included. They do not reach a helper of an integration test outside a test function, and not an example: both are reported, as the rules above have it. The other rules hold in tests: a forbidden method and a printing macro are reported inside a test function.
+- The linter takes a file for test code also by its path: for a package that is built from its own folder, a file under `tests/` is allowed everything that a test function is. In a workspace a member is built from the root, and its files under `tests/` are held to the rules. gefe is built as a workspace only, and the self-test is laid out as one, so that a change of this behaviour is seen.
+- Cargo of the gates reports a dependency of a manifest that no code uses. `gate.py lint` turns Cargo's warnings into errors too.
 
 ### Tools and gates
 
@@ -641,7 +646,8 @@ The scripts are Python, version 3.11 or later, with the standard library only. T
 | `tools/versions` | The one place that names a version: the stable compiler of the gates, which starts at `1.100.1`; the dated nightly toolchain of the interpreter; and each tool that is run. The gates and the workflows both read it, and neither states a version itself |
 | `tools/gate.py` | Every gate, each as a subcommand that CI and a developer both call. `gate.py prepush` is the gate before a push, of the column "before a push" of [ADR-0033](../../docs/src/adr/0033-ci-and-gates.md) |
 | `tools/hooks/pre-push` | A hook that runs `gate.py prepush`. A contributor switches it on with one command, which the page for contributors gives |
-| `tools/heavy.py` | The guard for heavy runs on a developer's machine: lowest priority, at most half the cores, one at a time, after a look at the load and the temperature, pausing above 85 °C until below 70 °C, and with the duration and the peak temperature reported at the end. A run that measures time is not paused, because the pause would be in its result: it is declared void when the temperature passed the threshold, and repeated after cooling. Where a system gives no reading, it says so and applies its other rules |
+| `tools/heavy.py` | The guard for heavy runs on a developer's machine: lowest priority, at most half the cores, one at a time, after a look at the load and the temperature, pausing above 85 °C until below 70 °C, and with the duration and the peak temperature reported at the end. A run that measures time is not paused, because the pause would be in its result: it is declared void when the temperature passed the threshold, and repeated after cooling. Where a system gives no reading, it says so and applies its other rules. The temperature is read from the sensors that Linux shows under `/sys/class`: the one place where a script reads a path outside the repository. The lock of "one at a time" is a file under `target/`, so it holds within one copy of the repository, and the look at the load covers the rest of the machine |
+| `tools/child.py` | One child process: its exit status, its time and its peak of memory. `gate.py` and `heavy.py` both start what they run through it |
 | `tools/checks/` | The checks that a gate runs, below |
 
 The checks of `tools/checks/`:
@@ -650,8 +656,8 @@ The checks of `tools/checks/`:
 - **The manifests:** exact versions between gefe's crates; no default features of a dependency; no build script; no procedural macro; no feature beyond the one of `gefe`; every package inherits the lints of the workspace.
 - **The built tree:** the packages that each of the four crates is built with, outside tests, are packages of the workspace only.
 - **The lock file** is unchanged by a build.
-- **The workflows:** every action is pinned to a commit; the token only reads; a runner is named by its version; no workflow states the version of a toolchain or of a tool; every step that checks something is a call of `tools/gate.py`.
-- **The pinned files:** a change to a pinned result comes with a line in the changelog, in the same commits.
+- **The workflows:** every action is one of the host's own and is pinned to a commit; the token only reads, and no secret is used; a runner is named by its version; no workflow states the version of a toolchain or of a tool; every step that checks something is a call of `tools/gate.py`. The check reads the small part of YAML that these workflows need, and refuses a file that it cannot read. A line of a step is one command without anything of the shell: a call of `tools/gate.py`; or `rustup toolchain install`, `rustup target add`, `rustup component add` or `cargo install --locked`, each with its version as `"$(python3 tools/gate.py versions NAME)"`. Anything else is refused.
+- **The pinned files:** a commit that adds, changes or removes a file under `joint-tests/pinned/` adds a line to the changelog that names the file, in the same commit. The check reads the history, so it holds for every commit and on every machine, and it refuses a copy of the repository without its whole history.
 - **The configuration of the property tests:** its copies in the packages are the same text.
 
 **The checks are tested themselves.** A check that never fails proves nothing, and a script is as easily wrong as the code it guards. Each check has fixtures that it has to refuse, at least one for each of its rules, and fixtures that it has to accept. `gate.py rules` runs these self-tests first, and fails when one fails. The reading of the peak of memory has a self-test of the same kind: a child process that allocates a stated amount is measured, and a second, smaller child after it is not reported with the peak of the first. They run on the three platforms from unit 02 on, because `rules` is a job of each platform, which is how the branches of the scripts for macOS and Windows are tried.
@@ -661,26 +667,26 @@ The gates, as subcommands. Unit 01 builds all of them, so that no later unit cha
 | Subcommand | Runs |
 |---|---|
 | `fmt` | Formatting of the workspace |
-| `lint` | Lints as errors |
+| `lint` | Lints as errors, and so every warning of the compiler, of the linter and of Cargo |
 | `test` | Every test, in a debug and in a release build. With `--fresh`, the property tests take fresh seeds. A test that exists only in that pass has to have run, or the gate fails: a pass that silently used the fixed seeds is thereby found |
 | `nostd` | The four crates built for `thumbv7em-none-eabihf`, a target without the standard library |
 | `msrv` | The build and the tests with the minimum Rust version |
 | `rules` | The self-tests of the checks, and then the checks of `tools/checks/` |
 | `deny` | Advisories, licenses, sources, bans, with `cargo-deny` and `deny.toml` |
 | `docs` | The tests of the tools of the documentation pass; the generated pages are up to date; the checks of the documentation pass; the book builds; the API documentation builds without a warning |
-| `stress` | Each stress run by itself: the program `stress` of `joint-tests`, in a release build, once for each ceiling, as a process of its own whose time and peak of memory the script records. The names of the ceilings are `population`, `offspring`, `tournament`, `genotype-length` and `objectives`. It fails when a run fails, when one of the five did not run, or when a run is above the stress allowance in time or in memory. Through the guard on a developer's machine |
-| `miri` | The tests of the four crates and the pinned runs of `joint-tests` under the interpreter, for `s390x-unknown-linux-gnu` (big-endian) and `i686-unknown-linux-gnu` (32 bits) |
+| `stress` | Each stress run by itself: the program `stress` of `joint-tests`, in a release build, once for each ceiling, as a process of its own whose time and peak of memory the script records. The names of the ceilings are `population`, `offspring`, `tournament`, `genotype-length` and `objectives`. It fails when a run fails, when one of the five did not run, or when a run is above the stress allowance in time or in memory. Through the guard on a developer's machine. The program is the binary target `stress` of `joint-tests`. A run that passes the allowance of time is ended |
+| `miri` | The tests of the four crates and the pinned runs of `joint-tests` under the interpreter, for `s390x-unknown-linux-gnu` (big-endian) and `i686-unknown-linux-gnu` (32 bits). The pinned runs are the tests of the module `pinned` of `joint-tests`. Where pinned files exist and no such test ran, the gate fails |
 | `latest` | The tests with the newest stable compiler that is installed. It ends with a status that is not 0 when they fail. It is a notice and no gate: the weekly job that runs it is marked so that its failure shows and does not fail the run |
 | `prepush` | The gate before a push, below |
-| `versions` | Prints what `tools/versions` holds, for a workflow that installs a toolchain or a tool |
-| `mutants` | Mutation testing of the four crates, through the guard |
-| `bench` | The benchmark programs, through the guard |
+| `versions` | Prints what `tools/versions` holds, and the minimum Rust version of the manifest as `msrv`, for a workflow that installs a toolchain or a tool. With a name, it prints that one value |
+| `mutants` | Mutation testing of the four crates, through the guard. It passes only where no mutant was missed. A mutant that no test can tell from the original is named in the configuration of the tool, with its reason beside it |
+| `bench` | The benchmark programs, through the guard: every binary target of `benches` |
 
 What holds for every gate, so that it shows the same thing wherever it runs:
 
 - **The compiler and the tools are those of `tools/versions`.** A gate runs `cargo` with that version. With another compiler, or with a tool of another version, it says so in its first line and ends with a status that is not 0. `msrv`, `miri` and `latest` name their own toolchains.
 - **The lock file decides.** Every call of `cargo` is made with `--locked`.
-- **The caller's environment does not reach a gate.** A gate passes a fixed list of variables on to what it runs, and nothing else: the paths that the system and the toolchain need. Flags for the compiler, a wrapper for it, or settings of the test library that a shell happens to hold do not change a result.
+- **The caller's environment does not reach a gate.** A gate passes a fixed list of variables on to what it runs, and nothing else: the paths that the system and the toolchain need. Flags for the compiler, a wrapper for it, or settings of the test library that a shell happens to hold do not change a result. What a caller may ask for is an option, in the open: `--ci` for a machine that runs nothing else, which uses all cores and no guard, where a gate otherwise uses half the cores; and `--offline`, with which nothing is fetched.
 - **A gate says what it checked.** Its last line names the gate, the result, the commit and the compiler. Those lines are the evidence that a review request quotes.
 - **The peak of memory** is that of one process: the built program itself, and not `cargo`. It is read with the standard library of Python: the resource usage of that one child on Linux and macOS, with the unit of each system brought to bytes, and the counters of the process on Windows, through the interface to the system's own functions that the standard library has. The usage of all children together would report an earlier and larger run.
 
@@ -688,7 +694,9 @@ What holds for every gate, so that it shows the same thing wherever it runs:
 
 - It refuses a tree with changes that are not committed, so that what passed is what is pushed.
 - The changed packages are those that differ between the main branch of the remote, as it was last fetched, and the commit. The packages that depend on them count as changed.
-- A change outside every package counts as a change to all of them: a manifest of the workspace, the lock file, a configuration file, anything under `tools/`.
+- A change outside every package counts as a change to all of them: a manifest of the workspace, the lock file, a configuration file, anything under `tools/`. A document changes no package: a file under `docs/` or `rfcs/`, and a Markdown file, the license or the notice at the top. The gate `docs` reads them, and it always runs.
+- A changed manifest or lock file also runs `deny`, and a changed crate of the core layer also runs `nostd`.
+- Called by the hook, it refuses a push of another commit than the one that is checked out.
 - The gates that examine the whole always run: `fmt`, `rules`, `docs`. A set of changed packages that is empty therefore still checks something.
 
 **Tools that are run and not linked**, with the versions that `tools/versions` holds at the start: `cargo-deny` 0.20.2, `cargo-mutants` 27.1.0, `mdbook` 0.5.4, a nightly toolchain pinned to a date for the interpreter, and Python 3.11 or later.
@@ -805,7 +813,7 @@ Measurements: the benchmarks above, recorded with the machine. No target is meas
 
 What cannot be tested: that the check of the environment fails in a changed environment ([ADR-0028](../../docs/src/adr/0028-testing-strategy.md)). Its decision is tested with given values. That a selection cannot keep a rank, and that two ranks have no `max`, are shown by examples that must not compile, each beside a twin that does. That a branch cannot be reached cannot be tested either: each such branch returns `BrokenInvariant`, and mutation testing lists it with the reason.
 
-Mutation testing runs at the end, on the four crates, through the guard. A mutant that survives gets a test, or a written reason.
+Mutation testing runs at the end, on the four crates, through the guard. A mutant that survives gets a test, or a written reason: the reason stands beside the mutant in the configuration of the tool, and in the page of measurements.
 
 ## Acceptance criteria
 

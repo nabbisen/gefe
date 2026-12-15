@@ -18,7 +18,7 @@ The repository holds documents and the tools of the documentation. No manifest a
 
 ## What changes
 
-New: `Cargo.toml`, `Cargo.lock`, `clippy.toml`, `deny.toml`, `.gitattributes`; `crates/gefe-math/`, `crates/gefe-core/`, `crates/gefe-engine/`, `crates/gefe-ga/`; `joint-tests/`; `benches/`; `tools/versions`, `tools/gate.py`, `tools/heavy.py`, `tools/checks/`, `tools/hooks/pre-push`; `docs/src/project/development.md`.
+New: `Cargo.toml`, `Cargo.lock`, `clippy.toml`, `deny.toml`, `.gitattributes`; `crates/gefe-math/`, `crates/gefe-core/`, `crates/gefe-engine/`, `crates/gefe-ga/`; `joint-tests/`; `benches/`; `tools/versions`, `tools/gate.py`, `tools/heavy.py`, `tools/child.py`, `tools/checks/`, `tools/hooks/pre-push`; `docs/src/project/development.md`.
 
 Changed: `.gitignore`, `docs/src/SUMMARY.md` (the new page), `CHANGELOG.md`, and the two generated pages, for the trace lines of the self-tests.
 
@@ -31,7 +31,7 @@ As in the README. This unit creates nothing under `.github/`: that is unit 02.
 ## Required implementation
 
 1. **The manifest of the workspace.** The members, the shared settings of the table in "The workspace", and one table of lints with the starting set of the RFC, each at its level. The flag of the fresh pass, `gefe_fresh_seeds`, is declared to the compiler there, so that a misspelled flag is an error.
-2. **The four crates, as empty libraries.** Each begins with `#![no_std]`, has the documentation of its crate, inherits the lints, and is not published. Their dependencies on each other are those of the table "Crates and modules": by path, and by the exact version.
+2. **The four crates, as empty libraries.** Each begins with `#![no_std]`, has the documentation of its crate, inherits the lints, and is not published. Their dependencies on each other are those of the table "Crates and modules": by path, and by the exact version. A manifest names one from the unit on whose code uses it, as the RFC has it: the compiler of the gates reports a dependency that nothing uses.
 3. **`joint-tests` and `benches`**, as packages of the workspace that are not published and stand under its lints. `joint-tests` holds one test that exists only under the flag of the fresh pass.
 4. **`clippy.toml`**: the forbidden methods and macros of the RFC, each with its reason as the message, and what code of tests may do.
 5. **`deny.toml`**: advisories, licenses, sources and bans, as [ADR-0030](../../../docs/src/adr/0030-supply-chain.md) has them.

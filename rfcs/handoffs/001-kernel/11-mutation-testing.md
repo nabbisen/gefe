@@ -30,7 +30,8 @@ As in the README. This unit adds tests. Where a surviving mutant shows a defect 
 1. Run `python3 tools/gate.py mutants` on the four crates, through the guard.
 2. For each mutant that survives: a test that fails with it, beside the code that it changes, with its trace line.
 3. For a mutant that no test can tell from the original: the reason, in words that a reviewer can check. A branch that cannot be reached, and returns `BrokenInvariant`, is such a case, and is listed with it.
-4. Run the gate again, until every survivor has a test or a reason.
+4. Name each such mutant in the configuration of the tool, `.cargo/mutants.toml`, with its reason in a comment beside it. `gate.py mutants` passes only where the tool missed no mutant, so a survivor without a test and without its line there fails the gate.
+5. Run the gate again, until it passes.
 
 ## Required tests
 
