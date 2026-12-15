@@ -55,3 +55,9 @@ mod reference;
 pub use float_environment::float_environment_is_default;
 pub use ln::ln;
 pub use sqrt::sqrt;
+
+/// Broken on purpose: a lint.
+#[must_use]
+pub fn broken_on_purpose(x: u32) -> u32 {
+    return x;
+}
