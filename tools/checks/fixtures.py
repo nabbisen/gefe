@@ -96,7 +96,16 @@ def git(root, *arguments):
 def repository(root):
     pathlib.Path(root).mkdir(parents=True, exist_ok=True)
     git(root, "init", "--quiet")
+    # A machine may keep a list of ignored files for all of its repositories. A fixture takes
+    # none of it: what is ignored in a fixture is what the fixture says.
+    no_list(root).write_bytes(b"")
+    git(root, "config", "core.excludesFile", str(no_list(root)))
     return root
+
+
+def no_list(root):
+    """The file that holds nothing, which a fixture names in the place of the machine's list of ignored files."""
+    return pathlib.Path(root).resolve() / ".git" / "no-list-of-ignored-files"
 
 
 def commit(root, message):

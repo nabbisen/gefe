@@ -51,12 +51,16 @@ if sys.version_info < (3, 11):
     sys.exit("gate: Python 3.11 or later is needed, and this is %s" % platform.python_version())
 
 sys.dont_write_bytecode = True
-# No compiled file beside a source is read. The folders of such files are
-# ignored, so the gate before a push does not compare them, and a compiled
-# file can be made to be read in the place of a changed source. Python looks
-# for compiled files below this place instead, and it is below a file of the
-# commit, where no folder can be.
+# Nothing is read from the folders in which Python keeps compiled files beside
+# the sources. Such a folder is ignored, so the gate before a push does not
+# compare it, and a compiled file there can be made to be read in the place of
+# a changed source. Python looks for compiled files below this place instead.
+# It is below a file of the commit, and below a file there is no folder. This
+# stands before the first module of gefe is read, and the gate ends here where
+# that file is none.
 NO_COMPILED_FILES = pathlib.PurePath("tools", "versions", "no-compiled-files")
+if not (pathlib.Path(__file__).resolve().parent / "versions").is_file():
+    sys.exit("gate: tools/versions is no file, and the gate reads the versions of its tools from it")
 sys.pycache_prefix = str(pathlib.Path(__file__).resolve().parent.parent / NO_COMPILED_FILES)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import tomllib  # noqa: E402
@@ -235,7 +239,7 @@ def environment(caller, toolchain, *, jobs, offline, root):
     # The lists of forbidden methods and macros are those of this repository.
     env["CLIPPY_CONF_DIR"] = str(root)
     # A script of gefe reads and writes text as UTF-8, leaves no compiled file
-    # behind, and reads none: see `NO_COMPILED_FILES`.
+    # behind, and reads none from a folder of such files: see `NO_COMPILED_FILES`.
     env["PYTHONUTF8"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONPYCACHEPREFIX"] = str(pathlib.Path(root) / NO_COMPILED_FILES)
@@ -387,6 +391,12 @@ GIT = ("git", "--no-replace-objects", "-c", "core.ignoreCase=false", "-c", "core
 IGNORE_LIST = ".gitignore"
 
 
+# What is said of a list of ignored files that the commit does not hold, with what to do.
+A_LIST_AT_THE_TOP = "a list of ignored files that the commit does not hold: commit it or remove it"
+A_LIST_BELOW = ("a list of ignored files that the commit does not hold: commit it, remove it, or name its folder "
+                "in `.git/info/exclude`")
+
+
 class NotCompared(str):
     """Why a tree could not be compared with its commit, where a list names what the tree holds other than it."""
 
@@ -406,9 +416,10 @@ def other_than_the_commit(root, env):
     holds in another state than the commit. A file that a rule of ignoring
     names does not: a rule that the commit holds, or one that a machine keeps
     for itself. A list of such rules that the commit does not hold counts
-    wherever git reads it, which is in every folder that no rule hides,
-    whatever rule names the list itself. A folder of the commit that is a link
-    counts: its files would be read from another place.
+    in every folder that no rule hides, whatever rule names the list itself:
+    that is every folder in which git reads it, and some in which it does not.
+    A folder of the commit that is a link counts: its files would be read from
+    another place.
 
     Where the comparison cannot be made, the list holds one `NotCompared`,
     which says why: it is never empty for a tree that nobody compared.
@@ -458,19 +469,22 @@ def other_than_the_commit(root, env):
         # Every list of rules that git has not seen, also one that a rule hides. git reads such a
         # list where no rule hides the folder that holds it, whatever rule names the list itself.
         # A folder that a tool keeps for itself, with a list of its own in it, is hidden as a whole.
-        lists = [name for name in ask("ls-files", "--others", "-z", "--", ":(glob)**/" + IGNORE_LIST).split(b"\0")
-                 if name]
+        # The name in any case of its letters: a system that takes two such names for one hands
+        # git the file whatever its case.
+        lists = [name for name in ask("ls-files", "--others", "-z", "--",
+                                      ":(glob,icase)**/" + IGNORE_LIST).split(b"\0") if name]
         read = [name for name in lists if b"/" not in name]
         below = [name for name in lists if b"/" in name]
         if below:
-            # The status is 1 where git ignores none of the folders.
+            # Each folder is given as a path from here. git reads what it is given as a pattern,
+            # and a folder can have a name that is a pattern for another folder: `:(top)target`
+            # would be asked as `target`. The status is 1 where git ignores none of the folders.
             read += in_folders_that_git_reads(below, ask(
                 "check-ignore", "--verbose", "--non-matching", "-z", "--stdin", statuses=(0, 1),
-                given=b"".join(name.rpartition(b"/")[0] + b"\0" for name in below)))
+                given=b"".join(b"./" + name.rpartition(b"/")[0] + b"\0" for name in below)))
         for name in sorted(os.fsdecode(name) for name in read):
             if "%s (git has not seen it)" % name not in found:
-                found.append("%s (a list of ignored files that the commit does not hold: commit it, remove it, or "
-                             "name its folder in a list that counts)" % name)
+                found.append("%s (%s)" % (name, A_LIST_BELOW if "/" in name else A_LIST_AT_THE_TOP))
     except (OSError, ValueError) as error:
         return [NotCompared("the tree could not be compared with the commit (%s)" % error)]
     return found
@@ -490,10 +504,20 @@ def in_folders_that_git_reads(lists, answer):
     return [name for name, rule in zip(lists, texts[2::4]) if not rule or rule.startswith(b"!")]
 
 
+# The mark that Windows gives a folder which is a link of its second kind, a junction.
+JUNCTION = 0xA0000003
+
+
 def is_link(path):
     """Whether a folder is a link to another place, of either kind that a system has."""
-    # Windows has a second kind, which Python names apart from version 3.12 on.
-    return os.path.islink(path) or getattr(os.path, "isjunction", lambda _: False)(path)
+    if os.path.islink(path):
+        return True
+    try:
+        # Only Windows has this fact about a file. Python names a junction by a function of
+        # its own from version 3.12 on, and the gate runs from 3.11 on.
+        return os.lstat(path).st_reparse_tag == JUNCTION
+    except (OSError, AttributeError):
+        return False
 
 
 def shortly(found):

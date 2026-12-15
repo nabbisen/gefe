@@ -13,7 +13,7 @@ def problems(root):
     root = pathlib.Path(root)
     lock = root / "Cargo.lock"
     if lock.is_symlink():
-        return ["Cargo.lock is a link, and the commit holds a file"]
+        return ["Cargo.lock is a link, and has to be a file"]
     if not lock.is_file():
         return ["Cargo.lock is missing"]
     found = []
