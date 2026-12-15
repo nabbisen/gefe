@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The square root and the natural logarithm in software, and the check of the floating-point environment. Afterwards the generator can draw a normal value with functions whose bits are the same on every platform.
+The square root and the natural logarithm in software, and the check of the floating-point environment. Afterwards the generator can draw a normal value with functions whose bits are the same on every supported platform.
 
 ## Background
 
@@ -43,7 +43,7 @@ As in the README.
 
 - **Regression, against `libm`, bit for bit** (`// trace: REP-14 TH-43`): each function on a fixed table of special values. For both: zero of both signs, the infinities, a NaN, the smallest and the largest subnormal, the smallest and the largest normal number, 1, and the neighbors of 1. For `sqrt`: negative numbers, perfect squares, and values whose root is rounded up and down. For `ln`: negative numbers, powers of two, and values next to 1 on both sides.
 - **Property, against `libm`, bit for bit:** each function on generated arguments, whose number the test states. `ln` also on numbers from one half up to 2 and on numbers next to the change of its method, and each of its constants against the decimal value of the origin: the RFC says why.
-- **The generators of numbers** (`// trace: VER-20`): a test counts what each produces. Each arm of a generator has a kind of number that almost only it gives, with a least share, so that an arm that is lost or narrowed fails the test; and each value of the table of special values comes out.
+- **The generators of numbers** (`// trace: VER-20`): a test counts what each produces. Each arm of a generator has a kind of number that almost only it gives, with a least share, so that an arm that is lost fails the test; and each value of the table of special values comes out. For an arm that is narrowed, the tests hold the spread: the numbers of a kind lie in every quarter of its range and are many different ones, and an arm that draws every bit alike sets each bit in about half of its numbers. A range that is cut to less than about four fifths fails; a smaller cut is not seen.
 - **The decision of the environment check, with given values** (`// trace: REP-15 TH-48`): the five results of the default environment give `true`; each set of five in which one result is another gives `false`.
 - **The probes of the environment check, with whole numbers:** the default results are those of rounding to nearest with subnormal numbers; every other rounding, and each replacement of subnormal numbers by zero, changes a result; each probe shows what it is there for.
 - **The check itself** returns `true`, in a debug and in a release build.
