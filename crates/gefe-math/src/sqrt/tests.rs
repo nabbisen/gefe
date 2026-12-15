@@ -477,8 +477,3 @@ fn the_numbers_with_a_finite_fourfold_are_of_almost_every_exponent() {
     );
     assert_the_low_bits_vary("a number with a finite fourfold", &values, 52);
 }
-
-#[test]
-fn broken_on_purpose() {
-    assert_eq!(sqrt(4.0).to_bits(), 3.0_f64.to_bits());
-}
