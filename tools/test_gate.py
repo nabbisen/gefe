@@ -154,7 +154,8 @@ class Environment(unittest.TestCase):
         passed = set(gate.PASSED_ON[gate.system()])
         set_here = {"RUSTUP_TOOLCHAIN", "RUSTUP_AUTO_INSTALL", "CLIPPY_CONF_DIR", "PYTHONUTF8",
                     "PYTHONDONTWRITEBYTECODE", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS", "RUSTFLAGS",
-                    "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_TARGET_DIR"}
+                    "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_TARGET_DIR",
+                    "CARGO_BUILD_BUILD_DIR"}
         self.assertLessEqual(set(env), passed | set_here)
         self.assertEqual(env["PATH"], "/somewhere/bin")
 
@@ -167,11 +168,18 @@ class Environment(unittest.TestCase):
         for name in ("RUSTFLAGS", "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"):
             self.assertEqual(env[name], "", name)
         self.assertEqual(pathlib.Path(env["CARGO_TARGET_DIR"]), pathlib.Path("/repository") / "target")
+        self.assertEqual(pathlib.Path(env["CARGO_BUILD_BUILD_DIR"]), pathlib.Path("/repository") / "target")
         self.assertEqual(env["RUSTUP_TOOLCHAIN"], "1.100.1")
         self.assertEqual(env["CARGO_BUILD_JOBS"], "4")
         self.assertEqual(env["RUST_TEST_THREADS"], "4")
         self.assertEqual(pathlib.Path(env["CLIPPY_CONF_DIR"]), pathlib.Path("/repository"))
         self.assertEqual(env["RUSTUP_AUTO_INSTALL"], "0")
+
+    def test_no_variable_of_git_is_passed_on(self):
+        caller = dict(self.CALLER, GIT_DIR="/elsewhere/.git", GIT_WORK_TREE="/elsewhere",
+                      GIT_INDEX_FILE="/elsewhere/index", GIT_CONFIG_GLOBAL="/elsewhere/config",
+                      GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="status.showUntrackedFiles", GIT_CONFIG_VALUE_0="no")
+        self.assertEqual([name for name in gate.passed_on(caller) if name.startswith("GIT")], [])
 
     def test_offline_is_asked_for_and_not_found_in_the_environment(self):
         caller = dict(self.CALLER, CARGO_NET_OFFLINE="true")
@@ -262,6 +270,15 @@ class BeforeAPush(unittest.TestCase):
 
     def test_with_no_changed_package_the_gates_of_the_whole_still_run(self):
         self.assertEqual(plan(self.root), [("fmt", None), ("rules", None), ("docs", None)])
+
+    def test_the_plan_is_made_from_this_repository_whatever_git_is_told_by_the_caller(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = workspace(pathlib.Path(folder) / "other")
+            put(other, "not-committed.txt", "A change in another repository.\n")
+            # The caller's variables name the other repository, whose tree holds a change.
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+                made = plan(self.root)
+        self.assertEqual(made, [("fmt", None), ("rules", None), ("docs", None)])
 
     def test_a_change_to_a_document_runs_the_gates_of_the_whole(self):
         put(self.root, "docs/src/page.md", "A page.\n")
@@ -543,6 +560,51 @@ class EveryGate(unittest.TestCase):
             status, said = call("test", self.root, caller=caller)
         self.assertEqual(status, 0, said)
 
+    def test_a_configuration_file_of_cargo_outside_the_repository_does_not_move_what_a_build_writes(self):
+        with tempfile.TemporaryDirectory() as home:
+            elsewhere = pathlib.Path(home) / "elsewhere"
+            put(home, "config.toml", "[build]\nbuild-dir = '%s'\n" % elsewhere)
+            caller = dict(os.environ, CARGO_HOME=home)
+            # The setting does move the files where the file is read. This test may itself run
+            # under a gate, whose variables go before the file: the trial runs without them.
+            bare = {name: value for name, value in caller.items()
+                    if name not in ("CARGO_BUILD_BUILD_DIR", "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR")}
+            subprocess.run(["cargo", "check", "--locked", "--offline", "-p", "gefe-math"], cwd=str(self.root),
+                           capture_output=True, text=True, env=bare, check=True)
+            self.assertTrue(elsewhere.is_dir(), "the compiler of this test does not know the setting")
+            shutil.rmtree(elsewhere)
+            shutil.rmtree(self.root / "target", ignore_errors=True)
+            # Through the gate it does not arrive.
+            status, said = call("test", self.root, caller=caller)
+            self.assertEqual(status, 0, said)
+            self.assertFalse(elsewhere.exists())
+
+    def test_a_configuration_file_of_cargo_outside_the_repository_does_not_run_the_tests_with_another_program(self):
+        # `runner = "true"` would run no test at all, and every test would count as passed.
+        put(self.root, "crates/gefe-math/src/lib.rs", "//! A fixture.\n#[test]\nfn fails() { assert_eq!(1, 2); }\n")
+        fixtures.commit(self.root, "a test that fails")
+        with tempfile.TemporaryDirectory() as home:
+            put(home, "config.toml", '[target.%s]\nrunner = "true"\n' % host_of_the_compiler())
+            status, said = call("test", self.root, caller=dict(os.environ, CARGO_HOME=home))
+        self.assertEqual(status, 2, said)
+        self.assertIn("NOT RUN: Cargo reads", said)
+        self.assertIn("and it sets `target`", said)
+        self.assertNotIn("Compiling", said)
+        self.assertTrue(said.splitlines()[-1].startswith("gate test: FAILED"), said)
+        status, said = call("test", self.root)
+        self.assertEqual(status, 1, said)
+
+    def test_the_commit_of_the_last_line_is_that_of_this_repository_whatever_git_is_told_by_the_caller(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = workspace(pathlib.Path(folder) / "other")
+            put(other, "README.md", "Another repository.\n")
+            elsewhere = fixtures.commit(other, "another commit")
+            self.assertNotEqual(elsewhere, self.first)
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+                status, said = call("fmt", self.root)
+        self.assertEqual(status, 0, said)
+        self.assertIn("| commit %s |" % self.first[:12], said.splitlines()[-1])
+
     def test_a_configuration_file_of_cargo_outside_the_repository_does_not_silence_a_lint(self):
         put(self.root, "benches/src/lib.rs", "//! A fixture.\nfn never_called() {}\n")
         fixtures.commit(self.root, "a function that nothing calls")
@@ -629,6 +691,12 @@ class TheHookFindsPython(unittest.TestCase):
         self.assertIn("Nothing is pushed", done.stderr)
 
 
+def host_of_the_compiler():
+    """The platform that the compiler builds for where nothing else is said."""
+    said = subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=True).stdout
+    return re.search(r"^host: (\S+)$", said, re.M).group(1)
+
+
 class SettingsFromOutside(unittest.TestCase):
     """A configuration file of Cargo outside the repository is an input that a gate cannot switch off."""
 
@@ -641,17 +709,82 @@ class SettingsFromOutside(unittest.TestCase):
                               if base in p.parents], [])
             put(base, "above/.cargo/config.toml", "[build]\n")
             put(base, "home/config.toml", "[build]\n")
-            # A file of the repository itself is a file of the project, and git shows it.
-            put(base, "above/copy/.cargo/config.toml", "[build]\n")
             found = [p for p in gate.settings_from_outside({"CARGO_HOME": str(base / "home")}, root)
                      if base in p.parents]
         self.assertEqual(found, [base / "above" / ".cargo" / "config.toml", base / "home" / "config.toml"])
+
+    def test_a_file_of_the_repository_itself_counts_where_git_does_not_track_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder).resolve()
+            caller = dict(os.environ, CARGO_HOME=str(root / "no-such-folder"))
+            own = root / ".cargo" / "config.toml"
+
+            def found():
+                return [p for p in gate.settings_from_outside(caller, root) if root in p.parents]
+
+            self.assertEqual(found(), [])
+            put(root, ".cargo/config.toml", "[build]\n")
+            self.assertEqual(found(), [own])
+            # A rule of ignoring of this machine hides the file from a status, and not from Cargo.
+            put(root, ".git/info/exclude", ".cargo/\n")
+            self.assertEqual(fixtures.git(root, *gate.UNCOMMITTED).strip(), "")
+            self.assertEqual(found(), [own])
+            # Once it is committed it is a file of the project, which a review reads.
+            fixtures.git(root, "add", "--force", ".cargo/config.toml")
+            fixtures.commit(root, "settings of the project")
+            self.assertEqual(found(), [])
+
+    def test_what_such_a_file_may_set_is_named_and_everything_else_is_found(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "config.toml"
+
+            def sets(text):
+                path.write_text(text, encoding="utf-8")
+                return gate.set_from_outside(path)
+
+            self.assertEqual(sets(""), [])
+            self.assertEqual(sets("[net]\nretry = 3\n[http]\ntimeout = 10\n[term]\ncolor = 'never'\n"
+                                  "[registries.crates-io]\nprotocol = 'sparse'\n[registry]\ndefault = 'x'\n"), [])
+            # What a gate sets itself does not arrive, so it may stand there.
+            self.assertEqual(sets("[build]\nrustflags = ['-A', 'dead_code']\nrustdocflags = []\njobs = 2\n"
+                                  "rustc-wrapper = 'sccache'\nrustc-workspace-wrapper = 'x'\n"
+                                  "target-dir = '/elsewhere'\nbuild-dir = '/elsewhere'\n"), [])
+            for text, name in (("[target.x86_64-unknown-linux-gnu]\nrunner = 'true'\n", "`target`"),
+                               ("[target.'cfg(all())']\nrustflags = ['--cfg', 'x']\n", "`target`"),
+                               ("[profile.dev]\nopt-level = 1\n", "`profile`"),
+                               ("[env]\nPROPTEST_CASES = '1'\n", "`env`"),
+                               ("[patch.crates-io]\nlibm = { path = '/elsewhere' }\n", "`patch`"),
+                               ("[alias]\ndeny = 'version'\n", "`alias`"),
+                               ("[source.crates-io]\nreplace-with = 'mine'\n", "`source`"),
+                               ("[unstable]\nbuild-std = ['core']\n", "`unstable`"),
+                               ("[build]\ntarget = 'thumbv7em-none-eabihf'\n", "`build.target`"),
+                               ("[build]\nincremental = true\njobs = 2\n", "`build.incremental`"),
+                               ("[build]\nrustc = '/elsewhere/rustc'\n", "`build.rustc`"),
+                               ("build = 1\n", "`build`"),
+                               ("paths = ['/elsewhere']\n", "`paths`")):
+                self.assertEqual(sets(text), [name], text)
+            self.assertEqual(sets("[env]\nA = '1'\n[build]\nrustdoc = 'x'\ndep-info-basedir = 'y'\n"),
+                             ["`env`", "`build.rustdoc`", "`build.dep-info-basedir`"])
+            # What cannot be read sets what nobody knows.
+            self.assertIn("cannot be read", sets("[build\n")[0])
+            path.write_bytes(b"[net]\nretry = \xff\n")
+            self.assertIn("cannot be read", gate.set_from_outside(path)[0])
+            self.assertIn("cannot be read", gate.set_from_outside(pathlib.Path(folder) / "none.toml")[0])
+
+    def test_every_setting_of_the_build_that_such_a_file_may_hold_is_set_by_a_gate(self):
+        env = gate.environment({}, "1.100.1", jobs=4, offline=False, root=pathlib.Path("/repository"))
+        variable = {"rustflags": "RUSTFLAGS", "rustdocflags": "RUSTDOCFLAGS", "rustc-wrapper": "RUSTC_WRAPPER",
+                    "rustc-workspace-wrapper": "RUSTC_WORKSPACE_WRAPPER", "target-dir": "CARGO_TARGET_DIR",
+                    "build-dir": "CARGO_BUILD_BUILD_DIR", "jobs": "CARGO_BUILD_JOBS"}
+        self.assertEqual(set(variable), set(gate.OUTSIDE_BUILD))
+        for name in variable.values():
+            self.assertIn(name, env)
 
     def test_a_gate_says_that_such_a_file_was_read_and_keeps_its_path_out_of_the_last_line(self):
         with tempfile.TemporaryDirectory() as folder:
             root = workspace(folder)
             home = pathlib.Path(folder).resolve() / "cargo-home"
-            put(pathlib.Path(folder), "cargo-home/config.toml", "[profile.dev]\nopt-level = 1\n")
+            put(pathlib.Path(folder), "cargo-home/config.toml", "[net]\nretry = 3\n[build]\njobs = 2\n")
             caller = dict(os.environ, CARGO_HOME=str(home))
             said = io.StringIO()
             with contextlib.redirect_stdout(said):

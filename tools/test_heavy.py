@@ -198,6 +198,18 @@ class Guard(unittest.TestCase):
             outcome, _, _ = guarded(SHOW, folder)
             self.assertEqual(outcome.status, 0)
 
+    def test_the_line_of_the_report_is_written_whatever_the_encoding_of_the_output_is(self):
+        # As a program of its own, with an output that knows ASCII only. The run itself is a stand-in.
+        program = ("import sys; sys.path.insert(0, %r); import heavy\n"
+                   "report = heavy.Report(); report.peak_temperature = 61.0\n"
+                   "heavy.run = lambda *a, **k: (None, report)\n"
+                   "sys.exit(heavy.main(['--', 'nothing']))\n" % str(HERE))
+        import subprocess
+        done = subprocess.run([sys.executable, "-B", "-c", program], capture_output=True,
+                              env=dict(os.environ, PYTHONIOENCODING="ascii", PYTHONUTF8="0"))
+        self.assertEqual(done.returncode, heavy.VOID, done.stderr)
+        self.assertIn("peak temperature 61 °C".encode("utf-8"), done.stdout)
+
     def test_the_lock_is_given_back_after_a_run(self):
         with tempfile.TemporaryDirectory() as folder:
             guarded(SHOW, folder)

@@ -331,6 +331,8 @@ def main(arguments):
     if arguments[:1] != ["--"] or len(arguments) < 2:
         print("usage: python3 tools/heavy.py [--timing] -- COMMAND [ARGUMENT ...]", file=sys.stderr)
         return 2
+    # The line of the report holds a sign of degrees, whatever the terminal or the pipe expects.
+    child.write_as_utf8()
     child.end_on_signals()
     try:
         outcome, report = run(arguments[1:], env=dict(os.environ), cwd=os.getcwd(), timing=timing)

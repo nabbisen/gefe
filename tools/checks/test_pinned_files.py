@@ -89,6 +89,34 @@ class PinnedFiles(unittest.TestCase):
             commit = fixtures.commit(root, "a pinned run in a folder, named without it")
             self.one(pinned_files.problems(root), commit[:12], "`real/sphere.txt`")
 
+    def test_a_line_about_a_file_of_the_same_name_in_a_folder_does_not_name_the_file_at_the_top(self):
+        self.assertTrue(pinned_files.names("- Pinned: onemax.txt", "onemax.txt"))
+        self.assertTrue(pinned_files.names("- Pinned: joint-tests/pinned/onemax.txt.", "onemax.txt"))
+        self.assertTrue(pinned_files.names("- Pinned: `real/onemax.txt`", "real/onemax.txt"))
+        self.assertFalse(pinned_files.names("- Pinned: other/onemax.txt", "onemax.txt"))
+        self.assertFalse(pinned_files.names("- Pinned: joint-tests/pinned/other/onemax.txt", "onemax.txt"))
+        self.assertFalse(pinned_files.names("- Pinned: onemax.txt/more", "onemax.txt"))
+        with tempfile.TemporaryDirectory() as folder:
+            root = start(folder)
+            put(root, "joint-tests/pinned/onemax.txt", "3ff0000000000000\n")
+            put(root, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n- Pinned: `other/onemax.txt`.\n")
+            commit = fixtures.commit(root, "a pinned run, and a line about a file elsewhere")
+            self.one(pinned_files.problems(root), commit[:12], "`onemax.txt`")
+
+    def test_a_file_that_moves_is_one_that_is_removed_and_one_that_is_added(self):
+        for pairing in ("true", "false", "copies"):
+            with tempfile.TemporaryDirectory() as folder:
+                root = start(folder)
+                # Whether git pairs a removal with an addition is a setting of the machine.
+                fixtures.git(root, "config", "diff.renames", pairing)
+                put(root, "joint-tests/pinned/a.txt", "3ff0000000000000\n" * 40)
+                put(root, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n- Pinned: `a.txt`.\n")
+                fixtures.commit(root, "a pinned run")
+                fixtures.git(root, "mv", "joint-tests/pinned/a.txt", "joint-tests/pinned/b.txt")
+                put(root, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n- Pinned: `a.txt`.\n- Pinned: `b.txt`.\n")
+                commit = fixtures.commit(root, "the run under another name, and only the new name is said")
+                self.one(pinned_files.problems(root), commit[:12], "`a.txt`")
+
     def test_a_file_is_named_by_its_whole_path_or_at_the_end_of_a_sentence(self):
         with tempfile.TemporaryDirectory() as folder:
             root = start(folder)

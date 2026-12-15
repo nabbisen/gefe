@@ -56,7 +56,7 @@ def cargo(root, *args):
 def load(root):
     """The packages of the workspace at `root`, by name, and the manifest of the workspace."""
     root = pathlib.Path(root)
-    raw = json.loads(cargo(root, "metadata", "--format-version", "1", "--no-deps", "--offline"))
+    raw = json.loads(cargo(root, "metadata", "--format-version", "1", "--no-deps", "--locked", "--offline"))
     members = set(raw["workspace_members"])
     packages = {p["name"]: Package(p) for p in raw["packages"] if p["id"] in members}
     table = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))

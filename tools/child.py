@@ -161,6 +161,20 @@ class Ended(BaseException):
         self.number = number
 
 
+def write_as_utf8():
+    """Write as UTF-8 whatever the system's own encoding is.
+
+    Where a system encodes what a program writes in another way, a character
+    that the encoding does not have would end a program in the middle of what
+    it says, and the diagnostics and the last line would be lost.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def end_on_signals():
     """Make a request to end this script end its child too.
 

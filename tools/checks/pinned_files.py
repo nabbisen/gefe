@@ -32,7 +32,10 @@ def git(root, *args):
 
 def names(line, path):
     """Whether a line of the changelog names the pinned file `path`, given under the folder."""
-    return re.search(r"(?<![A-Za-z0-9_.-])%s(?![A-Za-z0-9_-]|\.[A-Za-z0-9])" % re.escape(path), line) is not None
+    # The name stands alone, or after the folder of the pinned files: a line about
+    # `other/onemax.txt` does not name `onemax.txt`.
+    return re.search(r"(?<![A-Za-z0-9_./-])(?:%s/)?%s(?![A-Za-z0-9_/-]|\.[A-Za-z0-9])"
+                     % (re.escape(FOLDER), re.escape(path)), line) is not None
 
 
 def problems(root):
@@ -44,10 +47,12 @@ def problems(root):
         return []
     found = []
     # `-m` and `--first-parent` read a merge as one change against its first parent.
-    commits = git(root, "log", "--first-parent", "-m", "--format=%H", "--", FOLDER).split()
+    # Without the pairing of renames, which a setting of the machine can switch on or off: a file
+    # that moved is one that was removed and one that was added, and the changelog names both.
+    commits = git(root, "log", "--first-parent", "-m", "--no-renames", "--format=%H", "--", FOLDER).split()
     for commit in commits:
-        changed = [line for line in git(root, "show", "--first-parent", "-m", "--format=", "--name-only",
-                                        commit, "--", FOLDER).splitlines() if line.strip()]
+        changed = [line for line in git(root, "show", "--first-parent", "-m", "--no-renames", "--format=",
+                                        "--name-only", commit, "--", FOLDER).splitlines() if line.strip()]
         patch = git(root, "show", "--first-parent", "-m", "--format=", "--unified=0", commit, "--", CHANGELOG)
         added = [line[1:] for line in patch.splitlines() if line.startswith("+") and not line.startswith("+++")]
         for path in changed:

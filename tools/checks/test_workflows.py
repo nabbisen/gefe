@@ -70,6 +70,14 @@ jobs:
 """.replace("COMMIT", COMMIT)
 
 
+# The commit of the fixtures is no commit of an action. The table of the check
+# names it for the time of these tests, and the real table is held by a test
+# of its own below.
+REAL_COMMITS = {action: dict(commits) for action, commits in workflows.COMMITS.items()}
+workflows.COMMITS["actions/checkout"] = {COMMIT: "v9.9.9"}
+workflows.COMMITS["actions/cache"] = {COMMIT: "v9.9.9"}
+
+
 def found(text):
     return workflows.problems_of(text)
 
@@ -120,15 +128,31 @@ class Workflows(unittest.TestCase):
         self.one(changed("  contents: read\n", "  contents: read\n  packages: write\n"), "permissions")
 
     def test_a_job_that_gives_itself_more_is_refused(self):
+        problems = found(changed("  once:\n    runs-on: ubuntu-24.04\n",
+                                 "  once:\n    permissions:\n      contents: write\n    runs-on: ubuntu-24.04\n"))
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("jobs/once: `permissions` gives the token more than `contents: read`", problems[0])
+        self.assertIn("job once: the key `permissions`", problems[1])
+
+    def test_a_job_with_rights_of_its_own_is_refused_even_where_they_are_the_same(self):
         self.one(changed("  once:\n    runs-on: ubuntu-24.04\n",
-                         "  once:\n    permissions:\n      contents: write\n    runs-on: ubuntu-24.04\n"),
-                 "jobs/once", "more than `contents: read`")
+                         "  once:\n    permissions:\n      contents: read\n    runs-on: ubuntu-24.04\n"),
+                 "job once: the key `permissions`")
+
+    def test_a_job_that_waits_for_another_is_refused(self):
+        # The service skips a job whose need failed, and a skipped job is not a failed one.
+        self.one(changed(ONCE, ONCE + "    needs: platform\n"), "job once: the key `needs`")
+
+    def test_a_limit_on_the_jobs_of_a_matrix_is_refused(self):
+        self.one(changed("      fail-fast: false\n", "      fail-fast: false\n      max-parallel: 1\n"),
+                 "the key `max-parallel`")
 
     def test_a_secret_is_refused(self):
         problems = found(changed("          key: ${{ runner.os }}-", "          key: ${{ secrets.TOKEN }}-${{ runner.os }}-"))
-        self.assertEqual(len(problems), 2, problems)
+        self.assertEqual(len(problems), 3, problems)
         self.assertIn("a secret is used", problems[0])
         self.assertIn("the expression `${{ secrets.TOKEN }}` reads something else", problems[1])
+        self.assertIn("the setting `key` has to be parts joined by `-`", problems[2])
 
     def test_a_secret_is_refused_however_it_is_written(self):
         # The host reads the names of an expression without regard to their case.
@@ -137,8 +161,12 @@ class Workflows(unittest.TestCase):
             self.assertTrue(any("a secret is used" in p for p in problems), (written, problems))
 
     def test_the_token_of_the_run_is_refused_in_an_expression(self):
-        self.one(changed("          key: ${{ runner.os }}-", "          key: ${{ github.token }}-"),
+        self.one(changed("name: push\n", "name: push with ${{ github.token }}\n"),
                  "the expression `${{ github.token }}` reads something else")
+        self.one(changed("name: push\n", "name: push by ${{ github.actor }}\n"),
+                 "the expression `${{ github.actor }}` reads something else")
+        self.one(changed("name: push\n", "name: push on ${{ runner.arch }}\n"),
+                 "the expression `${{ runner.arch }}` reads something else")
 
     def test_a_trigger_that_runs_code_from_outside_with_rights_is_refused(self):
         self.one(changed("  pull_request:\n", "  pull_request_target:\n"), "pull_request_target")
@@ -282,6 +310,7 @@ class Workflows(unittest.TestCase):
 GATE = "      - name: The gate\n        run: python3 tools/gate.py ${{ matrix.gate }} --ci\n"
 LAST = "      - run: python3 tools/gate.py test --fresh --ci\n"
 CACHE = "          path: target\n"
+KEY = "          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock', 'tools/versions') }}\n"
 ONCE = "  once:\n    runs-on: ubuntu-24.04\n"
 
 # A job as the weekly run has it: the notice of the newest compiler, which may fail.
@@ -360,7 +389,7 @@ class OnlyWhatIsNamed(unittest.TestCase):
 
     def test_another_shell_for_one_job_is_refused(self):
         self.one(changed(ONCE, ONCE + "    defaults:\n      run:\n        shell: pwsh\n"),
-                 "job once: `defaults` names another shell")
+                 "job once: the key `defaults`")
 
     def test_another_folder_for_every_step_is_refused(self):
         self.one(changed("    shell: bash\n", "    shell: bash\n    working-directory: elsewhere\n"),
@@ -390,8 +419,50 @@ class OnlyWhatIsNamed(unittest.TestCase):
         self.one(changed("          persist-credentials: false\n", "          persist-credentials: true\n"),
                  "the setting `persist-credentials` has to be `false`")
 
-    def test_a_cache_outside_the_folder_of_the_run_is_refused(self):
-        self.one(changed(CACHE, "          path: ../elsewhere\n"), "the setting `path`")
+    def test_a_cache_of_anything_but_what_a_build_writes_is_refused(self):
+        # A cache is put back after the copy of the repository. One that holds files of the
+        # repository would replace the commit of the run by the files of an older run.
+        for path in ("../elsewhere", ".", "tools", "crates", ".git", ".github", "Cargo.lock", "/", "/usr/bin",
+                     "~/.rustup", "~/.cargo/config.toml", "~/.cargo", "target/../tools", "target/"):
+            self.one(changed(CACHE, "          path: %s\n" % path), "the setting `path` has to be one of target")
+
+    def test_the_folders_that_a_cache_may_hold_are_accepted(self):
+        for path in workflows.CACHED:
+            self.assertEqual(found(changed(CACHE, "          path: %s\n" % path)), [], path)
+        several = "          path: |\n            target\n            ~/.cargo/bin\n            ~/.cargo/registry\n"
+        self.assertEqual(found(changed(CACHE, several)), [])
+        self.one(changed(CACHE, several + "            tools\n"), "the setting `path`")
+        self.one(changed(CACHE, several + "            target\n"), "the setting `path`")
+
+    def test_a_cache_that_is_not_keyed_by_the_lock_file_and_the_versions_is_refused(self):
+        for other in ("x", "${{ runner.os }}", "${{ runner.os }}-${{ hashFiles('Cargo.lock') }}",
+                      "${{ runner.os }}-${{ hashFiles('tools/versions', 'Cargo.lock') }}",
+                      "tools-${{ hashFiles('Cargo.lock', 'tools/versions') }}",
+                      "${{ hashFiles('Cargo.lock', 'tools/versions') }}-${{ runner.os }}",
+                      "${{ runner.os }}-${{ hashFiles('Cargo.lock', 'tools/versions') }}-x",
+                      "${{ runner.os }}-${{ hashFiles('**') }}",
+                      "${{ runner.os }}--${{ hashFiles('Cargo.lock', 'tools/versions') }}",
+                      "${{ runner.os }}-A b-${{ hashFiles('Cargo.lock', 'tools/versions') }}"):
+            self.some(changed(KEY, "          key: %s\n" % other), "the setting `key` has to be parts joined by `-`")
+        for good in ("tools-${{ runner.os }}", "${{ runner.os }}-${{ matrix.gate }}", "a1-${{ runner.os }}-b2"):
+            text = changed(KEY, "          key: %s-${{ hashFiles('Cargo.lock', 'tools/versions') }}\n" % good)
+            self.assertEqual(found(text), [], good)
+
+    def test_a_cache_that_takes_an_older_one_where_its_key_is_not_found_is_refused(self):
+        self.one(changed(KEY, KEY + "          restore-keys: ${{ runner.os }}-\n"), "`restore-keys`")
+
+    def test_a_commit_that_the_table_does_not_name_for_the_action_is_refused(self):
+        # Forty digits alone do not show that a commit is one of the action.
+        other = "f" * 40
+        self.one(changed("      - uses: actions/cache@" + COMMIT, "      - uses: actions/cache@" + other),
+                 "the commit of `actions/cache@%s` is not one that the table of this check names" % other)
+
+    def test_the_table_of_commits_names_only_actions_of_the_table_of_actions(self):
+        self.assertEqual(set(REAL_COMMITS), set(workflows.ACTIONS))
+        for action, commits in REAL_COMMITS.items():
+            for commit, version in commits.items():
+                self.assertRegex(commit, r"^[0-9a-f]{40}$", action)
+                self.assertRegex(version, r"^v[0-9]+\.[0-9]+\.[0-9]+$", action)
 
     def test_a_tool_of_another_name_at_the_version_of_a_tool_is_refused(self):
         self.one(changed("cargo install --locked cargo-deny --version", "cargo install --locked another-crate --version"),
@@ -475,11 +546,49 @@ class OnlyWhatIsNamed(unittest.TestCase):
         self.one(changed("  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n      gate:\n        type: string\n"),
                  "`workflow_dispatch` takes no input")
 
-    def test_a_schedule_and_branches_are_accepted(self):
-        text = changed("  push:\n", "  push:\n    branches: [main]\n  schedule:\n    - cron: '17 3 * * 1'\n")
+    def test_a_schedule_is_accepted(self):
+        text = changed("  push:\n", "  push:\n  schedule:\n    - cron: '17 3 * * 1'\n")
         self.assertEqual(found(text), [])
 
+    def test_a_workflow_that_starts_for_some_branches_only_is_refused(self):
+        # A filter can leave out every branch, and a workflow that never starts fails nothing.
+        for below in ("branches: [main]", "branches-ignore: ['**']", "tags: [x]", "paths: [crates]"):
+            self.one(changed("  push:\n", "  push:\n    %s\n" % below), "`push` holds nothing")
+
     # What the reader could be made to pass over.
+
+    def test_a_quoted_text_that_does_not_end_on_its_line_is_refused(self):
+        # In YAML a quoted text may run on over lines, and two quotes inside one are one quote.
+        # A text that this check took for finished would then swallow the keys below it,
+        # `permissions` and `defaults` among them, up to a quote that stands in a comment.
+        swallowed = GOOD.replace("name: push\n", "name: 'push ''\n", 1).replace("on:\n", "# '\non:\n", 1)
+        self.assertNotEqual(swallowed, GOOD)
+        self.one(swallowed, "cannot be read", "a quote directly after a quoted text")
+        for name in ("'''", "'a ''", "'a''b'", '"a""b"', "'a", '"a', "a 'b", "it's", "'a'\"b\""):
+            self.one(changed("name: push\n", "name: %s\n" % name), "cannot be read")
+        self.one(changed("[lint, test, msrv, rules]", "['lint, test, msrv, rules]"), "cannot be read")
+
+    def test_a_comment_sign_inside_quotes_is_refused(self):
+        # Inside a text without quotes around it, a quote is a character, and ` #` starts a comment.
+        for name in ("x' # y'", 'a "b # c" d', "'a # b'"):
+            self.one(changed("name: push\n", "name: %s\n" % name),
+                     "cannot be read", "a `#` after a blank inside quotes")
+        self.assertEqual(found(changed("name: push\n", "name: 'a#b' # a comment\n")), [])
+
+    def test_a_dash_without_a_blank_is_no_item_of_a_list(self):
+        text = changed("      - name: The gate\n", "      -name: The gate\n")
+        self.one(text, "cannot be read")
+
+    def test_names_that_differ_only_in_their_case_are_refused(self):
+        self.some(changed("  once:\n", "  Platform:\n"), "two jobs have names that differ only in their case")
+        self.some(changed("        gate: [lint, test, msrv, rules]\n",
+                          "        gate: [lint, test, msrv, rules]\n        GATE: [lint]\n"),
+                  "two lists of the matrix have names that differ only in their case")
+
+    def test_a_list_of_the_matrix_with_the_name_of_a_key_is_held_to_the_rule_of_versions(self):
+        self.some(changed("        gate: [lint, test, msrv, rules]\n",
+                          "        gate: [lint, test, msrv, rules]\n        uses: [1.89.0, 1.90.0]\n"),
+                  "states a version (`1.89`)")
 
     def test_a_quote_that_is_escaped_does_not_hide_the_rest_of_a_line(self):
         self.one(changed("          key: ${{ runner.os }}-", '          key: "\\" # ${{ secrets.X }}"\n          spare: ${{ runner.os }}-'),
@@ -498,6 +607,16 @@ class OnlyWhatIsNamed(unittest.TestCase):
     def test_a_version_glued_to_a_word_is_two_words(self):
         self.some(changed('--version "$(python3 tools/gate.py versions cargo-deny)"',
                           '--version "$(python3 tools/gate.py versions cargo-deny)"extra'), "and with nothing else")
+
+    def test_a_version_glued_to_the_word_before_or_after_it_is_refused(self):
+        # A shell glues what touches: `"$(...)"--profile` is one word to it, and would be two here.
+        for old, new in (('versions msrv)" --profile', 'versions msrv)"--profile'),
+                         ('rustup toolchain install "$(python3 tools/gate.py versions msrv)"',
+                          'rustup toolchain install x"$(python3 tools/gate.py versions msrv)"'),
+                         ('cargo-deny --version "$(', 'cargo-deny --version"$('),
+                         ('--toolchain "$(python3 tools/gate.py versions nightly)"',
+                          '--toolchain"$(python3 tools/gate.py versions nightly)"')):
+            self.assertTrue(found(changed(old, new)), new)
 
     def test_keys_of_another_case_are_not_known(self):
         self.some(changed("permissions:\n  contents: read\n", "Permissions:\n  contents: read\n"), "the key `Permissions`")

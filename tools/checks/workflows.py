@@ -45,26 +45,51 @@ class Unreadable(Exception):
 # Reading
 
 def strip_comment(line, number):
-    """The line without its comment. A `#` starts one at the start of a line or after a blank."""
+    """The line without its comment. A `#` starts one at the start of a line or after a blank.
+
+    Where a line holds a quote, two readers can disagree about where a text
+    ends, and so about what is a comment and what is the next key. Every form
+    in which they could is refused here: a quote that is still open at the end
+    of its line, since YAML lets a quoted text run on over lines; a quote
+    directly after the end of a quoted text, which is how YAML writes a quote
+    inside one; a backslash inside double quotes; and a `#` after a blank
+    inside quotes, which is a comment where the text around it is no quoted
+    text to YAML.
+    """
     quote = None
+    closed = False        # the character before this one ended a quoted text
     for i, c in enumerate(line):
         if quote:
             if c == "\\" and quote == '"':
-                # In double quotes a backslash changes what the next character means,
-                # a quote among them. This check does not read that form.
                 raise Unreadable(number, "a backslash inside double quotes")
+            if c == "#" and line[i - 1] in " \t":
+                raise Unreadable(number, "a `#` after a blank inside quotes")
             if c == quote:
                 quote = None
-        elif c in "'\"":
+                closed = True
+            continue
+        if c in "'\"":
+            if closed:
+                raise Unreadable(number, "a quote directly after a quoted text")
             quote = c
         elif c == "#" and (i == 0 or line[i - 1] in " \t"):
             return line[:i].rstrip()
+        closed = False
+    if quote:
+        raise Unreadable(number, "a quote that is still open at the end of its line")
     return line.rstrip()
+
+
+def is_item(content):
+    """Whether a line is an item of a list: a dash, and then a blank or nothing."""
+    return content == "-" or content.startswith("- ")
 
 
 def scalar(text, number):
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+        if text[0] in text[1:-1]:
+            raise Unreadable(number, "a quoted text that holds its own quote: %s" % text)
         return text[1:-1]
     if text[:1] in ("&", "*", "!", "{", ">", "|", "@", "`", "%") or text[:1] in ("'", '"'):
         raise Unreadable(number, "a form of YAML that this check does not read: %s" % text)
@@ -113,14 +138,14 @@ class Reader:
         first = self.peek()
         if first is None or first[1] != indent:
             raise Unreadable(first[0] if first else len(self.raw), "an indentation that does not fit")
-        return self.sequence(indent) if first[2].startswith("- ") or first[2] == "-" else self.mapping(indent)
+        return self.sequence(indent) if is_item(first[2]) else self.mapping(indent)
 
     def child(self, number, indent):
         """What stands below a key that has nothing on its own line."""
         following = self.peek()
         if following is None or following[1] <= indent:
             # A list may stand at the indentation of its key.
-            if following is not None and following[1] == indent and following[2].startswith("-"):
+            if following is not None and following[1] == indent and is_item(following[2]):
                 return self.sequence(indent)
             return None
         return self.block(following[1])
@@ -155,7 +180,7 @@ class Reader:
 
     def mapping(self, indent):
         result = {}
-        while self.peek() is not None and self.peek()[1] == indent and not self.peek()[2].startswith("- "):
+        while self.peek() is not None and self.peek()[1] == indent and not is_item(self.peek()[2]):
             number, _, content = self.peek()
             self.at += 1
             self.entry(number, indent, content, result)
@@ -166,7 +191,7 @@ class Reader:
 
     def sequence(self, indent):
         result = []
-        while self.peek() is not None and self.peek()[1] == indent and self.peek()[2].startswith("-"):
+        while self.peek() is not None and self.peek()[1] == indent and is_item(self.peek()[2]):
             number, _, content = self.peek()
             self.at += 1
             rest = content[1:].strip()
@@ -177,7 +202,7 @@ class Reader:
                 item = {}
                 inner = indent + 2
                 self.entry(number, inner, rest, item)
-                while self.peek() is not None and self.peek()[1] == inner and not self.peek()[2].startswith("- "):
+                while self.peek() is not None and self.peek()[1] == inner and not is_item(self.peek()[2]):
                     n, _, c = self.peek()
                     self.at += 1
                     self.entry(n, inner, c, item)
@@ -230,17 +255,24 @@ TOOLS = ("cargo-deny", "cargo-mutants", "mdbook")
 # The keys of each level.
 WORKFLOW_KEYS = ("name", "on", "permissions", "defaults", "jobs")
 TRIGGERS = ("push", "pull_request", "workflow_dispatch", "schedule")
-JOB_KEYS = ("name", "runs-on", "strategy", "timeout-minutes", "needs", "permissions", "defaults",
-            "continue-on-error", "steps")
-STRATEGY_KEYS = ("fail-fast", "max-parallel", "matrix")
+# No job waits for another: the service skips a job whose need failed, and a
+# job that is skipped is not a job that failed.
+JOB_KEYS = ("name", "runs-on", "strategy", "timeout-minutes", "continue-on-error", "steps")
+STRATEGY_KEYS = ("fail-fast", "matrix")
 
 PLAIN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 NUMBER = re.compile(r"^[0-9]{1,6}$")
-A_PATH = re.compile(r"^~?[A-Za-z0-9_./-]+$")
-BRANCH = re.compile(r"^[A-Za-z0-9_./*-]+$")
-# What an expression may read: a value of the matrix, the system of the runner, a hash of files.
-READABLE = re.compile(r"^ (matrix\.[A-Za-z_][A-Za-z0-9_-]*|runner\.os|runner\.arch|"
-                      r"hashFiles\('[A-Za-z0-9_.*/-]+'(, '[A-Za-z0-9_.*/-]+')*\)) $")
+# What a cache is keyed by: the lock file and the file of the versions, so that
+# a change to a dependency, a toolchain or a tool starts from nothing.
+HASH = "${{ hashFiles('Cargo.lock', 'tools/versions') }}"
+# What an expression may read: a value of the matrix, the system of the runner, and that hash.
+READABLE = re.compile(r"^ (matrix\.[A-Za-z_][A-Za-z0-9_-]*|runner\.os|"
+                      r"hashFiles\('Cargo\.lock', 'tools/versions'\)) $")
+# What a cache may hold: what a build writes, and what Cargo fetched or
+# installed. Never a folder of the repository's own files: a cache that is
+# put back after the copy would replace the commit of the run by older files.
+CACHED = ("target", "~/.cargo/bin", "~/.cargo/registry", "~/.cargo/git")
+KEY_PART = re.compile(r"^([a-z0-9]+|\$\{\{ runner\.os \}\}|\$\{\{ matrix\.[A-Za-z_][A-Za-z0-9_-]* \}\})$")
 
 
 def _false(value):
@@ -253,13 +285,21 @@ def _number(value):
 
 def _paths(value):
     lines = value.splitlines() if isinstance(value, str) else []
-    if not lines or not all(A_PATH.match(line) and ".." not in line for line in lines):
-        return "has to be a path, or one path to a line"
+    if not lines or len(set(lines)) != len(lines) or not all(line in CACHED for line in lines):
+        return "has to be one of %s, or several of them, one to a line" % ", ".join(CACHED)
     return None
 
 
 def _key(value):
-    return None if isinstance(value, str) and value.strip() else "has to be a text"
+    """Parts joined by `-`: words, the system of the runner, values of the matrix. The hash is the last."""
+    wrong = ("has to be parts joined by `-`, with `${{ runner.os }}` among them and `%s` as the last. "
+             "A part is a word of small letters and digits, or a value of the matrix" % HASH)
+    if not isinstance(value, str) or not value.endswith("-" + HASH):
+        return wrong
+    parts = value[:-len("-" + HASH)].split("-")
+    if "${{ runner.os }}" not in parts or not all(KEY_PART.match(part) for part in parts):
+        return wrong
+    return None
 
 
 # The actions that a workflow may use, each with its settings: name -> (the
@@ -271,6 +311,17 @@ ACTIONS = {
     "actions/cache": ({"path": _paths, "key": _key}, {}),
 }
 
+# The commits at which an action may be used: commit -> the version that it
+# is, as the action's own repository names it. Forty digits alone do not show
+# that a commit is one of the action: the service also finds a commit that
+# exists only in a copy of the action's repository under another account. A
+# commit is entered here by the change that first uses it, after it was looked
+# up in the action's repository, and that change is reviewed.
+COMMITS = {
+    "actions/checkout": {},
+    "actions/cache": {},
+}
+
 
 def expressions(text):
     """What is wrong with the expressions of a text, as a list."""
@@ -278,15 +329,17 @@ def expressions(text):
     for inner in EXPRESSION.findall(text):
         if not READABLE.match(inner):
             found.append("the expression `${{%s}}` reads something else than a value of the matrix, the "
-                         "system of the runner, or a hash of files" % inner)
+                         "system of the runner, or the hash of the lock file and of `tools/versions`" % inner)
     if "${{" in EXPRESSION.sub("", text) or "}}" in EXPRESSION.sub("", text):
         found.append("an expression that does not end on its line: `%s`" % text.splitlines()[0])
     return found
 
 
-# A version that `gate.py versions` prints, as a shell writes it. In a line it
-# is replaced by one word that begins with a character which no file may hold.
-VERSION_OF = re.compile(r'"\$\(python3? tools/gate\.py versions ([a-z][a-z0-9-]*)\)"')
+# A version that `gate.py versions` prints, as a shell writes it: a word of
+# its own, with a blank or an end of the line on each side, because a shell
+# glues it to whatever touches it. In a line it is replaced by one word that
+# begins with a character which no file may hold.
+VERSION_OF = re.compile(r'(?<!\S)"\$\(python3? tools/gate\.py versions ([a-z][a-z0-9-]*)\)"(?!\S)')
 MARK = "\x00"
 
 
@@ -464,13 +517,8 @@ def triggers(value):
             if not good:
                 found.append("`on`: `schedule` is a list of `cron:` lines")
         elif below is not None:
-            good = isinstance(below, dict) and all(
-                key in ("branches", "branches-ignore", "tags") and isinstance(names, list) and names
-                and all(isinstance(one, str) and BRANCH.match(one) for one in names)
-                for key, names in below.items())
-            if not good:
-                found.append("`on`: `%s` holds nothing, or lists of names under `branches`, "
-                             "`branches-ignore` or `tags`" % name)
+            # No list of branches: a filter can leave out every branch, and the workflow then never starts.
+            found.append("`on`: `%s` holds nothing. The workflow starts for every branch" % name)
     return found
 
 
@@ -519,6 +567,10 @@ def problems_of(text):
     if not isinstance(jobs, dict) or not jobs:
         return found + ["the workflow has no job"]
     lists_of_runners = set()      # (job, key of its matrix) whose list names the runners
+    # The service reads a name without regard to its case, and this check with it.
+    lowered = [name.lower() for name in jobs]
+    if len(set(lowered)) != len(lowered):
+        found.append("two jobs have names that differ only in their case")
     for name in jobs:
         job = jobs[name]
         if not isinstance(job, dict):
@@ -530,16 +582,10 @@ def problems_of(text):
             found.append("job %s: calls another workflow, which this check cannot read" % name)
             continue
         found += unknown(job, JOB_KEYS, "job %s" % name)
-        if "defaults" in job and job["defaults"] != BASH:
-            found.append("job %s: `defaults` names another shell than the workflow" % name)
         if "name" in job and not isinstance(job["name"], str):
             found.append("job %s: `name` has to be a text" % name)
         if "timeout-minutes" in job and _number(job["timeout-minutes"]):
             found.append("job %s: `timeout-minutes` has to be a number" % name)
-        if "needs" in job:
-            needed = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
-            if not all(isinstance(one, str) and one in jobs for one in needed):
-                found.append("job %s: `needs` names something that is no job of this workflow" % name)
 
         # The matrix: lists of plain values, and nothing that adds a combination by itself.
         strategy = job.get("strategy", {})
@@ -550,12 +596,12 @@ def problems_of(text):
             found += unknown(strategy, STRATEGY_KEYS, "job %s, strategy" % name)
             if "fail-fast" in strategy and strategy["fail-fast"] not in ("true", "false"):
                 found.append("job %s: `fail-fast` has to be `true` or `false`" % name)
-            if "max-parallel" in strategy and _number(strategy["max-parallel"]):
-                found.append("job %s: `max-parallel` has to be a number" % name)
             matrix = strategy.get("matrix", {})
             if not isinstance(matrix, dict):
                 found.append("job %s: the matrix is no mapping" % name)
                 matrix = {}
+            if len({key.lower() for key in matrix}) != len(matrix):
+                found.append("job %s: two lists of the matrix have names that differ only in their case" % name)
             for key, values in matrix.items():
                 if key in ("include", "exclude"):
                     found.append("job %s: the matrix holds `%s`, which adds or removes a combination outside "
@@ -617,6 +663,11 @@ def problems_of(text):
                                  "`actions/NAME@` and the 40 digits of the commit" % (where, step["uses"]))
                     continue
                 action = pinned.group(1)
+                if action in ACTIONS and step["uses"].partition("@")[2] not in COMMITS.get(action, {}):
+                    found.append("%s: the commit of `%s` is not one that the table of this check names for "
+                                 "`%s`. A commit is entered there after it was looked up in the repository "
+                                 "of the action" % (where, step["uses"], action))
+                    continue
                 if action not in ACTIONS:
                     found.append("%s: `%s` is not an action that a workflow of gefe may use. Allowed: %s"
                                  % (where, action, ", ".join(sorted(ACTIONS))))
@@ -658,7 +709,8 @@ def problems_of(text):
     stated = []
     for path, mapping in walk(tree):
         for key, below in mapping.items():
-            if key in ("runs-on", "uses"):
+            # The runner of a job, and the action of a step: not a list of a matrix that has such a name.
+            if (key == "runs-on" and len(path) == 2) or (key == "uses" and path[-2:-1] == ("steps",)):
                 continue
             if path[-2:] == ("strategy", "matrix") and path[:1] == ("jobs",) and (path[1], key) in lists_of_runners:
                 continue
@@ -684,6 +736,11 @@ def problems(root):
         if path.suffix not in (".yml", ".yaml"):
             found.append("%s: a file in the folder of the workflows that is no workflow" % path.name)
             continue
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            found.append("%s: cannot be read as a file of text, and what cannot be read is refused: %s"
+                         % (path.name, error))
+            continue
         found.extend("%s: %s" % (path.name, one) for one in problems_of(text))
     return found
