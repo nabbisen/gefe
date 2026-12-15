@@ -1001,12 +1001,13 @@ class BeforeAPush(unittest.TestCase):
 class TheListOfIgnoredFiles(unittest.TestCase):
     """The list of this repository: what it hides, the gate before a push does not compare."""
 
-    # One folder by its whole path from the root: names of letters, digits, `_`, `-` and `.`, and no pattern.
+    # One folder by its whole path from the root: names of letters, digits, `_`, `-` and `.`, none of which
+    # begins with a dot, and no pattern.
     A_FOLDER = re.compile(r"^(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+/$")
-    ADVICE = ("a rule of .gitignore is the whole path of one folder from the root, like `/target/`, with no pattern: "
-              "any other rule also meets a file or a folder inside a package, which a build reads and the gate "
-              "before a push would not compare. What a tool writes elsewhere is named in the list that a copy keeps "
-              "for itself")
+    ADVICE = ("a rule of .gitignore is the whole path of one folder from the root, like `/target/`, with no pattern "
+              "and no name that begins with a dot: any other rule also meets a file or a folder inside a package, "
+              "which a build reads and the gate before a push would not compare. What a tool writes elsewhere, or "
+              "into a folder whose name begins with a dot, is named in the list that a copy keeps for itself")
 
     def rules(self, text):
         """The lines that git reads as rules, as they stand: a space at an end of a line is part of the rule here."""
@@ -1019,6 +1020,15 @@ class TheListOfIgnoredFiles(unittest.TestCase):
         rules = self.rules((HERE.parent / ".gitignore").read_text(encoding="utf-8"))
         self.assertIn("/target/", rules)
         self.assertEqual(self.wrong(rules), [], self.ADVICE)
+
+    def test_no_rule_names_a_folder_in_which_the_commit_holds_a_file(self):
+        # The form cannot tell a folder of a tool from a folder of a package: `/crates/` has the form.
+        def held(folder):
+            return fixtures.git(HERE.parent, "ls-files", "-z", "--", ":(top,literal)" + folder).split("\0")[:-1]
+        for rule in self.rules((HERE.parent / ".gitignore").read_text(encoding="utf-8")):
+            with self.subTest(rule):
+                self.assertEqual(held(rule.strip("/"))[:3], [], "a rule of .gitignore names a folder of the commit")
+        self.assertIn("tools/gate.py", held("tools"), "the question shows nothing")
 
     def test_a_rule_of_another_form_is_seen(self):
         for rule in ("target/", "/target", "__pycache__/", "*.pdb", "**/*.rs.bk", "rustc-ice-*.txt", "*.rs", "**/*.toml",
