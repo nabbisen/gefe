@@ -13,17 +13,19 @@
 //! | Item | What it is |
 //! |---|---|
 //! | [`Seed`] | The seed of a run: a 64-bit number |
+//! | [`RootKey`] | The 256 bits of a seed or of a digest, which give the key of each purpose |
+//! | [`Purpose`] | What a key below a root key is for |
 //! | [`Key`] | 256 bits that make one stream, and child keys by label |
 //! | [`Rng`] | A stream of random numbers, with the routines that draw a value from it |
-//! | [`purpose`] | The labels of the purposes for which a key is derived |
 //! | [`Probability`] | A chance: a finite number from 0 to 1 |
 //! | [`ConfigError`] | A setting that is refused, with its name and the reason |
 //!
 //! # Random numbers
 //!
 //! Every random choice of gefe has one explicit source: a [`Rng`], which comes
-//! from a [`Key`], which comes from a [`Seed`]. There is no global generator,
-//! none that belongs to a thread, and no seed from a clock.
+//! from a [`Key`], which comes from the [`RootKey`] of a [`Seed`], for a
+//! [`Purpose`]. There is no global generator, none that belongs to a thread,
+//! and no seed from a clock.
 //!
 //! The generator is ChaCha with 8 rounds, used as a keyed generator with a
 //! counter. gefe carries its own implementation, and owns every routine that
@@ -50,9 +52,10 @@ mod error;
 mod probability;
 #[cfg(test)]
 mod property_config;
-pub mod purpose;
+mod purpose;
 mod rng;
 
 pub use error::ConfigError;
 pub use probability::Probability;
-pub use rng::{Key, Rng, Seed};
+pub use purpose::Purpose;
+pub use rng::{Key, Rng, RootKey, Seed};

@@ -37,11 +37,23 @@ const DOUBLE_ROUNDS: u32 = 4;
 /// The domain of the words of a stream.
 pub(super) const DOMAIN_STREAM: u64 = 0;
 
-/// The domain of the words of a child key.
+/// The domain of the words of a child key, and of the key of a purpose.
 ///
 /// It differs from the one of a stream, so that no child key repeats a piece
 /// of a stream.
 pub(super) const DOMAIN_DERIVE: u64 = 1;
+
+/// The domain of the words of the root key of a seed.
+///
+/// A root key has a domain of its own, so that no child of a key is a root
+/// key by construction.
+pub(super) const DOMAIN_SEED: u64 = 2;
+
+/// The domain of the words of the root key of a digest.
+///
+/// It differs from the one of a seed, so that no seed and no digest give the
+/// same key by construction.
+pub(super) const DOMAIN_DIGEST: u64 = 3;
 
 /// The block of `key` with the number `counter`, in `domain`.
 pub(super) fn block(key: &[u32; 8], counter: u64, domain: u64) -> [u32; WORDS] {

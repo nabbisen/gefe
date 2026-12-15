@@ -4,14 +4,14 @@ use std::vec::Vec;
 use gefe_math::{ln, sqrt};
 use proptest::prelude::Strategy;
 
-use super::block::{DOMAIN_DERIVE, DOMAIN_STREAM, WORDS, block};
+use super::block::{WORDS, block};
 use super::reference::{
-    Reference, TWO_POW_32, TWO_POW_63, bounds, keys, numbers, stream_that_begins_with,
-    words_handed_out,
+    DERIVE, DIGEST, Reference, SEED, STREAM, TWO_POW_32, TWO_POW_63, bounds, keys, numbers,
+    stream_that_begins_with, words_handed_out,
 };
-use super::{Key, Rng, Seed, as_u64, successor};
-use crate::Probability;
+use super::{Key, Rng, RootKey, Seed, as_u64, successor};
 use crate::property_config::check;
+use crate::{Probability, Purpose};
 
 /// How many keys are compared with the reference, and over how many words
 /// each.
@@ -27,6 +27,53 @@ const CASES: u32 = 20_000;
 /// The key with the given words.
 fn key_of(words: [u32; 8]) -> Key {
     Key { words }
+}
+
+/// The stream that the code of a caller gets from a seed.
+fn stream_of(seed: u64) -> Rng {
+    RootKey::from_seed(Seed(seed))
+        .for_purpose(Purpose::Caller)
+        .stream()
+}
+
+/// The six purposes with their labels, as the design numbers them.
+const PURPOSES: [(Purpose, u64); 6] = [
+    (Purpose::Initialization, 1),
+    (Purpose::Variation, 2),
+    (Purpose::DataSplit, 3),
+    (Purpose::Caller, 4),
+    (Purpose::DomainPoints, 5),
+    (Purpose::TestVectors, 6),
+];
+
+/// The words of a seed as a key: its low half, its high half, and zeros.
+fn plain_of_a_seed(seed: u64) -> [u32; 8] {
+    let low = u32::try_from(seed % TWO_POW_32).unwrap();
+    let high = u32::try_from(seed / TWO_POW_32).unwrap();
+    [low, high, 0, 0, 0, 0, 0, 0]
+}
+
+/// The words of a digest as a key: four bytes to a word, the low byte first.
+fn plain_of_a_digest(digest: &[u8; 32]) -> [u32; 8] {
+    let mut plain = [0; 8];
+    for (position, word) in plain.iter_mut().enumerate() {
+        *word = u32::from(digest[4 * position])
+            + u32::from(digest[4 * position + 1]) * 0x100
+            + u32::from(digest[4 * position + 2]) * 0x1_0000
+            + u32::from(digest[4 * position + 3]) * 0x100_0000;
+    }
+    plain
+}
+
+/// The digest that holds the words of a key, as [`plain_of_a_digest`] reads
+/// them.
+fn digest_of(words: [u32; 8]) -> [u8; 32] {
+    let mut digest = [0; 32];
+    let (groups, _) = digest.as_chunks_mut::<4>();
+    for (group, word) in groups.iter_mut().zip(words) {
+        *group = word.to_le_bytes();
+    }
+    digest
 }
 
 /// Two streams with the same numbers: the same key, twice.
@@ -57,7 +104,7 @@ fn length(n: usize) -> NonZeroUsize {
 fn the_stream_of_a_key_is_the_words_of_the_reference() {
     check(0x57e4_0001, KEYS, &keys(), |words| {
         let mut rng = key_of(words).stream();
-        let mut reference = Reference::new(&words, DOMAIN_STREAM);
+        let mut reference = Reference::new(&words, STREAM);
         for position in 0..WORDS_OF_A_KEY {
             proptest::prop_assert_eq!(rng.next_word(), reference.word(), "word {}", position);
         }
@@ -68,10 +115,10 @@ fn the_stream_of_a_key_is_the_words_of_the_reference() {
 // trace: REP-10 TH-23
 #[test]
 fn a_long_stream_is_the_words_of_the_reference() {
-    let root = Key::from_seed(Seed(42));
-    let words = root.words;
-    let mut rng = root.stream();
-    let mut reference = Reference::new(&words, DOMAIN_STREAM);
+    let key = RootKey::from_seed(Seed(42)).for_purpose(Purpose::Variation);
+    let words = key.words;
+    let mut rng = key.stream();
+    let mut reference = Reference::new(&words, STREAM);
     for position in 0..WORDS_OF_A_LONG_STREAM {
         assert_eq!(rng.next_word(), reference.word(), "word {position}");
     }
@@ -90,7 +137,7 @@ fn a_stream_passes_its_first_2_pow_32_blocks() {
         block: [0; WORDS],
         next: WORDS,
     };
-    let mut reference = Reference::at_block(&words, DOMAIN_STREAM, start);
+    let mut reference = Reference::at_block(&words, STREAM, start);
     for position in 0..4 * WORDS {
         assert_eq!(rng.next_word(), reference.word(), "word {position}");
     }
@@ -107,16 +154,16 @@ fn after_its_last_block_a_stream_begins_again_and_does_not_panic() {
         next: WORDS,
     };
     let last: Vec<u32> = (0..WORDS).map(|_| rng.next_word()).collect();
-    assert_eq!(last, block(&words, u64::MAX, DOMAIN_STREAM));
+    assert_eq!(last, block(&words, u64::MAX, STREAM));
     let first: Vec<u32> = (0..WORDS).map(|_| rng.next_word()).collect();
-    assert_eq!(first, block(&words, 0, DOMAIN_STREAM));
+    assert_eq!(first, block(&words, 0, STREAM));
 }
 
 #[test]
 fn a_new_stream_holds_no_word_before_its_first_block() {
     let mut rng = key_of([5; 8]).stream();
     assert_eq!(words_handed_out(&rng), 0);
-    let [first, ..] = block(&[5; 8], 0, DOMAIN_STREAM);
+    let [first, ..] = block(&[5; 8], 0, STREAM);
     assert_eq!(rng.next_word(), first);
 }
 
@@ -125,13 +172,10 @@ fn a_new_stream_holds_no_word_before_its_first_block() {
 
 // trace: REP-10 REP-03
 #[test]
-fn the_root_key_of_a_seed_is_the_child_with_label_0_of_the_seed_as_a_key() {
+fn the_root_key_of_a_seed_is_the_first_eight_words_of_a_block_in_the_domain_of_seeds() {
     check(0x57e4_0002, CASES, &numbers(), |seed| {
-        let low = u32::try_from(seed % TWO_POW_32).unwrap();
-        let high = u32::try_from(seed / TWO_POW_32).unwrap();
-        let plain = [low, high, 0, 0, 0, 0, 0, 0];
-        let expected = Reference::at_block(&plain, DOMAIN_DERIVE, 0).key();
-        proptest::prop_assert_eq!(Key::from_seed(Seed(seed)).words, expected);
+        let expected = Reference::at_block(&plain_of_a_seed(seed), SEED, 0).key();
+        proptest::prop_assert_eq!(RootKey::from_seed(Seed(seed)).words, expected);
         Ok(())
     });
 }
@@ -140,27 +184,22 @@ fn the_root_key_of_a_seed_is_the_child_with_label_0_of_the_seed_as_a_key() {
 fn the_low_half_of_a_seed_is_the_first_word() {
     // Two seeds that differ in one half only give two keys, and the halves
     // are not swapped.
-    let expected = Reference::at_block(&[7, 0, 0, 0, 0, 0, 0, 0], DOMAIN_DERIVE, 0).key();
-    assert_eq!(Key::from_seed(Seed(7)).words, expected);
-    let expected = Reference::at_block(&[0, 7, 0, 0, 0, 0, 0, 0], DOMAIN_DERIVE, 0).key();
-    assert_eq!(Key::from_seed(Seed(7 * TWO_POW_32)).words, expected);
+    let expected = Reference::at_block(&[7, 0, 0, 0, 0, 0, 0, 0], SEED, 0).key();
+    assert_eq!(RootKey::from_seed(Seed(7)).words, expected);
+    let expected = Reference::at_block(&[0, 7, 0, 0, 0, 0, 0, 0], SEED, 0).key();
+    assert_eq!(RootKey::from_seed(Seed(7 * TWO_POW_32)).words, expected);
+    // The highest bit of a seed is a bit like the others.
+    let expected = Reference::at_block(&[0, 0x8000_0000, 0, 0, 0, 0, 0, 0], SEED, 0).key();
+    assert_eq!(RootKey::from_seed(Seed(TWO_POW_63)).words, expected);
 }
 
 // trace: REP-10
 #[test]
-fn the_root_key_of_a_digest_is_the_child_with_label_0_of_the_digest_as_a_key() {
+fn the_root_key_of_a_digest_is_the_first_eight_words_of_a_block_in_the_domain_of_digests() {
     let digests = proptest::array::uniform32(proptest::num::u8::ANY);
     check(0x57e4_0003, CASES, &digests, |digest| {
-        let mut plain = [0; 8];
-        for (position, word) in plain.iter_mut().enumerate() {
-            // Four bytes to a word, the low byte first.
-            *word = u32::from(digest[4 * position])
-                + u32::from(digest[4 * position + 1]) * 0x100
-                + u32::from(digest[4 * position + 2]) * 0x1_0000
-                + u32::from(digest[4 * position + 3]) * 0x100_0000;
-        }
-        let expected = Reference::at_block(&plain, DOMAIN_DERIVE, 0).key();
-        proptest::prop_assert_eq!(Key::from_digest(&digest).words, expected);
+        let expected = Reference::at_block(&plain_of_a_digest(&digest), DIGEST, 0).key();
+        proptest::prop_assert_eq!(RootKey::from_digest(&digest).words, expected);
         Ok(())
     });
 }
@@ -169,13 +208,215 @@ fn the_root_key_of_a_digest_is_the_child_with_label_0_of_the_digest_as_a_key() {
 fn the_bytes_of_a_digest_are_taken_in_their_order() {
     let mut digest = [0; 32];
     digest[0] = 1;
-    let expected = Reference::at_block(&[1, 0, 0, 0, 0, 0, 0, 0], DOMAIN_DERIVE, 0).key();
-    assert_eq!(Key::from_digest(&digest).words, expected);
+    let expected = Reference::at_block(&[1, 0, 0, 0, 0, 0, 0, 0], DIGEST, 0).key();
+    assert_eq!(RootKey::from_digest(&digest).words, expected);
     let mut digest = [0; 32];
     digest[31] = 1;
-    let expected = Reference::at_block(&[0, 0, 0, 0, 0, 0, 0, 0x0100_0000], DOMAIN_DERIVE, 0).key();
-    assert_eq!(Key::from_digest(&digest).words, expected);
+    let expected = Reference::at_block(&[0, 0, 0, 0, 0, 0, 0, 0x0100_0000], DIGEST, 0).key();
+    assert_eq!(RootKey::from_digest(&digest).words, expected);
 }
+
+// trace: REP-11
+#[test]
+fn a_seed_and_a_digest_give_different_root_keys() {
+    check(0x57e4_0013, CASES, &numbers(), |seed| {
+        // The digest that holds the bytes of the seed, and zeros: as a key,
+        // it has the words of the seed.
+        let digest = digest_of(plain_of_a_seed(seed));
+        proptest::prop_assert_eq!(plain_of_a_digest(&digest), plain_of_a_seed(seed));
+        proptest::prop_assert_ne!(
+            RootKey::from_seed(Seed(seed)).words,
+            RootKey::from_digest(&digest).words
+        );
+        Ok(())
+    });
+}
+
+// trace: REP-11
+#[test]
+fn no_child_of_a_key_and_no_piece_of_its_stream_is_the_root_key_of_its_words() {
+    // A seed or a digest whose words are those of a key gives a root key
+    // that this key cannot derive: the label 0 is tried in every case,
+    // because an earlier design made a root key with it.
+    let labels = (keys(), numbers());
+    check(0x57e4_0014, CASES, &labels, |(words, label)| {
+        let of_a_digest = RootKey::from_digest(&digest_of(words)).words;
+        for label in [0, label] {
+            proptest::prop_assert_ne!(key_of(words).derive(label).words, of_a_digest);
+            proptest::prop_assert_ne!(
+                Reference::at_block(&words, STREAM, label).key(),
+                of_a_digest
+            );
+        }
+        Ok(())
+    });
+    check(0x57e4_0015, CASES, &numbers(), |seed| {
+        let plain = plain_of_a_seed(seed);
+        let of_the_seed = RootKey::from_seed(Seed(seed)).words;
+        proptest::prop_assert_ne!(key_of(plain).derive(0).words, of_the_seed);
+        proptest::prop_assert_ne!(Reference::new(&plain, STREAM).key(), of_the_seed);
+        Ok(())
+    });
+}
+
+// trace: REP-10 REP-11
+#[test]
+fn the_key_of_a_purpose_is_the_first_eight_words_of_the_block_of_its_label() {
+    check(0x57e4_0016, 2_000, &keys(), |words| {
+        let root = RootKey { words };
+        for (purpose, label) in PURPOSES {
+            let expected = Reference::at_block(&words, DERIVE, label).key();
+            proptest::prop_assert_eq!(root.for_purpose(purpose).words, expected, "{:?}", purpose);
+            // Asked for again, it is the same key.
+            proptest::prop_assert_eq!(root.for_purpose(purpose).words, expected);
+        }
+        Ok(())
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Known answers
+//
+// The numbers below were computed by an implementation that is neither this
+// crate nor the reference of its tests, from the definition in the design:
+// the block function with 8 rounds, the four domains, and the labels. That
+// implementation gave the published block of a key of zeros, which a test of
+// the block function holds.
+//
+// They are the reproducibility promise in numbers. The tests above compare
+// gefe with the reference, through the interface of the reference. These do
+// not move when the reference changes, or when a line of gefe and a line of
+// a test are changed together.
+
+// trace: REP-10
+#[test]
+fn the_root_keys_are_the_known_ones() {
+    assert_eq!(
+        RootKey::from_seed(Seed(42)).words,
+        [
+            0x7e98_04fd,
+            0x3a28_d901,
+            0x9593_5bb3,
+            0x8afc_f295,
+            0xf543_85ec,
+            0x8d98_c813,
+            0x9d36_c229,
+            0x954b_7a01,
+        ]
+    );
+    assert_eq!(
+        RootKey::from_seed(Seed(0xfedc_ba98_7654_3210)).words,
+        [
+            0x10ae_1bb3,
+            0xf3a4_961d,
+            0xdd59_ae37,
+            0x0783_2db6,
+            0xb4bd_01a4,
+            0x0c5c_31ab,
+            0x75e1_3c71,
+            0x4ab0_91dd,
+        ]
+    );
+    // The digest of the bytes 1 to 32.
+    let mut digest = [0_u8; 32];
+    for (byte, value) in digest.iter_mut().zip(1..) {
+        *byte = value;
+    }
+    assert_eq!(
+        RootKey::from_digest(&digest).words,
+        [
+            0x78fb_99c5,
+            0xc6ca_18ef,
+            0xfa9d_2296,
+            0x9e52_8a22,
+            0x96c2_2ca2,
+            0x72c0_94dd,
+            0x4ff2_63c7,
+            0xbcd3_f11b,
+        ]
+    );
+}
+
+// trace: REP-10
+#[test]
+fn the_first_draw_of_each_purpose_is_the_known_one() {
+    let known = [
+        (Purpose::Initialization, 0xb739_40cb_f2d5_bd1f),
+        (Purpose::Variation, 0xb03c_adbe_cc46_39f5),
+        (Purpose::DataSplit, 0x7f1f_5da4_7ad6_7a57),
+        (Purpose::Caller, 0x79b1_8a2f_0c2f_efb7),
+        (Purpose::DomainPoints, 0x93d3_3d90_ab61_6f97),
+        (Purpose::TestVectors, 0x509a_fbfe_d14a_be73),
+    ];
+    let root = RootKey::from_seed(Seed(42));
+    for (purpose, first) in known {
+        let mut rng = root.for_purpose(purpose).stream();
+        assert_eq!(rng.next_u64(), first, "{purpose:?}");
+    }
+}
+
+// trace: REP-10
+#[test]
+fn the_draws_of_a_stream_are_the_known_ones() {
+    let root = RootKey::from_seed(Seed(42));
+
+    // The first draws of the stream of a caller, and the first of its second block.
+    let mut rng = root.for_purpose(Purpose::Caller).stream();
+    let first: Vec<u64> = (0..4).map(|_| rng.next_u64()).collect();
+    assert_eq!(
+        first,
+        [
+            0x79b1_8a2f_0c2f_efb7,
+            0x29ca_7e3f_b9f7_39ad,
+            0xfca1_dfa3_23c6_ca00,
+            0x8852_904e_0a8e_e13e,
+        ]
+    );
+    for _ in 4..8 {
+        rng.next_u64();
+    }
+    assert_eq!(rng.next_u64(), 0x1467_8c02_2771_14f7);
+
+    // Three levels down: the stream of slot 5 of generation 3.
+    let mut rng = root
+        .for_purpose(Purpose::Variation)
+        .derive(3)
+        .derive(5)
+        .stream();
+    let drawn: Vec<u64> = (0..4).map(|_| rng.next_u64()).collect();
+    assert_eq!(
+        drawn,
+        [
+            0x8bb8_1709_22a9_2d5b,
+            0x25f7_3754_4e87_faa0,
+            0x44da_b26c_0bbc_a706,
+            0x8f29_5a37_aca9_bae9,
+        ]
+    );
+
+    // The largest label.
+    let mut rng = root.for_purpose(Purpose::Caller).derive(u64::MAX).stream();
+    assert_eq!(
+        [rng.next_u64(), rng.next_u64()],
+        [0xf161_c0b5_f6aa_96d1, 0x037c_7829_cfd8_0084,]
+    );
+
+    // Below the root key of a digest: of the bytes 1 to 32.
+    let mut digest = [0_u8; 32];
+    for (byte, value) in digest.iter_mut().zip(1..) {
+        *byte = value;
+    }
+    let mut rng = RootKey::from_digest(&digest)
+        .for_purpose(Purpose::DomainPoints)
+        .stream();
+    assert_eq!(
+        [rng.next_u64(), rng.next_u64()],
+        [0x49a0_4b43_3d14_8e2d, 0x8396_96bb_7bef_78ad,]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Child keys
 
 // trace: REP-10 REP-11
 #[test]
@@ -185,7 +426,7 @@ fn a_child_key_is_the_first_eight_words_of_the_block_of_its_label() {
         CASES,
         &(keys(), numbers()),
         |(words, label)| {
-            let expected = Reference::at_block(&words, DOMAIN_DERIVE, label).key();
+            let expected = Reference::at_block(&words, DERIVE, label).key();
             proptest::prop_assert_eq!(key_of(words).derive(label).words, expected);
             Ok(())
         },
@@ -239,7 +480,7 @@ fn a_child_key_is_no_piece_of_the_stream_of_its_parent() {
         |(words, label)| {
             let child = key_of(words).derive(label).words;
             // The eight words that the stream has at the place of that label.
-            let mut at_the_same_place = Reference::at_block(&words, DOMAIN_STREAM, label);
+            let mut at_the_same_place = Reference::at_block(&words, STREAM, label);
             proptest::prop_assert_ne!(child, at_the_same_place.key());
             Ok(())
         },
@@ -254,8 +495,9 @@ fn a_child_key_is_no_piece_of_the_stream_of_its_parent() {
 fn a_draw_is_two_words_with_the_first_as_the_low_half() {
     check(0x57e4_0008, 2_000, &keys(), |words| {
         let mut rng = key_of(words).stream();
-        let mut reference = Reference::new(&words, DOMAIN_STREAM);
-        // More draws than one block holds, so that a draw is also taken across two blocks.
+        let mut reference = Reference::new(&words, STREAM);
+        // More draws than one block holds: eight. A draw is two whole words, so none
+        // lies across two blocks, and the ninth is the first of the next block.
         for _ in 0..20 {
             let low = u64::from(reference.word());
             let high = u64::from(reference.word());
@@ -283,12 +525,12 @@ fn below_by_definition(reference: &mut Reference, n: u64) -> (u64, u32) {
     }
 }
 
-// trace: REP-10 ENG-14
+// trace: REP-10
 #[test]
 fn a_bounded_draw_is_what_its_definition_gives_with_as_many_draws() {
     check(0x57e4_0009, CASES, &(keys(), bounds()), |(words, n)| {
         let mut rng = key_of(words).stream();
-        let mut reference = Reference::new(&words, DOMAIN_STREAM);
+        let mut reference = Reference::new(&words, STREAM);
         // Several in a row: a draw that was repeated moves everything after it.
         for _ in 0..4 {
             let before = words_handed_out(&rng);
@@ -355,7 +597,7 @@ fn the_bound_one_gives_zero_with_one_draw() {
 
 #[test]
 fn every_value_below_a_small_bound_is_drawn() {
-    let mut rng = Key::from_seed(Seed(7)).stream();
+    let mut rng = stream_of(7);
     let mut seen = [0_u32; 6];
     for _ in 0..600 {
         let drawn = usize::try_from(rng.below(bound(6))).unwrap();
@@ -368,7 +610,7 @@ fn every_value_below_a_small_bound_is_drawn() {
 // ---------------------------------------------------------------------------
 // `index` and `pick`
 
-// trace: REP-10 REP-04
+// trace: REP-10
 #[test]
 fn an_index_is_the_bounded_draw_computed_in_64_bits() {
     let lengths = (
@@ -419,7 +661,10 @@ fn the_successor_of_a_position_is_one_more() {
 // trace: REP-10
 #[test]
 fn an_item_is_picked_at_the_index_of_the_length() {
-    let cases = (keys(), 1..=40_usize);
+    // Short slices, and slices longer than a byte or two can count.
+    let lengths =
+        proptest::prelude::prop_oneof![1..=40_usize, 41..=300_usize, 65_000..=66_000_usize];
+    let cases = (keys(), lengths);
     check(0x57e4_000d, 2_000, &cases, |(words, len)| {
         let items: Vec<usize> = (0..len).map(|i| i * 3).collect();
         let (mut first, mut second) = twins(words);
@@ -467,7 +712,7 @@ fn unit_by_bits(k: u64) -> f64 {
 fn a_unit_number_is_the_upper_53_bits_of_a_draw_times_2_pow_minus_53() {
     check(0x57e4_000e, CASES, &keys(), |words| {
         let mut rng = key_of(words).stream();
-        let mut reference = Reference::new(&words, DOMAIN_STREAM);
+        let mut reference = Reference::new(&words, STREAM);
         for _ in 0..4 {
             let before = words_handed_out(&rng);
             let drawn = rng.unit();
@@ -545,6 +790,95 @@ fn a_chance_of_one_half_is_decided_at_the_middle_of_the_interval() {
     assert!(rng.chance(Probability::HALF));
 }
 
+// trace: REP-10
+#[test]
+fn a_chance_is_decided_by_strictly_below_at_every_probability() {
+    // A probability of `k * 2^-53` and the two unit numbers at it: the one
+    // that equals it is not below it, and the one before it is.
+    let decided = |k: u64| {
+        let probability = Probability::new(unit_by_bits(k)).unwrap();
+        let mut rng = stream_that_begins_with(&[draw_for(k), draw_for(k - 1)], [8; 8]);
+        (rng.chance(probability), rng.chance(probability))
+    };
+    for k in [1, 2, 3, HALF - 1, HALF, HALF + 1, (1 << 53) - 1] {
+        assert_eq!(decided(k), (false, true), "k = {k}");
+    }
+    check(0x57e4_0017, CASES, &(1..1_u64 << 53), |k| {
+        proptest::prop_assert_eq!(decided(k), (false, true));
+        Ok(())
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Every routine
+
+/// What each routine gives, one after another, with the number of words that
+/// the stream has handed out at the end.
+fn one_of_each(rng: &mut Rng) -> (Vec<u64>, u128) {
+    let items = [10_u64, 20, 30, 40, 50];
+    let mut shuffled = [1_u64, 2, 3, 4, 5, 6, 7];
+    let mut results = std::vec![
+        rng.next_u64(),
+        rng.below(bound(1000)),
+        u64::try_from(rng.index(length(77))).unwrap(),
+        *rng.pick(&items).unwrap(),
+        rng.unit().to_bits(),
+        u64::from(rng.chance(Probability::HALF)),
+        rng.normal().to_bits(),
+    ];
+    rng.shuffle(&mut shuffled);
+    results.extend(shuffled);
+    (results, words_handed_out(rng))
+}
+
+/// No routine has a source beside its stream, and none keeps anything
+/// between two calls but the place in its stream: the same key gives the
+/// same results and the same place, whatever other streams did before and
+/// meanwhile, and whichever thread asks.
+// trace: REP-03 REP-04
+#[test]
+fn every_routine_takes_its_numbers_from_its_stream_and_from_nothing_else() {
+    check(0x57e4_0018, 2_000, &(keys(), keys()), |(words, other)| {
+        let alone = one_of_each(&mut key_of(words).stream());
+
+        // Another stream runs before, and between any two routines.
+        let mut noise = key_of(other).stream();
+        one_of_each(&mut noise);
+        let mut rng = key_of(words).stream();
+        let mut again = Vec::new();
+        again.push(rng.next_u64());
+        noise.normal();
+        again.push(rng.below(bound(1000)));
+        noise.next_u64();
+        again.push(u64::try_from(rng.index(length(77))).unwrap());
+        noise.unit();
+        again.push(*rng.pick(&[10_u64, 20, 30, 40, 50]).unwrap());
+        noise.shuffle(&mut [1, 2, 3]);
+        again.push(rng.unit().to_bits());
+        again.push(u64::from(rng.chance(Probability::HALF)));
+        noise.below(bound(3));
+        again.push(rng.normal().to_bits());
+        let mut shuffled = [1_u64, 2, 3, 4, 5, 6, 7];
+        rng.shuffle(&mut shuffled);
+        again.extend(shuffled);
+        proptest::prop_assert_eq!(&(again, words_handed_out(&rng)), &alone);
+        Ok(())
+    });
+}
+
+// trace: REP-04
+#[test]
+fn a_stream_gives_the_same_numbers_on_another_thread() {
+    let words = [0x0f1e_2d3c; 8];
+    let here = one_of_each(&mut key_of(words).stream());
+    let there = std::thread::Builder::new()
+        .spawn(move || one_of_each(&mut key_of(words).stream()))
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_eq!(here, there);
+}
+
 // ---------------------------------------------------------------------------
 // `normal`
 
@@ -563,12 +897,12 @@ fn normal_by_definition(reference: &mut Reference) -> (f64, u32) {
     }
 }
 
-// trace: REP-10 REP-04
+// trace: REP-10
 #[test]
 fn a_normal_number_is_what_the_polar_method_gives_with_as_many_draws() {
     check(0x57e4_0011, CASES, &keys(), |words| {
         let mut rng = key_of(words).stream();
-        let mut reference = Reference::new(&words, DOMAIN_STREAM);
+        let mut reference = Reference::new(&words, STREAM);
         for _ in 0..4 {
             let before = words_handed_out(&rng);
             let drawn = rng.normal();
@@ -617,6 +951,29 @@ fn a_pair_outside_the_circle_or_at_its_centre_is_drawn_again() {
     }
 }
 
+// trace: REP-10
+#[test]
+fn a_pair_just_inside_the_circle_is_taken() {
+    // u is the coordinate just below 1, and v is 0: s is the largest value
+    // below 1 that the method can meet, and the pair is taken with two draws.
+    let corner = draw_for((1 << 53) - 1);
+    let centre = draw_for(HALF);
+    let u = 2.0 * unit_by_bits((1 << 53) - 1) - 1.0;
+    assert_eq!(u.to_bits(), (1.0 - f64::EPSILON).to_bits());
+    let s = u * u;
+    assert!(s < 1.0);
+    let expected = u * sqrt(-2.0 * ln(s) / s);
+    let mut rng = stream_that_begins_with(&[corner, centre], [1; 8]);
+    let before = words_handed_out(&rng);
+    let drawn = rng.normal();
+    assert_eq!(drawn.to_bits(), expected.to_bits());
+    assert_eq!(draws_between(before, &rng), 2);
+    // The smallest size that a pair with v = 0 gives: about 3 * 10^-8.
+    assert!(drawn > 2.9e-8 && drawn < 3.0e-8, "{drawn}");
+    // On the other side, the coordinate -1 gives s = 1, which is not taken:
+    // the table above holds that.
+}
+
 #[test]
 fn the_first_coordinate_gives_the_sign_and_the_second_only_the_size() {
     let quarter = draw_for(HALF / 2); // the coordinate -0.5
@@ -657,7 +1014,7 @@ fn normal_numbers_have_the_mean_0_and_the_deviation_1() {
     // definition to its purpose, loosely: the stream is fixed, so the sums
     // are, and the limits are several standard errors wide.
     const COUNT: u32 = 200_000;
-    let mut rng = Key::from_seed(Seed(2026)).stream();
+    let mut rng = stream_of(2026);
     let (mut sum, mut squares, mut beyond_two) = (0.0, 0.0, 0_u32);
     for _ in 0..COUNT {
         let x = rng.normal();
@@ -696,7 +1053,9 @@ fn shuffle_by_definition(twin: &mut Rng, items: &mut [u32]) {
 // trace: REP-10
 #[test]
 fn a_shuffle_swaps_from_the_last_position_down() {
-    let cases = (keys(), 0..=64_u32);
+    // Short slices, and slices longer than a byte can count.
+    let lengths = proptest::prelude::prop_oneof![0..=8_u32, 9..=64_u32, 65..=600_u32];
+    let cases = (keys(), lengths);
     check(0x57e4_0012, 4_000, &cases, |(words, len)| {
         let original: Vec<u32> = (0..len).collect();
         let (mut first, mut second) = twins(words);
@@ -717,7 +1076,7 @@ fn a_shuffle_swaps_from_the_last_position_down() {
 #[test]
 fn a_shuffle_draws_once_for_each_item_but_one() {
     // The bounds 2 to 8 are small: a draw is repeated one time in 2^61 at most.
-    let mut rng = Key::from_seed(Seed(11)).stream();
+    let mut rng = stream_of(11);
     let mut items = [0_u8; 8];
     rng.shuffle(&mut items);
     assert_eq!(draws_between(0, &rng), 7);
@@ -725,7 +1084,7 @@ fn a_shuffle_draws_once_for_each_item_but_one() {
 
 #[test]
 fn nothing_is_drawn_for_fewer_than_two_items() {
-    let mut rng = Key::from_seed(Seed(11)).stream();
+    let mut rng = stream_of(11);
     let mut none: [u8; 0] = [];
     rng.shuffle(&mut none);
     let mut one = [9_u8];
@@ -736,7 +1095,7 @@ fn nothing_is_drawn_for_fewer_than_two_items() {
 
 #[test]
 fn every_order_of_three_items_is_reached() {
-    let mut rng = Key::from_seed(Seed(3)).stream();
+    let mut rng = stream_of(3);
     let mut seen = std::collections::BTreeMap::new();
     for _ in 0..600 {
         let mut items = [0_u8, 1, 2];

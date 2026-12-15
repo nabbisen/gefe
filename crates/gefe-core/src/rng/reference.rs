@@ -16,6 +16,16 @@ use super::block::WORDS;
 #[cfg(test)]
 mod tests;
 
+/// The four domains, as the design numbers them: of a stream, of a child key,
+/// of the root key of a seed, and of the root key of a digest.
+///
+/// They are written here a second time, and the tests take them from here. A
+/// test that took them from the code that it tests would pass with any value.
+pub(crate) const STREAM: u64 = 0;
+pub(crate) const DERIVE: u64 = 1;
+pub(crate) const SEED: u64 = 2;
+pub(crate) const DIGEST: u64 = 3;
+
 /// 2^32: the first number that does not fit into one word.
 pub(crate) const TWO_POW_32: u64 = 1 << 32;
 
@@ -112,7 +122,9 @@ pub(crate) fn numbers() -> impl Strategy<Value = u64> {
         1 => Just(0),
         2 => 1..=16_u64,
         2 => TWO_POW_32 - 2..=TWO_POW_32 + 2,
-        4 => TWO_POW_32 + 3..=u64::MAX - 1,
+        2 => TWO_POW_32 + 3..TWO_POW_63,
+        // With the highest bit: a seed or a label is no number with a sign.
+        2 => TWO_POW_63..=u64::MAX - 1,
         1 => Just(u64::MAX),
         6 => proptest::num::u64::ANY,
     ]

@@ -10,7 +10,7 @@ use core::num::{NonZeroU64, NonZeroUsize};
 
 use gefe_math::{ln, sqrt};
 
-use crate::Probability;
+use crate::{Probability, Purpose};
 
 mod block;
 
@@ -19,15 +19,14 @@ mod reference;
 #[cfg(test)]
 mod tests;
 
-use block::{DOMAIN_DERIVE, DOMAIN_STREAM, WORDS, block, halves};
+use block::{DOMAIN_DERIVE, DOMAIN_DIGEST, DOMAIN_SEED, DOMAIN_STREAM, WORDS, block, halves};
 
 // An index is computed in 64 bits on every platform. That is the same number
 // everywhere only where an index fits into 64 bits.
 const _: () = assert!(usize::BITS <= u64::BITS);
 
-/// The label of the root key: a seed or a digest is made into the key of a
-/// run by deriving this child.
-const ROOT: u64 = 0;
+/// The number of the block from which a root key is taken.
+const ROOT_BLOCK: u64 = 0;
 
 /// 2^-53, the distance between two neighbours of [`Rng::unit`].
 const TWO_POW_MINUS_53: f64 = f64::from_bits(0x3ca0_0000_0000_0000);
@@ -41,31 +40,114 @@ const TWO_POW_MINUS_53: f64 = f64::from_bits(0x3ca0_0000_0000_0000);
 /// # Examples
 ///
 /// ```
-/// use gefe_core::{Key, Seed};
+/// use gefe_core::{Purpose, RootKey, Seed};
 ///
-/// let mut first = Key::from_seed(Seed(42)).stream();
-/// let mut again = Key::from_seed(Seed(42)).stream();
+/// let mut first = RootKey::from_seed(Seed(42)).for_purpose(Purpose::Caller).stream();
+/// let mut again = RootKey::from_seed(Seed(42)).for_purpose(Purpose::Caller).stream();
 /// assert_eq!(first.next_u64(), again.next_u64());
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Seed(pub u64);
+
+/// The root key of a run, or of the identity of a candidate: 256 bits from
+/// which the key of each purpose is made.
+///
+/// **A root key has no stream, and no child by a number.** It gives one
+/// thing: the key of a [`Purpose`], by [`RootKey::for_purpose`]. So every
+/// stream of random numbers has a purpose, and the purpose stands by its
+/// name in the code that makes the stream. Code of a caller that needs
+/// random numbers of its own takes [`Purpose::Caller`].
+///
+/// **A seed and a digest give different root keys**, also where the bytes of
+/// the digest are those of the seed: each kind is made in a domain of its
+/// own. And no [`Key`] that is derived anywhere is a root key.
+///
+/// Like a [`Key`], a root key can be neither copied nor cloned.
+///
+/// # Examples
+///
+/// ```
+/// use gefe_core::{Purpose, RootKey, Seed};
+///
+/// let root = RootKey::from_seed(Seed(42));
+/// let mut mine = root.for_purpose(Purpose::Caller).stream();
+/// let _ = mine.next_u64();
+/// ```
+#[derive(Debug)]
+pub struct RootKey {
+    words: [u32; 8],
+}
+
+impl RootKey {
+    /// The root key of a seed.
+    ///
+    /// With the key whose first two words are the low and the high half of
+    /// the seed, and whose other words are zero: the first eight words of the
+    /// block with the number 0, in the domain of the root key of a seed.
+    #[must_use]
+    pub fn from_seed(seed: Seed) -> RootKey {
+        let (low, high) = halves(seed.0);
+        let plain = [low, high, 0, 0, 0, 0, 0, 0];
+        RootKey {
+            words: first_eight(block(&plain, ROOT_BLOCK, DOMAIN_SEED)),
+        }
+    }
+
+    /// The root key of a digest: of the identity of a candidate.
+    ///
+    /// With the key whose eight words are the 32 bytes of the digest in their
+    /// order, four bytes to a word with the low byte first: the first eight
+    /// words of the block with the number 0, in the domain of the root key of
+    /// a digest.
+    ///
+    /// A digest is the output of a hash. Two digests that differ in one bit
+    /// give root keys that have nothing to do with each other, and so do a
+    /// digest and a seed.
+    #[must_use]
+    pub fn from_digest(digest: &[u8; 32]) -> RootKey {
+        let mut plain = [0; 8];
+        // 32 bytes are eight groups of four, and nothing is left over.
+        let (groups, _) = digest.as_chunks::<4>();
+        for (word, group) in plain.iter_mut().zip(groups) {
+            *word = u32::from_le_bytes(*group);
+        }
+        RootKey {
+            words: first_eight(block(&plain, ROOT_BLOCK, DOMAIN_DIGEST)),
+        }
+    }
+
+    /// The key of a purpose.
+    ///
+    /// It is the first eight words of the block of this key whose number is
+    /// the label of the purpose, in the domain of derivation. The same
+    /// purpose gives the same key, however often it is asked for.
+    #[must_use]
+    pub fn for_purpose(&self, purpose: Purpose) -> Key {
+        Key {
+            words: first_eight(block(&self.words, purpose.label(), DOMAIN_DERIVE)),
+        }
+    }
+}
 
 /// A key: 256 bits from which one stream of random numbers is made, and any
 /// number of child keys.
 ///
+/// The first key comes from a [`RootKey`], for a [`Purpose`].
+///
 /// **A key makes one stream.** [`Key::stream`] takes its key, and a key can be
 /// neither copied nor cloned, so that one stream is not used in two places by
-/// accident. Two streams with the same numbers come only from deriving the
-/// same label twice, which is then written out in the code that does it.
+/// accident. Two streams with the same numbers come only from writing the
+/// same derivation twice, from the same seed or digest: the code that does
+/// it says so.
 ///
 /// **That is also how a run is repeated:** from the same seed, the same
-/// labels give the same keys, and each key gives the same stream, on every
-/// platform and with any number of threads.
+/// purpose and labels give the same keys, and each key gives the same
+/// stream, on every supported platform and with any number of threads.
 ///
 /// **A key has children.** [`Key::derive`] gives the child key for a label.
-/// Children of different labels are independent of each other and of the
-/// stream of their parent. The labels of gefe's own purposes are the
-/// constants of [`purpose`](crate::purpose).
+/// Children of different labels are outputs of the generator for different
+/// inputs: gefe treats them as independent of each other and of the stream
+/// of their parent, and that rests on the generator.
 ///
 /// # Examples
 ///
@@ -73,10 +155,10 @@ pub struct Seed(pub u64);
 /// each other:
 ///
 /// ```
-/// use gefe_core::{Key, Seed, purpose};
+/// use gefe_core::{Purpose, RootKey, Seed};
 ///
-/// let root = Key::from_seed(Seed(42));
-/// let generation = root.derive(purpose::CALLER).derive(7);
+/// let root = RootKey::from_seed(Seed(42));
+/// let generation = root.for_purpose(Purpose::Caller).derive(7);
 /// let mut first = generation.derive(0).stream();
 /// let mut second = generation.derive(1).stream();
 /// assert_ne!(first.next_u64(), second.next_u64());
@@ -87,35 +169,6 @@ pub struct Key {
 }
 
 impl Key {
-    /// The root key of a seed.
-    ///
-    /// It is the child with label 0 of the key whose first two words are the
-    /// low and the high half of the seed, and whose other words are zero.
-    #[must_use]
-    pub fn from_seed(seed: Seed) -> Key {
-        let (low, high) = halves(seed.0);
-        let plain = Key {
-            words: [low, high, 0, 0, 0, 0, 0, 0],
-        };
-        plain.derive(ROOT)
-    }
-
-    /// The root key of a digest: of the identity of a candidate.
-    ///
-    /// It is the child with label 0 of the key whose eight words are the 32
-    /// bytes of the digest in their order, four bytes to a word with the low
-    /// byte first.
-    #[must_use]
-    pub fn from_digest(digest: &[u8; 32]) -> Key {
-        let mut words = [0; 8];
-        // 32 bytes are eight groups of four, and nothing is left over.
-        let (groups, _) = digest.as_chunks::<4>();
-        for (word, group) in words.iter_mut().zip(groups) {
-            *word = u32::from_le_bytes(*group);
-        }
-        Key { words }.derive(ROOT)
-    }
-
     /// The child key for a label.
     ///
     /// It is the first eight words of the block of this key whose number is
@@ -123,9 +176,8 @@ impl Key {
     /// child, however often it is asked for and whatever else was derived.
     #[must_use]
     pub fn derive(&self, label: u64) -> Key {
-        let [w0, w1, w2, w3, w4, w5, w6, w7, ..] = block(&self.words, label, DOMAIN_DERIVE);
         Key {
-            words: [w0, w1, w2, w3, w4, w5, w6, w7],
+            words: first_eight(block(&self.words, label, DOMAIN_DERIVE)),
         }
     }
 
@@ -160,9 +212,9 @@ impl Key {
 ///
 /// ```
 /// use core::num::NonZeroU64;
-/// use gefe_core::{Key, Probability, Seed};
+/// use gefe_core::{Probability, Purpose, RootKey, Seed};
 ///
-/// let mut rng = Key::from_seed(Seed(42)).stream();
+/// let mut rng = RootKey::from_seed(Seed(42)).for_purpose(Purpose::Caller).stream();
 /// let six = NonZeroU64::new(6).ok_or("six is not zero")?;
 /// let die = rng.below(six) + 1;
 /// assert!((1..=6).contains(&die));
@@ -324,6 +376,12 @@ impl Rng {
     }
 }
 
+/// The first eight words of a block: a key.
+fn first_eight(block: [u32; WORDS]) -> [u32; 8] {
+    let [w0, w1, w2, w3, w4, w5, w6, w7, ..] = block;
+    [w0, w1, w2, w3, w4, w5, w6, w7]
+}
+
 /// The low half of a 128-bit number.
 fn low_half(product: u128) -> u64 {
     let (low, _) = two_halves(product);
@@ -376,8 +434,8 @@ fn as_u64(len: NonZeroUsize) -> NonZeroU64 {
 
 /// `i + 1`, which is never zero.
 ///
-/// The caller passes a position of a slice. No slice has `usize::MAX`
-/// elements, so nothing saturates.
+/// The caller passes a position of a slice, which is below the length of the
+/// slice, so nothing saturates.
 fn successor(i: usize) -> NonZeroUsize {
     NonZeroUsize::MIN.saturating_add(i)
 }

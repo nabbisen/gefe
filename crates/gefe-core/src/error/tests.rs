@@ -16,6 +16,7 @@ fn one_of_each() -> [ConfigError; 8] {
     ]
 }
 
+// trace: ENG-14
 #[test]
 fn each_function_makes_its_variant_with_the_fields_as_they_were_passed() {
     let [zero, empty, above, range, finite, conflict, name, duplicate] = one_of_each();
@@ -77,6 +78,33 @@ fn each_variant_has_a_message_that_names_the_field_and_says_what_to_do() {
         assert!(sentences >= 2, "{message}");
         assert!(message.is_ascii(), "{message}");
         assert!(!message.contains('\n'), "{message}");
+    }
+}
+
+/// The messages, word for word. A message is what a user reads: one that
+/// names the two settings of a conflict in the other order, or a ceiling that
+/// is off by one, would pass a test that looks at its form only.
+// trace: ENG-14
+#[test]
+fn each_message_is_the_one_that_is_written_here() {
+    let messages = [
+        "`population` is zero. Give a number of at least 1.",
+        "`objectives` is empty. Give at least one element.",
+        "`offspring` is above 1000000, the largest value that gefe supports for it. Give a \
+         value of at most 1000000.",
+        "`value` is outside the range that is allowed for it. The documentation of the \
+         function that refused it names the range.",
+        "`target` is NaN or infinite. Give a finite number, and look at where the value was \
+         computed: a division by zero gives one of them.",
+        "`elites` does not fit `population`. Change one of the two. The documentation of the \
+         function that refused them says how they have to fit.",
+        "`name` is empty, too long, or holds a character that a name may not hold. The \
+         documentation of the function that refused it says what a name is.",
+        "The name of the element at index 3 of `objectives` occurred before in the list. Give \
+         each element a name of its own.",
+    ];
+    for (error, message) in one_of_each().iter().zip(messages) {
+        assert_eq!(error.to_string(), message);
     }
 }
 
