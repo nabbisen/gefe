@@ -1,0 +1,16 @@
+#!/bin/sh
+# The hook of git before a push. It runs the gate before a push, and a push
+# goes out only where that gate passed.
+#
+# Switch it on once in a copy of the repository:
+#
+#     git config core.hooksPath tools/hooks
+#
+# git names on standard input what is pushed, and the gate reads it: it
+# refuses a push of another commit than the one that is checked out.
+
+root="$(git rev-parse --show-toplevel)" || exit 1
+if command -v python3 >/dev/null 2>&1; then
+    exec python3 "$root/tools/gate.py" prepush --hook
+fi
+exec python "$root/tools/gate.py" prepush --hook

@@ -1,0 +1,44 @@
+# Advisories, licenses, sources and bans (ADR-0030). `python3 tools/gate.py deny`
+# runs cargo-deny with this file, at the version that `tools/versions` names.
+
+[graph]
+# Every platform that gefe supports (ADR-0036).
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
+all-features = true
+
+[advisories]
+# No known vulnerability, and no crate that is marked as unmaintained without a
+# recorded decision. An exception is an entry of `ignore` with the record that
+# decided it.
+unmaintained = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# The allow-list: the licenses of the admitted crates and of the carried code.
+# A further license is added only by a record.
+allow = ["Apache-2.0", "MIT"]
+confidence-threshold = 0.93
+
+[licenses.private]
+# gefe's own packages are not published yet, and are checked like any other.
+ignore = false
+
+[bans]
+# No two versions of one crate without a recorded reason, and no version
+# requirement that accepts anything.
+multiple-versions = "deny"
+wildcards = "deny"
+# A dependency by path inside the workspace states its version too.
+allow-wildcard-paths = false
+
+[sources]
+# The public registry only.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

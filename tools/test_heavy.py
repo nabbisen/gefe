@@ -1,0 +1,158 @@
+"""Self-tests of the guard for heavy runs.
+
+The readings of the temperature and of the load are given by the test, so
+that each rule of the guard is tried without heating a machine.
+"""
+import os
+import pathlib
+import sys
+import tempfile
+import threading
+import unittest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import child  # noqa: E402
+import heavy  # noqa: E402
+
+HERE = pathlib.Path(__file__).resolve().parent
+SLEEP = [sys.executable, "-B", "-c", "import time; time.sleep(1.0); print('done')"]
+# A child that says the longest time that it stood still between two of its steps.
+GAPS = [sys.executable, "-B", "-c",
+        "import time\n"
+        "longest, last = 0.0, time.monotonic()\n"
+        "for _ in range(40):\n"
+        "    time.sleep(0.025)\n"
+        "    now = time.monotonic()\n"
+        "    longest, last = max(longest, now - last), now\n"
+        "print('%.3f' % longest)\n"]
+SHOW = [sys.executable, "-B", "-c",
+        "import os; print(os.environ['CARGO_BUILD_JOBS'], os.environ['RUST_TEST_THREADS'])"]
+
+
+class Readings:
+    """A sensor that gives the readings of a list, one for each call, and then its last one."""
+
+    def __init__(self, *values):
+        self.values = list(values)
+        self.lock = threading.Lock()
+
+    def __call__(self):
+        with self.lock:
+            return self.values.pop(0) if len(self.values) > 1 else self.values[0]
+
+
+def guarded(command, folder, **options):
+    said = []
+    options.setdefault("sensor", Readings(50.0))
+    options.setdefault("load_of", lambda: 0.0)
+    options.setdefault("step", 0.05)
+    outcome, report = heavy.run(command, env=dict(os.environ), cwd=HERE, capture=True, echo=False,
+                                lock_path=pathlib.Path(folder) / "heavy.lock", say=said.append, **options)
+    return outcome, report, said
+
+
+class Guard(unittest.TestCase):
+    def test_at_most_half_the_cores(self):
+        self.assertGreaterEqual(heavy.jobs(), 1)
+        self.assertLessEqual(heavy.jobs(), max(1, heavy.cores() // 2))
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, _, _ = guarded(SHOW, folder)
+        self.assertEqual(outcome.output.split(), [str(heavy.jobs())] * 2)
+
+    def test_the_duration_and_the_peak_temperature_are_reported(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, report, _ = guarded(SLEEP, folder, sensor=Readings(50.0, 61.0, 58.0))
+        self.assertEqual(outcome.status, 0)
+        self.assertGreaterEqual(report.seconds, 1.0)
+        self.assertEqual(report.peak_temperature, 61.0)
+        self.assertIn("peak temperature 61 °C", report.line())
+        self.assertIn("heavy run: ", report.line())
+
+    @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
+    def test_a_run_is_paused_above_the_threshold_until_it_is_cool(self):
+        # Two readings before the start and one in the run are cool. Then 90, three readings that are
+        # not cool enough, and 60. The child is in its loop by the time of the hot reading.
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, report, said = guarded(GAPS, folder, step=0.2,
+                                            sensor=Readings(50.0, 50.0, 50.0, 90.0, 80.0, 75.0, 72.0, 60.0))
+        self.assertEqual(outcome.status, 0)
+        # The child stood still for the three readings that were not cool enough.
+        self.assertGreaterEqual(float(outcome.output), 0.4, outcome.output)
+        self.assertGreaterEqual(report.paused, 0.4)
+        self.assertEqual(report.peak_temperature, 90.0)
+        self.assertEqual(report.attempts, 1)
+        self.assertTrue(any("paused until below 70" in line for line in said), said)
+        self.assertTrue(any("goes on" in line for line in said), said)
+        self.assertIn("paused for", report.line())
+
+    def test_a_run_that_measures_time_is_void_above_the_threshold_and_repeated_after_cooling(self):
+        # In the first attempt the temperature passes the threshold. The second stays cool.
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, report, said = guarded(SLEEP, folder, timing=True,
+                                            sensor=Readings(50.0, 50.0, 90.0, 60.0))
+        self.assertIsNotNone(outcome)
+        self.assertEqual(outcome.status, 0)
+        self.assertEqual(report.attempts, 2)
+        self.assertEqual(report.paused, 0.0)
+        self.assertFalse(report.void)
+        self.assertTrue(any("This run is void" in line for line in said), said)
+
+    def test_a_run_that_measures_time_and_is_hot_in_every_attempt_stays_void(self):
+        main = threading.main_thread()
+
+        def sensor():
+            # Cool where the guard looks before an attempt, and hot where it watches the run.
+            return 60.0 if threading.current_thread() is main else 95.0
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, report, _ = guarded(SLEEP, folder, timing=True, sensor=sensor)
+        self.assertIsNone(outcome)
+        self.assertTrue(report.void)
+        self.assertEqual(report.attempts, heavy.ATTEMPTS)
+        self.assertIn("VOID", report.line())
+
+    def test_a_run_does_not_start_while_the_machine_is_hot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(heavy.Busy) as raised:
+                guarded(SLEEP, folder, sensor=Readings(91.0), patience=0.1)
+        self.assertIn("temperature stayed", str(raised.exception))
+
+    def test_a_system_without_a_reading_says_so_and_runs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, report, said = guarded(SHOW, folder, sensor=lambda: None, load_of=lambda: None)
+        self.assertEqual(outcome.status, 0)
+        self.assertIsNone(report.peak_temperature)
+        self.assertTrue(any("no reading of the temperature" in line for line in said), said)
+        self.assertTrue(any("no reading of the load" in line for line in said), said)
+        self.assertIn("no reading of the temperature", report.line())
+
+    def test_a_run_does_not_start_while_the_machine_is_loaded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(heavy.Busy) as raised:
+                guarded(SHOW, folder, load_of=lambda: float(heavy.cores()), patience=0.1)
+        self.assertIn("load stayed", str(raised.exception))
+
+    def test_one_heavy_run_at_a_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = heavy.Lock(pathlib.Path(folder) / "heavy.lock")
+            self.assertTrue(other.take())
+            try:
+                with self.assertRaises(heavy.Busy) as raised:
+                    guarded(SHOW, folder, patience=0.1)
+                self.assertIn("another heavy run", str(raised.exception))
+            finally:
+                other.give_back()
+            outcome, _, _ = guarded(SHOW, folder)
+            self.assertEqual(outcome.status, 0)
+
+    def test_the_lock_is_given_back_after_a_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            guarded(SHOW, folder)
+            again = heavy.Lock(pathlib.Path(folder) / "heavy.lock")
+            self.assertTrue(again.take())
+            again.give_back()
+
+
+if __name__ == "__main__":
+    unittest.main()

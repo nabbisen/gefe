@@ -1,0 +1,14 @@
+# Every text file has line feeds on every platform, so that a file which a
+# test compares is the same bytes everywhere (RFC 001).
+* text=auto eol=lf
+
+# Files that are text whatever a system guesses.
+*.rs text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.txt text eol=lf
+tools/versions text eol=lf
+tools/hooks/* text eol=lf

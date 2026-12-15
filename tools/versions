@@ -1,0 +1,21 @@
+# The one place that names a version of a toolchain or of a tool.
+#
+# The gates and the workflows both read it, and neither states a version
+# itself: `python3 tools/gate.py versions` prints what stands here. A change
+# to a line is a change to what every gate runs with, and is reviewed as one.
+#
+# The minimum Rust version is not here. It is the `rust-version` of the
+# workspace in `Cargo.toml`, where Cargo needs it, and the gates read it there.
+#
+# Form: `name = value`, one to a line. A line that starts with `#` is a comment.
+
+# The stable compiler of the gates.
+rust = 1.100.1
+
+# The nightly toolchain of the interpreter, pinned to a date.
+nightly = nightly-2026-11-21
+
+# Tools that are run and not linked.
+cargo-deny = 0.20.2
+cargo-mutants = 27.1.0
+mdbook = 0.5.4

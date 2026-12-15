@@ -1,0 +1,69 @@
+"""Self-tests of the check of the lock file."""
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import fixtures  # noqa: E402
+import lock_file  # noqa: E402
+
+
+def committed(folder):
+    root = fixtures.repository(fixtures.write(folder, fixtures.base()))
+    fixtures.lock(root)
+    fixtures.commit(root, "the workspace")
+    return root
+
+
+# trace: TH-32
+class LockFile(unittest.TestCase):
+    def one(self, problems, word):
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(word, problems[0])
+
+    def test_a_committed_lock_file_that_agrees_with_the_manifests_is_accepted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(lock_file.problems(committed(folder)), [])
+
+    def test_a_missing_lock_file_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = fixtures.repository(fixtures.write(folder, fixtures.base()))
+            fixtures.commit(root, "the workspace")
+            self.one(lock_file.problems(root), "Cargo.lock is missing")
+
+    def test_a_lock_file_that_is_not_committed_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = fixtures.repository(fixtures.write(folder, fixtures.base()))
+            fixtures.commit(root, "the workspace")
+            fixtures.lock(root)
+            self.one(lock_file.problems(root), "not committed")
+
+    def test_a_lock_file_that_differs_from_the_commit_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = committed(folder)
+            with open(root / "Cargo.lock", "a", encoding="utf-8") as lock:
+                lock.write("\n")
+            self.one(lock_file.problems(root), "differs from the commit")
+
+    def test_a_lock_file_that_does_not_agree_with_the_manifests_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = committed(folder)
+            packages = fixtures.base()
+            packages["gefe-gp"] = {"folder": "crates/gefe-gp", "dependencies": ["gefe-core"]}
+            fixtures.write(root, packages)
+            fixtures.commit(root, "a crate, without the lock file")
+            self.one(lock_file.problems(root), "does not agree with the manifests")
+
+    def test_reading_the_workspace_leaves_the_lock_file_as_it_is(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = committed(folder)
+            before = (root / "Cargo.lock").read_bytes()
+            lock_file.problems(root)
+            self.assertEqual((root / "Cargo.lock").read_bytes(), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

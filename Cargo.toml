@@ -1,0 +1,78 @@
+# The workspace of gefe. RFC 001 fixes what stands here: the members, the shared
+# settings, and the one table of lints.
+
+[workspace]
+resolver = "3"
+members = [
+    "crates/gefe-math",
+    "crates/gefe-core",
+    "crates/gefe-engine",
+    "crates/gefe-ga",
+    "joint-tests",
+    "benches",
+]
+
+[workspace.package]
+# A build between two releases says so (ADR-0034).
+version = "0.1.0-dev"
+edition = "2024"
+# The minimum Rust version, looked at again at every release (ADR-0036).
+rust-version = "1.89"
+license = "Apache-2.0"
+authors = ["nabbisen"]
+repository = "https://github.com/nabbisen/gefe"
+# Nothing is published before the owner authorizes it.
+publish = false
+
+# gefe's crates require each other by exact version and by path (ADR-0018,
+# ADR-0030), in a table `[workspace.dependencies]` that stands here. A line of
+# it is written by the unit that first uses the dependency, in this form:
+#
+#     gefe-math = { path = "crates/gefe-math", version = "=0.1.0-dev" }
+#
+# The compiler of the gates reports a dependency that nothing uses, and the
+# gates treat a warning as an error.
+
+# One table of lints. Every package inherits it, and a check holds that.
+# Each row of the table "The workspace" of RFC 001 is one block here.
+[workspace.lints.rust]
+# No `unsafe`.
+unsafe_code = "forbid"
+# Public items are documented. CI turns every warning into an error.
+missing_docs = "warn"
+# A result is not dropped unseen.
+unused_must_use = "deny"
+# Every public type can be printed in a message.
+missing_debug_implementations = "deny"
+# A configuration flag that is misspelled is an error. The flags that exist:
+# `gefe_fresh_seeds`, the weekly pass of the property tests with fresh seeds.
+unexpected_cfgs = { level = "deny", check-cfg = ['cfg(gefe_fresh_seeds)'] }
+
+[workspace.lints.clippy]
+# No input causes a panic.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+# No conversion that loses a value.
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"
+cast_precision_loss = "deny"
+# Floats are compared by a stated rule.
+float_cmp = "deny"
+float_cmp_const = "deny"
+# No loop over a hash map or set.
+iter_over_hash_type = "deny"
+# Nothing is printed with a macro that panics.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+# The lists of `clippy.toml`.
+disallowed_methods = "deny"
+disallowed_macros = "deny"
+# A result is not dropped unseen.
+must_use_candidate = "deny"
+return_self_not_must_use = "deny"

@@ -1,0 +1,13 @@
+[package]
+name = "joint-tests"
+description = "Tests that need crates of gefe which may not depend on each other. Not published."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

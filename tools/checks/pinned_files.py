@@ -1,0 +1,50 @@
+"""The pinned files: a commit that changes one says so in the changelog.
+
+A pinned file holds a result that gefe made once and that a test compares
+from then on. A change to one is a change of results. The rule: a commit that
+adds, changes or removes a file under `joint-tests/pinned/` adds a line to
+`CHANGELOG.md` that names the file, in the same commit.
+
+The check reads the history, so it holds on every machine and for every
+commit, and not only for the commits of one push. A copy of the repository
+without its whole history cannot be checked, and is refused.
+
+Standard library only.
+"""
+import pathlib
+import subprocess
+
+from workspace import CheckError
+
+FOLDER = "joint-tests/pinned"
+CHANGELOG = "CHANGELOG.md"
+
+
+def git(root, *args):
+    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise CheckError("git %s failed: %s" % (" ".join(args), done.stderr.strip()))
+    return done.stdout
+
+
+def problems(root):
+    root = pathlib.Path(root)
+    if git(root, "rev-parse", "--is-shallow-repository").strip() != "false":
+        return ["the repository does not hold its whole history, so the commits that changed a pinned file "
+                "cannot be read"]
+    if not git(root, "rev-list", "--max-count=1", "--all").strip():
+        return []
+    found = []
+    # `-m` and `--first-parent` read a merge as one change against its first parent.
+    commits = git(root, "log", "--first-parent", "-m", "--format=%H", "--", FOLDER).split()
+    for commit in commits:
+        changed = [line for line in git(root, "show", "--first-parent", "-m", "--format=", "--name-only",
+                                        commit, "--", FOLDER).splitlines() if line.strip()]
+        patch = git(root, "show", "--first-parent", "-m", "--format=", "--unified=0", commit, "--", CHANGELOG)
+        added = [line[1:] for line in patch.splitlines() if line.startswith("+") and not line.startswith("+++")]
+        for path in changed:
+            name = pathlib.PurePosixPath(path).name
+            if not any(name in line for line in added):
+                found.append("commit %s changes %s, and adds no line to %s that names `%s`"
+                             % (commit[:12], path, CHANGELOG, name))
+    return found

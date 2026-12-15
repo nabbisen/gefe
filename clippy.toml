@@ -1,0 +1,83 @@
+# The lists that the lints `disallowed_methods` and `disallowed_macros` enforce,
+# and what code of tests may do. RFC 001, "The workspace". Each entry gives its
+# reason as the message.
+
+disallowed-methods = [
+    # Math functions and rounding of the platform. ADR-0009: gefe-math, and a
+    # comparison that is written out.
+    { path = "f64::sqrt", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::cbrt", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::hypot", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::ln", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::ln_1p", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::log", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::log2", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::log10", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::exp", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::exp2", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::exp_m1", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::powf", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::powi", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::sin", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::cos", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::tan", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::sin_cos", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::asin", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::acos", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::atan", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::atan2", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::sinh", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::cosh", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::tanh", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::asinh", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::acosh", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::atanh", reason = "the platform's math differs between builds: use gefe-math (ADR-0009)" },
+    { path = "f64::floor", reason = "rounding of the platform: write the rule out (ADR-0009)" },
+    { path = "f64::ceil", reason = "rounding of the platform: write the rule out (ADR-0009)" },
+    { path = "f64::round", reason = "rounding of the platform: write the rule out (ADR-0009)" },
+    { path = "f64::round_ties_even", reason = "rounding of the platform: write the rule out (ADR-0009)" },
+    { path = "f64::trunc", reason = "rounding of the platform: write the rule out (ADR-0009)" },
+    { path = "f64::fract", reason = "rounding of the platform: write the rule out (ADR-0009)" },
+    { path = "f64::mul_add", reason = "a fused multiply-add changes a result (ADR-0009)" },
+    { path = "f64::min", reason = "it leaves the sign of a zero open: write the comparison out (ADR-0009)" },
+    { path = "f64::max", reason = "it leaves the sign of a zero open: write the comparison out (ADR-0009)" },
+    { path = "f64::clamp", reason = "it leaves the sign of a zero open: write the comparison out (ADR-0009)" },
+
+    # No hidden input.
+    { path = "std::env::var", reason = "no hidden input: a result does not depend on the environment (REP-13)" },
+    { path = "std::env::var_os", reason = "no hidden input: a result does not depend on the environment (REP-13)" },
+    { path = "std::env::vars", reason = "no hidden input: a result does not depend on the environment (REP-13)" },
+    { path = "std::env::vars_os", reason = "no hidden input: a result does not depend on the environment (REP-13)" },
+    { path = "std::backtrace::Backtrace::capture", reason = "no hidden input: capturing a backtrace reads the environment" },
+    { path = "std::backtrace::Backtrace::force_capture", reason = "no hidden input: a backtrace depends on the build and the machine" },
+
+    # The clocks are read in one named place each.
+    { path = "std::time::Instant::now", reason = "the clocks are read in one named place each (TH-39)" },
+    { path = "std::time::Instant::elapsed", reason = "the clocks are read in one named place each (TH-39)" },
+    { path = "std::time::SystemTime::now", reason = "the clocks are read in one named place each (TH-39)" },
+    { path = "std::time::SystemTime::elapsed", reason = "the clocks are read in one named place each (TH-39)" },
+
+    # Threads are started through a builder.
+    { path = "std::thread::spawn", reason = "threads are started through a builder, which can fail with an error" },
+    { path = "std::thread::Scope::spawn", reason = "threads are started through a builder, which can fail with an error" },
+
+    # Nothing is truncated or renamed.
+    { path = "std::fs::File::create", reason = "it truncates a file that exists: nothing is truncated or renamed" },
+    { path = "std::fs::rename", reason = "it replaces a file that exists: nothing is truncated or renamed" },
+    { path = "std::fs::write", reason = "it truncates a file that exists: nothing is truncated or renamed" },
+]
+
+disallowed-macros = [
+    { path = "std::print", reason = "libraries are silent (TEL-04), and the macro panics when the write fails" },
+    { path = "std::println", reason = "libraries are silent (TEL-04), and the macro panics when the write fails" },
+    { path = "std::eprint", reason = "libraries are silent (TEL-04), and the macro panics when the write fails" },
+    { path = "std::eprintln", reason = "libraries are silent (TEL-04), and the macro panics when the write fails" },
+    { path = "std::dbg", reason = "libraries are silent (TEL-04)" },
+]
+
+# What code of tests may do: unwrap, expect, panic and index. The other rules
+# hold in tests as well.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

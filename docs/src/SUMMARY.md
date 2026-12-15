@@ -76,6 +76,7 @@
 - [Residual Risks](project/residual-risks.md)
 - [Open Decisions](project/open-decisions.md)
 - [Implementation Plan](project/implementation-plan.md)
+- [Development](project/development.md)
 - [Source Materials Review](project/source-materials.md)
 - [Initial Investigation](project/investigation.md)
   - [Project Inventory](project/inventory.md)

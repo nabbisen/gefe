@@ -1,0 +1,778 @@
+#!/usr/bin/env python3
+"""Every gate of gefe, each as a subcommand that CI and a developer both call.
+
+    python3 tools/gate.py GATE [--ci] [--offline]
+
+    fmt       formatting of the workspace
+    lint      lints, with every warning as an error
+    test      every test, in a debug and in a release build; --fresh for fresh seeds
+    nostd     the four crates, built for a target without the standard library
+    msrv      the build and the tests with the minimum Rust version
+    rules     the self-tests of the scripts, and then the checks of tools/checks/
+    deny      advisories, licenses, sources and bans
+    docs      the documentation: its tools, its generated pages, the book, the API
+    stress    each stress run by itself, through the guard
+    miri      the tests under the interpreter, for a big-endian and a 32-bit target
+    latest    the tests with the newest stable compiler that is installed (a notice)
+    prepush   the gate before a push
+    mutants   mutation testing of the four crates, through the guard
+    bench     the benchmark programs, through the guard
+    versions  prints what tools/versions holds; with a name, that one value
+
+What holds for every gate, so that it shows the same thing wherever it runs:
+
+- The compiler and the tools are those of tools/versions. With another, the
+  gate says so in its first line and ends with a status that is not 0.
+- The lock file decides: every build is made with --locked.
+- The caller's environment does not reach a gate. A fixed list of variables is
+  passed on, and nothing else.
+- The last line names the gate, the result, the commit and the compiler.
+
+--ci       for a machine that runs nothing else: all cores, and no guard
+--offline  nothing is fetched: no crate, and no list of advisories
+
+Standard library only, from Python 3.11 on.
+"""
+import argparse
+import datetime
+import json
+import os
+import pathlib
+import platform
+import re
+import subprocess
+import sys
+
+if sys.version_info < (3, 11):
+    sys.exit("gate: Python 3.11 or later is needed, and this is %s" % platform.python_version())
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import tomllib  # noqa: E402
+
+import child  # noqa: E402
+import heavy  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# The crates of the core layer that exist (ADR-0002). `nostd`, `miri` and
+# `mutants` run on exactly these, and fail when one is missing.
+CORE_CRATES = ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga")
+NO_STD_TARGET = "thumbv7em-none-eabihf"
+MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
+
+# The stress runs: one for each ceiling of a size (RFC 001, "Limits").
+STRESS_RUNS = ("population", "offspring", "tournament", "genotype-length", "objectives")
+# The stress allowance (ADR-0032): 30 minutes and 8 GiB for one run.
+STRESS_SECONDS = 30 * 60
+STRESS_BYTES = 8 * 2 ** 30
+
+# The test that exists only in the fresh pass, in the package of joint tests.
+FRESH_FLAG = "gefe_fresh_seeds"
+FRESH_PACKAGE = "joint-tests"
+FRESH_MARKER = "fresh_pass::the_fresh_pass_ran"
+
+# The pinned runs of the joint tests are the tests of this module.
+PINNED_MODULE = "pinned::"
+PINNED_FOLDER = pathlib.PurePosixPath("joint-tests/pinned")
+
+# The main branch of the remote, as it was last fetched.
+REMOTE_MAIN = "origin/main"
+
+# What a gate passes on from the caller's environment, with the reason for
+# each. Nothing else reaches what a gate runs: no flag for the compiler, no
+# wrapper for it, no setting of a test library, no other folder for the build.
+PASSED_ON = {
+    "linux": {
+        "PATH": "where the system finds cargo, rustc, git and the tools",
+        "HOME": "where rustup and Cargo keep the toolchains and the registry",
+        "CARGO_HOME": "the same, where a machine keeps them elsewhere",
+        "RUSTUP_HOME": "the same, where a machine keeps them elsewhere",
+        "TMPDIR": "the folder for temporary files, where a system names one",
+    },
+    "darwin": {
+        "PATH": "where the system finds cargo, rustc, git and the tools",
+        "HOME": "where rustup and Cargo keep the toolchains and the registry",
+        "CARGO_HOME": "the same, where a machine keeps them elsewhere",
+        "RUSTUP_HOME": "the same, where a machine keeps them elsewhere",
+        "TMPDIR": "the folder for temporary files, which macOS gives each user",
+        "DEVELOPER_DIR": "where the system's linker is, where a machine has more than one",
+        "SDKROOT": "the same",
+    },
+    "win32": {
+        "PATH": "where the system finds cargo, rustc, git and the tools",
+        "PATHEXT": "which files the system runs as programs",
+        "SYSTEMROOT": "the system's own folder, which every program needs",
+        "SYSTEMDRIVE": "the same",
+        "WINDIR": "the same",
+        "COMSPEC": "the system's command interpreter",
+        "USERPROFILE": "where rustup and Cargo keep the toolchains and the registry",
+        "HOMEDRIVE": "the same",
+        "HOMEPATH": "the same",
+        "CARGO_HOME": "the same, where a machine keeps them elsewhere",
+        "RUSTUP_HOME": "the same, where a machine keeps them elsewhere",
+        "APPDATA": "where programs of the system keep their settings",
+        "LOCALAPPDATA": "the same",
+        "PROGRAMDATA": "where the linker of the system is found",
+        "PROGRAMFILES": "the same",
+        "PROGRAMFILES(X86)": "the same",
+        "TEMP": "the folder for temporary files",
+        "TMP": "the same",
+        "NUMBER_OF_PROCESSORS": "how many cores the machine has",
+        "PROCESSOR_ARCHITECTURE": "which processor the machine has",
+    },
+}
+
+VERSION_NAMES = ("rust", "nightly", "cargo-deny", "cargo-mutants", "mdbook")
+
+
+class Failed(Exception):
+    """A gate found something, or could not check. Its text is what the gate says."""
+
+
+class Refused(Failed):
+    """A gate did not start, because what it would check is not what it was asked for."""
+
+
+def say(text=""):
+    print(text)
+    sys.stdout.flush()
+
+
+def system():
+    return sys.platform if sys.platform in PASSED_ON else "linux"
+
+
+# ---------------------------------------------------------------------------
+# tools/versions, and the minimum Rust version
+
+def read_versions(root):
+    """What tools/versions holds, as a dictionary."""
+    path = pathlib.Path(root) / "tools" / "versions"
+    values = {}
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise Failed("tools/versions cannot be read: %s" % error)
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, separator, value = line.partition("=")
+        name, value = name.strip(), value.strip()
+        if not separator or not re.fullmatch(r"[a-z][a-z0-9-]*", name) or not re.fullmatch(r"[A-Za-z0-9.-]+", value):
+            raise Failed("tools/versions, line %d: not of the form `name = value`" % number)
+        if name in values:
+            raise Failed("tools/versions, line %d: `%s` a second time" % (number, name))
+        values[name] = value
+    for name in VERSION_NAMES:
+        if name not in values:
+            raise Failed("tools/versions names no `%s`" % name)
+    return values
+
+
+def minimum_rust(root):
+    """The minimum Rust version: the `rust-version` of the workspace."""
+    try:
+        table = tomllib.loads((pathlib.Path(root) / "Cargo.toml").read_text(encoding="utf-8"))
+        return str(table["workspace"]["package"]["rust-version"])
+    except (OSError, KeyError, tomllib.TOMLDecodeError) as error:
+        raise Failed("the workspace names no `rust-version`: %s" % error)
+
+
+# ---------------------------------------------------------------------------
+# The environment of what a gate runs
+
+def environment(caller, toolchain, *, jobs, offline, root):
+    """The whole environment of a child of a gate.
+
+    From the caller only the fixed list. The rest is set here, and is the same
+    on every machine.
+    """
+    env = {name: caller[name] for name in PASSED_ON[system()] if name in caller}
+    # Which toolchain runs, and that none is fetched on the way.
+    env["RUSTUP_TOOLCHAIN"] = toolchain
+    env["RUSTUP_AUTO_INSTALL"] = "0"
+    # The lists of forbidden methods and macros are those of this repository.
+    env["CLIPPY_CONF_DIR"] = str(root)
+    # A script of gefe reads and writes text as UTF-8, and leaves no cache behind.
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if jobs is not None:
+        env["CARGO_BUILD_JOBS"] = str(jobs)
+        env["RUST_TEST_THREADS"] = str(jobs)
+    if offline:
+        env["CARGO_NET_OFFLINE"] = "true"
+    return env
+
+
+# ---------------------------------------------------------------------------
+# Toolchains
+
+def rustc_version(env, root):
+    """The version line of the compiler that runs with `env`, or None."""
+    try:
+        done = subprocess.run(["rustc", "--version"], env=env, cwd=str(root), capture_output=True, text=True)
+    except OSError:
+        return None
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip()
+
+
+def installed_toolchains(env, root):
+    """The names of the toolchains that rustup has, without the platform. Empty without rustup."""
+    try:
+        done = subprocess.run(["rustup", "toolchain", "list"], env=env, cwd=str(root),
+                              capture_output=True, text=True)
+    except OSError:
+        return []
+    if done.returncode != 0:
+        return []
+    return [line.split()[0] for line in done.stdout.splitlines() if line.strip()]
+
+
+def numbers(version):
+    found = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", version)
+    return (int(found.group(1)), int(found.group(2)), int(found.group(3) or 0)) if found else None
+
+
+# ---------------------------------------------------------------------------
+# A run of one gate
+
+class Gate:
+    """One call of one gate."""
+
+    def __init__(self, name, *, root=ROOT, ci=False, offline=False, caller=None):
+        self.name = name
+        self.root = pathlib.Path(root)
+        self.ci = ci
+        self.offline = offline
+        self.caller = dict(os.environ if caller is None else caller)
+        self.versions = read_versions(self.root)
+        self.compiler = None      # the version line of the compiler that this gate ran with
+        self.env = None
+        self.notes = []           # what the last line adds
+
+    # -- the toolchain ------------------------------------------------------
+
+    def use(self, toolchain, accept, wanted):
+        """Run with `toolchain`. `accept` says whether the compiler that answers is the wanted one."""
+        jobs = None if self.ci else heavy.jobs()
+        self.env = environment(self.caller, toolchain, jobs=jobs, offline=self.offline, root=self.root)
+        found = rustc_version(self.env, self.root)
+        if found is None or not accept(found):
+            self.compiler = found or "no compiler"
+            raise Refused("NOT RUN: this gate runs with %s, and the compiler that answers is: %s"
+                          % (wanted, found or "none. Is the toolchain `%s` installed?" % toolchain))
+        self.compiler = found
+        say("gate %s: %s" % (self.name, found))
+
+    def use_stable(self):
+        version = self.versions["rust"]
+        self.use(version, lambda line: line.split()[1:2] == [version],
+                 "rustc %s, the compiler of tools/versions" % version)
+
+    def use_minimum(self):
+        minimum = minimum_rust(self.root)
+        probe = environment(self.caller, self.versions["rust"], jobs=None, offline=True, root=self.root)
+        names = [n for n in installed_toolchains(probe, self.root)
+                 if re.fullmatch(re.escape(minimum) + r"(\.\d+)?-.*", n) or n == minimum]
+        # `1.89` before `1.89.0`, and the highest patch release of those.
+        names.sort(key=lambda n: (numbers(n) or (0, 0, 0), n))
+        toolchain = names[-1] if names else minimum
+
+        def accept(line):
+            got = numbers(line.split()[1]) if len(line.split()) > 1 else None
+            return got is not None and got[:2] == numbers(minimum)[:2] and "nightly" not in line
+        self.use(toolchain, accept, "rustc %s, the minimum Rust version of the workspace" % minimum)
+
+    def use_nightly(self):
+        name = self.versions["nightly"]
+        dated = re.fullmatch(r"nightly-(\d{4})-(\d\d)-(\d\d)", name)
+        if not dated:
+            raise Failed("tools/versions: `nightly` is not of the form nightly-YYYY-MM-DD")
+        day = datetime.date(int(dated.group(1)), int(dated.group(2)), int(dated.group(3)))
+
+        def accept(line):
+            # A nightly toolchain is built from the commits of the day before its date.
+            found = re.search(r"-nightly \([0-9a-f]+ (\d{4})-(\d\d)-(\d\d)\)", line)
+            if not found:
+                return False
+            built = datetime.date(int(found.group(1)), int(found.group(2)), int(found.group(3)))
+            return datetime.timedelta(0) <= day - built <= datetime.timedelta(days=2)
+        self.use(name, accept, "the toolchain %s of tools/versions" % name)
+
+    def use_latest(self):
+        probe = environment(self.caller, self.versions["rust"], jobs=None, offline=True, root=self.root)
+        best = None
+        for name in installed_toolchains(probe, self.root):
+            if not re.match(r"(stable|\d+\.\d+(\.\d+)?)-", name):
+                continue
+            env = dict(probe, RUSTUP_TOOLCHAIN=name)
+            line = rustc_version(env, self.root)
+            if line is None or "nightly" in line or "beta" in line:
+                continue
+            got = numbers(line.split()[1])
+            if got is not None and (best is None or got > best[0]):
+                best = (got, name)
+        if best is None:
+            raise Refused("NOT RUN: no stable toolchain is installed with rustup")
+        self.use(best[1], lambda line: True, "the newest stable compiler that is installed")
+
+    # -- running ------------------------------------------------------------
+
+    def run(self, command, *, what=None, echo=True, check=True, env=None, limit=None):
+        """Run a command of a gate. Raises Failed where it ends with another status than 0.
+
+        What the command writes passes through this script, line by line, so
+        that the output of a gate is one text in one order.
+        """
+        say("$ %s" % " ".join(str(c) for c in command))
+        try:
+            outcome = child.run(command, env=env or self.env, cwd=self.root, capture=True, echo=echo,
+                                limit=limit)
+        except OSError as error:
+            raise Failed("%s cannot be started: %s" % (command[0], error))
+        if check and outcome.status != 0:
+            raise Failed("%s ended with status %d" % (what or " ".join(str(c) for c in command[:3]),
+                                                       outcome.status))
+        return outcome
+
+    def cargo(self, *arguments, **options):
+        return self.run(["cargo", *arguments], **options)
+
+    def python(self, *arguments, **options):
+        return self.run([sys.executable, "-B", *arguments], **options)
+
+    def tool(self, name, command, version_of):
+        """Hold that the tool `name` is the one of tools/versions."""
+        wanted = self.versions[name]
+        try:
+            done = subprocess.run(version_of, env=self.env, cwd=str(self.root), capture_output=True, text=True)
+            line = done.stdout.strip() if done.returncode == 0 else ""
+        except OSError:
+            line = ""
+        found = line.split()[-1].lstrip("v") if line else None
+        if found != wanted:
+            raise Refused("NOT RUN: tools/versions names %s %s, and what answers is: %s"
+                          % (name, wanted, line or "nothing. Is %s installed?" % command))
+        say("gate %s: %s %s" % (self.name, name, wanted))
+        self.notes.append("%s %s" % (name, wanted))
+
+    def packages(self):
+        """The packages of the workspace: name -> (folder relative to the root, names it depends on)."""
+        done = subprocess.run(["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"],
+                              env=dict(self.env, CARGO_NET_OFFLINE="true"), cwd=str(self.root),
+                              capture_output=True, text=True, encoding="utf-8")
+        if done.returncode != 0:
+            raise Failed("the workspace cannot be read: %s" % done.stderr.strip())
+        raw = json.loads(done.stdout)
+        members = set(raw["workspace_members"])
+        root = pathlib.Path(raw["workspace_root"])
+        found = {}
+        for package in raw["packages"]:
+            if package["id"] in members:
+                folder = pathlib.Path(package["manifest_path"]).parent.relative_to(root)
+                found[package["name"]] = (pathlib.PurePosixPath(folder.as_posix()),
+                                          {d["name"] for d in package["dependencies"]})
+        return {name: (folder, needs & set(found)) for name, (folder, needs) in found.items()}
+
+    def commit(self):
+        try:
+            head = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"],
+                                  capture_output=True, text=True)
+            if head.returncode != 0:
+                return "no commit"
+            status = subprocess.run(["git", "-C", str(self.root), "status", "--porcelain"],
+                                    capture_output=True, text=True)
+        except OSError:
+            return "no commit"
+        changed = " with changes that are not committed" if status.stdout.strip() else ""
+        return "commit %s%s" % (head.stdout.strip()[:12], changed)
+
+    def last_line(self, result):
+        parts = ["gate %s: %s" % (self.name, result), self.commit(), self.compiler or "no compiler",
+                 "%s %s" % (platform.system(), platform.machine())]
+        return " | ".join(parts + self.notes)
+
+    # -- the gates ----------------------------------------------------------
+
+    def fmt(self):
+        self.use_stable()
+        # `cargo fmt` builds nothing and resolves nothing, so it takes no `--locked`.
+        self.cargo("fmt", "--all", "--check", what="the check of the formatting")
+
+    def lint(self, packages=None):
+        self.use_stable()
+        selection = sum((["-p", name] for name in packages), []) if packages is not None else ["--workspace"]
+        if packages is not None and not packages:
+            return
+        # Every warning is an error: those of the compiler and of the linter, and
+        # those of Cargo about a manifest.
+        self.cargo("clippy", "--locked", *selection, "--all-targets", "--config", 'build.warnings="deny"',
+                   what="the lints")
+
+    def test(self, packages=None, fresh=False):
+        self.use_stable()
+        if packages is not None and not packages:
+            return
+        selection = sum((["-p", name] for name in packages), []) if packages is not None else ["--workspace"]
+        env = dict(self.env)
+        if fresh:
+            # The flag is declared to the compiler in the manifest of the workspace.
+            env["RUSTFLAGS"] = "--cfg %s" % FRESH_FLAG
+            self.notes.append("fresh seeds")
+        for build in ([], ["--release"]):
+            kind = "release" if build else "debug"
+            outcome = self.cargo("test", "--locked", *selection, *build, env=env,
+                                 what="the tests of the %s build" % kind)
+            if fresh and not re.search(r"^test %s \.\.\. ok$" % re.escape(FRESH_MARKER), outcome.output, re.M):
+                raise Failed("the test `%s` of %s did not run in the %s build, so this was not the fresh "
+                             "pass" % (FRESH_MARKER, FRESH_PACKAGE, kind))
+
+    def nostd(self):
+        self.use_stable()
+        self.cargo("build", "--locked", "--target", NO_STD_TARGET,
+                   *sum((["-p", name] for name in CORE_CRATES), []),
+                   what="the build for %s" % NO_STD_TARGET)
+
+    def msrv(self):
+        self.use_minimum()
+        self.cargo("build", "--locked", "--workspace", "--all-targets", what="the build")
+        self.cargo("test", "--locked", "--workspace", what="the tests")
+
+    def rules(self):
+        self.use_stable()
+        tools = self.root / "tools"
+        for folder in (tools, tools / "checks"):
+            relative = folder.relative_to(self.root).as_posix()
+            if not list(folder.glob("test_*.py")):
+                raise Failed("%s holds no self-test" % relative)
+            self.python("-m", "unittest", "discover", "-s", relative, "-t", relative, "-p", "test_*.py",
+                        what="the self-tests of %s" % relative)
+        self.python("tools/checks/run.py", what="the checks")
+
+    def deny(self):
+        self.use_stable()
+        self.tool("cargo-deny", "cargo-deny", ["cargo", "deny", "--version"])
+        offline = ["--offline"] if self.offline else []
+        if self.offline:
+            self.notes.append("offline: the advisories are those of the last fetch")
+        self.cargo("deny", "--manifest-path", "Cargo.toml", *offline, "check", what="cargo-deny")
+
+    def docs(self):
+        self.use_stable()
+        self.tool("mdbook", "mdbook", ["mdbook", "--version"])
+        tests = sorted((self.root / "docs" / "tools").glob("test_*.py"))
+        if not tests:
+            raise Failed("docs/tools holds no test")
+        for test in tests:
+            self.python(test.relative_to(self.root).as_posix(), what="the tests of the tools of the documentation")
+        pages = self.root / "docs" / "src"
+        before = {p: p.read_bytes() for p in sorted(pages.rglob("*")) if p.is_file()}
+        self.python("docs/tools/generate.py", ".", what="the generator of the documentation")
+        after = {p: p.read_bytes() for p in sorted(pages.rglob("*")) if p.is_file()}
+        stale = sorted(p.relative_to(self.root).as_posix() for p in set(before) | set(after)
+                       if before.get(p) != after.get(p))
+        if stale:
+            raise Failed("the generated pages were not up to date: %s. They are written now: commit them"
+                         % ", ".join(stale))
+        self.python("docs/tools/check.py", ".", what="the checks of the documentation")
+        self.python("docs/tools/links.py", ".", what="the check of the links")
+        self.run(["mdbook", "build", "docs", "--dest-dir", str(self.root / "target" / "book")],
+                 what="the build of the book")
+        env = dict(self.env, RUSTDOCFLAGS="-D warnings")
+        self.cargo("doc", "--locked", "--workspace", "--no-deps", "--config", 'build.warnings="deny"', env=env,
+                   what="the API documentation")
+
+    def programs(self, package, selection, missing):
+        """Build programs of a package in a release build, and return name -> path."""
+        outcome = self.cargo("build", "--locked", "--release", "-p", package, *selection,
+                             "--message-format", "json-render-diagnostics", echo=False, check=False)
+        found = {}
+        for line in outcome.output.splitlines():
+            if not line.startswith("{"):
+                say(line)
+                continue
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            if message.get("reason") == "compiler-artifact" and message.get("executable") \
+                    and "bin" in message["target"]["kind"]:
+                found[message["target"]["name"]] = message["executable"]
+        if outcome.status != 0 or not found:
+            raise Failed(missing)
+        return found
+
+    def guarded(self, command, *, timing, limit=None):
+        """Run through the guard on a developer's machine, and plainly with --ci."""
+        say("$ %s" % " ".join(str(c) for c in command))
+        if self.ci:
+            return child.run(command, env=self.env, cwd=self.root, limit=limit, capture=True), None
+        try:
+            outcome, report = heavy.run(command, env=self.env, cwd=self.root, timing=timing, limit=limit,
+                                        capture=True, lock_path=self.root / "target" / "heavy.lock", say=say)
+        except heavy.Busy as busy:
+            raise Failed("the guard did not start the run: %s" % busy)
+        say(report.line())
+        self.notes.append(report.line())
+        if outcome is None:
+            raise Failed("the run is void: the temperature passed the threshold in each of %d attempts"
+                         % report.attempts)
+        return outcome, report
+
+    def stress(self):
+        self.use_stable()
+        program = self.programs("joint-tests", ["--bin", "stress"],
+                                "the program `stress` of joint-tests does not exist, or does not build: "
+                                "there is nothing to run")["stress"]
+        failures = []
+        rows = []
+        for name in STRESS_RUNS:
+            outcome, _ = self.guarded([program, name], timing=True, limit=STRESS_SECONDS)
+            peak = "unknown" if outcome.peak is None else "%.2f GiB" % (outcome.peak / 2 ** 30)
+            rows.append("stress %-16s %8.1f s  %12s  status %d" % (name, outcome.seconds, peak, outcome.status))
+            say(rows[-1])
+            if outcome.ended:
+                failures.append("%s: above the stress allowance of %d minutes, and ended" %
+                                (name, STRESS_SECONDS // 60))
+            elif outcome.status != 0:
+                failures.append("%s: ended with status %d" % (name, outcome.status))
+            elif outcome.peak is None:
+                failures.append("%s: the peak of memory could not be read" % name)
+            elif outcome.peak > STRESS_BYTES:
+                failures.append("%s: %s is above the stress allowance of %d GiB"
+                                % (name, peak, STRESS_BYTES // 2 ** 30))
+        say("\n".join(rows))
+        if failures:
+            raise Failed("; ".join(failures))
+        self.notes.append("%d stress runs" % len(rows))
+
+    def bench(self):
+        self.use_stable()
+        programs = self.programs("benches", ["--bins"],
+                                 "the package of benchmarks has no program, or does not build: "
+                                 "there is no workload to run")
+        for name in sorted(programs):
+            outcome, _ = self.guarded([programs[name]], timing=True)
+            if outcome.status != 0:
+                raise Failed("the benchmark %s ended with status %d" % (name, outcome.status))
+        self.notes.append("%d benchmark programs" % len(programs))
+
+    def mutants(self):
+        self.use_stable()
+        self.tool("cargo-mutants", "cargo-mutants", ["cargo", "mutants", "--version"])
+        # The tool ends with 0 only where no mutant was missed. A mutant that changes
+        # nothing is named in the tool's configuration, with the reason beside it.
+        outcome, _ = self.guarded(["cargo", "mutants", *sum((["--package", name] for name in CORE_CRATES), []),
+                                   "--cargo-arg=--locked", "--output", "target", "--no-shuffle",
+                                   "--colors", "never"], timing=False)
+        if outcome.status != 0:
+            raise Failed("cargo-mutants ended with status %d" % outcome.status)
+
+    def miri(self):
+        self.use_nightly()
+        pinned = self.root.joinpath(*PINNED_FOLDER.parts)
+        files = [p for p in pinned.rglob("*") if p.is_file()] if pinned.is_dir() else []
+        for target in MIRI_TARGETS:
+            self.cargo("miri", "test", "--locked", "--target", target,
+                       *sum((["-p", name] for name in CORE_CRATES), []),
+                       what="the tests of the four crates under the interpreter for %s" % target)
+            outcome = self.cargo("miri", "test", "--locked", "--target", target, "-p", "joint-tests",
+                                 "--", PINNED_MODULE,
+                                 what="the pinned runs under the interpreter for %s" % target)
+            ran = sum(int(n) for n in re.findall(r"^test result: ok\. (\d+) passed", outcome.output, re.M))
+            if files and ran == 0:
+                raise Failed("%s holds %d pinned files, and no test of `%s` ran under the interpreter for %s"
+                             % (PINNED_FOLDER, len(files), PINNED_MODULE, target))
+            self.notes.append("%s: %d pinned runs" % (target, ran))
+
+    def latest(self):
+        self.use_latest()
+        self.cargo("test", "--locked", "--workspace", what="the tests")
+        self.notes.append("a notice, and no gate")
+
+    # -- the gate before a push ---------------------------------------------
+
+    def git(self, *arguments):
+        done = subprocess.run(["git", "-C", str(self.root), *arguments], capture_output=True, text=True,
+                              encoding="utf-8")
+        if done.returncode != 0:
+            raise Failed("git %s failed: %s" % (" ".join(arguments), done.stderr.strip()))
+        return done.stdout
+
+    def plan(self, pushed=None):
+        """What the gate before a push runs: a list of (gate, packages or None).
+
+        Raises Refused for a tree with changes that are not committed, and for
+        a push of another commit than the one that is checked out.
+        """
+        self.use_stable()
+        dirty = self.git("status", "--porcelain").splitlines()
+        if dirty:
+            raise Refused("REFUSED: the tree holds changes that are not committed, so what would pass is not "
+                          "what would be pushed: %s%s" % (", ".join(line[3:] for line in dirty[:5]),
+                                                          " and more" if len(dirty) > 5 else ""))
+        head = self.git("rev-parse", "HEAD").strip()
+        for commit in pushed or []:
+            if commit != head:
+                raise Refused("REFUSED: the push sends commit %s, and commit %s is checked out. The gates "
+                              "check what is checked out" % (commit[:12], head[:12]))
+        packages = self.packages()
+        known = subprocess.run(["git", "-C", str(self.root), "rev-parse", "--verify", "--quiet",
+                                REMOTE_MAIN + "^{commit}"], capture_output=True, text=True)
+        if known.returncode != 0:
+            say("gate %s: %s is not known here, so every package counts as changed" % (self.name, REMOTE_MAIN))
+            paths = None
+        else:
+            paths = [p for p in self.git("diff", "--name-only", REMOTE_MAIN, "HEAD").splitlines() if p.strip()]
+        changed, manifests = changed_packages(paths, packages)
+        plan = [("fmt", None), ("rules", None), ("docs", None)]
+        if changed:
+            ordered = sorted(changed)
+            plan += [("lint", ordered), ("test", ordered)]
+            if any(name in CORE_CRATES for name in changed):
+                plan.append(("nostd", None))
+        if manifests:
+            plan.append(("deny", None))
+        return plan
+
+    def prepush(self, pushed=None):
+        plan = self.plan(pushed)
+        say("gate %s: runs %s" % (self.name, ", ".join(
+            name if packages is None else "%s (%s)" % (name, " ".join(packages)) for name, packages in plan)))
+        for name, packages in plan:
+            part = Gate(name, root=self.root, ci=self.ci, offline=self.offline, caller=self.caller)
+            status = part.call(packages=packages)
+            if status != 0:
+                raise Failed("the gate %s did not pass" % name)
+        self.notes.append("ran " + ", ".join(name for name, _ in plan))
+
+    # -- one call -----------------------------------------------------------
+
+    def call(self, *, packages=None, fresh=False, pushed=None):
+        """Run the gate, print its last line, and return its status."""
+        try:
+            if self.name in ("lint",):
+                self.lint(packages)
+            elif self.name == "test":
+                self.test(packages, fresh)
+            elif self.name == "prepush":
+                self.prepush(pushed)
+            else:
+                getattr(self, self.name)()
+        except Refused as refused:
+            say("gate %s: %s" % (self.name, refused))
+            say(self.last_line("FAILED"))
+            return 2
+        except Failed as failed:
+            say("gate %s: %s" % (self.name, failed))
+            say(self.last_line("FAILED"))
+            return 1
+        say(self.last_line("PASSED"))
+        return 0
+
+
+# A document changes no package: the gate `docs` reads it, and that gate always runs.
+DOCUMENT_FOLDERS = ("docs", "rfcs")
+DOCUMENT_FILES = ("LICENSE", "NOTICE")
+MANIFESTS = ("Cargo.toml", "Cargo.lock", "deny.toml")
+
+
+def is_document(path):
+    parts = pathlib.PurePosixPath(path).parts
+    if parts[0] in DOCUMENT_FOLDERS and len(parts) > 1:
+        return True
+    return len(parts) == 1 and (parts[0] in DOCUMENT_FILES or parts[0].endswith(".md"))
+
+
+def changed_packages(paths, packages):
+    """The packages that count as changed, and whether a manifest changed.
+
+    paths     the files that differ, with `/` between their parts; None where that is not known
+    packages  name -> (folder, the names of the packages that it depends on)
+
+    A file inside a package changes that package. A document changes none. Any
+    other file changes all of them: a manifest of the workspace, the lock file,
+    a configuration file, anything under `tools/`. The packages that depend on
+    a changed one count as changed.
+    """
+    if paths is None:
+        return set(packages), True
+    changed = set()
+    manifests = False
+    for path in paths:
+        pure = pathlib.PurePosixPath(path)
+        if pure.name in MANIFESTS:
+            manifests = True
+        owners = [name for name, (folder, _) in packages.items()
+                  if pure.parts[:len(folder.parts)] == folder.parts]
+        if owners:
+            # The innermost folder owns the file.
+            changed.add(max(owners, key=lambda name: len(packages[name][0].parts)))
+        elif not is_document(path):
+            return set(packages), manifests or any(pathlib.PurePosixPath(p).name in MANIFESTS for p in paths)
+    grew = True
+    while grew:
+        grew = False
+        for name, (_, needs) in packages.items():
+            if name not in changed and needs & changed:
+                changed.add(name)
+                grew = True
+    return changed, manifests
+
+
+def print_versions(root, name):
+    values = read_versions(root)
+    values["msrv"] = minimum_rust(root)
+    if name is None:
+        for key in sorted(values):
+            print("%s = %s" % (key, values[key]))
+        return 0
+    if name not in values:
+        print("gate versions: tools/versions names no `%s`" % name, file=sys.stderr)
+        return 2
+    print(values[name])
+    return 0
+
+
+GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "stress", "miri", "latest",
+         "prepush", "mutants", "bench")
+
+
+def main(arguments):
+    parser = argparse.ArgumentParser(prog="gate.py", description="The gates of gefe.",
+                                     epilog="See docs/src/project/development.md.")
+    commands = parser.add_subparsers(dest="gate", required=True, metavar="GATE")
+    for name in GATES:
+        one = commands.add_parser(name)
+        one.add_argument("--ci", action="store_true", help="a machine that runs nothing else: all cores, no guard")
+        one.add_argument("--offline", action="store_true", help="nothing is fetched")
+        if name == "test":
+            one.add_argument("--fresh", action="store_true", help="the property tests take fresh seeds")
+        if name == "prepush":
+            one.add_argument("--hook", action="store_true",
+                             help="called by the hook of git: reads what is pushed from standard input")
+    versions = commands.add_parser("versions")
+    versions.add_argument("name", nargs="?", help="print this one value")
+    options = parser.parse_args(arguments)
+
+    try:
+        if options.gate == "versions":
+            return print_versions(ROOT, options.name)
+        pushed = None
+        if options.gate == "prepush" and options.hook:
+            # git names each reference that is pushed: local name, local commit, remote name, remote commit.
+            pushed = [fields[1] for fields in (line.split() for line in sys.stdin)
+                      if len(fields) == 4 and set(fields[1]) != {"0"}]
+        gate = Gate(options.gate, ci=options.ci, offline=options.offline)
+    except Failed as failed:
+        say("gate %s: %s" % (options.gate, failed))
+        return 2
+    return gate.call(fresh=getattr(options, "fresh", False), pushed=pushed)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

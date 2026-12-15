@@ -1,0 +1,66 @@
+"""Self-tests of the check of the built tree."""
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import built_tree  # noqa: E402
+import fixtures  # noqa: E402
+
+
+# trace: TH-32 QLT-04
+class BuiltTree(unittest.TestCase):
+    def test_a_tree_of_packages_of_the_workspace_is_accepted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = fixtures.write(folder, fixtures.base())
+            fixtures.lock(root)
+            self.assertEqual(built_tree.problems(root), [])
+
+    def test_a_crate_of_the_core_layer_that_is_built_with_a_package_from_outside_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outside = pathlib.Path(folder) / "outside"
+            (outside / "src").mkdir(parents=True)
+            (outside / "Cargo.toml").write_text(
+                '[package]\nname = "outside"\nversion = "1.0.0"\nedition = "2024"\n', encoding="utf-8")
+            (outside / "src" / "lib.rs").write_text("", encoding="utf-8")
+            packages = fixtures.base()
+            packages["gefe-math"]["dependencies"] = ['outside = { path = "../../../outside", version = "=1.0.0" }']
+            inside = pathlib.Path(folder) / "inside"
+            inside.mkdir()
+            root = fixtures.write(inside, packages)
+            fixtures.lock(root)
+            problems = built_tree.problems(root)
+        # Every crate of the core layer is built with the math crate, and so with what it brings.
+        self.assertEqual(len(problems), 4, problems)
+        for problem in problems:
+            self.assertIn("outside v1.0.0", problem)
+            self.assertIn("no package of the workspace", problem)
+
+    def test_what_only_tests_use_is_not_in_the_built_tree(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outside = pathlib.Path(folder) / "outside"
+            (outside / "src").mkdir(parents=True)
+            (outside / "Cargo.toml").write_text(
+                '[package]\nname = "outside"\nversion = "1.0.0"\nedition = "2024"\n', encoding="utf-8")
+            (outside / "src" / "lib.rs").write_text("", encoding="utf-8")
+            packages = fixtures.base()
+            packages["gefe-math"]["dev-dependencies"] = ['outside = { path = "../../../outside", version = "=1.0.0" }']
+            inside = pathlib.Path(folder) / "inside"
+            inside.mkdir()
+            root = fixtures.write(inside, packages)
+            fixtures.lock(root)
+            self.assertEqual(built_tree.problems(root), [])
+
+    def test_a_workspace_without_its_lock_file_cannot_be_checked(self):
+        import workspace
+        with tempfile.TemporaryDirectory() as folder:
+            root = fixtures.write(folder, fixtures.base())
+            with self.assertRaises(workspace.CheckError):
+                built_tree.problems(root)
+
+
+if __name__ == "__main__":
+    unittest.main()
