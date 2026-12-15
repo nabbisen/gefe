@@ -1080,7 +1080,7 @@ fn a_pair_just_inside_the_circle_is_taken() {
 // trace: REP-10
 #[test]
 fn a_pair_with_the_largest_sum_of_squares_below_one_is_taken() {
-    // u just below 1, and v about 1.5 * 10^-8.
+    // u just below 1, and v about 1.8 * 10^-8.
     let corner = draw_for((1 << 53) - 1);
     let small = draw_for(4_503_599_709_561_733);
     let u = 2.0 * unit_by_bits((1 << 53) - 1) - 1.0;

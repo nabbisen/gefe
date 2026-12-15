@@ -32,25 +32,37 @@ mod tests;
 /// }
 /// ```
 ///
-/// Without the arm for the other variants, this does not compile:
+/// That arm is needed also where every variant of today is named:
+///
+/// ```
+/// use gefe_core::ConfigError;
+///
+/// fn field_of(error: &ConfigError) -> &'static str {
+///     match error {
+///         ConfigError::Zero { field, .. } | ConfigError::Empty { field, .. } => field,
+///         ConfigError::AboveCeiling { field, .. } | ConfigError::OutOfRange { field, .. } => field,
+///         ConfigError::NotFinite { field, .. } | ConfigError::Conflict { field, .. } => field,
+///         ConfigError::InvalidName { field, .. } | ConfigError::DuplicateName { field, .. } => field,
+///         _ => "a setting",
+///     }
+/// }
+/// assert_eq!(field_of(&ConfigError::zero("population")), "population");
+/// ```
+///
+/// Without it, this does not compile:
 ///
 /// ```compile_fail
-/// use gefe_core::{ConfigError, Probability};
+/// use gefe_core::ConfigError;
 ///
-/// let refused = Probability::new(2.0);
-/// match refused {
-///     Err(ConfigError::OutOfRange { field, .. }) => assert_eq!(field, "value"),
-///     Err(
-///         ConfigError::Zero { .. }
-///         | ConfigError::Empty { .. }
-///         | ConfigError::AboveCeiling { .. }
-///         | ConfigError::NotFinite { .. }
-///         | ConfigError::Conflict { .. }
-///         | ConfigError::InvalidName { .. }
-///         | ConfigError::DuplicateName { .. },
-///     ) => panic!("another error"),
-///     Ok(_) => panic!("2 is no chance"),
+/// fn field_of(error: &ConfigError) -> &'static str {
+///     match error {
+///         ConfigError::Zero { field, .. } | ConfigError::Empty { field, .. } => field,
+///         ConfigError::AboveCeiling { field, .. } | ConfigError::OutOfRange { field, .. } => field,
+///         ConfigError::NotFinite { field, .. } | ConfigError::Conflict { field, .. } => field,
+///         ConfigError::InvalidName { field, .. } | ConfigError::DuplicateName { field, .. } => field,
+///     }
 /// }
+/// assert_eq!(field_of(&ConfigError::zero("population")), "population");
 /// ```
 ///
 /// # Making an error
@@ -65,15 +77,6 @@ mod tests;
 /// use gefe_core::ConfigError;
 ///
 /// let error = ConfigError::above_ceiling("population", 1_000_000);
-/// assert!(matches!(error, ConfigError::AboveCeiling { ceiling: 1_000_000, .. }));
-/// ```
-///
-/// The variant's own syntax does not compile:
-///
-/// ```compile_fail
-/// use gefe_core::ConfigError;
-///
-/// let error = ConfigError::AboveCeiling { field: "population", ceiling: 1_000_000 };
 /// assert!(matches!(error, ConfigError::AboveCeiling { ceiling: 1_000_000, .. }));
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,36 +141,132 @@ pub enum ConfigError {
 
 impl ConfigError {
     /// A number that has to be at least one is zero.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::zero("population");
+    /// assert!(matches!(error, ConfigError::Zero { field: "population", .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::Zero { field: "population" };
+    /// assert!(matches!(error, ConfigError::Zero { field: "population", .. }));
+    /// ```
     #[must_use]
     pub fn zero(field: &'static str) -> ConfigError {
         ConfigError::Zero { field }
     }
 
     /// A list that needs an element has none.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::empty("objectives");
+    /// assert!(matches!(error, ConfigError::Empty { field: "objectives", .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::Empty { field: "objectives" };
+    /// assert!(matches!(error, ConfigError::Empty { field: "objectives", .. }));
+    /// ```
     #[must_use]
     pub fn empty(field: &'static str) -> ConfigError {
         ConfigError::Empty { field }
     }
 
     /// A value is above `ceiling`, the largest that gefe supports.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::above_ceiling("population", 1_000_000);
+    /// assert!(matches!(error, ConfigError::AboveCeiling { ceiling: 1_000_000, .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::AboveCeiling { field: "population", ceiling: 1_000_000 };
+    /// assert!(matches!(error, ConfigError::AboveCeiling { ceiling: 1_000_000, .. }));
+    /// ```
     #[must_use]
     pub fn above_ceiling(field: &'static str, ceiling: u64) -> ConfigError {
         ConfigError::AboveCeiling { field, ceiling }
     }
 
     /// A number is finite, and outside the range that the setting allows.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::out_of_range("value");
+    /// assert!(matches!(error, ConfigError::OutOfRange { field: "value", .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::OutOfRange { field: "value" };
+    /// assert!(matches!(error, ConfigError::OutOfRange { field: "value", .. }));
+    /// ```
     #[must_use]
     pub fn out_of_range(field: &'static str) -> ConfigError {
         ConfigError::OutOfRange { field }
     }
 
     /// A number is NaN or infinite.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::not_finite("value");
+    /// assert!(matches!(error, ConfigError::NotFinite { field: "value", .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::NotFinite { field: "value" };
+    /// assert!(matches!(error, ConfigError::NotFinite { field: "value", .. }));
+    /// ```
     #[must_use]
     pub fn not_finite(field: &'static str) -> ConfigError {
         ConfigError::NotFinite { field }
     }
 
     /// The setting `field` does not fit the setting `with`.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::conflict("elite", "population");
+    /// assert!(matches!(error, ConfigError::Conflict { field: "elite", with: "population", .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::Conflict { field: "elite", with: "population" };
+    /// assert!(matches!(error, ConfigError::Conflict { field: "elite", with: "population", .. }));
+    /// ```
     #[must_use]
     pub fn conflict(field: &'static str, with: &'static str) -> ConfigError {
         ConfigError::Conflict { field, with }
@@ -175,12 +274,44 @@ impl ConfigError {
 
     /// A name is empty, too long, or holds a character that a name may not
     /// hold.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::invalid_name("objectives");
+    /// assert!(matches!(error, ConfigError::InvalidName { field: "objectives", .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::InvalidName { field: "objectives" };
+    /// assert!(matches!(error, ConfigError::InvalidName { field: "objectives", .. }));
+    /// ```
     #[must_use]
     pub fn invalid_name(field: &'static str) -> ConfigError {
         ConfigError::InvalidName { field }
     }
 
     /// The name of the element at `index` occurred before in the list.
+    ///
+    /// ```
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::duplicate_name("objectives", 3);
+    /// assert!(matches!(error, ConfigError::DuplicateName { index: 3, .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ConfigError;
+    ///
+    /// let error = ConfigError::DuplicateName { field: "objectives", index: 3 };
+    /// assert!(matches!(error, ConfigError::DuplicateName { index: 3, .. }));
+    /// ```
     #[must_use]
     pub fn duplicate_name(field: &'static str, index: usize) -> ConfigError {
         ConfigError::DuplicateName { field, index }
