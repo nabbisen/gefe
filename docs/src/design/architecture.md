@@ -101,7 +101,7 @@ The boundaries are worth what checks them. Each property below is checked by a t
 | The artifact, gate, report and review crates contain no search code | `cargo tree` |
 | The experiment command and governed execution do not contain each other | `gefe-cli` has no library target; `cargo tree` |
 | An operator cannot be paired with a genotype it would break | The compiler; a test that expects the error |
-| A selection cannot name an individual that does not exist | The compiler: a rank carries the mark of the view it was made from |
+| A selection cannot name an individual that does not exist | The compiler: a rank carries the mark of the view it was made from, and only the ranking makes a view |
 | No trait bound depends on a feature | The workspace has one feature, and it adds crates only |
 
 ## Dependencies and features

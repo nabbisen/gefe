@@ -19,6 +19,14 @@
 
 *The rules of the implementation plan that this unit touches, each with whether it holds.*
 
+## Safety, determinism and error handling
+
+*Looked at for every unit, whatever its criteria name. One line each, with what was read or run. "Not touched by this unit" is a statement.*
+
+- **Safety:** what the unit does with a value it does not accept, with a limit, and with anything that comes from outside.
+- **Determinism:** what the unit draws, in which order, and what could make two runs differ.
+- **Error handling:** each error the unit can return, whether it says what to do, and whether a refused call leaves anything changed.
+
 ## Against the points for review
 
 *The points that the record on code policies lists for review: each that applies, with what was found.*

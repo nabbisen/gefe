@@ -20,10 +20,10 @@ The roadmap entry is phase 1, milestone M1.
 
 Included:
 
-- The workspace: manifests, lints, the lists of forbidden methods and macros, the file that names the compiler of the gates, the gate scripts, the guard for heavy runs, the checks of the dependency rules, of the manifests and of the built tree, the checks of the supply chain.
+- The workspace: manifests, lints, the lists of forbidden methods and macros, the file that names the versions of the compiler and of the tools, the gate scripts, the guard for heavy runs, the checks of the dependency rules, of the manifests, of the built tree and of the workflows, the checks of the supply chain.
 - CI on the service of the repository's host, for the three supported platforms.
 - `gefe-math`: square root, natural logarithm, and the check of the floating-point environment, with the record of carried code.
-- `gefe-core`: seeds, keys, streams and sampling; objectives, fitness and the order; faults and errors; the traits of a search; individuals; the protocol with `step`; the generation report; stop reasons.
+- `gefe-core`: seeds, keys, streams and sampling; objectives, fitness and the order; faults and errors; the traits of a search; individuals and their ranking; the protocol with `step`; the generation report; stop reasons.
 - `gefe-engine`: the engine with its three schemes, tournament selection, the two standard variations, the collector that keeps nothing, and the limits that a run counts.
 - `gefe-ga`: real vectors and bit strings, with their spaces, initializers and operators.
 - The package of joint tests with the example, and the benchmark package.
@@ -34,6 +34,7 @@ Left out, with where it goes:
 | Left out | Goes to |
 |---|---|
 | Time limits, stopping, threads, the library `gefe`, the checks on an evaluator | M2 |
+| The check that the parts of one search were made from one space. M1 gives every part its space to read | M2, with the builders |
 | Integer vectors, permutations, arithmetic crossover | M2 |
 | Files, commands, the validation vocabulary (`Gate`, `GateOutcome`, `GateReport`) | M3 |
 | The non-dominated subset of a set of fitness values | M5 |
@@ -54,32 +55,44 @@ The contribution policy of the repository (decision D-11) is due with this miles
 
 ### What this RFC adds to the design pages
 
-The design pages leave the names of builders and helper methods to this RFC. It settles more than names at the points below. Each changes a design page and no record, and the page is brought into line in the same change.
+The design pages leave the names of builders and helper methods to this RFC. It settles more than names at the points below. Each changes a design page and no record, and the page is brought into line in the same change. Most of them close a way in which a call that compiles could give a wrong result without an error.
 
-1. **A ranked view is built in a scope, and its ranks carry its mark.** `Ranked::with` in the place of a type that "only the engine can make", and another signature of `Select::select`. The engine is in another crate than the type, so a constructor has to be public, and with an ordinary public constructor the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) would not hold. A sketch of this form was compiled, and a selection that returns the rank of another view did not compile.
-2. **`Ties` is a type of `gefe-core`**, because the order is defined there. `gefe-engine` exports it again.
-3. **The name of an objective is restricted where it enters, and the number of objectives has a ceiling.** The helpers `minimize` and `maximize` name their objective `fitness`.
-4. **The end of the range of generations is defined.** `stagnant` never exceeds the largest 32-bit number, and a search that has completed the generation with the largest number has no further one.
-5. **What a search of a caller's own needs is public:** `Id::new`, `Individual::new`, `BatchCounts::of` and `GenerationReport::build`.
-6. **A generation report is read through methods**, so that a report cannot be altered after it was built.
-7. **`Rng` is neither `Clone` nor `Copy`.**
-8. **The median** is the numerically smaller of the two middle values, in both directions.
-9. **A real space** refuses bounds whose difference is not a finite number, and stores a bound of negative zero as positive zero. A mutation that is made from a space leaves a genotype of another length unchanged.
+1. **A population in rank order is a type, `Ranking`.** Only its one sort puts individuals in. A selection is asked through it, sees a view that carries a mark, and returns a rank of that view. This takes the place of a view that "only the engine can make": the engine is in another crate, and with a public constructor the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) would not hold. A `Rank` has no ordering of the standard kind, so that `max` of two ranks does not compile.
+2. **A chance is a type, `Probability`.** `Rng::chance`, the standard variation and every mutation take it.
+3. **A key makes one stream.** `Key` and `Rng` are neither `Clone` nor `Copy`, and `stream` takes its key.
+4. **`Ties` is a type of `gefe-core`**, because the order is defined there.
+5. **The name of an objective is restricted where it enters, and the number of objectives has a ceiling.** The helpers `minimize` and `maximize` name their objective `fitness`.
+6. **A generation report is built by two functions that check what they are given, and is read through methods.** It carries the whole fitness of the champion, and the size of the batch that the search asks next.
+7. **`Limits::check` reads one report and nothing else**, as [ADR-0005](../../docs/src/adr/0005-engine-control.md) has it. The limits take plain numbers, and refuse a zero. A second function refuses a first batch that is larger than the evaluation limit.
+8. **The end of the range of generations is defined**, and so is a check inside a search that fails: the error `BrokenInvariant`, and never a value that looks right.
+9. **The errors say more:** a zero and an empty list are two variants, a name that is not valid and a name that occurs twice are two, and an error about one element of a list says which.
+10. **What a search of a caller's own needs is public:** `Id::new`, `Individual::new`, `Ranking`, `BatchCounts::check`, and the two functions that build a report.
+11. **`Config` and `Scheme` can grow** without breaking a caller.
+12. **The median** is the numerically smaller of the two middle values, in both directions.
+13. **In `gefe-ga`:** a real space refuses bounds whose difference is not a finite number, and stores a bound of negative zero as positive zero. Every mutation is made from its space, bit flip included, and every part that a space made names its space. Two-point crossover takes the vector as a ring.
 
 ## Design
 
 ### Crates and modules
 
-Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None has a Cargo feature, a build script or a procedural macro. Every public item is exported from the root of its crate. The modules are private, and are named here so that the units can be cut along them.
+Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None has a Cargo feature, a build script or a procedural macro. Every public item is exported from the root of its crate, and from that crate only. The modules are private, and are named here so that the units can be cut along them.
 
 | Crate | Depends on | Modules |
 |---|---|---|
-| `gefe-math` | — | `sqrt`, `ln`, `environment` |
-| `gefe-core` | `gefe-math` | `rng`, `objective`, `fitness`, `fault`, `error`, `parts`, `individual`, `ranked`, `search`, `report`, `stop` |
+| `gefe-math` | — | `sqrt`, `ln`, `float_environment` |
+| `gefe-core` | `gefe-math` | `rng`, `probability`, `objective`, `fitness`, `fault`, `error`, `parts`, `individual`, `ranking`, `search`, `report`, `stop` |
 | `gefe-engine` | `gefe-core` | `engine`, `scheme`, `tournament`, `variation`, `limits` |
 | `gefe-ga` | `gefe-core` | `real`, `bits`, `crossover` |
 
 `gefe-engine` and `gefe-ga` do not depend on each other, also not for tests or examples ([ADR-0002](../../docs/src/adr/0002-workspace-layout.md)). An example in the documentation of one of them uses plain vectors and a small operator of its own. What needs both is in `joint-tests`.
+
+**What holds for every public type and function:**
+
+- Every public type implements `Debug`. A lint holds it.
+- `Copy`: `Seed`, `Id`, `Probability`, `Direction`, `Ties`, `Fault`, `StopReason`, `Status`, `Rank`. `Clone` and not `Copy`: objectives, a fitness, an individual, the reports, `Limits`, `Config`, `Scheme`, the spaces and the parts. Neither: `Key`, `Rng`, the view of a ranking, the engine.
+- A function that returns a value and does nothing else is marked `#[must_use]`, and so is every type that is built in a chain. A lint holds it. A limit that is set and then dropped is then a warning, and CI treats a warning as an error.
+- An enumeration that takes its identifiers into a file or a summary has `as_str()`, which gives the identifier in lower case with underscores: `Direction`, `Ties`, `Fault`, `StopReason`, `Status`.
+- A test holds that the types which the drivers of M2 share between threads are `Send` and `Sync`.
 
 ### `gefe-math`
 
@@ -87,18 +100,47 @@ Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None h
 |---|---|
 | `pub fn sqrt(x: f64) -> f64` | The square root, in software |
 | `pub fn ln(x: f64) -> f64` | The natural logarithm, in software |
-| `pub fn environment_is_default() -> bool` | Whether the floating-point environment of the calling thread is the default one, as far as five computations show it |
+| `pub fn float_environment_is_default() -> bool` | Whether the floating-point environment of the calling thread is the default one, as far as five computations show it |
 
 - The two functions are ported from the `libm` crate at the exact version that the tests pin as their reference. The port has no `unsafe`, no code that is chosen by platform, and no use of a method that the list forbids.
-- `environment_is_default` is built from two private functions: one computes five results from values that pass through `core::hint::black_box`, and one decides from five results. The second is what the tests exercise with given values ([ADR-0029](../../docs/src/adr/0029-code-policies.md)).
+- `float_environment_is_default` is built from two private functions: one computes five results from values that pass through `core::hint::black_box`, and one decides from five results. The second is what the tests exercise with given values ([ADR-0029](../../docs/src/adr/0029-code-policies.md)). The name says "float", because "environment" alone reads as the variables of a process.
 - `crates/gefe-math/CARRIED.md` is the record of carried code: for each file its origin, the version, the license and the date. Each carried file keeps its notices, and `NOTICE` names the origin.
 
 ### Random streams
 
-`Seed`, `Key` and `Rng` are as the Core Model has them, with the generator, the derivation and each sampling routine as its three tables define them.
+The generator, the derivation and each sampling routine are as the three tables of the Core Model define them. `Seed` stays the plain number that it is, written `Seed(42)`: every seed is as good as any other, so it has nothing to check.
 
+```rust
+impl Key {
+    pub fn from_seed(seed: Seed) -> Key;
+    pub fn from_digest(digest: &[u8; 32]) -> Key;
+    /// The child key for a label.
+    pub fn derive(&self, label: u64) -> Key;
+    /// The stream of this key. It takes the key.
+    pub fn stream(self) -> Rng;
+}
+
+/// A chance: a finite number from 0 to 1.
+pub struct Probability { /* ... */ }
+
+impl Probability {
+    pub const ZERO: Probability;
+    pub const HALF: Probability;
+    pub const ONE: Probability;
+    pub fn new(value: f64) -> Result<Probability, ConfigError>;
+    pub fn get(self) -> f64;
+}
+
+impl Rng {
+    pub fn chance(&mut self, probability: Probability) -> bool;
+    // The other routines as the Core Model has them.
+}
+```
+
+- **A key makes one stream.** `stream` takes its key, and a key cannot be copied. Two streams with the same numbers come only from deriving the same label twice, which is written out in the code that does it. That is also how a run is repeated.
+- **`Rng` keeps one block.** It cannot be copied or cloned, so a stream is not used twice by accident.
+- **`Probability` is checked once**, where it is made. A NaN cannot reach `chance`: the result of a division by zero is refused where it is made into a probability, and does not turn into "never". `chance(p)` is `unit() < p`, as before: never for 0, always for 1, and one draw in every case.
 - The block function is private. The domain values are constants with names.
-- `Rng` keeps one block. It implements neither `Clone` nor `Copy`, so that a stream cannot be used twice by accident. `Key` and `Seed` are `Copy`.
 - The labels of the purposes are constants of `gefe-core`: `purpose::INITIALIZATION` = 1, `VARIATION` = 2, `DATA_SPLIT` = 3, `CALLER` = 4, `DOMAIN_POINTS` = 5, `TEST_VECTORS` = 6. M1 uses the first two, and defines all six so that no later milestone can take a label twice.
 
 ### Objectives, fitness and the order
@@ -134,11 +176,13 @@ pub fn rank_order(
 pub fn better(objectives: &Objectives, a: &Fitness, b: &Fitness) -> bool;
 ```
 
-- **A name** is made of ASCII letters, digits and `_`, starts with a letter, and has at most 64 bytes. A name reaches every result and every summary, so it is restricted where it enters ([ADR-0029](../../docs/src/adr/0029-code-policies.md)). The helpers `minimize(f)` and `maximize(f)` name their one objective `fitness`.
+- **A name** is made of ASCII letters, digits and `_`, starts with a letter, and has at most 64 bytes. A name reaches every result and every summary, so it is restricted where it enters ([ADR-0029](../../docs/src/adr/0029-code-policies.md)).
+- **The helpers `minimize(f)` and `maximize(f)`** name their one objective `fitness`. A search is built from the objectives that its evaluator states, `evaluator.objectives()`, so that the two cannot differ by a name that was typed twice. The example and the documentation of the engine show that form.
 - **The number of objectives** has a ceiling, because every size has a limit ([ADR-0022](../../docs/src/adr/0022-limits.md)).
-- **`Fitness`** holds one value in place, and more than one in a boxed slice. A fitness of one objective needs no allocation ([ADR-0007](../../docs/src/adr/0007-fitness-and-ordering.md)). The form is private.
-- **One function holds the order**, and everything that ranks calls it. Values are compared with `<` and `>`, each use with the comment that says why it is exact: a fitness holds no NaN and no negative zero. Two entries with the same identifier compare as equal. Both functions compare objective by objective as far as both fitnesses have a value. A fitness of another width than the objectives never enters a search, because `tell` refuses it, and neither function panics on one.
-- **`Id`** is `pub struct Id(u64)`, with `Id::new(u64)` and `get()`. It is `Copy` and ordered.
+- **`Fitness`** holds one value in place, and more than one in a boxed slice. A fitness of one objective needs no allocation ([ADR-0007](../../docs/src/adr/0007-fitness-and-ordering.md)). The form is private. `Fitness::new` of no values gives a fitness of no values, which no set of objectives accepts.
+- **One function holds the order**, and everything that ranks calls it. Values are compared with `<` and `>`, each use with the comment that says why it is exact: a fitness holds no NaN and no negative zero. Two entries with the same identifier compare as equal.
+- **A fitness of another width than the objectives** does not reach either function inside a search: the check of a batch refuses it first. Called by hand with one, both functions compare as far as both have a value, and neither panics.
+- **`Id`** has `Id::new(u64)` and `get()`. It is ordered.
 - **`FaultCounts`** holds one 64-bit count for each kind of `Fault`, with `get(Fault) -> u64`, `total() -> u64`, and an iteration in the order in which the kinds are declared.
 
 ### Errors
@@ -146,7 +190,9 @@ pub fn better(objectives: &Objectives, a: &Fitness, b: &Fitness) -> bool;
 ```rust
 #[non_exhaustive]
 pub enum ConfigError {
-    /// A value that has to be at least one is zero, or a list is empty.
+    /// A number that has to be at least one is zero.
+    Zero { field: &'static str },
+    /// A list that needs an element has none.
     Empty { field: &'static str },
     /// A value is above the largest that gefe supports.
     AboveCeiling { field: &'static str, ceiling: u64 },
@@ -156,8 +202,10 @@ pub enum ConfigError {
     NotFinite { field: &'static str },
     /// Two settings do not fit each other.
     Conflict { field: &'static str, with: &'static str },
-    /// A name is not a valid name, or occurs twice.
-    Name { field: &'static str },
+    /// A name is empty, too long, or holds a character that a name may not hold.
+    InvalidName { field: &'static str },
+    /// The name of the element at `index` occurred before in the list.
+    DuplicateName { field: &'static str, index: usize },
 }
 
 #[non_exhaustive]
@@ -168,83 +216,116 @@ pub enum ProtocolError {
     BatchSize { expected: u64, got: u64 },
     /// The evaluation at `index` has another number of values than there are objectives.
     FitnessWidth { index: u64, expected: u64, got: u64 },
-    /// The objectives of the evaluator are not those of the search.
-    Objectives,
+    /// The evaluator has another number of objectives than the search.
+    ObjectiveCount { search: u64, evaluator: u64 },
+    /// The objective at `index` has another name or another direction in the evaluator than in the search.
+    ObjectiveMismatch { index: u64 },
     /// The generation with the largest number is completed. The search has no further one.
     NoFurtherGeneration,
+    /// A check inside the search failed. This is a defect of the search, and not of the call.
+    BrokenInvariant { check: &'static str },
 }
 ```
 
-Each implements `Display`, with a message that says what to do, and `core::error::Error`. `gefe-ga` has `SpaceError`, with the first five variants of `ConfigError` under the same names.
+- Each variant is itself marked as non-exhaustive, so that a later version can add a field to it.
+- Each error implements `Display`, with a message that says what to do, and `core::error::Error`.
+- A `field` is the name of the parameter, or of the field of `Config`, as the documentation of the refusing function shows it. One scheme, and no path with dots. The builders of M2 have names of their own, and their RFC says how they pass these on.
+- `gefe-ga` has `SpaceError`, by the rule that each crate has its own error type ([ADR-0008](../../docs/src/adr/0008-faults-and-errors.md)). Its variants are `Zero`, `AboveCeiling`, `NotFinite`, `OutOfRange` and `Conflict` with the meanings above, and `TooWide`. Those that can concern one position of a list of bounds carry `position: Option<usize>`.
 
-Which refusal gives which variant. The name of a field is the name of the setting as the API documentation shows it.
+Which refusal gives which variant:
 
 | Refused | Variant | `field` |
 |---|---|---|
+| A name that is empty, too long, or not a name | `InvalidName` | `name` |
 | An empty list of objectives | `Empty` | `objectives` |
 | More objectives than the ceiling | `AboveCeiling` | `objectives` |
-| A name that is empty, too long, or not a name; a name that occurs twice | `Name` | `objective.name` |
-| A population, an offspring number or a tournament size of zero | `Empty` | `population`, `scheme.offspring`, `tournament.size` |
+| A name that occurs twice | `DuplicateName`, with the index of the second | `objectives` |
+| A probability that is NaN or infinite; one below 0 or above 1 | `NotFinite`; `OutOfRange` | `value` |
+| A population, a number of offspring or a size of a tournament of zero | `Zero` | `population`, `offspring`, `size` |
 | One of them above its ceiling | `AboveCeiling` | The same |
-| `elites` not below `population` | `Conflict` | `scheme.elites`, with `population` |
-| For `Comma`, `offspring` below `population` | `Conflict` | `scheme.offspring`, with `population` |
-| A variation that asks for no parent | `Empty` | `vary.parents` |
-| A variation that asks for more parents than `population` | `Conflict` | `vary.parents`, with `population` |
-| A rate that is NaN or infinite; a rate below 0 or above 1 | `NotFinite`; `OutOfRange` | `cross.rate`, and in `gefe-ga` `rate` |
-| A target that is NaN or infinite | `NotFinite` | `limits.target` |
-| A length of zero; a length above its ceiling | `Empty`; `AboveCeiling` | `length` |
-| A bound that is NaN or infinite | `NotFinite` | `lower`, `upper` |
-| A lower bound above the upper one | `Conflict` | `lower`, with `upper` |
-| Bounds whose difference is not finite | `OutOfRange` | `bounds` |
+| `elites` not below `population` | `Conflict` | `elites`, with `population` |
+| For `Comma`, `offspring` below `population` | `Conflict` | `offspring`, with `population` |
+| A variation that asks for no parent | `Zero` | `parents` |
+| A variation that asks for more parents than `population` | `Conflict` | `parents`, with `population` |
+| An evaluation limit or a stagnation limit of zero | `Zero` | `evaluations`, `stagnation` |
+| A target that is NaN or infinite | `NotFinite` | `target` |
+| An evaluation limit below the size of the first batch | `Conflict` | `evaluations`, with `batch` |
+| In `gefe-ga`: a length of zero; a length above its ceiling | `Zero`; `AboveCeiling` | `length` |
+| A bound that is NaN or infinite | `NotFinite`, with the position | `lower`, `upper` |
+| A lower bound above the upper one | `Conflict`, with the position | `lower`, with `upper` |
+| Bounds whose difference is not a finite number | `TooWide`, with the position | — |
 | A `sigma` that is NaN or infinite; one that is not above 0 | `NotFinite`; `OutOfRange` | `sigma` |
 
-### The parts of a search, and the ranked view
+### The parts of a search, and the ranking
 
-The traits `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate` and `Collect`, the helpers, and the implementations for references are as the Core Model has them. Selection changes in its signature:
+The traits `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate` and `Collect`, the helpers, and the implementations for references are as the Core Model has them.
+
+**Individuals.** As the Core Model has them, built by `Individual::new(id, born, parents: &[Id], genotype, evaluation)`.
+
+**A population in rank order** is a type. Nothing but its sort puts individuals in, so the order always holds, and no search has to remember it.
 
 ```rust
-/// The view of a population in rank order, best first. Never empty.
-pub struct Ranked<'v> { /* ... */ }
+/// Individuals in rank order, best first.
+pub struct Ranking<G> { /* ... */ }
 
-impl Ranked<'_> {
-    /// Calls `f` with the view of `population`, which has to be in rank order, best first.
-    /// Nothing for an empty population, and `f` is then not called.
-    pub fn with<G, R>(
+impl<G> Ranking<G> {
+    /// A ranking of no individuals.
+    pub fn new() -> Ranking<G>;
+    /// The individuals, ranked by the one order.
+    pub fn sort(objectives: &Objectives, ties: Ties, individuals: Vec<Individual<G>>) -> Ranking<G>;
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn as_slice(&self) -> &[Individual<G>];
+    pub fn first(&self) -> Option<&Individual<G>>;
+    /// Keeps the best `len`.
+    pub fn truncate(&mut self, len: usize);
+    pub fn into_vec(self) -> Vec<Individual<G>>;
+    /// Asks the selection for one parent. Nothing for an empty ranking.
+    pub fn choose<S: Select + ?Sized>(
+        &self,
         objectives: &Objectives,
-        population: &[Individual<G>],
-        f: impl for<'v> FnOnce(&Ranked<'v>) -> R,
-    ) -> Option<R>;
+        select: &S,
+        rng: &mut Rng,
+    ) -> Option<&Individual<G>>;
 }
 
-impl<'v> Ranked<'v> {
+/// What a selection sees of a ranking: its evaluations in rank order. Never empty.
+pub struct RankingView<'v> { /* ... */ }
+
+impl<'v> RankingView<'v> {
     pub fn len(&self) -> NonZeroUsize;
     pub fn objectives(&self) -> &Objectives;
+    /// The first rank.
+    pub fn best(&self) -> Rank<'v>;
     /// The rank at a position, counted from the best at 0. Nothing beyond the last.
     pub fn rank(&self, position: usize) -> Option<Rank<'v>>;
     /// A rank drawn uniformly.
     pub fn draw(&self, rng: &mut Rng) -> Rank<'v>;
 }
 
-/// One position of the view with the mark `'v`. A better rank compares as smaller.
+/// One position of the view with the mark `'v`.
 pub struct Rank<'v> { /* ... */ }
 
-impl Rank<'_> {
+impl<'v> Rank<'v> {
     pub fn position(&self) -> usize;
-    pub fn evaluation(&self) -> &Evaluation;
+    pub fn evaluation(&self) -> &'v Evaluation;
+    /// Whether this rank is the better one.
+    pub fn ranks_before(&self, other: &Rank<'v>) -> bool;
+    /// The better of the two.
+    pub fn better_of(a: Rank<'v>, b: Rank<'v>) -> Rank<'v>;
 }
 
 pub trait Select {
-    /// Chooses one parent from the population in rank order.
-    fn select<'v>(&self, ranked: &Ranked<'v>, rng: &mut Rng) -> Rank<'v>;
+    /// Chooses one parent from the view.
+    fn select<'v>(&self, view: &RankingView<'v>, rng: &mut Rng) -> Rank<'v>;
 }
 ```
 
-- The lifetime `'v` is the mark of one view. `Ranked` and `Rank` are invariant in it, and `with` gives each view a mark of its own. A `Rank<'v>` can therefore come only from the view that the selection was given. A selection cannot return the rank of another view, or one that it kept from an earlier call: such code does not compile. This is how the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) is held without a check at run time and without `unsafe`.
-- That the slice is in rank order is the duty of the search that calls `with`, and the documentation says so.
-- The engine reads the position of the rank, and takes the individual with `get`. The branch for a position that does not exist cannot be reached. It takes the first individual, and a comment says why it cannot be reached.
-- A selection of gefe's own or of a caller's is written as before, with one lifetime in the place of two. `Select` stays usable as `dyn`.
-
-**Individuals.** As the Core Model has them, built by `Individual::new(id, born, parents, genotype, evaluation)`. The parents are held as a boxed slice of `Id`.
+- **The lifetime `'v` is the mark of one view.** The view and its ranks are invariant in it, and each call of `choose` makes a view with a mark of its own. A `Rank<'v>` can therefore come only from the view that the selection was given. A selection cannot return the rank of another view, or one that it kept from an earlier call: such code does not compile. This is how the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) is held without a check at run time and without `unsafe`.
+- **Only `choose` makes a view.** It asks the selection and finds the individual of the rank itself, so no search writes that step, and none can look a rank up in another list.
+- **A rank has no `Ord`.** A better rank has the smaller position, and with the standard ordering `a.max(b)` would be the worse of the two. `ranks_before` and `better_of` say what they return.
+- **A selection of gefe's own or of a caller's** is written with one lifetime, and `Select` stays usable as `dyn`. A selection is tried in a test by sorting some individuals and calling `choose`.
+- A sketch of these types was compiled with the compiler of the gates, with a small engine that uses them. A selection that keeps a rank, and one that calls `max`, did not compile.
 
 ### The protocol and the generation report
 
@@ -252,19 +333,51 @@ pub trait Select {
 
 **The end of the range.** The number of a generation has 32 bits. When the generation with the number 4,294,967,295 is completed, a search has no further one: `ask` returns an empty batch, and `tell` and `step` are refused with `NoFurtherGeneration` and change nothing. No counter wraps, in any build.
 
-**The report** is built in one place, and read through methods:
+**A check inside a search that fails** gives `BrokenInvariant`, with the name of the check. It never gives a value that looks right. `tell` returns it. `ask` has no error, so a search that meets it there returns an empty batch, and its next `tell` returns the error. From then on the search is broken: every `tell` returns the same error. The standard engine cannot meet one unless gefe has a defect, and that is the case it is for ([ADR-0008](../../docs/src/adr/0008-faults-and-errors.md)).
+
+**The batch** is checked in one place, and its counts come from nowhere else:
+
+```rust
+impl BatchCounts {
+    /// The counts of a batch whose size and widths are right.
+    pub fn check(
+        objectives: &Objectives,
+        expected: usize,
+        evaluations: &[Evaluation],
+    ) -> Result<BatchCounts, ProtocolError>;
+    pub fn evaluated(&self) -> u64;
+    pub fn valid(&self) -> u64;
+    pub fn faults(&self) -> &FaultCounts;
+}
+```
+
+A report needs these counts, so a `tell` that builds a report cannot leave the check of sizes and widths out.
+
+**The report** is built by two functions, and read through methods:
 
 ```rust
 impl GenerationReport {
-    /// The report of the generation after `previous`, or of generation 0.
-    pub fn build<G>(
+    /// The report of generation 0.
+    pub fn first<G>(
         objectives: &Objectives,
-        previous: Option<&GenerationReport>,
         batch: BatchCounts,
-        population: &[Individual<G>],   // in rank order
+        population: &Ranking<G>,
         champion: Option<&Individual<G>>,
-        champion_before: Option<&Fitness>,
+        next_batch: usize,
     ) -> Result<GenerationReport, ProtocolError>;
+
+    /// The report of the generation after this one.
+    pub fn next<G>(
+        &self,
+        objectives: &Objectives,
+        batch: BatchCounts,
+        population: &Ranking<G>,
+        champion: Option<&Individual<G>>,
+        next_batch: usize,
+    ) -> Result<GenerationReport, ProtocolError>;
+
+    /// Whether this is the report of the generation with the largest number.
+    pub fn is_last(&self) -> bool;
 
     pub fn generation(&self) -> u32;
     pub fn evaluations(&self) -> u64;
@@ -273,13 +386,7 @@ impl GenerationReport {
     pub fn champion(&self) -> Option<&ChampionSummary>;
     pub fn improved(&self) -> bool;
     pub fn stagnant(&self) -> u32;
-}
-
-impl BatchCounts {
-    pub fn of(evaluations: &[Evaluation]) -> BatchCounts;
-    pub fn evaluated(&self) -> u64;
-    pub fn valid(&self) -> u64;
-    pub fn faults(&self) -> &FaultCounts;
+    pub fn next_batch(&self) -> u64;
 }
 
 impl PopulationSummary {
@@ -293,29 +400,81 @@ impl PopulationSummary {
 
 impl ChampionSummary {
     pub fn id(&self) -> Id;
+    /// Its whole fitness.
+    pub fn fitness(&self) -> &Fitness;
+    /// Its value of the first objective.
     pub fn value(&self) -> f64;
 }
 ```
 
-- The fields are those of the table of the Core Model, under its names.
-- `build` computes everything else from its arguments, so that a report cannot disagree with itself:
-  - The number of the generation is one more than that of `previous`, and 0 without one. After the largest number, `build` is refused with `NoFurtherGeneration`, which is its only error.
-  - `evaluations` is that of `previous` plus the batch. The sum stays at the largest 64-bit number where it would pass it. Under the ceilings of this RFC it stays below 2^53.
-  - `improved` holds if there is a champion, and there was none before or its fitness is better than `champion_before`. An individual without a fitness is no champion, and `build` then reports none.
-  - `stagnant` is 0 when `improved`, and otherwise one more than in `previous`; in a generation 0 without a champion it is 1. It stays at 4,294,967,295 where it would pass it.
-- A search keeps the fitness of its champion from before the generation, which costs no allocation for one objective. Under `Ties::Newer` a newer individual of equal fitness takes the champion's place without an improvement, which is why the generation in which the champion was born does not give `stagnant`.
+- The fields are those of the table of the Core Model, with two more: the whole fitness of the champion, and `next_batch`.
+- **A report computes everything that it can**, so that it cannot disagree with itself or with the report before it:
+  - The number of the generation is one more than that of the report before. After the largest number, `next` is refused with `NoFurtherGeneration`.
+  - `evaluations` is that of the report before plus the batch. The sum stays at the largest 64-bit number where it would pass it. Under the ceilings of this RFC it stays below 2^53.
+  - `improved` holds if there is a champion, and the report before had none or its champion had a worse fitness. The report before holds that fitness, so no search passes it.
+  - `stagnant` is 0 when `improved`, and otherwise one more than in the report before; in a generation 0 without a champion it is 1. It stays at 4,294,967,295 where it would pass it.
+  - The summary of the population is taken from the ranking, whose order holds by its type.
+- **It checks what it is given**, and refuses with `BrokenInvariant` what cannot be true: a champion without a fitness; no champion where the report before had one; a champion whose fitness is worse than that of the champion before; a champion whose fitness is worse than that of the first individual of the population.
+- **`next_batch`** is the size of the batch that the search asks next, and 0 when it has no further generation. The limits read it from the report.
 - `distinct` counts fitness values that differ in any objective.
 - The median of an even count is the numerically smaller of the two middle values, whatever the direction of the first objective.
 - A report can be copied. It cannot be changed, so the counts that add up when it is built add up for good.
 
-**Stop reasons.** `StopReason` and `Status` as the Core Model has them. Each has `as_str()`, which gives its identifier in lower case with underscores.
+**Stop reasons.** `StopReason` and `Status` as the Core Model has them.
 
 ### `gefe-engine`
 
-`Engine`, `Config`, `Scheme`, `Tournament`, `Cross`, `MutateOnly` and `Limits` are as the Core Model has them.
+`Engine`, `Scheme`, `Tournament`, `Cross` and `MutateOnly` are as the Core Model has them, with these points:
 
-- `Limits` gets readers for what it holds, and `check` as the Core Model has it. `Limits::evaluations` and `stagnation` take types that exclude zero, so no zero means "off". `Limits::generations` takes every 32-bit number: its ceiling is the range of the type.
-- The engine ranks with `rank_order`, by a sort that does not allocate for a comparison. Because the order is total, the result does not depend on the sorting routine.
+```rust
+#[non_exhaustive]
+pub struct Config {
+    pub population: usize,
+    pub scheme: Scheme,
+    pub ties: Ties,
+}
+
+impl Config {
+    pub fn new(population: usize, scheme: Scheme, ties: Ties) -> Config;
+}
+
+#[non_exhaustive]
+pub enum Scheme { /* as the Core Model has it */ }
+
+impl<C, M> Cross<C, M> {
+    /// With chance `chance`, for each child, the child is the crossover of both parents.
+    pub fn new(crossover: C, chance: Probability, mutate: M) -> Cross<C, M>;
+}
+
+#[must_use]
+pub struct Limits { /* ... */ }
+
+impl Limits {
+    /// The number of the last generation that the run may complete.
+    pub fn through_generation(last: u32) -> Limits;
+    pub fn evaluations(self, limit: u64) -> Result<Limits, ConfigError>;
+    pub fn stagnation(self, generations: u32) -> Result<Limits, ConfigError>;
+    pub fn target(self, value: f64) -> Result<Limits, ConfigError>;
+
+    pub fn generation_limit(&self) -> u32;
+    pub fn evaluation_limit(&self) -> Option<u64>;
+    pub fn stagnation_limit(&self) -> Option<u32>;
+    pub fn target_value(&self) -> Option<f64>;
+
+    /// Refuses a search whose first batch is larger than the evaluation limit.
+    pub fn check_first_batch<S: Search + ?Sized>(&self, search: &mut S) -> Result<(), ConfigError>;
+
+    /// The stop reason that holds after the report of the last completed generation, if any.
+    pub fn check(&self, objectives: &Objectives, last: &GenerationReport) -> Option<StopReason>;
+}
+```
+
+- **`through_generation(12)`** reads as what it is: the run may complete generation 12. The name `generations(12)` would read as a count, which is the misreading that [ADR-0005](../../docs/src/adr/0005-engine-control.md) names.
+- **The three optional limits are set alike:** a plain number, and a result. A zero is refused, like a population of zero, and no caller has to build a non-zero type by hand.
+- **`check` is a function of one report.** The size of the next batch is in the report, so no caller states it, and the loop of a driver can be written as the design has it: check, then ask.
+- **`check_first_batch`** asks the search for its first batch, which changes nothing, because `ask` returns the same batch again. The loop of the tests calls it, and so will the drivers of M2. A search that is driven by hand with `step` and no limits has no such check, and the documentation of `step` says so.
+- **`Config`** keeps its public fields, and is built by `Config::new`, so that a later setting does not break a caller. `Cross::new` has no error left, because its chance is checked where it is made.
+- The engine holds its population as a `Ranking`. In `tell` it builds everything of the new generation first, and puts it in place last, so that a refused `tell` leaves it unchanged.
 - Counts of the engine are 64 bits wide. A position in the population is a `usize`, and never enters a report.
 
 ### `gefe-ga`
@@ -324,28 +483,36 @@ impl ChampionSummary {
 impl RealSpace {
     /// The same bounds for every position.
     pub fn new(length: usize, lower: f64, upper: f64) -> Result<RealSpace, SpaceError>;
-    /// Bounds for each position.
+    /// Bounds for each position, as pairs of the lower and the upper one.
     pub fn with_bounds(bounds: Vec<(f64, f64)>) -> Result<RealSpace, SpaceError>;
     pub fn len(&self) -> NonZeroUsize;
     pub fn bounds(&self, position: usize) -> Option<(f64, f64)>;
     pub fn contains(&self, genotype: &[f64]) -> bool;
-    pub fn init(&self) -> RealInit;
-    pub fn gaussian(&self, rate: f64, sigma: f64) -> Result<Gaussian, SpaceError>;
-    pub fn uniform_reset(&self, rate: f64) -> Result<UniformReset, SpaceError>;
+    pub fn initializer(&self) -> RealInit;
+    pub fn gaussian(&self, per_position: Probability, sigma: f64) -> Result<RealGaussian, SpaceError>;
+    pub fn reset(&self, per_position: Probability) -> RealReset;
 }
 
 impl BitSpace {
     pub fn new(length: usize) -> Result<BitSpace, SpaceError>;
     pub fn len(&self) -> NonZeroUsize;
     pub fn contains(&self, genotype: &[bool]) -> bool;
-    pub fn init(&self) -> BitInit;
+    pub fn initializer(&self) -> BitInit;
+    pub fn flip(&self, per_position: Probability) -> BitFlip;
 }
 
-pub struct OnePoint;  pub struct TwoPoint;  pub struct Uniform;   // Crossover<Vec<T>> for T: Clone
-impl BitFlip { pub fn new(rate: f64) -> Result<BitFlip, SpaceError>; }   // Mutate<Vec<bool>>
+// Crossover<Vec<T>> for T: Clone
+pub struct OnePointCrossover;
+pub struct TwoPointCrossover;
+pub struct UniformCrossover;
 ```
 
-A space stores a bound of negative zero as positive zero. Two helpers of the crate are written out, and used wherever a value is brought into its bounds:
+- **Names.** A type that belongs to one genotype begins with it: `RealInit`, `RealGaussian`, `RealReset`, `BitInit`, `BitFlip`. The integer vectors of M2 follow with `Int`. A crossover for any vector ends in `Crossover`. No type is named `Uniform` or `Gaussian` alone, which would read as a distribution. A space gives an `initializer`, because `init` is the method of the trait, which gives a genotype.
+- **Two chances, two names.** The chance of `Cross` is for each child. The chance of a mutation is for each position of a genotype, and its parameter is named `per_position`. The two cannot be swapped with `sigma`, which is a plain number. `sigma` is absolute: it is in the unit of the values, and the same for every position, also where the bounds differ.
+- **Every part comes from its space,** and has `space()`, which returns it. The spaces can be compared. Bit flip needs no bounds, and is made from its space all the same, so that there is one way.
+- A space stores a bound of negative zero as positive zero.
+
+Two helpers of the crate are written out, and used wherever a value is brought into its bounds:
 
 ```text
 within(v, lower, upper) = lower   if not (v >= lower)     -- also for a NaN
@@ -354,21 +521,22 @@ within(v, lower, upper) = lower   if not (v >= lower)     -- also for a NaN
 draw(lower, upper)      = within(lower + unit() * (upper - lower), lower, upper)
 ```
 
-**What each part draws**, in this order. The order is part of the reproducibility promise.
+**What each part draws**, in this order. The order is part of the reproducibility promise. `p` is the chance of the part.
 
 | Part | Definition |
 |---|---|
 | `RealInit` | For each position in order: `draw(lower, upper)` with the bounds of that position |
-| `BitInit` | For each position in order: `chance(0.5)` |
-| `Gaussian` | For each position in order: if `chance(rate)`, the value `v` becomes `within(v + sigma * normal(), lower, upper)`. A position that is not chosen draws nothing further |
-| `UniformReset` | For each position in order: if `chance(rate)`, the value becomes `draw(lower, upper)` |
-| `BitFlip` | For each position in order: if `chance(rate)`, the bit is inverted |
-| `OnePoint` | With length `n` of both parents: for `n` below 2, a copy of the first, and nothing is drawn. Otherwise `c = 1 + below(n - 1)`, and the child is the first `c` elements of the first parent and the rest of the second |
-| `TwoPoint` | For `n` below 2, a copy of the first, and nothing is drawn. Otherwise `i = below(n + 1)` and `j = below(n + 1)`, in that order. With `lo` the smaller and `hi` the larger, the child is the first parent with the positions from `lo` up to, not including, `hi` taken from the second |
-| `Uniform` | For each position in order: if `chance(0.5)`, the element of the second parent; otherwise that of the first |
+| `BitInit` | For each position in order: `chance(HALF)` |
+| `RealGaussian` | For each position in order: if `chance(p)`, the value `v` becomes `within(v + sigma * normal(), lower, upper)`. A position that is not chosen draws nothing further |
+| `RealReset` | For each position in order: if `chance(p)`, the value becomes `draw(lower, upper)` |
+| `BitFlip` | For each position in order: if `chance(p)`, the bit is inverted |
+| `OnePointCrossover` | With length `n` of both parents: for `n` below 2, a copy of the first, and nothing is drawn. Otherwise `c = 1 + below(n - 1)`, and the child is the first `c` elements of the first parent and the rest of the second |
+| `TwoPointCrossover` | For `n` below 2, a copy of the first, and nothing is drawn. Otherwise `start = below(n)` and `count = 1 + below(n - 1)`, in that order. The child is the first parent with `count` positions taken from the second: position `start` and those after it, going on from the last position to position 0 |
+| `UniformCrossover` | For each position in order: if `chance(HALF)`, the element of the second parent; otherwise that of the first |
 
+- **Both parents give something.** For a length of 2 or more, a child of one-point and of two-point crossover holds at least one position of each parent, so the chance of `Cross` is the chance that a child is a mix. Two cuts that are drawn freely would give a plain copy in 13 of 121 cases at a length of 10. Two-point crossover therefore takes the vector as a ring: a start, and a count from 1 to `n - 1`.
 - Parents of different lengths give a copy of the first, and nothing is drawn ([ADR-0013](../../docs/src/adr/0013-ga-genotypes-and-operators.md)).
-- A mutation that is made from a space leaves a genotype of another length than the space unchanged, and draws nothing.
+- A mutation leaves a genotype of another length than its space unchanged, and draws nothing. An operator has no error, by rule 5 of [ADR-0004](../../docs/src/adr/0004-core-abstraction.md), so this case is silent in M1. It arises when the parts of one search come from two spaces. The builders of M2 refuse that, by comparing the spaces of the parts, and their evaluation through the space counts a genotype of a wrong length as `infeasible`.
 - For a parent inside its space, every result is inside it. A position that a mutation chooses is inside its bounds afterwards, whatever it held before.
 
 ### Limits
@@ -388,9 +556,11 @@ Each with its kind, what sets its value, and the value to build with. The trace 
 
 For the three limits on an amount of work, the ceiling is the range of the type. No value beyond it can be stated, and the test says so. The comparison of each is tested with numbers near the ceiling, in a test that runs no search of that length: the tests beside the code set the counters of an engine, and of a report, to values near the end.
 
-**The stress runs.** [ADR-0032](../../docs/src/adr/0032-measurement-and-allowances.md) has a stress run set one limit to its ceiling and every other setting to its default. M1 has no defaults yet, because the presets come with the library in M2. This RFC therefore names a base for the stress runs of M1: a population of 100, generational with one elite, a tournament of 2, real vectors of length 10 within -5 and 5, one-point crossover at a rate of 0.9 with Gaussian mutation, on the quadratic problem below. Each run is driven with `step`, in a release build, through generations 0, 1 and 2, so for two generations after the first evaluation. The run for the offspring uses `Plus` with the ceiling as its number of offspring. The run for the objectives uses an evaluator that returns the value of the quadratic problem for each of its objectives.
+**Each ceiling holds alone.** A population at its ceiling with a genotype length at its ceiling passes every constructor, and needs more memory than any machine has. M1 does not bound what two sizes need together. That memory is bounded by settings and not capped is entry 2 of the [Residual Risks](../../docs/src/project/residual-risks.md), and the table of limits says that a run at two ceilings is not thereby supported.
 
-A value that does not end within the stress allowance on each of the three platforms is lowered until it does. The table of limits records the value that held, with the peak of memory on each platform, and says that a run at two ceilings together is not thereby supported.
+**The stress runs.** [ADR-0032](../../docs/src/adr/0032-measurement-and-allowances.md) has a stress run set one limit to its ceiling and every other setting to its default. M1 has no defaults yet, because the presets come with the library in M2. This RFC therefore names a base for the stress runs of M1: a population of 100, generational with one elite, a tournament of 2, real vectors of length 10 within -5 and 5, one-point crossover at a chance of 0.9 with Gaussian mutation at a chance of 0.1 for each position and a `sigma` of 0.5, on the quadratic problem below. Each run is driven with `step`, in a release build, through generations 0, 1 and 2, so for two generations after the first evaluation. The run for the offspring uses `Plus` with the ceiling as its number of offspring. The run for the objectives uses an evaluator that returns the value of the quadratic problem for each of its objectives.
+
+A value that does not end within the stress allowance on each of the three platforms is lowered until it does. The table of limits records the value that held, with the peak of memory on each platform.
 
 ### The workspace
 
@@ -399,7 +569,7 @@ Cargo.toml  Cargo.lock  clippy.toml  deny.toml  .gitattributes
 crates/gefe-math/  crates/gefe-core/  crates/gefe-engine/  crates/gefe-ga/
 joint-tests/    not published; tests that need crates which may not depend on each other; the example
 benches/        not published; the benchmark programs with their harness
-tools/          toolchain, nightly, gate.py, heavy.py, checks/
+tools/          versions, gate.py, heavy.py, checks/, hooks/
 .github/workflows/
 ```
 
@@ -430,6 +600,9 @@ The crates of gefe require each other by exact version, `=0.1.0-dev`, and by pat
 | Nothing is printed with a macro that panics | `clippy::print_stdout`, `print_stderr`, `dbg_macro` | `deny` |
 | The lists of `clippy.toml` | `clippy::disallowed_methods`, `disallowed_macros` | `deny` |
 | Public items are documented | `missing_docs` | `warn`. CI turns every warning into an error |
+| A result is not dropped unseen | `clippy::must_use_candidate`, `return_self_not_must_use`; `unused_must_use` | `deny` |
+| Every public type can be printed in a message | `missing_debug_implementations` | `deny` |
+| A configuration flag that is misspelled is an error | `unexpected_cfgs`, with the list of the flags that exist | `deny` |
 
 The lints on indexing and on unchecked arithmetic are errors only in the crates that read input and in the cost computation. None of those exists in M1, so M1 does not switch them on. `clippy::suboptimal_flops`, which recommends fused multiply-add, stays off.
 
@@ -450,7 +623,7 @@ What code of tests may do, and what it may not:
 - A file of an integration test, whose helpers stand outside a test function, carries one reviewed line at its top that allows the same four, with the reason.
 - The benchmarks have two reviewed exemptions: the one place that reads the monotonic clock, and the one module that calls the platform's math functions for comparison.
 
-**Not tried.** These names are from reading, and the reader of this RFC confirmed with the compiler of the gates that each lint exists. Not tried: whether a forbidden path that does not exist in a crate without the standard library is accepted by the tool, and how far the allowances for tests reach. Unit 01 tries both, and reports a rule that cannot be enforced as written. It is not dropped.
+**Not tried.** These names are from reading. Two independent readings of this RFC confirmed with the compiler of the gates that each lint exists. Not tried: whether a forbidden path that does not exist in a crate without the standard library is accepted by the tool, and how far the allowances for tests reach. Unit 01 tries both, and reports a rule that cannot be enforced as written. It is not dropped.
 
 ### Tools and gates
 
@@ -458,10 +631,10 @@ The scripts are Python, version 3.11 or later, with the standard library only. T
 
 | File | What it is |
 |---|---|
-| `tools/toolchain` | One line: the stable version that the gates use. It starts at `1.100.1` |
-| `tools/nightly` | One line: the dated nightly toolchain that the interpreter uses |
-| `tools/gate.py` | Every gate, each as a subcommand that CI and a developer both call. `gate.py push` is the gate before a push: it works out the changed packages and those that depend on them, and runs the gates of the column "before a push" of [ADR-0033](../../docs/src/adr/0033-ci-and-gates.md) |
-| `tools/heavy.py` | The guard for heavy runs on a developer's machine: lowest priority, at most half the cores, one at a time, after a look at the load and the temperature, pausing above 85 °C until below 70 °C, and with the duration and the peak temperature reported at the end. Where a system gives no reading, it says so and applies its other rules |
+| `tools/versions` | The one place that names a version: the stable compiler of the gates, which starts at `1.100.1`; the dated nightly toolchain of the interpreter; and each tool that is run. The gates and the workflows both read it, and neither states a version itself |
+| `tools/gate.py` | Every gate, each as a subcommand that CI and a developer both call. `gate.py prepush` is the gate before a push, of the column "before a push" of [ADR-0033](../../docs/src/adr/0033-ci-and-gates.md) |
+| `tools/hooks/pre-push` | A hook that runs `gate.py prepush`. A contributor switches it on with one command, which the page for contributors gives |
+| `tools/heavy.py` | The guard for heavy runs on a developer's machine: lowest priority, at most half the cores, one at a time, after a look at the load and the temperature, pausing above 85 °C until below 70 °C, and with the duration and the peak temperature reported at the end. A run that measures time is not paused, because the pause would be in its result: it is declared void when the temperature passed the threshold, and repeated after cooling. Where a system gives no reading, it says so and applies its other rules |
 | `tools/checks/` | The checks that a gate runs, below |
 
 The checks of `tools/checks/`:
@@ -470,29 +643,45 @@ The checks of `tools/checks/`:
 - **The manifests:** exact versions between gefe's crates; no default features of a dependency; no build script; no procedural macro; no feature beyond the one of `gefe`; every package inherits the lints of the workspace.
 - **The built tree:** the packages that each of the four crates is built with, outside tests, are packages of the workspace only.
 - **The lock file** is unchanged by a build.
+- **The workflows:** every action is pinned to a commit; the token only reads; a runner is named by its version; no workflow states the version of a toolchain or of a tool; every step that checks something is a call of `tools/gate.py`.
+- **The pinned files:** a change to a pinned result comes with a line in the changelog, in the same commits.
 
 The gates, as subcommands. Unit 01 builds all of them, so that no later unit changes a script of a gate:
 
 | Subcommand | Runs |
 |---|---|
 | `fmt` | Formatting of the workspace |
-| `lint` | Lints as errors; the API documentation without a warning |
-| `test` | Every test, in a debug and in a release build. With `--fresh`, the property tests take fresh seeds |
+| `lint` | Lints as errors |
+| `test` | Every test, in a debug and in a release build. With `--fresh`, the property tests take fresh seeds. A test that exists only in that pass has to have run, or the gate fails: a pass that silently used the fixed seeds is thereby found |
 | `nostd` | The four crates built for `thumbv7em-none-eabihf`, a target without the standard library |
 | `msrv` | The build and the tests with the minimum Rust version |
 | `rules` | The checks of `tools/checks/` |
 | `deny` | Advisories, licenses, sources, bans, with `cargo-deny` and `deny.toml` |
-| `docs` | The generated pages are up to date; the checks of the documentation pass; the book builds |
-| `stress` | Each stress run by itself, in a release build, as a process of its own whose peak of memory the script records. Through the guard on a developer's machine |
+| `docs` | The generated pages are up to date; the checks of the documentation pass; the book builds; the API documentation builds without a warning |
+| `stress` | Each stress run by itself: the program `stress` of `joint-tests`, in a release build, once for each ceiling, as a process of its own whose peak of memory the script records. Through the guard on a developer's machine |
 | `miri` | The tests of the core layer under the interpreter, for `s390x-unknown-linux-gnu` (big-endian) and `i686-unknown-linux-gnu` (32 bits) |
-| `latest` | The tests with the newest stable compiler that is installed. A notice, and no gate |
+| `latest` | The tests with the newest stable compiler that is installed. It ends with a status that is not 0 when they fail. It is a notice and no gate: the weekly job that runs it is marked so that its failure shows and does not fail the run |
+| `prepush` | The gate before a push, below |
+| `versions` | Prints what `tools/versions` holds, for a workflow that installs a toolchain or a tool |
 | `mutants` | Mutation testing of the four crates, through the guard |
 | `bench` | The benchmark programs, through the guard |
 
-- A gate reads `tools/toolchain` and runs `cargo` with that version. Run with another compiler, it says so in its first line and ends with a status that is not 0. `msrv`, `miri` and `latest` name their own toolchains.
-- The peak of memory of a process is read with the standard library of Python: the resource usage of a child on Linux and macOS, with the unit of each system brought to bytes, and the process counters of the system on Windows.
+What holds for every gate, so that it shows the same thing wherever it runs:
 
-**Tools that are run and not linked**, with the versions that the page for contributors lists at the start: `cargo-deny` 0.20.2, `cargo-mutants` 27.1.0, `mdbook` 0.5.4, a nightly toolchain pinned to a date for the interpreter, and Python 3.11 or later.
+- **The compiler and the tools are those of `tools/versions`.** A gate runs `cargo` with that version. With another compiler, or with a tool of another version, it says so in its first line and ends with a status that is not 0. `msrv`, `miri` and `latest` name their own toolchains.
+- **The lock file decides.** Every call of `cargo` is made with `--locked`.
+- **The caller's environment does not reach a gate.** A gate passes a fixed list of variables on to what it runs, and nothing else: the paths that the system and the toolchain need. Flags for the compiler, a wrapper for it, or settings of the test library that a shell happens to hold do not change a result.
+- **A gate says what it checked.** Its last line names the gate, the result, the commit and the compiler. Those lines are the evidence that a review request quotes.
+- **The peak of memory** is that of one process: the built program itself, and not `cargo`. It is read with the standard library of Python: the resource usage of that one child on Linux and macOS, with the unit of each system brought to bytes, and the counters of the process on Windows, through the interface to the system's own functions that the standard library has. The usage of all children together would report an earlier and larger run.
+
+**The gate before a push.** `gate.py prepush` checks a commit, and not a working tree:
+
+- It refuses a tree with changes that are not committed, so that what passed is what is pushed.
+- The changed packages are those that differ between the main branch of the remote, as it was last fetched, and the commit. The packages that depend on them count as changed.
+- A change outside every package counts as a change to all of them: a manifest of the workspace, the lock file, a configuration file, anything under `tools/`.
+- The gates that examine the whole always run: `fmt`, `rules`, `docs`. A set of changed packages that is empty therefore still checks something.
+
+**Tools that are run and not linked**, with the versions that `tools/versions` holds at the start: `cargo-deny` 0.20.2, `cargo-mutants` 27.1.0, `mdbook` 0.5.4, a nightly toolchain pinned to a date for the interpreter, and Python 3.11 or later.
 
 ### CI
 
@@ -502,7 +691,7 @@ The gates, as subcommands. Unit 01 builds all of them, so that no later unit cha
 - A standard runner for a public repository has 4 processors and 16 GB of memory on Linux x86-64 and on Windows x86-64, and 3 processors and 7 GB of memory on macOS aarch64.
 - Each job runs on a new virtual machine.
 
-Not verified: the number of jobs that may run at the same time, the longest time of one job, how long a run waits for a macOS machine, and whether a checkout on Windows changes line endings where `.gitattributes` does not fix them. Unit 02 reports what it met.
+Not verified: the number of jobs that may run at the same time, the longest time of one job, how long a run waits for a macOS machine, whether a checkout on Windows changes line endings where `.gitattributes` does not fix them, and whether the service switches a scheduled workflow off in a repository without activity. Unit 02 reports what it met. Because of the last point, a release review reads the date and the commit of the last weekly run, and does not assume that it ran.
 
 One consequence follows at once. A stress run has to end within the stress allowance on each platform, and the macOS runner has less memory than the allowance names. In effect a ceiling of a size is bounded by 7 GB there.
 
@@ -515,7 +704,7 @@ One consequence follows at once. A stress run has to end within the stress allow
 
 The rules of [ADR-0033](../../docs/src/adr/0033-ci-and-gates.md) hold: the token can read the repository and nothing more; no secret; actions of the host only, each pinned to a commit; a runner is named by its version and not as "latest"; tools installed at a stated version with their lock file; a cache keyed by the lock file and the toolchain; nothing is published.
 
-A workflow contains no check of its own. Each step installs a toolchain or a tool, or calls `tools/gate.py`.
+A workflow contains no check of its own. Each step installs a toolchain or a tool at the version that `gate.py versions` prints, or calls `tools/gate.py`. The check of the workflows in `gate.py rules` holds these rules, so that they do not rest on a reviewer's eye alone.
 
 Setting CI up is the first use of a service outside the project. It needs the owner's authorization, which is asked for with the word that starts the work. Unit 02 does not start without it.
 
@@ -523,18 +712,19 @@ Setting CI up is the first use of a service outside the project. It needs the ow
 
 `joint-tests` holds what needs more than one crate of the core layer:
 
-- **A loop for the tests.** M1 has no driver that applies limits: the drivers are M2. The tests drive a search with a small loop of their own, which calls `Limits::check` after each report, as the Core Model describes it. That an evaluation limit below the size of the first batch is refused is a rule of the drivers, and is tested in M2.
+- **A loop for the tests.** M1 has no driver that applies limits: the drivers are M2. The tests drive a search with a small loop of their own, which calls `Limits::check_first_batch` before the first batch and `Limits::check` after each report, as the Core Model describes it.
 - **The problems with a known optimum.** Bit counting: maximize the number of set bits of a bit string of length 64, whose optimum is 64. The quadratic problem: minimize the sum of squares of a real vector of length 10 within -5 and 5, with the target 0.000001. The settings and the seeds under which each scheme reaches them are found once, and then fixed in the tests.
-- **The pinned runs.** At least these eight definitions, each small enough for the interpreter, with a population of at most 32 and at most 20 generations: each of the three schemes on each of the two problems; one with `Ties::Newer`; and one with an evaluator that gives a fault for a stated share of the candidates. For each, the champion and the last generation report are written as text, every float as the 16 hexadecimal digits of its bits, and compared with a file in the repository. The files are pinned values: gefe made them once, the architect reviews them, and the test labels them as pinned. The same file holds on every platform, in both builds and under the interpreter, which is the comparison across platforms.
-- **The example** `step`. Its body is one function that takes a handle to write to and returns the error of a write. The example target calls it with standard output, and a test calls the same function with a buffer and reads what it wrote. It uses no macro that panics.
-- **The stress runs**, as tests that are ignored unless they are asked for by name.
+- **The pinned runs.** At least these eight definitions, each small enough for the interpreter, with a population of at most 32 and at most 20 generations: each of the three schemes on each of the two problems; one with `Ties::Newer`; and one with an evaluator that gives a fault for a stated share of the candidates. For each, the champion and the last generation report are written as text, every float as the 16 hexadecimal digits of its bits, and compared with a file in the repository. The files are pinned values: gefe made them once, the architect reviews them, and the test labels them as pinned. The same file holds on every platform, in both builds and under the interpreter, which is the comparison across platforms. The test only compares, and prints what differs. No switch writes a pinned file again: a change to one is made by hand from that output, is reviewed by the architect before it reaches the main branch, and is in the changelog as a change of results.
+- **The example** `step`. Its body is one function that takes a handle to write to and returns the error of a write. The example target calls it with standard output, and a test calls the same function with a buffer and reads what it wrote. It uses no macro that panics. It builds its engine from the objectives that its evaluator states.
+- **The stress runs**, as a program: `stress`, with the name of one ceiling as its argument. A name that it does not know ends it with an error, so that a run which ran nothing cannot pass. It is no test, so that the usual way of running every test does not run all ceilings in one process.
 
 ### Tests, and how they are traced
 
-- **Property tests run from a fixed seed**, one for each test, so that a commit gives the same result on every run and every platform. No test keeps a file of earlier failures: a failure prints the case and the seed, and becomes a regression test. The weekly run adds a pass that is built with a configuration flag of the compiler, in which each property test takes a fresh seed and prints it with a failure. Under the interpreter, the number of cases is lowered to a stated number. The shared configuration of the property tests sets every value itself. Whether the test library can be kept from reading the environment is tried in the first unit that uses it, and reported.
-- **A test names what it shows.** The line above a test, or above a group of them, is a comment of the form `// trace: ENG-09 INV-05 TH-24 LIM-population`. It lists requirement rows, threats, invariants and limits. `INV-01` to `INV-12` are the twelve invariants of the Core Model, in its order. The names of the limits are those of the table above. A fail-closed row is named by its requirement row. This is how the traceability matrix takes the names of tests, which [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) left to this RFC: the generator of the documentation reads these lines, fills the test column of the matrix, and fails on a name that does not exist. The architect extends the generator, before the first unit with tests is reviewed.
+- **Property tests run from a fixed seed**, one for each test, so that a commit gives the same result on every run and every platform. No test keeps a file of earlier failures: a failure prints the case and the seed, and becomes a regression test. The weekly run adds a pass that is built with a configuration flag of the compiler, in which each property test takes a fresh seed and prints it with a failure. The flag is declared to the compiler, so that a misspelled one is an error, and a test that exists only under it shows the gate that the pass was the fresh one. Under the interpreter, the number of cases is lowered to a stated number. The shared configuration of the property tests sets every value itself. Whether the test library can be kept from reading the environment is tried in the first unit that uses it, and reported.
+- **A test names what it shows.** The line above a test, or above a group of them, is a comment of the form `// trace: ENG-09 INV-05 TH-24 LIM-population`. It lists requirement rows, threats, invariants and limits. `INV-01` to `INV-12` are the twelve invariants of the Core Model, in its order. The names of the limits are those of the table above. A fail-closed row is named by its requirement row. A line counts where it stands directly above a test that runs with every change, or above a module of such tests. Above a helper, or above a test that is ignored or left out by a flag, it is an error. This is how the traceability matrix takes the names of tests, which [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) left to this RFC: the generator of the documentation reads these lines, fills the test column of the matrix, and fails on a name that does not exist. The architect extends the generator, before the first unit with tests is reviewed.
 - **Each generator has a test** that counts what it produces, as the Testing Strategy lists for numbers, for seeds, labels and bounds, and for populations.
 - **Invariant 10, bounded state,** is tested with a genotype type that counts how many of its values exist. After every generation the count is at most what the configuration allows: the population, one batch and the champion.
+- **What must not compile** is shown by an example in the documentation that is marked so, beside a twin that differs in one line and compiles. Without the twin, the example would also pass for a name that was misspelled. M1 has two: a selection that keeps a rank for a later call, and a selection that takes `max` of two ranks.
 - **A refused call changes nothing.** For each refusal of the protocol, a test compares what can be observed before and after: the population, the champion, the number of the generation, the next batch, and what the collector was offered.
 
 ### Benchmarks
@@ -547,9 +737,14 @@ Stage S2 measured the generator and the square root already. The first results a
 
 | Question | Chosen | Not chosen, and why |
 |---|---|---|
-| How a ranked view is made | In a scope, with a mark that its ranks carry | A sealed type of the engine: a search of a caller's own could use no `Select`. An ordinary public constructor: a selection could return the rank of another view, the engine would need a check at run time, and `ask` has no error to give |
-| The report | Built in one place, read through methods | Public fields: a report could be altered after it was built, and its counts would no longer add up |
-| The end of the range of generations | `stagnant` stays at the largest number; no further generation | A ceiling one below the range: `Limits::generations` would need an error for one value. Leaving it open: a counter would wrap in a release build |
+| How a selection sees a population | A type that holds the rank order, which alone makes the view, with a mark that the ranks carry | A sealed type of the engine: a search of a caller's own could use no `Select`. An ordinary public constructor of the view: a selection could return the rank of another view. A view that any search builds from a slice: that the slice is in rank order, and that a rank is looked up in the same slice, would be duties that only the documentation holds |
+| A chance | A type, checked once | A plain number: it can be swapped with the number beside it, such as `sigma`, and a NaN from a division by zero means "never" without a word |
+| How a report is built | Two functions that compute what they can and check the rest | One function that takes the number of the generation, the fitness before and the flag of improvement from its caller: a search that passes a wrong one gets a report that looks right, and a run that ends for a wrong reason |
+| Where the limits get the size of the next batch | From the report | From an argument: the natural call does not compile, because the batch borrows the search, and the numbers that do compile are wrong under two of the three schemes |
+| Two-point crossover | A ring: a start and a count | Two cuts drawn freely: a child is a plain copy of a parent in a share of the cases, so the stated chance of a crossover would not be the real one |
+| Reading a report | Through methods | Public fields: a report could be altered after it was built, and its counts would no longer add up |
+| The end of the range of generations | `stagnant` stays at the largest number; no further generation | A ceiling one below the range: the generation limit would need an error for one value. Leaving it open: a counter would wrap in a release build |
+| A branch that cannot be reached | The error `BrokenInvariant` | A value that keeps the run going, such as the first individual: a defect would then show as a result |
 | The language of the gate scripts | Python, standard library only | Shell: it does not run unchanged on Windows. A tool written in Rust inside the workspace: no second language, but it has to read manifests and the output of `cargo`, for which the standard library of Rust has no reader, so it would bring a dependency or a parser of its own into the lock file |
 | How a test names its requirement | A comment beside the test | A list in a separate file: it goes stale silently. A name in the function's name: one test often shows several rows |
 | Seeds of property tests | Fixed, with a fresh pass weekly | Fresh at every run: a commit could pass once and fail the next time, and a gate would stop meaning one thing |
@@ -560,23 +755,25 @@ Stage S2 measured the generator and the square root already. The first results a
 
 Nothing exists yet, so nothing changes for a user. What this milestone fixes for later ones: the generator, the derivation, each sampling routine and the order in which each operator draws. A change to any of them changes results, and is announced as such. The minimum Rust version is 1.89.
 
+Two points are settled here for the formats of M3. A history that is read back from a file becomes a record type of the crate that owns the formats, and not a `GenerationReport`: a report is made only by a search, through the two functions that check it. And a kept report holds the whole fitness of the champion, which a result with several objectives needs.
+
 ## Security and operation
 
 | Threat | Answer that M1 builds |
 |---|---|
 | TH-23 An ambient or unsound random generator | One explicit generator, held to its reference. No global, no thread-local, no seed from the clock |
 | TH-24 A NaN fitness breaks an ordering | `Fitness::new` refuses what is not finite. One total order |
-| TH-26 Memory that a limit per candidate does not prevent | Ceilings of population, offspring, genotype length and objectives, refused when built |
+| TH-26 Memory that a limit per candidate does not prevent | Ceilings of population, offspring, genotype length and objectives, each refused when built. Each holds alone: what two sizes need together is not bounded in M1 |
 | TH-29 A panic in code that a user supplies | `step` lets it pass. Nothing is caught and turned into a fault |
 | TH-30 Determinism lost without notice | Math in software; the pinned runs on every platform and in both builds |
 | TH-31 Integer truncation or overflow | The lints on conversions; counts in 64 bits; checked additions at the limits; the end of the range of generations |
 | TH-32 Supply chain | The lock file, `cargo-deny`, exact versions for the references, the checks of the manifests and of the built tree |
 | TH-39 Dependence on the clock | The four crates build without the standard library, and so reach no clock |
 | TH-43 A defect in carried code | The reference crate, bit for bit; the record of carried code |
-| TH-48 A changed floating-point environment | `environment_is_default`. Its callers are the drivers of M2 |
+| TH-48 A changed floating-point environment | `float_environment_is_default`. Its callers are the drivers of M2 |
 | TH-49 The service reports a failing change as passed | Gates as scripts in the repository; actions pinned to a commit; a token that only reads; the architect reviews a change to a workflow or to a script of a gate before it reaches the main branch |
 
-What fails closed: every constructor refuses a setting it does not accept, and `tell` checks a whole batch before it changes anything. An operator has no error. It returns a valid genotype, always.
+What fails closed: every constructor refuses a setting it does not accept, `tell` checks a whole batch before it changes anything, and a check inside a search that fails ends it with an error. An operator has no error. It returns a genotype, always, and one inside its space when its parents are.
 
 An operator of gefe has nothing to tell an operator of a machine yet: M1 has no command.
 
@@ -594,7 +791,7 @@ Reference values: the generator and the math functions have a reference crate. T
 
 Measurements: the benchmarks above, recorded with the machine. No target is measured in M1: the share of the pass that builds a report is M2. The stress runs are held against the stress allowance.
 
-What cannot be tested: that the check of the environment fails in a changed environment ([ADR-0028](../../docs/src/adr/0028-testing-strategy.md)). Its decision is tested with given values. That a selection cannot return the rank of another view is shown by an example in the documentation that must not compile.
+What cannot be tested: that the check of the environment fails in a changed environment ([ADR-0028](../../docs/src/adr/0028-testing-strategy.md)). Its decision is tested with given values. That a selection cannot keep a rank, and that two ranks have no `max`, are shown by examples that must not compile, each beside a twin that does. That a branch cannot be reached cannot be tested either: each such branch returns `BrokenInvariant`, and mutation testing lists it with the reason.
 
 Mutation testing runs at the end, on the four crates, through the guard. A mutant that survives gets a test, or a written reason.
 
@@ -609,14 +806,14 @@ The criteria of the milestone. The plan holds the full text of each, and it is t
 | 3 | The generator returns the words of its pinned reference, for many keys and over long streams. Each sampling routine is tested against its definition, with bounds above 32 bits and with bounds that force a draw to be repeated | The tests of the module `rng`; the test of the generator of bounds |
 | 4 | Each of the twelve invariants has a property test that names it. Invariant 8 is tested here by evaluating a batch in a changed order, and in M2 on threads | The tests traced as `INV-01` to `INV-12`; the matrix |
 | 5 | Every initializer and operator of `gefe-ga` returns a genotype in its space, for generated spaces, parents and streams | The property tests of `gefe-ga` |
-| 6 | Every wrong call of the protocol is refused with its typed error, and changes nothing that can be observed | One test for each variant of `ProtocolError`, each with the comparison of what can be observed before and after |
+| 6 | Every wrong call of the protocol is refused with its typed error, and changes nothing that can be observed | One test for each variant of `ProtocolError` that a call can cause, each with the comparison of what can be observed before and after. `BrokenInvariant` is shown through the functions that build a report, with a champion that cannot be true |
 | 7 | Every setting that the Core Model lists as refused is refused, with an error that names the field. Each ceiling is accepted at its value, and refused one beyond where a value beyond can be stated: where a ceiling is the range of its type, the test says so. The limits on generations, evaluations and stagnation are compared with numbers near their ceilings, in a test that runs no search of that length | One test for each row of the table of refusals; the tests of `Limits::check` and of the end of the range, beside the code |
 | 8 | From pinned seeds, the engine finds the optimum of a bit-counting problem and reaches a stated target on a quadratic problem, under each of the three schemes | The known-optimum tests of `joint-tests` |
 | 9 | For a fixed set of definitions, the champion and the last generation report are pinned bit for bit. They are the same on every platform of CI, in a debug and in a release build, and under the interpreter for a big-endian and for a 32-bit target | The pinned tests in `push.yml`; `gate.py miri` in `weekly.yml` |
 | 10 | The four crates build for a target without the standard library, have no third-party dependency at run time, forbid `unsafe`, and have no build script and no procedural macro | `gate.py nostd`; `gate.py rules`, with its check of the built tree; `gate.py lint` |
 | 11 | An example drives a search with `step` and writes its reports. CI compiles and runs it. It is in the package of joint tests until `gefe` exists | The test that calls the function of the example; the build of the example target in `gate.py test` |
 | 12 | The first measurements are recorded: the generator, the two math functions beside the platform's, and the engine's own time for each individual and generation at three sizes of population | The page of measurements, with the output of `gate.py bench` and the machine |
-| 13 | Each ceiling of a size is run by itself as a stress run, with `step`, for at least two generations after the first evaluation, on a problem whose evaluation is cheap. Each run stays within the stress allowance, and its peak of memory is recorded. Running two ceilings together is not thereby supported, and the table of limits says so | `gate.py stress` in `weekly.yml`, on the three platforms; the table of limits |
+| 13 | Each ceiling of a size is run by itself as a stress run, with `step`, for at least two generations after the first evaluation, on a problem whose evaluation is cheap. Each run stays within the stress allowance, and its peak of memory is recorded. Running two ceilings together is not thereby supported, and the table of limits says so | `gate.py stress` in `weekly.yml`, on the three platforms, which runs the program `stress` once for each ceiling; the table of limits |
 
 What holds for every milestone, from the plan:
 
@@ -641,20 +838,20 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 
 | Unit | Content | Depends on | Criteria covered |
 |---|---|---|---|
-| 01 | The workspace: manifests, lints, `clippy.toml`, `deny.toml`, `.gitattributes`, `tools/` with every gate and the guard, the four crates as empty libraries, `joint-tests` and `benches` as empty packages. The page for contributors | — | 10; E2 |
+| 01 | The workspace: manifests, lints, `clippy.toml`, `deny.toml`, `.gitattributes`, `tools/` with every gate, the checks, the guard and the hook, the four crates as empty libraries, `joint-tests` and `benches` as empty packages. The page for contributors | — | 10; E2 |
 | 02 | CI: the two workflows. In the reference: the minimum Rust version with its reason, and the table of platform differences | 01. It does not start before the owner has authorized the service | E1 |
 | 03 | `gefe-math` | 01 | 1, 2 |
-| 04 | Random streams: `Seed`, `Key`, `Rng`, sampling | 03 | 3 |
-| 05 | Objectives, fitness, the order, faults, errors, the traits and helpers, individuals, the ranked view | 04 | 4 and 7, in part |
+| 04 | Random streams: `Seed`, `Key`, `Rng`, sampling, with `Probability` and the error type of settings | 03 | 3 |
+| 05 | Objectives, fitness, the order, faults, errors, the traits and helpers, individuals, the ranking with its view | 04 | 4 and 7, in part |
 | 06 | The protocol: `Search`, `step`, the generation report, stop reasons | 05 | 6; 4, in part |
 | 07 | `gefe-engine` | 06 | 4, 6, 7 |
 | 08 | `gefe-ga` | 05 | 5; 7, in part |
 | 09 | Joint tests: known optima, pinned runs, the example, the tests under the interpreter | 07, 08 | 8, 9, 11 |
-| 10 | Benchmarks, stress runs, the table of limits, the page of measurements | 09 | 12, 13; E6, E7 |
+| 10 | Benchmarks, the program of the stress runs, the table of limits, the page of measurements | 09 | 12, 13; E6, E7 |
 | 11 | Mutation testing on the four crates, and what it finds | 10 | E5 |
 
-- Units 01, 02 and 04 change things that the architect reviews before they reach the main branch: the lists of lints and of forbidden methods, the scripts of the gates, the workflows, and the generator. Their review requests name a commit that the main branch does not hold yet.
-- The other units change nothing under `tools/` and nothing under `.github/`: unit 01 builds every gate, with the two files that name the toolchains. Where a later unit finds that it has to change one of them, that change is reviewed first in the same way, and the review request says so.
+- Units 01, 02 and 04 change things that the architect reviews before they reach the main branch: the lists of lints and of forbidden methods, the scripts of the gates, the workflows, and the generator. Their review requests name a commit that the main branch does not hold yet. The pinned files of unit 09 are reviewed in the same way, and so is every later change to one.
+- The other units change nothing under `tools/` and nothing under `.github/`: unit 01 builds every gate, with the file that names the versions. Where a later unit finds that it has to change one of them, that change is reviewed first in the same way, and the review request says so.
 - A criterion that names every platform is shown on Linux when its unit is reviewed, and on the three platforms from the moment unit 02 is approved. No unit after 03 is approved before that.
 
 ## Dependencies and risks
@@ -667,7 +864,8 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 - **R-02, R-26: the platforms differ.** All three run from unit 02 on, so a difference is met when it is made.
 - **R-29: `gefe-math` carries code under a second license.** The record of carried code and `NOTICE` hold it.
 - **The macOS runner has 7 GB of memory.** A ceiling of a size can come out lower than the stress allowance alone would give.
-- **The ranked view rests on a property of lifetimes.** It was tried in a sketch of forty lines, and not in the crate. Unit 05 shows it with an example that must not compile.
+- **The ranking and its view rest on a property of lifetimes.** They were tried in a sketch of some two hundred lines with a small engine, and not in the crate. Unit 05 shows them with the examples that must not compile.
+- **The API of M1 asks more typing than a plain one:** a probability is made before it is passed, and a limit returns a result. The presets and builders of M2 are where a search is written in a few lines.
 - **Tools on a developer's machine.** The interpreter needs a nightly toolchain with its component. A tool that is missing is reported, and never installed with the rights of an administrator.
 
 ## Open questions
@@ -676,6 +874,7 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 |---|---|---|
 | The exact versions of `proptest`, `rand_chacha` and `libm` | The architect, on the proposal of the unit that adds each | Nothing: the unit proposes the newest version that builds with the minimum Rust version |
 | The date of the nightly toolchain for the interpreter | The architect, on the proposal of unit 01 | Nothing |
+| The variables that a gate passes on to what it runs | The architect, on the proposal of unit 01, for each of the three platforms | Nothing |
 
 ## Outcome
 

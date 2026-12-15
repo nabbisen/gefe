@@ -28,11 +28,11 @@ A space says once what the genotypes of a problem look like. It makes the parts 
 | Space | Declares | Makes |
 |---|---|---|
 | Real vector | Length; finite bounds for all positions or for each | An initializer that draws within the bounds; the mutations and the arithmetic crossover, which keep every value within the bounds |
-| Bit string | Length | An initializer |
+| Bit string | Length | An initializer; bit flip |
 | Integer vector | Length; bounds | An initializer; the mutations, which keep every value within the bounds |
 | Permutation | Length | An initializer that shuffles |
 
-A space is checked when it is built: a length of zero or above the maximum, bounds that are not finite, a lower bound above the upper one, or bounds whose difference is not a finite number are refused. The last was added with the RFC of the first milestone: a draw within the bounds multiplies by that difference. A bound of negative zero is stored as positive zero, so that two spaces with numerically equal bounds give the same bits. A mutation that is made from a space leaves a genotype of another length than the space unchanged.
+A space is checked when it is built: a length of zero or above the maximum, bounds that are not finite, a lower bound above the upper one, or bounds whose difference is not a finite number are refused. The last was added with the RFC of the first milestone: a draw within the bounds multiplies by that difference. A bound of negative zero is stored as positive zero, so that two spaces with numerically equal bounds give the same bits. Every mutation is made from its space, bit flip included, and every part that a space made names its space, so that a builder can refuse parts of two spaces. A mutation leaves a genotype of another length than its space unchanged.
 
 Every space has a method `contains`, which says whether a genotype belongs to it: it has the declared length, and every number in it is finite and within its bounds. The facade evaluates a GA genotype through its space. A genotype outside the space is not given to the evaluator: it has the fault `infeasible`. No value that is not finite can therefore be part of a valid individual, or of a result.
 
@@ -45,7 +45,7 @@ Every operator that gefe ships keeps a genotype inside its space, and property t
 | One-point, two-point, uniform | Crossover | Any `Vec<T>` |
 | Arithmetic | Crossover | `Vec<f64>`, through a space |
 | Gaussian, uniform reset | Mutation | `Vec<f64>`, through a space |
-| Bit flip | Mutation | `Vec<bool>` |
+| Bit flip | Mutation | `Vec<bool>`, through a space |
 | Uniform reset, step | Mutation | `Vec<i64>`, through a space |
 | Order | Crossover | `Permutation` |
 | Swap, inversion | Mutation | `Permutation` |

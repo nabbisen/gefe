@@ -11,6 +11,7 @@ Both crates build without the standard library and without `unsafe`, and have no
 | Concept | Type or trait | Crate |
 |---|---|---|
 | Seed, key, random stream | `Seed`, `Key`, `Rng` | `gefe-core` |
+| A chance | `Probability` | `gefe-core` |
 | What is optimized | `Direction`, `Objective`, `Objectives` | `gefe-core` |
 | How a tie in rank is broken | `Ties` | `gefe-core` |
 | How good a candidate is | `Fitness`; `Evaluation` | `gefe-core` |
@@ -19,7 +20,7 @@ Both crates build without the standard library and without `unsafe`, and have no
 | From genotype to phenotype | `Mapping` | `gefe-core` |
 | Judging a candidate | `Evaluate` | `gefe-core` |
 | A member of a population | `Individual` | `gefe-core` |
-| Choosing parents | `Select`, `Ranked`, `Rank` | `gefe-core` |
+| A population in rank order, and choosing parents from it | `Ranking`, `RankingView`, `Rank`, `Select` | `gefe-core` |
 | Keeping individuals beside a search | `Collect` | `gefe-core` |
 | A search that proposes and is told | `Search` | `gefe-core` |
 | What a generation did | `GenerationReport` | `gefe-core` |
@@ -47,9 +48,12 @@ impl Key {
     pub fn from_digest(digest: &[u8; 32]) -> Key;
     /// The child key for a label.
     pub fn derive(&self, label: u64) -> Key;
-    /// The stream of this key.
-    pub fn stream(&self) -> Rng;
+    /// The stream of this key. It takes the key.
+    pub fn stream(self) -> Rng;
 }
+
+/// A chance: a finite number from 0 to 1, checked where it is made.
+pub struct Probability { /* ... */ }
 
 pub struct Rng { /* a key, a block counter, one buffered block */ }
 
@@ -59,11 +63,13 @@ impl Rng {
     pub fn index(&mut self, len: NonZeroUsize) -> usize;
     pub fn pick<'a, T>(&mut self, items: &'a [T]) -> Option<&'a T>;
     pub fn unit(&mut self) -> f64;
-    pub fn chance(&mut self, probability: f64) -> bool;
+    pub fn chance(&mut self, probability: Probability) -> bool;
     pub fn normal(&mut self) -> f64;
     pub fn shuffle<T>(&mut self, items: &mut [T]);
 }
 ```
+
+A key makes one stream: `stream` takes its key, and neither a `Key` nor an `Rng` can be copied or cloned. Two streams with the same numbers come only from deriving the same label twice, which is how a run is repeated. A chance is a type of its own, so that it cannot be swapped with another number, and so that a NaN is refused where it is made and does not come to mean "never". Both were settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md).
 
 ### The generator
 
@@ -87,7 +93,7 @@ Output and derivation use different domains, so no child key repeats a piece of 
 | `index(len)` | `below(len)`, computed in 64 bits on every platform |
 | `pick(items)` | The item at `index(len)`; nothing for an empty slice, and then nothing is drawn |
 | `unit` | The upper 53 bits of a 64-bit draw, times 2^-53. In the half-open interval from 0 to 1 |
-| `chance(p)` | `unit() < p`. Never for `p` at or below 0 or NaN, always for `p` at or above 1 |
+| `chance(p)` | `unit() < p`, for a `Probability`. Never for 0, always for 1, and one draw in every case |
 | `normal` | The polar method: draw `u` and `v` as `2 * unit() - 1` until `s = u*u + v*v` lies strictly between 0 and 1; the result is `u * sqrt(-2 * ln(s) / s)`, with the functions of `gefe-math`. One value for each call |
 | `shuffle` | For `i` from the last position down to 1: swap position `i` with position `below(i + 1)` |
 
@@ -177,8 +183,8 @@ Everything else that can go wrong is an error: a typed enumeration in the crate 
 
 | Error | Raised by | Variants say |
 |---|---|---|
-| `ConfigError` | Building a set of objectives, an engine, one of its standard parts, a set of limits | Which field, and why |
-| `ProtocolError` | `Search::tell`, and `step` | The batch has the wrong size; nothing was asked; a fitness has the wrong number of values; the objectives of the evaluator are not those of the search |
+| `ConfigError` | Building a probability, a set of objectives, an engine, one of its standard parts, a set of limits | Which field, and why: a zero, an empty list, a value above its ceiling, outside its range or not finite, two settings that do not fit, a name that is not valid, a name that occurs twice. An error about one element of a list says which |
+| `ProtocolError` | `Search::tell`, `step`, and the functions that build a report | The batch has the wrong size; nothing was asked; a fitness has the wrong number of values; the evaluator has another number of objectives than the search, or another name or direction at a stated place; the search has no further generation; a check inside the search failed |
 
 ## The parts of a search
 
@@ -214,8 +220,8 @@ pub trait Evaluate<T: ?Sized> {
 }
 
 pub trait Select {
-    /// Chooses one parent from the population in rank order.
-    fn select<'v>(&self, ranked: &Ranked<'v>, rng: &mut Rng) -> Rank<'v>;
+    /// Chooses one parent from the view of a ranking.
+    fn select<'v>(&self, view: &RankingView<'v>, rng: &mut Rng) -> Rank<'v>;
 }
 
 pub trait Collect<G> {
@@ -224,43 +230,56 @@ pub trait Collect<G> {
 }
 ```
 
-Selection sees the population through two types. A search shows its population, in rank order, to a function for the length of one call, and only the view of that call makes a `Rank`:
+A population in rank order is a type. Nothing but its one sort puts individuals in, so the order holds by the type, and no search has to remember it. A selection is asked through the ranking, sees a view of it, and returns a rank of that view:
 
 ```rust
-/// The view of a population in rank order, best first. Never empty.
-pub struct Ranked<'v> { /* ... */ }
+/// Individuals in rank order, best first.
+pub struct Ranking<G> { /* ... */ }
 
-impl Ranked<'_> {
-    /// Calls `f` with the view of `population`, which has to be in rank order, best first.
-    /// Nothing for an empty population, and `f` is then not called.
-    pub fn with<G, R>(
-        objectives: &Objectives,
-        population: &[Individual<G>],
-        f: impl for<'v> FnOnce(&Ranked<'v>) -> R,
-    ) -> Option<R>;
+impl<G> Ranking<G> {
+    pub fn new() -> Ranking<G>;
+    /// The individuals, ranked by the one order.
+    pub fn sort(objectives: &Objectives, ties: Ties, individuals: Vec<Individual<G>>) -> Ranking<G>;
+    pub fn as_slice(&self) -> &[Individual<G>];
+    pub fn first(&self) -> Option<&Individual<G>>;
+    pub fn truncate(&mut self, len: usize);
+    pub fn into_vec(self) -> Vec<Individual<G>>;
+    /// Asks the selection for one parent. Nothing for an empty ranking.
+    pub fn choose<S: Select + ?Sized>(&self, objectives: &Objectives, select: &S, rng: &mut Rng)
+        -> Option<&Individual<G>>;
 }
 
-impl<'v> Ranked<'v> {
+/// What a selection sees of a ranking: its evaluations in rank order. Never empty.
+pub struct RankingView<'v> { /* ... */ }
+
+impl<'v> RankingView<'v> {
     pub fn len(&self) -> NonZeroUsize;
     pub fn objectives(&self) -> &Objectives;
+    /// The first rank.
+    pub fn best(&self) -> Rank<'v>;
     /// The rank at a position, counted from the best at 0. Nothing beyond the last.
     pub fn rank(&self, position: usize) -> Option<Rank<'v>>;
     /// A rank drawn uniformly.
     pub fn draw(&self, rng: &mut Rng) -> Rank<'v>;
 }
 
-/// One position of the view with the mark `'v`. A better rank compares as smaller.
+/// One position of the view with the mark `'v`.
 pub struct Rank<'v> { /* ... */ }
 
-impl Rank<'_> {
+impl<'v> Rank<'v> {
     pub fn position(&self) -> usize;
-    pub fn evaluation(&self) -> &Evaluation;
+    pub fn evaluation(&self) -> &'v Evaluation;
+    pub fn ranks_before(&self, other: &Rank<'v>) -> bool;
+    /// The better of the two.
+    pub fn better_of(a: Rank<'v>, b: Rank<'v>) -> Rank<'v>;
 }
 ```
 
-The lifetime `'v` is the mark of one view. Both types are invariant in it, and each call of `with` has a mark of its own. A `Rank<'v>` therefore exists only for a position of the view that the selection was given: a selection cannot return the rank of another view, or one kept from an earlier call, because such code does not compile. So a selection cannot return a rank outside the population, and the engine needs no error for one.
+The lifetime `'v` is the mark of one view. The view and its ranks are invariant in it, and each call of `choose` makes a view with a mark of its own. A `Rank<'v>` therefore exists only for a position of the view that the selection was given: a selection cannot return the rank of another view, or one kept from an earlier call, because such code does not compile. So a selection cannot return a rank outside the population, and the engine needs no error for one.
 
-That the population is in rank order is the duty of the search that calls `with`. The function is public because the engine is in another crate than these types, and a search of a caller's own needs it too. This form was settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md): with an ordinary public constructor, a selection could have returned the rank of a view of its own.
+Only `choose` makes a view, and it finds the individual of the rank itself. No search writes that step, and none can look a rank up in another list. A rank has no ordering of the standard kind: the better rank has the smaller position, and `max` of two ranks would be the worse one. `ranks_before` and `better_of` say what they return.
+
+This form was settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md): the engine is in another crate than these types, so they have to be public, and a public view that any search builds from a slice would have left the rank order, and the lookup of a rank, as duties that only the documentation holds.
 
 Contracts that the types do not express, and that property tests check for every implementation gefe ships:
 
@@ -286,7 +305,7 @@ Standard parts in `gefe-engine`. Each is built by a constructor that checks its 
 | Part | What it does | Refused when built |
 |---|---|---|
 | `Tournament::new(size)` | Draws `size` ranks, and returns the best of them | A size of zero, or one above its ceiling |
-| `Cross::new(crossover, rate, mutate)` | Needs two parents. With chance `rate`, the child is the crossover of both; otherwise a copy of the first. The child is then mutated | A rate that is not a number from 0 to 1 |
+| `Cross::new(crossover, chance, mutate)` | Needs two parents. With the chance `chance`, a `Probability`, the child is the crossover of both; otherwise a copy of the first. The child is then mutated | — |
 | `MutateOnly::new(mutate)` | Needs one parent. The child is a mutated copy | — |
 
 ## Individuals
@@ -352,8 +371,9 @@ Rules of the protocol:
 2. `tell` takes the evaluations of the pending batch, completes one generation, and clears the batch. Its errors leave the search unchanged.
 3. Nothing but a successful `tell` changes what `population`, `champion` and `generation` return.
 4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations. The number has 32 bits. When the generation with the largest number is completed, the search has no further one: `ask` returns an empty batch, and `tell` is refused and changes nothing.
-5. A search is given its objectives when it is built, and an evaluator declares its own. `step`, and every driver, compares the two before anything is evaluated, and refuses a difference.
+5. A search is given its objectives when it is built, and an evaluator declares its own. The safe way to build a search is from the objectives that its evaluator states. `step`, and every driver, compares the two before anything is evaluated, and refuses a difference.
 6. `step` calls the evaluator once for each candidate that is evaluated, and makes no check evaluation. The checks that the drivers of the library make on an evaluator are then the caller's, and the documentation of `step` says so ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
+7. A check inside a search that fails is the error `BrokenInvariant`, and never a value that looks right. `tell` returns it. `ask` has no error: a search that meets it there returns an empty batch, and its next `tell` returns the error, as does every `tell` after it ([ADR-0008](../adr/0008-faults-and-errors.md)).
 
 ## The generation report
 
@@ -368,23 +388,31 @@ Rules of the protocol:
 | `population.distinct` | The population | Distinct fitness values among them |
 | `population.best`, `median`, `worst`, `mean` | The population | Of the first objective, over its valid individuals. Absent if there is none |
 | `champion.id` | The champion | Its identifier. `champion` is absent until a valid individual has been seen |
+| `champion.fitness` | The champion | Its whole fitness |
 | `champion.value` | The champion | Its value of the first objective |
 | `improved` | The champion | Whether its fitness is better than the champion's was before this generation. A first champion counts as an improvement |
 | `stagnant` | The champion | How many generations have been completed since its fitness last improved: 0 in a generation that improved it. While there is no champion, it is one more than `generation`. It never exceeds the largest 32-bit number |
+| `next_batch` | The search | The size of the batch that the search asks next. 0 when it has no further generation |
 
 The mean is the sum in rank order divided by the count. It is absent when that sum is not finite. The median of an even count is the numerically smaller of the two middle values, whatever the direction of the objective, so that it is always a value that occurs.
 
-A report is built in one place, by a function of `gefe-core` that a search of a caller's own uses too, and it is read through methods under the names of this table. It cannot be changed afterwards, so its counts add up for good.
+A report is built by two functions of `gefe-core`, one for generation 0 and one for the generation after a given report, which a search of a caller's own uses too. They compute what follows from the report before: the number of the generation, the evaluations, `improved` and `stagnant`. They take the counts of the batch, which only the check of the batch makes, the population as a `Ranking`, the champion, and the size of the next batch. And they refuse with `BrokenInvariant` what cannot be true: a champion without a fitness, a champion that is lost, or one whose fitness is worse than that of the champion before or of the first individual of the population. A report is read through methods under the names of this table. It cannot be changed afterwards, so its counts add up for good.
 
 ## The standard engine
 
 ```rust
+#[non_exhaustive]
 pub struct Config {
     pub population: usize,
     pub scheme: Scheme,
     pub ties: Ties,   // of `gefe-core`
 }
 
+impl Config {
+    pub fn new(population: usize, scheme: Scheme, ties: Ties) -> Config;
+}
+
+#[non_exhaustive]
 pub enum Scheme {
     Generational { elites: usize },
     Plus { offspring: usize },
@@ -433,7 +461,7 @@ where
 }
 ```
 
-`Engine` implements `Search`. `Config` is plain data: it is checked when the engine is built.
+`Engine` implements `Search`. `Config` is plain data: it is checked when the engine is built. It is built by `Config::new`, so that a later setting does not break a caller.
 
 ### What is refused when an engine is built
 
@@ -476,15 +504,19 @@ pub struct Limits { /* ... */ }
 
 impl Limits {
     /// The number of the last generation the run may complete. Always present.
-    pub fn generations(limit: u32) -> Limits;
-    pub fn evaluations(self, limit: NonZeroU64) -> Limits;
-    pub fn stagnation(self, generations: NonZeroU32) -> Limits;
+    pub fn through_generation(last: u32) -> Limits;
+    /// Refused for zero.
+    pub fn evaluations(self, limit: u64) -> Result<Limits, ConfigError>;
+    /// Refused for zero.
+    pub fn stagnation(self, generations: u32) -> Result<Limits, ConfigError>;
     /// Refused if the value is not finite.
     pub fn target(self, value: f64) -> Result<Limits, ConfigError>;
 
+    /// Refuses a search whose first batch is larger than the evaluation limit.
+    pub fn check_first_batch<S: Search + ?Sized>(&self, search: &mut S) -> Result<(), ConfigError>;
+
     /// The stop reason that holds after the report of the last completed generation, if any.
-    pub fn check(&self, objectives: &Objectives, next_batch: usize, last: &GenerationReport)
-        -> Option<StopReason>;
+    pub fn check(&self, objectives: &Objectives, last: &GenerationReport) -> Option<StopReason>;
 }
 ```
 
@@ -492,12 +524,12 @@ impl Limits {
 |---|---|
 | Target | `champion.value` is at the target, or better in the direction of the first objective |
 | Generations | `generation` has reached the limit |
-| Evaluations | `evaluations` plus the size of the next batch would exceed the limit |
+| Evaluations | `evaluations` plus `next_batch` would exceed the limit |
 | Stagnation | `stagnant` has reached the set number |
 
 The generation limit is the number of a generation. Because generation 0 is the initial population, it is also the number of rounds of variation that the run may complete: one number, read either way.
 
-When several hold, the reason is the first in the order above. `check` is a pure function of one report, so a run that is repeated with the same limits stops at the same place, and no limit needs the reports of earlier generations to be kept.
+When several hold, the reason is the first in the order above. `check` is a pure function of one report, so a run that is repeated with the same limits stops at the same place, and no limit needs the reports of earlier generations to be kept. The report carries the size of the next batch, so no caller states it. Before the first batch there is no report: `check_first_batch` asks the search for its first batch, which changes nothing, and refuses one that is larger than the evaluation limit.
 
 ## How a run ends
 
