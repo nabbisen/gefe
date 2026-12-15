@@ -15,6 +15,8 @@
 a workflow may hold: the keys at each level, the settings of each action, the
 gates and their options, the tools that are installed. A key, a setting or a
 word that a list does not name is a problem, also where it would be harmless.
+Each list holds what the workflows of the repository use, and a self-test
+compares the lists with those files: an entry that nothing uses fails it.
 A list of what is forbidden would pass whatever its author did not think of,
 and the host has many ways to run code or to hide a failure: a shell of
 another kind, a container, an expression, a variable that a tool reads, a
@@ -301,15 +303,17 @@ STATED = re.compile(r"\d+\.\d+|\b(stable|beta|nightly)\b")
 # The gates that a workflow may call, and the options of a call. `--ci` is not
 # an option here: every call has it. `prepush` is for a developer's machine,
 # and `versions` checks nothing.
-GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "stress", "miri", "latest",
-         "mutants", "bench")
+GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "stress", "miri", "latest")
 GATE_OPTIONS = {"--fresh": ("test",)}
 # The job of this gate may fail without failing the run (RFC 001, "CI").
 NOTICE = "latest"
 
 # What `gate.py versions NAME` may be asked for: a toolchain, or a tool.
 TOOLCHAINS = ("rust", "nightly", "msrv", "latest")
-TOOLS = ("cargo-deny", "cargo-mutants", "mdbook")
+TOOLS = ("cargo-deny", "mdbook")
+# The options with which a toolchain is installed: option -> its values, None
+# for any plain word, () for none.
+TOOLCHAIN_OPTIONS = {"--profile": ("minimal",), "--component": None, "--target": None, "--no-self-update": ()}
 
 # The keys of each level.
 WORKFLOW_KEYS = ("name", "on", "permissions", "defaults", "jobs")
@@ -330,7 +334,7 @@ READABLE = re.compile(r"^ (matrix\.[A-Za-z_][A-Za-z0-9_-]*|runner\.os|"
 # What a cache may hold: what a build writes, and what Cargo fetched or
 # installed. Never a folder of the repository's own files: a cache that is
 # put back after the copy would replace the commit of the run by older files.
-CACHED = ("target", "~/.cargo/bin", "~/.cargo/registry", "~/.cargo/git")
+CACHED = ("target", "~/.cargo/registry", "~/.cargo/git")
 KEY_PART = re.compile(r"^([a-z0-9]+|\$\{\{ runner\.os \}\}|\$\{\{ matrix\.[A-Za-z_][A-Za-z0-9_-]* \}\})$")
 
 
@@ -400,7 +404,7 @@ def expressions(text):
 # its own, with a blank or an end of the line on each side, because a shell
 # glues it to whatever touches it. In a line it is replaced by one word that
 # begins with a character which no file may hold.
-VERSION_OF = re.compile(r'(?<!\S)"\$\(python3? tools/gate\.py versions ([a-z][a-z0-9-]*)\)"(?!\S)')
+VERSION_OF = re.compile(r'(?<!\S)"\$\(python3 tools/gate\.py versions ([a-z][a-z0-9-]*)\)"(?!\S)')
 MARK = "\x00"
 
 
@@ -432,7 +436,7 @@ def run_line(line):
 
 def command_line(words):
     """What is wrong with the words of a line as a command, or None."""
-    if words[:2] in (["python3", "tools/gate.py"], ["python", "tools/gate.py"]):
+    if words[:2] == ["python3", "tools/gate.py"]:
         rest = words[2:]
         if not rest or rest[0] not in GATES:
             return "it calls no gate that a workflow may call: %s" % ", ".join(GATES)
@@ -454,20 +458,7 @@ def command_line(words):
         if len(rest) < 1 or not rest[0].startswith(MARK) or rest[0][1:] not in TOOLCHAINS:
             return ('a toolchain is installed at the version of tools/versions: '
                     '`"$(python3 tools/gate.py versions NAME)"`, with one of %s' % ", ".join(TOOLCHAINS))
-        return _options(rest[1:], {"--profile": ("minimal",), "--component": None, "--target": None,
-                                   "--no-self-update": ()})
-    if words[:3] in (["rustup", "target", "add"], ["rustup", "component", "add"]):
-        rest = words[3:]
-        if "--toolchain" not in rest:
-            return 'it names no toolchain of tools/versions: `--toolchain "$(python3 tools/gate.py versions NAME)"`'
-        at = rest.index("--toolchain")
-        named = rest[at + 1:at + 2]
-        if not named or not named[0].startswith(MARK) or named[0][1:] not in TOOLCHAINS:
-            return 'it names no toolchain of tools/versions: `--toolchain "$(python3 tools/gate.py versions NAME)"`'
-        others = rest[:at] + rest[at + 2:]
-        if not others or not all(PLAIN.match(word.replace(".", "x")) for word in others):
-            return "it names no target or component, as plain words"
-        return None
+        return _options(rest[1:], TOOLCHAIN_OPTIONS)
     if words[:2] == ["cargo", "install"]:
         rest = words[2:]
         # In this order and nothing else: the lock file of the tool, its name, its version.

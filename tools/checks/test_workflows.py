@@ -2,6 +2,7 @@
 import contextlib
 import io
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -62,8 +63,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --component rustfmt
-      - run: rustup target add thumbv7em-none-eabihf --toolchain "$(python3 tools/gate.py versions rust)"
-      - run: rustup component add miri rust-src --toolchain "$(python3 tools/gate.py versions nightly)"
+      - run: rustup toolchain install "$(python3 tools/gate.py versions nightly)" --profile minimal --component miri,rust-src --target thumbv7em-none-eabihf
       - run: cargo install --locked cargo-deny --version "$(python3 tools/gate.py versions cargo-deny)"
       - run: python3 tools/gate.py fmt --ci
       - run: python3 tools/gate.py test --fresh --ci
@@ -232,8 +232,18 @@ class Workflows(unittest.TestCase):
         self.one(changed(' --version "$(python3 tools/gate.py versions cargo-deny)"', ""),
                  '--version "$(python3 tools/gate.py versions NAME)"`, and with nothing else')
 
-    def test_a_component_for_a_toolchain_that_is_not_named_is_refused(self):
-        self.one(changed(' --toolchain "$(python3 tools/gate.py versions nightly)"', ""), "names no toolchain")
+    def test_a_component_or_a_target_is_added_with_its_toolchain_and_in_no_command_of_its_own(self):
+        for line in ('rustup target add thumbv7em-none-eabihf --toolchain "$(python3 tools/gate.py versions rust)"',
+                     'rustup component add miri rust-src --toolchain "$(python3 tools/gate.py versions nightly)"',
+                     "rustup target add thumbv7em-none-eabihf", "rustup component add miri"):
+            with self.subTest(line):
+                self.one(changed(LAST, "      - run: %s\n" % line), "A workflow contains no check of its own")
+
+    def test_python_is_called_by_one_name(self):
+        self.one(changed("python3 tools/gate.py fmt --ci", "python tools/gate.py fmt --ci"),
+                 "A workflow contains no check of its own")
+        self.one(changed('"$(python3 tools/gate.py versions cargo-deny)"', '"$(python tools/gate.py versions cargo-deny)"'),
+                 "a tool is installed as")
 
     # 5. A workflow contains no check of its own.
 
@@ -441,7 +451,7 @@ class OnlyWhatIsNamed(unittest.TestCase):
     def test_the_folders_that_a_cache_may_hold_are_accepted(self):
         for path in workflows.CACHED:
             self.assertEqual(found(changed(CACHE, "          path: %s\n" % path)), [], path)
-        several = "          path: |\n            target\n            ~/.cargo/bin\n            ~/.cargo/registry\n"
+        several = "          path: |\n            target\n            ~/.cargo/registry\n            ~/.cargo/git\n"
         self.assertEqual(found(changed(CACHE, several)), [])
         self.one(changed(CACHE, several + "            tools\n"), "the setting `path`")
         self.one(changed(CACHE, several + "            target\n"), "the setting `path`")
@@ -544,8 +554,19 @@ class OnlyWhatIsNamed(unittest.TestCase):
         self.one(changed(LAST, "      - run: python3 tools/gate.py lint --fresh --ci\n"),
                  "`--fresh` is no option of the gate `lint`")
 
-    def test_the_gate_for_a_developers_machine_is_refused(self):
-        self.one(changed(LAST, "      - run: python3 tools/gate.py prepush --ci\n"), "it calls no gate that a workflow may call")
+    def test_a_gate_for_a_developers_machine_is_refused(self):
+        for name in ("prepush", "mutants", "bench"):
+            with self.subTest(name):
+                self.one(changed(LAST, "      - run: python3 tools/gate.py %s --ci\n" % name),
+                         "it calls no gate that a workflow may call")
+
+    def test_a_tool_for_a_developers_machine_is_refused(self):
+        self.one(changed("cargo install --locked cargo-deny --version \"$(python3 tools/gate.py versions cargo-deny)\"",
+                         "cargo install --locked cargo-mutants --version \"$(python3 tools/gate.py versions cargo-mutants)\""),
+                 "`cargo-mutants` is no tool")
+
+    def test_a_cache_of_installed_programs_is_refused(self):
+        self.one(changed(CACHE, "          path: ~/.cargo/bin\n"), "the setting `path` has to be one of target")
 
     # What starts a workflow.
 
@@ -626,8 +647,8 @@ class OnlyWhatIsNamed(unittest.TestCase):
                          ('rustup toolchain install "$(python3 tools/gate.py versions msrv)"',
                           'rustup toolchain install x"$(python3 tools/gate.py versions msrv)"'),
                          ('cargo-deny --version "$(', 'cargo-deny --version"$('),
-                         ('--toolchain "$(python3 tools/gate.py versions nightly)"',
-                          '--toolchain"$(python3 tools/gate.py versions nightly)"')):
+                         ('rustup toolchain install "$(python3 tools/gate.py versions nightly)"',
+                          'rustup toolchain install"$(python3 tools/gate.py versions nightly)"')):
             self.assertTrue(found(changed(old, new)), new)
 
     def test_keys_of_another_case_are_not_known(self):
@@ -650,16 +671,23 @@ class OnlyWhatIsNamed(unittest.TestCase):
         page = (pathlib.Path(__file__).resolve().parent.parent.parent / "docs" / "src" / "project"
                 / "development.md").read_text(encoding="utf-8")
         lines = [line for line in page.splitlines() if line.startswith(("rustup ", "cargo install "))]
-        self.assertGreaterEqual(len(lines), 9, lines)
+        self.assertGreaterEqual(len(lines), 7, lines)
+        # One tool is for a developer's machine alone. Its line has the form of the others.
+        apart = 'cargo install --locked cargo-mutants --version "$(python3 tools/gate.py versions cargo-mutants)"'
+        self.assertIn(apart, lines)
         for line in lines:
             with self.subTest(line):
-                self.assertIsNone(workflows.run_line(line))
+                self.assertIsNone(workflows.run_line(line.replace("cargo-mutants", "cargo-deny") if line == apart else line))
 
     def test_the_lists_of_this_check_are_those_of_the_gate_script(self):
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
         import gate
-        self.assertEqual(set(workflows.GATES), set(gate.GATES) - {"prepush"})
-        self.assertEqual(set(workflows.TOOLCHAINS) | set(workflows.TOOLS), set(gate.VERSION_NAMES) | {"msrv", "latest"})
+        # A workflow calls every gate but those of a developer's machine, and installs every tool but theirs.
+        self.assertEqual(set(gate.GATES) - set(workflows.GATES), {"prepush", "mutants", "bench"})
+        self.assertLessEqual(set(workflows.GATES), set(gate.GATES))
+        self.assertEqual((set(gate.VERSION_NAMES) | {"msrv", "latest"}) - set(workflows.TOOLCHAINS) - set(workflows.TOOLS),
+                         {"cargo-mutants"})
+        self.assertLessEqual(set(workflows.TOOLCHAINS) | set(workflows.TOOLS), set(gate.VERSION_NAMES) | {"msrv", "latest"})
         for name in workflows.TOOLCHAINS + workflows.TOOLS:
             with contextlib.redirect_stdout(io.StringIO()) as said:
                 self.assertEqual(gate.print_versions(gate.ROOT, name), 0, name)
@@ -806,6 +834,82 @@ class WhatNeverStarts(unittest.TestCase):
         for runner in REAL_RUNNERS + workflows.RUNNERS:
             self.assertRegex(runner, workflows.RUNNER)
         self.assertEqual(len(set(REAL_RUNNERS)), len(REAL_RUNNERS))
+
+
+# trace: TH-49
+class TheListsHoldWhatTheWorkflowsUse(unittest.TestCase):
+    """An entry that no workflow uses is a way that nobody watches. Each list is cut to the two files."""
+
+    # The one entry that waits for its workflow: the schedule of the weekly runs, which comes with
+    # the program of the stress runs.
+    WAITS = ("schedule",)
+
+    @classmethod
+    def setUpClass(cls):
+        folder = pathlib.Path(__file__).resolve().parent.parent.parent / workflows.FOLDER
+        cls.files = {path.name: path.read_text(encoding="utf-8") for path in sorted(folder.glob("*.yml"))}
+        cls.text = "\n".join(cls.files.values())
+        cls.lines = [line.strip() for line in cls.text.splitlines()]
+
+    def used(self, pattern):
+        return re.search(pattern, self.text, re.MULTILINE) is not None
+
+    def test_the_workflows_are_the_two_of_the_design(self):
+        self.assertEqual(sorted(self.files), ["push.yml", "weekly.yml"])
+
+    def test_every_gate_is_called(self):
+        for name in workflows.GATES:
+            with self.subTest(name):
+                self.assertTrue(self.used(r"tools/gate\.py %s --" % name) or self.used(r"gate: \[[^\]]*\b%s\b" % name))
+        for option in workflows.GATE_OPTIONS:
+            self.assertTrue(self.used(r"tools/gate\.py [a-z]+ %s\b" % option), option)
+
+    def test_every_toolchain_and_every_tool_is_installed(self):
+        for name in workflows.TOOLCHAINS:
+            with self.subTest(name):
+                self.assertTrue(self.used(r'^ *(run: )?rustup toolchain install "\$\(python3 tools/gate\.py versions %s\)"' % name))
+        for option in workflows.TOOLCHAIN_OPTIONS:
+            with self.subTest(option):
+                self.assertTrue(self.used(r"rustup toolchain install .* %s\b" % option))
+        for name in workflows.TOOLS:
+            with self.subTest(name):
+                self.assertTrue(self.used(r"cargo install --locked %s --version" % name))
+
+    def test_every_folder_of_a_cache_is_kept(self):
+        for path in workflows.CACHED:
+            with self.subTest(path):
+                self.assertIn(path, self.lines)
+
+    def test_every_runner_and_every_commit_is_used(self):
+        self.assertTrue(REAL_RUNNERS)
+        for runner in REAL_RUNNERS:
+            with self.subTest(runner):
+                self.assertTrue(self.used(r"[\[ ]%s[,\]\n]" % re.escape(runner)))
+        for action, commits in REAL_COMMITS.items():
+            self.assertTrue(commits, action)
+            for commit, version in commits.items():
+                with self.subTest(action):
+                    self.assertIn("uses: %s@%s # %s" % (action, commit, version), self.text)
+
+    def test_every_event_starts_a_workflow_but_the_one_that_waits(self):
+        for event in workflows.TRIGGERS:
+            with self.subTest(event):
+                self.assertEqual(self.used(r"^  %s:$" % event), event not in self.WAITS)
+
+    def test_every_key_is_used(self):
+        for key in workflows.WORKFLOW_KEYS:
+            with self.subTest(key):
+                self.assertTrue(self.used(r"^%s:" % key))
+        for key in workflows.JOB_KEYS:
+            with self.subTest(key):
+                self.assertTrue(self.used(r"^    %s:" % key))
+        for key in workflows.STRATEGY_KEYS:
+            with self.subTest(key):
+                self.assertTrue(self.used(r"^      %s:" % key))
+        for action, (needed, allowed) in workflows.ACTIONS.items():
+            for key in tuple(needed) + tuple(allowed):
+                with self.subTest(key):
+                    self.assertTrue(self.used(r"^          %s:" % key))
 
 
 class TheFolder(unittest.TestCase):

@@ -29,8 +29,7 @@ The toolchains and tools, each at the version of that file:
 
 ```sh
 # The compiler of the gates, with the linter, the formatter and the target without the standard library.
-rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --component clippy,rustfmt
-rustup target add thumbv7em-none-eabihf --toolchain "$(python3 tools/gate.py versions rust)"
+rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --component clippy,rustfmt --target thumbv7em-none-eabihf
 
 # The minimum Rust version, for the gate `msrv`.
 rustup toolchain install "$(python3 tools/gate.py versions msrv)" --profile minimal
@@ -39,8 +38,7 @@ rustup toolchain install "$(python3 tools/gate.py versions msrv)" --profile mini
 rustup toolchain install "$(python3 tools/gate.py versions latest)" --profile minimal
 
 # The nightly toolchain of the interpreter, for the gate `miri`.
-rustup toolchain install "$(python3 tools/gate.py versions nightly)" --profile minimal
-rustup component add miri rust-src --toolchain "$(python3 tools/gate.py versions nightly)"
+rustup toolchain install "$(python3 tools/gate.py versions nightly)" --profile minimal --component miri,rust-src
 
 # The tools that are run and not linked.
 cargo install --locked cargo-deny --version "$(python3 tools/gate.py versions cargo-deny)"
@@ -182,19 +180,20 @@ python3 tools/heavy.py --timing -- COMMAND ARGUMENT
 
 The check of the workflows does not look for what is forbidden. It holds lists of what is allowed, in `tools/checks/workflows.py`, and a key, a setting or a word that no list names is refused, also where it would be harmless. The service has many ways to run code or to hide a failure, and a list of them would never be complete.
 
+Each list holds what the two workflows use, and a self-test compares the lists with the two files: an entry that no workflow uses fails it. A workflow that needs more changes the list in the same change. One entry waits for its workflow, and the self-test names it: the schedule, which the weekly workflow gets with the program of the stress runs.
+
 - **Keys.** Of a workflow: `name`, `on`, `permissions`, `defaults`, `jobs`. Of a job: `name`, `runs-on`, `strategy`, `timeout-minutes`, `continue-on-error`, `steps`. Of a strategy: `fail-fast`, `matrix`. Of a step: `name`, and either `uses` with `with`, or `run`. There is no `env`, no `if`, no `container`, and no shell or folder of a step. There is no `needs`: the service skips a job whose need failed, and a skipped job is not a failed one. A job says nothing of the token or of the shell; the workflow says both once.
 - **Events.** A push, a pull request, a start by hand without inputs, a schedule. A push and a pull request hold nothing below them, so the workflow starts for every branch. A line of a schedule is `MINUTE HOUR * * DAY`, with a day of the week from 0 to 6: a day of a month can be one that never comes.
 - **Runners.** A runner is one of the table `RUNNERS` of the check, where it is named by its version. A name enters the table with the change that first uses it, after it was looked up in the service's list of runners: a name that the service does not know starts nothing and fails nothing.
 - **The shell.** The workflow holds `defaults:` with `run:` and `shell: bash`. Every step then runs in the same shell on the three platforms, and ends at its first command that fails.
 - **Actions.** `actions/checkout`, with `persist-credentials: false` and, where needed, `fetch-depth`; `actions/cache`, with `path` and `key`. Each is pinned to the 40 digits of a commit, and the commit is one that the table `COMMITS` of the check names for that action, beside the version that it is. A commit enters the table with the change that first uses it, after it was looked up in the repository of the action: the digits alone do not show whose commit it is.
-- **A cache** holds `target`, `~/.cargo/bin`, `~/.cargo/registry` or `~/.cargo/git`, or several of them, and no folder of the repository's own files. Its key is parts joined by `-`: words of small letters and digits, `${{ runner.os }}`, values of the matrix, and as the last part `${{ hashFiles('Cargo.lock', 'tools/versions') }}`. There is no `restore-keys`.
+- **A cache** holds `target`, `~/.cargo/registry` or `~/.cargo/git`, or several of them: no folder of the repository's own files, and no folder of installed programs. A job builds the tool that it installs. Its key is parts joined by `-`: words of small letters and digits, `${{ runner.os }}`, values of the matrix, and as the last part `${{ hashFiles('Cargo.lock', 'tools/versions') }}`. There is no `restore-keys`.
 - **Expressions.** `${{ matrix.NAME }}`, `${{ runner.os }}` and `${{ hashFiles('Cargo.lock', 'tools/versions') }}`.
 - **A matrix** is lists of plain values, without `include` and `exclude`. The check reads a line once for every value that the service will paste into it.
 - **A line of a step** is one command, without anything of the shell:
-  - `python3 tools/gate.py GATE --ci`, for a gate of the table above except `prepush`; `test` also takes `--fresh`;
+  - `python3 tools/gate.py GATE --ci`, for a gate of the table above except `prepush`, `mutants` and `bench`, which are for a developer's machine; `test` also takes `--fresh`;
   - `rustup toolchain install "$(python3 tools/gate.py versions NAME)"`, with `--profile minimal`, `--component`, `--target` and `--no-self-update`;
-  - `rustup target add` and `rustup component add`, with `--toolchain "$(python3 tools/gate.py versions NAME)"`;
-  - `cargo install --locked NAME --version "$(python3 tools/gate.py versions NAME)"`, for a tool of `tools/versions`, with the same name twice and nothing else.
+  - `cargo install --locked NAME --version "$(python3 tools/gate.py versions NAME)"`, for `cargo-deny` or `mdbook`, with the same name twice and nothing else.
 
   The version in quotes is a word of its own, with a blank before and after it.
 - **Only the notice may fail.** A job with `continue-on-error: true` calls `latest`, and no other gate.
