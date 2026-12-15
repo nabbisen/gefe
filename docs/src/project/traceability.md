@@ -241,8 +241,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md) | Q-03, Q-16 | M1 | DET | — |
 | REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
 | REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md), [0029](../adr/0029-code-policies.md) | Q-03 | M1+ | DET, INS | 1 |
-| REP-14 | Math functions in software | S0 §5 | S2 | [0009](../adr/0009-numerics.md), [0040](../adr/0040-nan-results.md) | D-03, Q-13 | M1+ | DET | — |
-| REP-15 | Floating-point environment | — | S3 | [0029](../adr/0029-code-policies.md) | D-03, Q-32 | M1+ | DET | — |
+| REP-14 | Math functions in software | S0 §5 | S2 | [0009](../adr/0009-numerics.md), [0040](../adr/0040-nan-results.md) | D-03, Q-13 | M1+ | DET | 18 |
+| REP-15 | Floating-point environment | — | S3 | [0029](../adr/0029-code-policies.md) | D-03, Q-32 | M1+ | DET | 4 |
 | REP-16 | Versions and results | — | S4 | [0034](../adr/0034-releases-and-distribution.md) | D-03, D-13, Q-37 | M3 | DET, DOC | — |
 
 ### TEL: Telemetry
@@ -435,7 +435,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
 | VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | — |
-| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | — |
+| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 2 |
 | VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
 | VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md), [0040](../adr/0040-nan-results.md) | Q-31 | M1+ | INS | — |
 

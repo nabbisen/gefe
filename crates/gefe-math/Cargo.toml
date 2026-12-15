@@ -4,8 +4,8 @@ description = "Math functions computed in software, with the same bits on every 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# The crate carries code under the MIT license (ADR-0030). The record of what
-# is carried, and from where, comes into this folder together with that code.
+# The crate carries code under the MIT license (ADR-0030). `CARRIED.md` in this
+# folder is the record of what is carried, from where, and under which notice.
 license = "Apache-2.0 AND MIT"
 authors.workspace = true
 repository.workspace = true
@@ -13,3 +13,10 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+# For tests only (ADR-0018). `libm` is the reference that the two functions are
+# compared with, bit for bit: its version is exact, and it is taken without the
+# feature that would let it use a routine of the processor.
+[dev-dependencies]
+libm = { version = "=0.2.16", default-features = false }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

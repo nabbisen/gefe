@@ -2,3 +2,15 @@ gefe
 Copyright 2026 nabbisen
 
 Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+The crate gefe-math contains code that is carried from the libm crate,
+version 0.2.16 (https://github.com/rust-lang/compiler-builtins), which is
+under the MIT license:
+
+    Copyright (c) 2018 Jorge Aparicio
+    Copyright (c) 2005-2020 Rich Felker, et al. (musl libc)
+    Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+The file crates/gefe-math/CARRIED.md names each carried file, says what was
+changed, and holds the text of that license. Each carried file keeps its
+notices.

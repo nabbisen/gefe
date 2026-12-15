@@ -172,7 +172,7 @@ python3 tools/heavy.py --timing -- COMMAND ARGUMENT
 | The lock file | It is committed, it agrees with the manifests, and reading the workspace does not change it |
 | The workflows | Actions of the host, pinned to a commit; a token that only reads; a runner named by its version; no version of a toolchain or tool; no step that checks something without `tools/gate.py`; no step that may fail without failing the run. The check holds lists of what a workflow may hold, and refuses everything else: see below |
 | The pinned files | A commit that adds, changes or removes a file under `joint-tests/pinned/` adds a line to the changelog that names the file, with its folder where it has one. A file that moves is named under both names. A line that the changelog held before is no line that was added. A merge is one change against its first parent. What a machine has set for colours, renames, signatures or a program that compares changes nothing of what the check finds. It reads the history as it is stored, refuses a copy in which a file gives a commit other parents, and does not ask the summary of the history that git keeps in a file |
-| The configuration of the property tests | Its copies in the packages are the same text |
+| The configuration of the property tests | Its copies in the packages are the same text, the module and its tests alike. No source goes around it: the macro `proptest!` and a runner or configuration of a test's own are refused |
 
 **The checks are tested themselves.** A check that never fails proves nothing. Each check has fixtures that it has to refuse, at least one for each of its rules, and fixtures that it has to accept. `gate.py rules` runs these self-tests first. A new crate is added to the tables of `tools/checks/dependency_rules.py` in the change that creates it.
 
@@ -220,10 +220,39 @@ One behaviour of the linter is worth knowing. It takes a file for test code also
 - A test names what it shows, in a comment directly above it: `// trace: ENG-09 INV-05`, and `# trace: TH-32` above a self-test of a script. The generator of the documentation reads these lines, fills the [traceability matrix](traceability.md) and the page of [traced tests](traced-tests.md), and fails on a line that is wrong. After a change to a traced test, run `python3 docs/tools/generate.py .` and commit what it wrote: `gate.py docs` fails where the pages are not up to date.
 - `gefe-engine` and `gefe-ga` may not depend on each other, also not for tests. What needs both lives in the package `joint-tests`.
 
+### Property tests
+
+A property test is an ordinary test that calls `check` of the module `property_config`, and states its seed and its number of cases:
+
+```rust
+use proptest::prelude::prop_assert;
+
+use crate::property_config::check;
+
+#[test]
+fn the_root_of_a_square_is_the_number() {
+    check(0x5eed_0001, 10_000, &(0_u32..=1000), |n| {
+        let n = f64::from(n);
+        prop_assert!(gefe_math::sqrt(n * n).to_bits() == n.to_bits());
+        Ok(())
+    });
+}
+```
+
+- **The seed is fixed, and each test has its own.** A commit gives the same result on every run and on every platform. `gate.py test --fresh` builds with the flag `gefe_fresh_seeds`: each call then draws a new seed from the system.
+- **A failure prints the case and the seed**, in both passes. The case is the smallest one that the library found. Make it a regression test. No file of earlier failures is written or read.
+- **The macro `proptest!` is not used.** It replaces values of a configuration by variables of the environment, such as `PROPTEST_CASES`, and without a configuration it takes a new seed at every run and writes a file of failures next to the sources. The check of `rules` refuses it, and a runner or a configuration that a test builds for itself.
+- **A strategy states the size of a collection.** Where none is stated, the library takes a default range, which it reads from the environment.
+- **A package that gets its first property test** copies `src/property_config.rs` and `src/property_config/tests.rs` from a package that has them, as they are. The check compares the copies.
+- **Under the interpreter**, a test runs at most 32 cases. A test that needs more to show anything is marked `#[cfg_attr(miri, ignore)]`.
+
 ## Dependencies of development
 
 The four crates have no dependency at run time. A crate that tests use is admitted by a record ([ADR-0018](../adr/0018-dependencies-and-features.md), [ADR-0030](../adr/0030-supply-chain.md)), taken without its default features, and entered here by the unit that adds it: its exact version, the features that are switched on with the reason for each, and the tree of packages that it brings.
 
 | Crate | Version | Features | Packages that it brings | Used by |
 |---|---|---|---|---|
-| None yet | | | | |
+| `libm` | Exactly 0.2.16 | None. Its default feature `arch` is off: with it the crate would use a routine of the processor where one exists, and the tests would compare gefe's code with the machine and not with the reference | None | `gefe-math`: the reference that `sqrt` and `ln` are compared with, bit for bit. Its version is that of the carried code (`crates/gefe-math/CARRIED.md`) |
+| `proptest` | 1.12.0, held by the lock file | `std`: the runner of the tests, and seeding from the system for the fresh pass. Off: `fork` and `timeout`, which run a test in a second process; `bit-set` | 15: `bitflags`, `chacha20`, `cfg-if`, `cpufeatures`, `rand_core`, `core_detect`, `num-traits`, `autocfg` (at build time), `rand`, `getrandom`, `libc`, `rand_xorshift`, `regex-syntax`, `unarray`; and `r-efi`, for one target that gefe does not build for | `gefe-math`: the property tests |
+
+Both build with the minimum Rust version: `libm` asks for 1.63, `proptest` for 1.88. No package of the two trees has a procedural macro. `libm`, `num-traits`, `libc` and `getrandom` have a build script, which runs when the tests are built, and never for a crate of gefe that is built for use. The licenses are MIT, or MIT and Apache-2.0 at the user's choice.

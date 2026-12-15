@@ -5,7 +5,46 @@
 //! can differ in the last bit. This crate therefore carries its functions as
 //! code, and each returns the same bits everywhere.
 //!
+//! | Item | What it gives |
+//! |---|---|
+//! | [`sqrt`] | The square root |
+//! | [`ln`] | The natural logarithm |
+//! | [`float_environment_is_default`] | Whether the floating-point environment of the calling thread is the one that these promises are made for |
+//!
+//! # What is promised
+//!
+//! A result that is a number is the same bits on every platform: a finite
+//! number, a zero of either sign, an infinity. A result that is a NaN is a NaN
+//! on every platform. Its sign and its payload are not promised: compare it
+//! with [`f64::is_nan`], never by its bits.
+//!
+//! The promise holds in the default floating-point environment: rounding to
+//! nearest, with subnormal numbers. Rust itself assumes that environment.
+//! [`float_environment_is_default`] is the check for it.
+//!
+//! # Where the code comes from
+//!
+//! [`sqrt`] and [`ln`] are carried from the `libm` crate, and the tests of
+//! this crate compare them with it bit for bit. The file `CARRIED.md` of the
+//! crate is the record.
+//!
 //! The crate depends on nothing, and needs neither the standard library nor
 //! an allocator.
 
 #![no_std]
+
+#[cfg(test)]
+extern crate std;
+
+mod float_environment;
+mod ln;
+mod sqrt;
+
+#[cfg(test)]
+mod property_config;
+#[cfg(test)]
+mod reference;
+
+pub use float_environment::float_environment_is_default;
+pub use ln::ln;
+pub use sqrt::sqrt;

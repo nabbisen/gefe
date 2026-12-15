@@ -16,9 +16,12 @@ comments between:
     #[test] fn name          one test
     mod name { ... }         every test in the block
     mod name;                every test in the file of that module, and below it
-    proptest! { ... }        every test in the block
     def test_name(...):      one test of a script
     class Name(...):         every test method of the class
+
+A property test is an ordinary test of the first form: it calls the module that
+configures the property tests. The test library's own block, `proptest! { ... }`,
+is not used in gefe, and a line above one is an error.
 
 A test counts when it runs with every change. One that is ignored, skipped, or
 left out by a flag does not, and a line above it is an error. The one exception
@@ -53,7 +56,6 @@ COMMENT = re.compile(r"^\s*//")
 FN = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)")
 MOD_BLOCK = re.compile(r"^(\s*)(?:pub(?:\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{\s*$")
 MOD_FILE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;\s*$")
-PROPTEST = re.compile(r"^(\s*)proptest!\s*\{\s*$")
 IS_TEST = re.compile(r"^\s*#\[test\]\s*$")
 NOT_UNDER_MIRI = re.compile(r"^\s*#\[cfg_attr\(miri, ignore\)\]\s*$")
 IGNORED = re.compile(r"^\s*#\[ignore\b")
@@ -227,7 +229,7 @@ def _read_rust(root, res, known, rel):
                 target = lines[j]
 
                 fn = FN.match(target)
-                block = MOD_BLOCK.match(target) or PROPTEST.match(target)
+                block = MOD_BLOCK.match(target)
                 modfile = MOD_FILE.match(target)
                 if fn:
                     if not any(IS_TEST.match(a) for a in attrs):

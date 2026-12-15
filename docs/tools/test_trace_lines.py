@@ -57,12 +57,20 @@ class Accepted(unittest.TestCase):
         self.assertEqual(res.errors, [])
         self.assertEqual(names_of(res), {"zero": ["ENG-15"], "above": ["ENG-15"]})
 
-    def test_proptest_block(self):
+    def test_property_test_is_an_ordinary_test(self):
+        res = run({"crates/a/src/t.rs":
+                   "// trace: INV-05\n#[test]\nfn holds() {\n"
+                   "    check(1, 100, &ANY, |x| {\n        prop_assert!(x == x);\n        Ok(())\n    });\n}\n"})
+        self.assertEqual(res.errors, [])
+        self.assertEqual(names_of(res), {"holds": ["INV-05"]})
+
+    def test_block_of_the_test_library_is_an_error(self):
         res = run({"crates/a/src/t.rs":
                    "// trace: INV-05\nproptest! {\n    #![proptest_config(config())]\n\n    #[test]\n"
                    "    fn holds(x in any::<u64>()) {\n        prop_assert!(x == x);\n    }\n}\n"})
-        self.assertEqual(res.errors, [])
-        self.assertEqual(names_of(res), {"holds": ["INV-05"]})
+        self.assertEqual(len(res.errors), 1, res.errors)
+        self.assertIn("above neither a test nor a group of tests: proptest! {", res.errors[0])
+        self.assertEqual(names_of(res), {})
 
     def test_module_in_its_file(self):
         res = run({
