@@ -21,10 +21,13 @@ import heavy  # noqa: E402
 HERE = pathlib.Path(__file__).resolve().parent
 SLEEP = [sys.executable, "-B", "-c", "import time; time.sleep(1.0); print('done')"]
 # A child that says the longest time that it stood still between two of its steps.
+# A child that says, by a file at the path that it is given, that it is in its
+# loop, and at its end the longest time between two turns of the loop.
 GAPS = [sys.executable, "-B", "-c",
-        "import time\n"
+        "import sys, time\n"
+        "open(sys.argv[1], 'w').close()\n"
         "longest, last = 0.0, time.monotonic()\n"
-        "for _ in range(40):\n"
+        "for _ in range(80):\n"
         "    time.sleep(0.025)\n"
         "    now = time.monotonic()\n"
         "    longest, last = max(longest, now - last), now\n"
@@ -35,7 +38,8 @@ SHOW = [sys.executable, "-B", "-c",
 # tool does that ends its work by itself, and passes on what that one says.
 GAPS_APART = [sys.executable, "-B", "-c",
               "import subprocess, sys\n"
-              "done = subprocess.run([sys.executable, '-c', sys.argv[1]], process_group=0, capture_output=True, text=True)\n"
+              "done = subprocess.run([sys.executable, '-c', sys.argv[1], sys.argv[2]], process_group=0,\n"
+              "                      capture_output=True, text=True)\n"
               "print(done.stdout.strip())\n", GAPS[-1]]
 # A child that says its priority, and how many processors it may run on.
 PLACE = [sys.executable, "-B", "-c",
@@ -54,6 +58,22 @@ class Readings:
     def __call__(self):
         with self.lock:
             return self.values.pop(0) if len(self.values) > 1 else self.values[0]
+
+
+class Since(Readings):
+    """A sensor that reads 50 until a file is there, and then gives the readings of its list.
+
+    A test whose child has to be at work when a reading comes makes the child
+    write the file. How long a machine takes to start the child then decides
+    nothing.
+    """
+
+    def __init__(self, path, *values):
+        super().__init__(*values)
+        self.path = pathlib.Path(path)
+
+    def __call__(self):
+        return super().__call__() if self.path.exists() else 50.0
 
 
 def guarded(command, folder, **options):
@@ -85,11 +105,12 @@ class Guard(unittest.TestCase):
 
     @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
     def test_a_run_is_paused_above_the_threshold_until_it_is_cool(self):
-        # Two readings before the start and one in the run are cool. Then 90, three readings that are
-        # not cool enough, and 60. The child is in its loop by the time of the hot reading.
+        # The readings are cool until the child is in its loop. Then 90, three readings that are not
+        # cool enough, and 60.
         with tempfile.TemporaryDirectory() as folder:
-            outcome, report, said = guarded(GAPS, folder, step=0.2,
-                                            sensor=Readings(50.0, 50.0, 50.0, 90.0, 80.0, 75.0, 72.0, 60.0))
+            at_work = os.path.join(folder, "at-work")
+            outcome, report, said = guarded(GAPS + [at_work], folder, step=0.2,
+                                            sensor=Since(at_work, 90.0, 80.0, 75.0, 72.0, 60.0))
         self.assertEqual(outcome.status, 0)
         # The child stood still for the three readings that were not cool enough.
         self.assertGreaterEqual(float(outcome.output), 0.4, outcome.output)
@@ -103,8 +124,9 @@ class Guard(unittest.TestCase):
     @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
     def test_a_pause_holds_what_the_run_started_in_another_group(self):
         with tempfile.TemporaryDirectory() as folder:
-            outcome, report, _ = guarded(GAPS_APART, folder, step=0.2,
-                                         sensor=Readings(50.0, 50.0, 50.0, 90.0, 80.0, 75.0, 72.0, 60.0))
+            at_work = os.path.join(folder, "at-work")
+            outcome, report, _ = guarded(GAPS_APART + [at_work], folder, step=0.2,
+                                         sensor=Since(at_work, 90.0, 80.0, 75.0, 72.0, 60.0))
         self.assertEqual(outcome.status, 0)
         self.assertGreaterEqual(float(outcome.output), 0.4, outcome.output)
         self.assertGreaterEqual(report.paused, 0.4)

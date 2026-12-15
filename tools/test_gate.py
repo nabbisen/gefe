@@ -1635,6 +1635,9 @@ class Recorded(gate.Gate):
     def use(self, toolchain, accept, wanted):
         pass
 
+    def use_minimum(self):
+        pass
+
     def use_latest(self):
         pass
 
@@ -1673,7 +1676,10 @@ class EveryCallOfCargo(unittest.TestCase):
                 if name == "prepush":
                     continue
                 one = Recorded(name, root)
-                with contextlib.redirect_stdout(io.StringIO()):
+                # A recorded gate starts no program, so what is installed on the machine decides nothing.
+                with contextlib.redirect_stdout(io.StringIO()), \
+                        mock.patch.object(gate.subprocess, "run", side_effect=AssertionError("a program was started")), \
+                        mock.patch.object(gate.subprocess, "Popen", side_effect=AssertionError("a program was started")):
                     getattr(one, name)()
                 for command in one.commands:
                     if command[0] != "cargo" or command[1] in self.WITHOUT:
