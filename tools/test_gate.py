@@ -715,6 +715,7 @@ class BeforeAPush(unittest.TestCase):
             with mock.patch.object(gate.os, "lstat", return_value=other):
                 self.assertFalse(gate.is_link(pathlib.Path(folder)))
 
+    @unittest.skipUnless(os.name == "posix", "a system with modes of files")
     def test_a_file_that_may_be_run_is_compared_with_its_mode(self):
         put(self.root, "tools/run.sh", "#!/bin/sh\n")
         (self.root / "tools/run.sh").chmod(0o755)
@@ -1632,6 +1633,9 @@ class Recorded(gate.Gate):
         self.compiler = "rustc 0.0.0 (recorded)"
 
     def use(self, toolchain, accept, wanted):
+        pass
+
+    def use_latest(self):
         pass
 
     def tool(self, name, command, version_of):
