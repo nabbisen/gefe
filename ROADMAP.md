@@ -8,7 +8,7 @@ Last updated: 2026-12-15.
 
 gefe is in its **startup phase**. No implementation exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms, and then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). No decision of the startup stages is open.
 
-**Next:** [RFC 001](rfcs/proposed/001-kernel.md), the program design of the first milestone, is proposed. The development team reads it and asks its questions. When they are answered, the architect accepts the RFC and writes its handoff. Work on the milestone starts on the owner's word.
+**Next:** [RFC 001](rfcs/proposed/001-kernel.md), the program design of the first milestone, is proposed. Its [handoff](rfcs/handoffs/001-kernel/README.md) is drafted beside it, with one file for each of the eleven units of work, so that the design and the units can be read together. The development team reads both and asks its questions. When they are answered, the architect accepts the RFC and brings the handoff into line. Work on the milestone starts on the owner's word.
 
 ## Startup phase
 

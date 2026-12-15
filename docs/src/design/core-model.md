@@ -158,7 +158,7 @@ Identifiers are unique, so two different individuals never rank equal.
 pub enum Ties { Older, Newer }
 ```
 
-`Ties` is a type of `gefe-core`, because the order is defined here. `gefe-engine` exports it again.
+`Ties` is a type of `gefe-core`, because the order is defined here.
 
 A function of `gefe-core` computes the non-dominated subset of any set of fitness values under given objectives. It is a tool for fronts and plays no part in the order.
 
@@ -179,7 +179,7 @@ pub enum Fault {
 
 A `Fault` is the reason one candidate has no fitness. It carries no text and no payload: it is counted by kind.
 
-Everything else that can go wrong is an error: a typed enumeration in the crate that raises it, implementing `core::error::Error`. The errors of this layer:
+Everything else that can go wrong is an error: a typed enumeration in the crate that raises it, implementing `core::error::Error`. A variant can get a further field in a later version, so another crate builds an error of `gefe-core` through a function of the error type, and reads one without naming every field. The errors of this layer:
 
 | Error | Raised by | Variants say |
 |---|---|---|
@@ -373,7 +373,7 @@ Rules of the protocol:
 4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations. The number has 32 bits. When the generation with the largest number is completed, the search has no further one: `ask` returns an empty batch, and `tell` is refused and changes nothing.
 5. A search is given its objectives when it is built, and an evaluator declares its own. The safe way to build a search is from the objectives that its evaluator states. `step`, and every driver, compares the two before anything is evaluated, and refuses a difference.
 6. `step` calls the evaluator once for each candidate that is evaluated, and makes no check evaluation. The checks that the drivers of the library make on an evaluator are then the caller's, and the documentation of `step` says so ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
-7. A check inside a search that fails is the error `BrokenInvariant`, and never a value that looks right. `tell` returns it. `ask` has no error: a search that meets it there returns an empty batch, and its next `tell` returns the error, as does every `tell` after it ([ADR-0008](../adr/0008-faults-and-errors.md)).
+7. A check inside a search that fails is the error `BrokenInvariant`, and never a value that looks right. `tell` returns it. `ask` has no error: a search that meets it there returns an empty batch, and its next `tell` returns the error, as does every `tell` after it ([ADR-0008](../adr/0008-faults-and-errors.md)). A search that has returned this error is broken, which is the one case in which an error of `tell` does not leave it as it was: it asks for nothing more, and `ask` returns an empty batch from then on.
 
 ## The generation report
 

@@ -1,0 +1,96 @@
+# Unit 001/06 — The protocol and the report
+
+## Purpose
+
+The trait of a search, `step`, the check of a batch, the generation report with its two builders, and the stop reasons. Afterwards a search of gefe's own or of a caller's can be written and driven one generation at a time, and every report agrees with itself and with the report before it.
+
+## Background
+
+`gefe-core` has the vocabulary of unit 05. No engine exists yet, so the tests of this unit drive a small search that is written in the tests.
+
+## RFC and requirements
+
+- RFC 001, section "The protocol and the generation report". Core Model, sections "The search protocol", "The generation report" and "How a run ends".
+- Acceptance criterion 6 of M1, and criterion 4 in part: invariant 3, and invariant 2 for the fields of a report.
+- Requirement rows: ENG-05, ENG-08, ENG-12, ENG-14, TEL-01, SAF-19, SAF-22, SAF-26.
+- Records: ADR-0005, ADR-0008, ADR-0016.
+- Threats: TH-29, TH-31.
+
+## What changes
+
+`crates/gefe-core/`: the modules `search`, `report` and `stop`, each with its tests. `CHANGELOG.md`.
+
+Reviewed before the main branch: no.
+
+## What must not change
+
+As in the README. The modules of units 04 and 05 are not changed.
+
+## Required implementation
+
+Data structures first.
+
+1. **`BatchCounts`**, made only by `BatchCounts::check(objectives, expected, evaluations)`, which refuses a batch of the wrong size with `BatchSize` and a fitness of the wrong width with `FitnessWidth`, with the index.
+2. **`GenerationReport`**, **`PopulationSummary`** and **`ChampionSummary`**, read through methods under the names of the table of the Core Model. A report has no public field and no way to change it.
+3. **`GenerationReport::first`** and **`next`**: they compute the number of the generation, the evaluations, `improved` and `stagnant`, and the summary of the population from the ranking. They refuse with `BrokenInvariant` what cannot be true, in the four cases of the RFC. After the largest number of a generation, `next` is refused with `NoFurtherGeneration`.
+4. **The sums that stay at their largest value**: `evaluations` at the largest 64-bit number, `stagnant` at the largest 32-bit number. No counter wraps, in any build.
+5. **The summary of a population**: `valid`, `distinct`, `best`, `median`, `worst`, `mean`. The mean is the sum in rank order divided by the count, and absent when the sum is not finite. The median of an even count is the numerically smaller of the two middle values.
+6. **`Search`**, with the seven rules of the protocol in its documentation.
+7. **`step`**: it compares the objectives of the search and of the evaluator first, asks, evaluates in order, and tells. A difference is `ObjectiveCount`, or `ObjectiveMismatch` with the index. It makes no check evaluation. A panic of the evaluator passes through.
+8. **`StopReason`** and **`Status`**, each with `as_str()`.
+
+## Required tests
+
+- **Invariant 3, counts add up** (`// trace: INV-03 TEL-01`): for generated sequences of batches, in every report `batch.valid` plus the faults equals `batch.evaluated`, and `evaluations` is the sum over the generations so far.
+- **Invariant 2 for a report** (`// trace: INV-02`): no field of a report holds a value that is not finite, for generated populations, with all invalid and with values whose sum is not finite among them.
+- **`BatchCounts::check`** (`// trace: ENG-14`): a batch that is too short and one that is too long; a fitness that is too narrow and one that is too wide, with the index of the first; a fitness of no values.
+- **The builders against a slow statement of each rule**, written in the test: `improved`, `stagnant`, `evaluations`, and each field of the summary. Among the cases: a generation 0 without a champion, where `stagnant` is 1; a first champion, which counts as an improvement; an even and an odd count for the median, in both directions; one valid individual; none.
+- **The end of the range** (`// trace: LIM-generations LIM-stagnation LIM-evaluations TH-31`): a report whose counters are set near the end by the tests beside the code. `is_last`; `next` refused with `NoFurtherGeneration`; `stagnant` and `evaluations` stay at their largest value. No search of that length is run, and the test says so.
+- **`BrokenInvariant`** (`// trace: ENG-14`): one test for each of the four cases: a champion without a fitness; no champion where the report before had one; a champion that is worse than the champion before; a champion that is worse than the first individual of the population.
+- **`step`**, with a small search of the tests:
+  - another number of objectives, another name, and another direction are each refused before anything is evaluated, and the search is afterwards as it was;
+  - the evaluator is called once for each candidate, in the order of the batch;
+  - a panic of the evaluator is not caught (`// trace: TH-29`).
+- **A refused call changes nothing** (`// trace: ENG-14`): for each refusal that the small search can meet, what can be observed before and after is the same. The comparison is code of these tests. Unit 07 writes its own for the engine: tests of one crate are not shared with another.
+- **`Send` and `Sync`**: the public types of this unit join the one test of the crate.
+
+## Required documentation
+
+The API documentation of every item. For `Search`: the rules of the protocol. For `step`: that it makes no check evaluation, that the checks of the library's drivers are then the caller's, and that a search driven by hand without limits has no check of its first batch. For the two builders: what they compute, what they take, and what they refuse.
+
+## Acceptance criteria
+
+| Criterion | Shown by |
+|---|---|
+| 6, in part. A batch of the wrong size or width, and a difference of objectives, are refused with their typed errors. `BrokenInvariant` is shown through the functions that build a report, with a champion that cannot be true | `python3 tools/gate.py test` |
+| 4, in part. Invariant 3 has a property test that names it | `python3 tools/gate.py test`: the test traced as `INV-03` |
+| 7, in part. The comparisons near the ceilings of generations, evaluations and stagnation, in a test that runs no search of that length | `python3 tools/gate.py test` |
+
+## Prohibited shortcuts
+
+As in the README, and: no public field on a report; no builder that takes the number of a generation, a flag of improvement or a fitness "before" from its caller; no wrapping and no saturating arithmetic that the RFC does not name.
+
+## Modules and boundaries
+
+As in the README. The small search of the tests stays in the tests: it is no public item.
+
+## Compatibility
+
+As in the README. A report is made only by a search, through the two builders. The formats of M3 keep a history as a record type of their own.
+
+## Security
+
+Threats TH-29 and TH-31.
+
+## Known risks
+
+- The mean of values that are finite can have a sum that is not. The rule for that case is in the Core Model, and has a test here.
+- `distinct` compares whole fitness values. With several objectives, two individuals that agree in the first objective and differ in a later one are distinct.
+
+## Required evidence
+
+As in the README.
+
+## Form of the review request
+
+As in the README.

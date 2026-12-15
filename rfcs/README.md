@@ -11,7 +11,7 @@ rfcs/
   accepted/     review complete; work starts on the owner's word
   done/         implemented
   archive/      withdrawn or superseded
-  handoffs/     NNN-slug/ companion documents for implementation (created when first needed)
+  handoffs/     NNN-slug/ companion documents for implementation
   templates/    the forms of an RFC, a handoff, a unit of work, a review request and a review
 ```
 
@@ -38,6 +38,8 @@ These supplement RFC 000 and do not replace any part of it.
 | ID | Title | Milestone |
 |----|-------|-----------|
 | 001 | [Kernel](proposed/001-kernel.md) | M1 |
+
+The handoff of RFC 001 is drafted beside it: [`handoffs/001-kernel/`](handoffs/001-kernel/README.md). It is a proposed companion until the RFC is accepted, and no unit of it is worked on before the owner's word.
 
 ### Accepted
 
