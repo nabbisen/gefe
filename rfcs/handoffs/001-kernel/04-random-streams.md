@@ -33,10 +33,10 @@ As in the README. `gefe-math` is not changed.
 Data structures first.
 
 1. **`Seed`**: `pub struct Seed(pub u64)`, written `Seed(42)`.
-2. **`Key`**: 256 bits. `from_seed`, `from_digest`, `derive(&self, label)`, `stream(self)`. Neither `Clone` nor `Copy`.
+2. **`RootKey`** and **`Key`**: 256 bits each. `RootKey`: `from_seed`, `from_digest`, `for_purpose(&self, purpose)`; it has no stream and no child by a number. `Key`: `derive(&self, label)`, `stream(self)`. Neither is `Clone` or `Copy`.
 3. **`Rng`**: a key, a block counter and one buffered block. Neither `Clone` nor `Copy`. The routines `next_u64`, `below`, `index`, `pick`, `unit`, `chance`, `normal` and `shuffle`, each as its row of the table "Sampling" defines it.
-4. **The block function**: ChaCha with 8 rounds, private, with the layout of its sixteen input words as the Core Model gives it. The two domain values are constants with names.
-5. **`purpose`**: the one public module of the crate, with the six labels as `u64` constants at the values of the RFC, and nothing else.
+4. **The block function**: ChaCha with 8 rounds, private, with the layout of its sixteen input words as the Core Model gives it. The four domain values are constants with names: of a stream, of a child, of the root key of a seed, of the root key of a digest.
+5. **`Purpose`**: an enumeration with the six purposes, not exhaustive, with the labels of the RFC behind them. No conversion between a purpose and a number is public.
 6. **`Probability`**: `ZERO`, `HALF`, `ONE`, `new`, `get`. `Copy`.
 7. **`ConfigError`**: the eight variants of the RFC. The enumeration and each variant are non-exhaustive. `Display`, with a message that says what to do, and `core::error::Error`. One function for each variant builds it, named like the variant in lower case with underscores, with the fields in their order: another crate cannot build such a variant otherwise.
 8. **The two conversions** that the RFC names under "Where a lint is silenced", in `index` and in `unit`: each with `#[expect]` and its reason, on the one expression.
@@ -46,7 +46,9 @@ What holds for every public type of the RFC holds here: `Debug` for each, and `#
 ## Required tests
 
 - **Regression, against `chacha20`, word for word** (`// trace: REP-10 TH-23`): the stream of a key equals the output of the reference, for many keys and over long streams. The numbers of keys and of words are stated in the test.
-- **The derivation, against its definition:** the root key of a seed and of a digest, and `derive`, each computed a second time in the test from the block function of the reference.
+- **The derivation, against its definition:** the root key of a seed and of a digest, the key of a purpose, and `derive`, each computed a second time in the test from the block function of the reference. The test writes the four domain values and the six labels as numbers of its own: it takes none of them from the code that it tests.
+- **Known answers** (`// trace: REP-10`): words that are written out in the test. The block of a key of zeros, which is the published vector of the function with 8 rounds; and for one seed the root key, the first draws of a stream, and the first draws of a stream three levels down. They were computed by an implementation that is neither the code nor the reference, and say what the promise is in numbers: a change of the reference, or of both together, cannot move them.
+- **A seed and a digest give different keys:** the digest that holds the bytes of a seed does not give the key of that seed, and the digest that holds the words of a key gives no child of that key.
 - **Each sampling routine against its definition**, computed a second way in the test:
   - `next_u64`: two words, the first as the low half.
   - `below`: with bounds above 32 bits, with the largest bound, and with bounds that force a draw to be repeated. The result is below the bound, for every bound.
@@ -57,7 +59,7 @@ What holds for every public type of the RFC holds here: `Debug` for each, and `#
   - `normal`: the polar method with the functions of `gefe-math`, one value for each call.
   - `shuffle`: a permutation, by the stated order of swaps.
 - **Properties** (`// trace: REP-11`): a derived stream depends on its label only; two keys from different labels give different streams; deriving the same label twice gives the same stream.
-- **The generator of seeds, labels and bounds** (`// trace: VER-20`): a test counts what it produces, and fails without values above 32 bits, the largest value, and bounds for which a draw is refused and repeated.
+- **The generator of seeds, labels and bounds** (`// trace: VER-20`): a test counts what it produces, and fails without values above 32 bits, the largest value, and bounds for which a draw is refused and repeated. It also holds the spread of what a class gives, as the tests of `gefe-math` do: a class that is lost fails, and so does one that is narrowed to a few values or to a part of its range.
 - **`Probability`** (`// trace: ENG-15`): each row of the table of refusals that concerns it, with the variant and the field; 0 and 1 are accepted; a NaN, an infinity, a value below 0 and one above 1 are refused.
 - **`ConfigError`**: each variant has a message, and no message is empty. Each function that builds a variant gives that variant, with the fields as they were passed.
 - **`Send` and `Sync`**: the one test of the crate, with the public types of this unit.

@@ -35,17 +35,28 @@ A genotype is plain data. It implements no trait of gefe, and the engine asks on
 
 ## Random streams
 
-Decided in [ADR-0006](../adr/0006-random-numbers.md). The construction below is part of the reproducibility promise: changing any line of it changes results, and is recorded as such.
+Decided in [ADR-0006](../adr/0006-random-numbers.md), and for the root key and the purposes in [ADR-0043](../adr/0043-root-keys-and-purposes.md). The construction below is part of the reproducibility promise: changing any line of it changes results, and is recorded as such.
 
 ```rust
 pub struct Seed(pub u64);
 
+/// The root key of a seed or of a digest. It has no stream.
+pub struct RootKey { /* 256 bits */ }
+
+impl RootKey {
+    pub fn from_seed(seed: Seed) -> RootKey;
+    /// The root key of a digest: of the identity of a candidate.
+    pub fn from_digest(digest: &[u8; 32]) -> RootKey;
+    /// The key of a purpose.
+    pub fn for_purpose(&self, purpose: Purpose) -> Key;
+}
+
+/// What a key below a root key is for. Not exhaustive.
+pub enum Purpose { Initialization, Variation, DataSplit, Caller, DomainPoints, TestVectors }
+
 pub struct Key { /* 256 bits */ }
 
 impl Key {
-    pub fn from_seed(seed: Seed) -> Key;
-    /// The root key of a digest: of the identity of a candidate.
-    pub fn from_digest(digest: &[u8; 32]) -> Key;
     /// The child key for a label.
     pub fn derive(&self, label: u64) -> Key;
     /// The stream of this key. It takes the key.
@@ -69,7 +80,7 @@ impl Rng {
 }
 ```
 
-A key makes one stream: `stream` takes its key, and neither a `Key` nor an `Rng` can be copied or cloned. Two streams with the same numbers come only from deriving the same label twice, which is how a run is repeated. A chance is a type of its own, so that it cannot be swapped with another number, and so that a NaN is refused where it is made and does not come to mean "never". Both were settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md).
+A key makes one stream: `stream` takes its key, and neither a `RootKey`, a `Key` nor an `Rng` can be copied or cloned. Two streams with the same numbers come only from writing the same derivation twice, from the same seed or digest: that is how a run is repeated. A root key has no stream and no child by a number, so that every stream has a purpose, and the purpose has a name in the code that makes the stream. A chance is a type of its own, so that it cannot be swapped with another number, and so that a NaN is refused where it is made and does not come to mean "never". Both were settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md).
 
 ### The generator
 
@@ -77,12 +88,13 @@ The block function is ChaCha with 8 rounds. Its input is sixteen 32-bit words: t
 
 | Operation | Definition |
 |---|---|
-| Root key of a seed | A key whose first two words are the low and the high half of the seed, and whose other words are zero; of that key, the child with label 0 |
-| Root key of a digest | A key whose eight words are the 32 bytes of the digest in order, four bytes to a word with the low byte first; of that key, the child with label 0 |
+| Root key of a seed | With the key whose first two words are the low and the high half of the seed, and whose other words are zero: the first eight output words of the block with counter 0 and domain 2 |
+| Root key of a digest | With the key whose eight words are the 32 bytes of the digest in order, four bytes to a word with the low byte first: the first eight output words of the block with counter 0 and domain 3 |
+| `for_purpose(purpose)` | With the root key: the first eight output words of the block whose counter is the label of the purpose, and domain 1 |
 | `derive(label)` | The first eight output words of the block with counter `label` and domain 1 |
 | `stream()` | The output words of the blocks with counters 0, 1, 2, … and domain 0, in order |
 
-Output and derivation use different domains, so no child key repeats a piece of a stream.
+Output and derivation use different domains, so no child key repeats a piece of a stream. A root key has a domain of its own, one for a seed and one for a digest: no seed and no digest give the same key by construction, and no child of a key is a root key by construction.
 
 ### Sampling
 
@@ -101,7 +113,7 @@ No routine panics. A draw from an empty range cannot be written, because the bou
 
 ### Who draws from which stream
 
-A seed has one root key, and so has the identity of a candidate. A stream of a search is derived from a root key by purpose, then by generation, then by slot: `root.derive(purpose).derive(generation).derive(slot).stream()`. The other streams are derived by purpose alone: `root.derive(purpose).stream()`.
+A seed has one root key, and so has the identity of a candidate. A stream of a search is derived from a root key by purpose, then by generation, then by slot: `root.for_purpose(purpose).derive(generation).derive(slot).stream()`. The other streams are derived by purpose alone: `root.for_purpose(purpose).stream()`.
 
 | Purpose | Label | Root key of | Below the purpose | Used for |
 |---|---:|---|---|---|

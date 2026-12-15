@@ -75,7 +75,7 @@ The design pages leave the names of builders and helper methods to this RFC. It 
 
 ### Crates and modules
 
-Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None has a Cargo feature, a build script or a procedural macro. Every public item is exported from the root of its crate, and from that crate only. The modules are private, and are named here so that the units can be cut along them. The one public module is `purpose` of `gefe-core`, which holds the labels of the purposes and nothing else. A crate may have a further private module where two of the named ones need the same thing, such as the error type of `gefe-ga`; the unit that adds one names it in its review request.
+Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None has a Cargo feature, a build script or a procedural macro. Every public item is exported from the root of its crate, and from that crate only. The modules are private, and are named here so that the units can be cut along them. No crate has a public module. A crate may have a further private module where two of the named ones need the same thing, such as the error type of `gefe-ga`; the unit that adds one names it in its review request.
 
 | Crate | Depends on | Modules |
 |---|---|---|
@@ -113,9 +113,17 @@ Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None h
 The generator, the derivation and each sampling routine are as the three tables of the Core Model define them. `Seed` stays the plain number that it is, written `Seed(42)`: every seed is as good as any other, so it has nothing to check.
 
 ```rust
+impl RootKey {
+    pub fn from_seed(seed: Seed) -> RootKey;
+    pub fn from_digest(digest: &[u8; 32]) -> RootKey;
+    /// The key of a purpose.
+    pub fn for_purpose(&self, purpose: Purpose) -> Key;
+}
+
+#[non_exhaustive]
+pub enum Purpose { Initialization, Variation, DataSplit, Caller, DomainPoints, TestVectors }
+
 impl Key {
-    pub fn from_seed(seed: Seed) -> Key;
-    pub fn from_digest(digest: &[u8; 32]) -> Key;
     /// The child key for a label.
     pub fn derive(&self, label: u64) -> Key;
     /// The stream of this key. It takes the key.
@@ -139,11 +147,12 @@ impl Rng {
 }
 ```
 
-- **A key makes one stream.** `stream` takes its key, and a key cannot be copied. Two streams with the same numbers come only from deriving the same label twice, which is written out in the code that does it. That is also how a run is repeated.
+- **A key makes one stream.** `stream` takes its key, and a key cannot be copied. Two streams with the same numbers come only from writing the same derivation twice, from the same seed or digest, which is written out in the code that does it. That is also how a run is repeated.
+- **A root key has no stream, and its children have names** ([ADR-0043](../../docs/src/adr/0043-root-keys-and-purposes.md)). The review of this part found that a caller who wrote `root.derive(1)` for a stream of their own got the key from which the engine creates its first individuals, and that a seed and a digest could give one key. A root key is therefore a type of its own, made in a domain of its own, one for a seed and one for a digest; and what it gives is the key of a `Purpose`, written by its name.
 - **`Rng` keeps one block.** It cannot be copied or cloned, so a stream is not used twice by accident.
 - **`Probability` is checked once**, where it is made. A NaN cannot reach `chance`: the result of a division by zero is refused where it is made into a probability, and does not turn into "never". `chance(p)` is `unit() < p`, as before: never for 0, always for 1, and one draw in every case.
-- The block function is private. The domain values are constants with names.
-- The labels of the purposes are constants of the public module `gefe_core::purpose`, each a `u64`: `purpose::INITIALIZATION` = 1, `VARIATION` = 2, `DATA_SPLIT` = 3, `CALLER` = 4, `DOMAIN_POINTS` = 5, `TEST_VECTORS` = 6. M1 uses the first two, and defines all six so that no later milestone can take a label twice.
+- The block function is private. The four domain values are constants with names, and a test writes each as a number of its own, so that a changed constant fails it.
+- The purposes are the variants of the enumeration `Purpose`, and each has one label: `Initialization` = 1, `Variation` = 2, `DataSplit` = 3, `Caller` = 4, `DomainPoints` = 5, `TestVectors` = 6. The labels are part of the reproducibility promise. The enumeration is not exhaustive, so that a later purpose breaks no caller. M1 uses the first two, and defines all six so that no later milestone can take a label twice.
 
 ### Objectives, fitness and the order
 

@@ -33,7 +33,7 @@ Data structures first.
 1. **`Config`** and **`Scheme`**, both non-exhaustive, with `Config::new`.
 2. **`Engine<G, I, S, V, C = ()>`**, with `new`, `with_collector` and `collector`. It holds its population as a `Ranking`, one batch, the champion, its counters and the collector, and nothing that grows with the generations.
 3. **`Search` for the engine**, by the steps of "One generation":
-   - the stream of a slot is `root.derive(purpose).derive(generation).derive(slot).stream()`, with the purpose of initialization in generation 0 and of variation afterwards;
+   - the stream of a slot is `root.for_purpose(purpose).derive(generation).derive(slot).stream()`, with the purpose of initialization in generation 0 and of variation afterwards;
    - the parents of a child are asked one after the other, through `Ranking::choose`, from the stream of its slot, and the variation draws from the same stream;
    - identifiers are given in the order of creation;
    - the next population is formed by the scheme, and ranked;

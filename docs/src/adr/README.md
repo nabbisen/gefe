@@ -75,3 +75,4 @@ New ADRs start from the [template](template.md).
 | [0040](0040-nan-results.md) | A NaN result of a math function is compared as a NaN | Accepted | Owner |
 | [0041](0041-architect-builds-the-foundation.md) | The architect builds the first foundation | Accepted | Owner |
 | [0042](0042-reference-of-the-generator.md) | The reference of the generator is the `chacha20` crate | Accepted | Architect |
+| [0043](0043-root-keys-and-purposes.md) | A root key and a purpose are types of their own | Accepted | Architect |
