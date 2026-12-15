@@ -1,6 +1,6 @@
 # RFC 001 — Kernel
 
-**Status.** Proposed
+**Status.** Accepted on 2026-12-15, as [ADR-0041](../../docs/src/adr/0041-architect-builds-the-foundation.md) has it for a milestone that the architect builds: a second reviewer read it together with its handoff, the findings were taken up, no open question blocks a unit, and the owner said that the work may start. The corrections that followed that reading were not read a second time; the review of each unit reads the part of the RFC that the unit builds.
 **Tracks.** Milestone M1, Kernel, of the [implementation plan](../../docs/src/project/implementation-plan.md#m1-kernel): the first milestone of phase 1, GA from Rust.
 **Touches.** The workspace and its tools; CI; the crates `gefe-math`, `gefe-core`, `gefe-engine` and `gefe-ga`; the packages of joint tests and of benchmarks; the documentation for contributors and the reference.
 
@@ -862,6 +862,7 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 | 10 | Benchmarks, the program of the stress runs, the table of limits, the page of measurements | 09 | 12, 13; E6, E7 |
 | 11 | Mutation testing on the four crates, and what it finds | 10 | E5 |
 
+- **Who builds, and who reads.** By the owner's decision of 2026-12-15 the architect builds these units, in the place of the development team. The one who builds does not review: a second reviewer who did not build a unit reads it, and the owner can review any unit ([ADR-0041](../../docs/src/adr/0041-architect-builds-the-foundation.md)). Where a line below says that the architect reviews, that reviewer is meant for a unit that the architect built.
 - Units 01, 02 and 04 change things that the architect reviews before they reach the main branch: the lists of lints and of forbidden methods, the scripts of the gates, the workflows, and the generator. Their review requests name a commit that the main branch does not hold yet. The pinned files of unit 09 are reviewed in the same way, and so is every later change to one.
 - The other units change nothing under `tools/` and nothing under `.github/`, with two exceptions that are named here: unit 02 may correct a script where macOS or Windows shows it to be wrong, and unit 10 adds the schedule of the weekly workflow. Unit 01 builds every gate, with the file that names the versions. Where a later unit finds that it has to change one of them, that change is reviewed first in the same way, and the review request says so.
 - A criterion that names every platform is shown on Linux when its unit is reviewed, and on the three platforms from the moment unit 02 is approved. No unit after 03 is approved before that.

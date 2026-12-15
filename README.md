@@ -10,7 +10,7 @@ gefe is an evolutionary computation framework for Rust. One workspace is planned
 
 The name joins **ge**notype and **fe**notype: what evolution varies, and what gets evaluated.
 
-> **Status: design phase.** There is no released code yet. Requirements, architecture, safety design and the implementation plan are settled before implementation starts. See the [roadmap](ROADMAP.md).
+> **Status: the first milestone is in work.** There is no released code yet. Requirements, architecture, safety design and the implementation plan were settled before implementation started. See the [roadmap](ROADMAP.md).
 
 ## Why / When
 

@@ -81,6 +81,8 @@ A question that exceeds a role's decision rights goes up one level. The developm
 5. **Review.** The architect reviews against requirements and design. Completion is accepted on evidence, never on a report alone: changed files, test and build results, static analysis, traceability to requirements, known limitations.
 6. **Release.** The architect recommends; the owner approves.
 
+For the first foundation the owner decided otherwise on 2026-12-15: the architect builds it, and a second reviewer who did not build a unit reads it ([ADR-0041](../adr/0041-architect-builds-the-foundation.md)). The division above stands for everything else.
+
 The form and the place of RFCs, handoffs and review requests are fixed in [ADR-0035](../adr/0035-rfcs-handoffs-and-reviews.md). The templates are in the [RFC directory](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md).
 
 ## Limits of authority

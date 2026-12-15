@@ -6,6 +6,7 @@
 - **Answers:** Q-38
 - **Requirements:** CON-07, CON-12, CON-13, CON-14, CON-16
 - **Related:** D-11, D-13; [ADR-0001](0001-record-architecture-decisions.md), [ADR-0022](0022-limits.md), [ADR-0028](0028-testing-strategy.md), [ADR-0029](0029-code-policies.md), [ADR-0031](0031-milestones.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0033](0033-ci-and-gates.md), [ADR-0034](0034-releases-and-distribution.md); [RFC 000](https://github.com/nabbisen/gefe/blob/main/rfcs/done/000-rfc-lifecycle-policy.md); [Project Charter](../project/charter.md)
+- **Superseded in part by:** [ADR-0041](0041-architect-builds-the-foundation.md), for a unit that the architect builds by the owner's decision: who builds it, who reviews it, who writes its review request, and what the acceptance of its RFC waits for
 
 ## Context
 

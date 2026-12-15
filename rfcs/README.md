@@ -35,15 +35,13 @@ These supplement RFC 000 and do not replace any part of it.
 
 ### Proposed
 
-| ID | Title | Milestone |
-|----|-------|-----------|
-| 001 | [Kernel](proposed/001-kernel.md) | M1 |
-
-The handoff of RFC 001 is drafted beside it: [`handoffs/001-kernel/`](handoffs/001-kernel/README.md). It is a proposed companion until the RFC is accepted, and no unit of it is worked on before the owner's word.
+None.
 
 ### Accepted
 
-None yet.
+| ID | Title | Milestone | Handoff |
+|----|-------|-----------|---------|
+| 001 | [Kernel](accepted/001-kernel.md) | M1 | [`handoffs/001-kernel/`](handoffs/001-kernel/README.md). In work since 2026-12-15 |
 
 ### Implemented
 

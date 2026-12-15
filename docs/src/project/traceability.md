@@ -73,11 +73,11 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | CON-09 | No irreversible external action | T0, TP | — | [0034](../adr/0034-releases-and-distribution.md) | — | — | INS | — |
 | CON-10 | Startup gate | T0, TP | — | — | — | — | INS | — |
 | CON-11 | Decisions on record | T0, T2, A2q | S2 | — | — | — | INS | — |
-| CON-12 | Evidence | T6, TP, ROLES | — | [0028](../adr/0028-testing-strategy.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
+| CON-12 | Evidence | T6, TP, ROLES | — | [0028](../adr/0028-testing-strategy.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0041](../adr/0041-architect-builds-the-foundation.md) | — | — | INS | — |
 | CON-13 | Whole snapshots | T5, T8, TP | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0038](../adr/0038-residual-risk-ledger.md) | — | — | INS | — |
-| CON-14 | No silent change | T5 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
+| CON-14 | No silent change | T5 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0041](../adr/0041-architect-builds-the-foundation.md) | — | — | INS | — |
 | CON-15 | Release duties | RULES-G | S4 | [0034](../adr/0034-releases-and-distribution.md) | Q-37 | — | INS | — |
-| CON-16 | Traceability | ROLES | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
+| CON-16 | Traceability | ROLES | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0041](../adr/0041-architect-builds-the-foundation.md) | — | — | INS | — |
 | CON-17 | Release content | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | DOC, INS | — |
 | CON-18 | Where tests run | RULES-R | S4 | [0033](../adr/0033-ci-and-gates.md) | Q-36 | — | INS | — |
 

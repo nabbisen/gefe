@@ -73,3 +73,4 @@ New ADRs start from the [template](template.md).
 | [0038](0038-residual-risk-ledger.md) | A ledger of residual risks | Accepted | Owner |
 | [0039](0039-reports-with-review.md) | The reports come with the release that brings review | Accepted | Owner |
 | [0040](0040-nan-results.md) | A NaN result of a math function is compared as a NaN | Accepted | Owner |
+| [0041](0041-architect-builds-the-foundation.md) | The architect builds the first foundation | Accepted | Owner |

@@ -110,3 +110,6 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - The first acceptance criterion of the first milestone carries the exception in its text. No tolerance enters any test.
   - Whether a result is a NaN is part of the reproducibility promise. Which NaN it is, by sign and payload, is not, and the documentation of the functions will say so.
   - The rule is decided for the first two functions. For a function that is added later, the question comes back with the criterion of its milestone.
+- By the owner's decision of 2026-12-15, work on the first milestone starts, and the architect builds this first foundation in the place of the development team (ADR-0041, which changes ADR-0035 for the units that the architect builds).
+  - The one who builds does not review: a second reviewer who did not build a unit reads it, and the owner gets the review request of each unit.
+  - RFC 001 is accepted, and its handoff is in work.

@@ -6,9 +6,9 @@ Last updated: 2026-12-15.
 
 ## Current position
 
-gefe is in its **startup phase**. No implementation exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms, and then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). No decision of the startup stages is open.
+gefe has left its startup phase, and the first milestone is in work. No release exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms, and then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). No decision of the startup stages is open.
 
-**Next:** [RFC 001](rfcs/proposed/001-kernel.md), the program design of the first milestone, is proposed. Its [handoff](rfcs/handoffs/001-kernel/README.md) is drafted beside it, with one file for each of the eleven units of work, so that the design and the units can be read together. The development team reads both and asks its questions. When they are answered, the architect accepts the RFC and brings the handoff into line. Work on the milestone starts on the owner's word.
+**Now:** milestone M1, Kernel. [RFC 001](rfcs/accepted/001-kernel.md), its program design, is accepted, and its [handoff](rfcs/handoffs/001-kernel/README.md) is in work, one unit at a time. On 2026-12-15 the owner gave the word to start, and decided that the architect builds this first foundation in the place of the development team. A second reviewer who did not build a unit reads it ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)). The use of hosted CI is not authorized yet, so the unit that sets it up waits.
 
 ## Startup phase
 
@@ -129,7 +129,7 @@ Eight questions of the design are open. Six are answered by an ADR before the RF
 
 | RFC | Milestone | State |
 |---|---|---|
-| [001 Kernel](rfcs/proposed/001-kernel.md) | M1 | Proposed on 2026-12-15. It is read by the development team before it is accepted |
+| [001 Kernel](rfcs/accepted/001-kernel.md) | M1 | Accepted on 2026-12-15. Its handoff is in work, built by the architect ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)) |
 
 No technical debt is open.
 
@@ -153,8 +153,10 @@ What comes back to the owner next, as far as it is known:
 
 | What | When |
 |---|---|
-| The word that work on a milestone may start. For M1 it is the authorization of implementation, and the use of hosted CI is asked for with it, with what is known by then about the service and its cost | When the handoff of the milestone is ready |
-| The place where review requests and reviews are exchanged | Before the handoff of M1 is worked on |
+| The word that work on a milestone may start. For M1 it was given on 2026-12-15, and is the authorization of implementation | When the handoff of the milestone is ready |
+| The use of hosted CI: the second unit of M1 waits for it, and no unit after the third is approved before it | Asked on 2026-12-15, with what is known about the service and its cost |
+| The review request of each unit that the architect builds, with the reading of a second reviewer | At the end of each unit of M1 |
+| Where the development team begins | When the owner hands a unit on |
 | The approval of each release, with the state of every residual risk | At the end of each phase |
 | The record that answers question Q-45: how isolated evaluation limits memory, and what a governed job with a user's own code promises | Before the RFC of M12 is written |
 | The release before which the review from outside is needed (D-14) | At each release review from phase 5 on |

@@ -1,14 +1,18 @@
 # Handoff for RFC 001 — Kernel
 
-**RFC.** [RFC 001, Kernel](../../proposed/001-kernel.md), as it stands in the commit that adds this handoff. That commit follows `a53533a`.
+**RFC.** [RFC 001, Kernel](../../accepted/001-kernel.md), accepted on 2026-12-15.
 
-**State: a draft.** RFC 001 is proposed, so this handoff is a proposed companion to it, as RFC 000 has it. [ADR-0035](../../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has a handoff written once its RFC is accepted. This one was drafted before that, so that the development team can read the units together with the design, and ask about both at once. It binds nobody yet. When the team's questions are answered and the RFC is accepted, the handoff is brought into line with the answers, and this paragraph goes. **No unit is worked on before the owner's word.**
+**Who builds.** By the owner's decision of 2026-12-15, the architect builds the units of this handoff in the place of the development team, for as long as the owner does not hand the work on ([ADR-0041](../../../docs/src/adr/0041-architect-builds-the-foundation.md)). The handoff holds for whoever builds a unit. Three things differ where the builder is the architect:
+
+- **The review.** The one who builds does not review. A second reviewer who did not build the unit reads it, with the unit, the RFC and the code, and not the builder's account. The owner gets the review request of each unit and can review any of them. The outcome below names who built a unit, who read it, and the number of findings.
+- **A question on the design.** The builder does not ask the architect in writing. The RFC is changed first, in a commit of its own that says why, and then the code. A point that is the owner's goes to the owner.
+- **Hosted CI.** Unit 02 still waits for the owner's authorization of the service.
 
 A handoff says how to build and verify what the RFC decided. It decides nothing. Where it disagrees with the RFC, the RFC holds.
 
 ## What to read first
 
-1. [RFC 001](../../proposed/001-kernel.md), all of it. It is the program design of this milestone.
+1. [RFC 001](../../accepted/001-kernel.md), all of it. It is the program design of this milestone.
 2. The [Core Model](../../../docs/src/design/core-model.md), all of it. It is the design of `gefe-core` and `gefe-engine`, and it is binding as it stands.
 3. [Representations](../../../docs/src/design/representations.md), the sections "GA" and "Numbers".
 4. The [Testing Strategy](../../../docs/src/design/testing.md).
@@ -81,7 +85,7 @@ In their order, one at a time. One unit may be passed: unit 02 waits for the own
 
 | Unit | File | Depends on | Reviewed before the main branch | Outcome of the review |
 |---|---|---|---|---|
-| 001/01 The workspace and the gates | [01-workspace.md](01-workspace.md) | — | Yes | — |
+| 001/01 The workspace and the gates | [01-workspace.md](01-workspace.md) | — | Yes | In work, by the architect |
 | 001/02 CI | [02-ci.md](02-ci.md) | 01, and the owner's authorization of the service | Yes | — |
 | 001/03 `gefe-math` | [03-math.md](03-math.md) | 01 | No | — |
 | 001/04 Random streams | [04-random-streams.md](04-random-streams.md) | 03 | Yes | — |
