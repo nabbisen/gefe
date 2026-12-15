@@ -157,5 +157,66 @@ class PinnedFiles(unittest.TestCase):
             self.one(pinned_files.problems(shallow), "whole history")
 
 
+class SettingsOfTheMachine(unittest.TestCase):
+    """What git is set to on a machine changes nothing of what the check finds."""
+
+    SETTINGS = (("color.ui", "always"), ("color.diff", "always"), ("diff.renames", "copies"),
+                ("log.showSignature", "true"), ("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),
+                ("core.quotePath", "true"), ("diff.algorithm", "histogram"), ("log.decorate", "full"),
+                ("diff.external", "false"))
+
+    def repository(self, folder):
+        root = fixtures.repository(fixtures.write(folder, fixtures.base()))
+        fixtures.commit(root, "the workspace")
+        for name, value in self.SETTINGS:
+            fixtures.git(root, "config", name, value)
+        return root
+
+    def test_a_right_commit_is_accepted_whatever_git_is_set_to(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.repository(folder)
+            (root / "joint-tests" / "pinned").mkdir(parents=True)
+            (root / "joint-tests" / "pinned" / "onemax.txt").write_text("1\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("# Changelog\n\n- The pinned file `onemax.txt` is new.\n",
+                                               encoding="utf-8")
+            fixtures.commit(root, "a pinned file")
+            self.assertEqual(pinned_files.problems(root), [])
+
+    def test_a_wrong_commit_is_refused_whatever_git_is_set_to(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.repository(folder)
+            (root / "joint-tests" / "pinned").mkdir(parents=True)
+            (root / "joint-tests" / "pinned" / "onemax.txt").write_text("1\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("# Changelog\n\n- The pinned file `onemax.txt` is new.\n",
+                                               encoding="utf-8")
+            fixtures.commit(root, "a pinned file")
+            # Moved, and the changelog names neither name.
+            fixtures.git(root, "mv", "joint-tests/pinned/onemax.txt", "joint-tests/pinned/moved.txt")
+            fixtures.commit(root, "moved")
+            problems = pinned_files.problems(root)
+        self.assertEqual(len(problems), 2, problems)
+
+    def test_a_line_that_was_there_before_is_no_line_that_was_added(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.repository(folder)
+            (root / "joint-tests" / "pinned").mkdir(parents=True)
+            pinned = root / "joint-tests" / "pinned" / "onemax.txt"
+            line = "- The pinned file `onemax.txt` changed.\n"
+            pinned.write_text("1\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("# Changelog\n\n" + line, encoding="utf-8")
+            fixtures.commit(root, "a pinned file")
+            # Changed again, and the changelog only moves its old line.
+            pinned.write_text("2\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("# Changelog\n\nSomething else.\n\n" + line, encoding="utf-8")
+            fixtures.commit(root, "changed, and the old line moved")
+            self.assertEqual(len(pinned_files.problems(root)), 1)
+            # The same line a second time is a line that was added.
+            pinned.write_text("3\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("# Changelog\n\nSomething else.\n\n" + line + line,
+                                               encoding="utf-8")
+            fixtures.commit(root, "changed, and the line a second time")
+            self.assertEqual(len(pinned_files.problems(root)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

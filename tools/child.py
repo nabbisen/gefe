@@ -162,15 +162,19 @@ class Ended(BaseException):
 
 
 def write_as_utf8():
-    """Write as UTF-8 whatever the system's own encoding is.
+    """Write as UTF-8 whatever the system's own encoding is, and end a line the same way everywhere.
 
     Where a system encodes what a program writes in another way, a character
     that the encoding does not have would end a program in the middle of what
     it says, and the diagnostics and the last line would be lost.
+
+    Where a system ends a line with two characters, a shell that takes what
+    `gate.py versions` prints keeps the first of them, and a version with a
+    carriage return at its end names no toolchain.
     """
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace", newline="\n")
         except (AttributeError, ValueError):
             pass
 

@@ -1,0 +1,7 @@
+# The settings of rustfmt for gefe: none. gefe is formatted in the default style.
+#
+# The file is here so that rustfmt reads it and no other. Without it, rustfmt
+# looks for settings beside each source, in every folder above the repository,
+# and in the folders of the user, and the same commit could pass the check of
+# the formatting on one machine and fail it on another. The gate `fmt` names
+# this file to rustfmt (`tools/gate.py`).

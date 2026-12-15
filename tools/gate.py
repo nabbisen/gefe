@@ -82,6 +82,11 @@ PINNED_FOLDER = pathlib.PurePosixPath("joint-tests/pinned")
 # The main branch of the remote, as it was last fetched.
 REMOTE_MAIN = "origin/main"
 
+# The settings of the formatter: the one file that the gate `fmt` lets it read.
+FORMAT_SETTINGS = "rustfmt.toml"
+# The file that the linter reads before `clippy.toml`, where it exists.
+LINT_SETTINGS_BEFORE = ".clippy.toml"
+
 # What a gate passes on from the caller's environment, with the reason for
 # each. Nothing else reaches what a gate runs: no flag for the compiler, no
 # wrapper for it, no setting of a test library, no other folder for the build.
@@ -199,7 +204,7 @@ def environment(caller, toolchain, *, jobs, offline, root):
     # A configuration file of Cargo outside the repository can name flags for
     # the compiler, a wrapper for it, and other folders for the build. A
     # variable goes before such a file, also an empty one, so each is set here.
-    # These are the settings that `OUTSIDE_BUILD` lets such a file hold.
+    # These are the settings that `OUTSIDE_SET_HERE` lets such a file hold.
     env["RUSTFLAGS"] = ""
     env["RUSTDOCFLAGS"] = ""
     env["RUSTC_WRAPPER"] = ""
@@ -207,6 +212,18 @@ def environment(caller, toolchain, *, jobs, offline, root):
     env["CARGO_TARGET_DIR"] = str(pathlib.Path(root) / "target")
     # What a build writes on its way, which newer versions of Cargo can keep elsewhere.
     env["CARGO_BUILD_BUILD_DIR"] = str(pathlib.Path(root) / "target")
+    # What Cargo prints. A gate reads it: the lines of the tests say whether
+    # the fresh pass ran and how many pinned runs there were, and with `quiet`
+    # from such a file a test program prints no such line.
+    env["CARGO_TERM_QUIET"] = "false"
+    env["CARGO_TERM_VERBOSE"] = "false"
+    env["CARGO_TERM_COLOR"] = "never"
+    env["CARGO_TERM_PROGRESS_WHEN"] = "never"
+    env["CARGO_TERM_PROGRESS_TERM_INTEGRATION"] = "false"
+    env["CARGO_TERM_HYPERLINKS"] = "false"
+    env["CARGO_TERM_UNICODE"] = "false"
+    # Whether the network is used is the caller's option, and no file's setting.
+    env["CARGO_NET_OFFLINE"] = "true" if offline else "false"
     # The lists of forbidden methods and macros are those of this repository.
     env["CLIPPY_CONF_DIR"] = str(root)
     # A script of gefe reads and writes text as UTF-8, and leaves no cache behind.
@@ -215,8 +232,6 @@ def environment(caller, toolchain, *, jobs, offline, root):
     if jobs is not None:
         env["CARGO_BUILD_JOBS"] = str(jobs)
         env["RUST_TEST_THREADS"] = str(jobs)
-    if offline:
-        env["CARGO_NET_OFFLINE"] = "true"
     return env
 
 
@@ -226,27 +241,70 @@ def passed_on(caller):
 
 
 # What a configuration file of Cargo from outside the repository may set. A
-# gate cannot switch such a file off, so it reads it. These tables change how
-# Cargo reaches the network and what it prints, and nothing that is built or run.
-OUTSIDE_TABLES = ("http", "net", "registries", "registry", "term")
-# And of the table of the build, what `environment` sets itself, so that it does not arrive.
-OUTSIDE_BUILD = ("build-dir", "jobs", "rustc-workspace-wrapper", "rustc-wrapper", "rustdocflags", "rustflags",
-                 "target-dir")
+# gate cannot switch such a file off, so it reads it, and runs nothing where
+# the file sets something that these three lists do not name.
+#
+# 1. Whole tables that change how Cargo reaches the network, and nothing that
+#    is built or run.
+OUTSIDE_TABLES = ("http", "registries", "registry")
+# 2. Single settings that change no result: how many jobs run at once, which
+#    program fetches, and how often a fetch is tried again.
+OUTSIDE_KEYS = {"build": ("jobs",), "net": ("git-fetch-with-cli", "retry")}
+# 3. Settings that never arrive, because `environment` sets a variable for
+#    each, and a variable goes before a file: setting -> its variables.
+OUTSIDE_SET_HERE = {
+    "build": {
+        "build-dir": ("CARGO_BUILD_BUILD_DIR",),
+        "rustc-workspace-wrapper": ("RUSTC_WORKSPACE_WRAPPER",),
+        "rustc-wrapper": ("RUSTC_WRAPPER",),
+        "rustdocflags": ("RUSTDOCFLAGS",),
+        "rustflags": ("RUSTFLAGS",),
+        "target-dir": ("CARGO_TARGET_DIR",),
+    },
+    "net": {"offline": ("CARGO_NET_OFFLINE",)},
+    "term": {
+        "color": ("CARGO_TERM_COLOR",),
+        "hyperlinks": ("CARGO_TERM_HYPERLINKS",),
+        # Without progress, its width does not matter.
+        "progress": ("CARGO_TERM_PROGRESS_WHEN", "CARGO_TERM_PROGRESS_TERM_INTEGRATION"),
+        "quiet": ("CARGO_TERM_QUIET",),
+        "unicode": ("CARGO_TERM_UNICODE",),
+        "verbose": ("CARGO_TERM_VERBOSE",),
+    },
+}
 
 
-def settings_from_outside(caller, root):
+def temporary_folder(env):
+    """The folder for temporary files, as a program that runs with `env` finds it."""
+    if system() == "win32":
+        for name in ("TMP", "TEMP", "USERPROFILE"):
+            if env.get(name):
+                return pathlib.Path(env[name])
+        return None
+    return pathlib.Path(env.get("TMPDIR") or "/tmp")
+
+
+def settings_from_outside(caller, root, beside=()):
     """The configuration files of Cargo that a build here reads and that are no files of the repository.
 
     Cargo reads `.cargo/config.toml` in the folder it runs in, in every folder
     above it, and in its own folder of the user. The one of the repository is
     a file of the project where git tracks it, and one from outside where git
     does not: a rule of ignoring of that machine can hide it from a status.
+
+    `beside`: further folders in which a gate lets Cargo run, each read with
+    the folders above it.
     """
     root = pathlib.Path(root).resolve()
     folders = [above / ".cargo" for above in root.parents]
+    for start in beside:
+        start = pathlib.Path(start).resolve()
+        folders += [start / ".cargo"] + [above / ".cargo" for above in start.parents]
     home = caller.get("CARGO_HOME")
     try:
-        folders.append(pathlib.Path(home) if home else pathlib.Path.home() / ".cargo")
+        # Cargo reads a path that does not start at the top against the folder
+        # that it runs in, and a gate runs it in the repository.
+        folders.append(root / home if home else pathlib.Path.home() / ".cargo")
     except RuntimeError:
         pass          # no folder of the user is known, and so Cargo has none either
     found = []
@@ -281,9 +339,9 @@ def tracked(root, path, caller):
 def set_from_outside(path):
     """What a configuration file of Cargo sets that a gate cannot switch off, as a list of names.
 
-    Everything that the two lists above do not name: a runner for the tests, a
-    linker, a profile, a patch of a dependency, variables for what is run, an
-    alias. A file that cannot be read sets what nobody knows.
+    Everything that the three lists above do not name: a runner for the tests,
+    a linker, a profile, a patch of a dependency, variables for what is run,
+    an alias. A file that cannot be read sets what nobody knows.
     """
     try:
         table = tomllib.loads(pathlib.Path(path).read_text(encoding="utf-8"))
@@ -291,11 +349,31 @@ def set_from_outside(path):
         return ["something that cannot be read (%s)" % error]
     found = []
     for key, below in table.items():
-        if key == "build" and isinstance(below, dict):
-            found += ["`build.%s`" % name for name in below if name not in OUTSIDE_BUILD]
-        elif key not in OUTSIDE_TABLES:
+        if key in OUTSIDE_TABLES:
+            continue
+        named = set(OUTSIDE_KEYS.get(key, ())) | set(OUTSIDE_SET_HERE.get(key, {}))
+        if named and isinstance(below, dict):
+            found += ["`%s.%s`" % (key, name) for name in below if name not in named]
+        else:
             found.append("`%s`" % key)
     return found
+
+
+def not_compared(root, env):
+    """The files that git was told not to compare with what is committed.
+
+    A file can be marked so that a change to it shows in no status
+    (`assume-unchanged`, `skip-worktree`). git lists every file that it
+    tracks with a letter: `H` for one that it compares.
+    """
+    try:
+        done = subprocess.run(["git", "-C", str(root), "ls-files", "-v", "-z"], capture_output=True, env=env)
+    except OSError:
+        return []
+    if done.returncode != 0:
+        return []
+    entries = [entry for entry in done.stdout.decode("utf-8", "replace").split("\0") if entry]
+    return [entry[2:] for entry in entries if entry[:1] != "H"]
 
 
 # ---------------------------------------------------------------------------
@@ -352,15 +430,17 @@ class Gate:
         """Run with `toolchain`. `accept` says whether the compiler that answers is the wanted one."""
         jobs = None if self.ci else heavy.jobs()
         self.env = environment(self.caller, toolchain, jobs=jobs, offline=self.offline, root=self.root)
-        outside = settings_from_outside(self.caller, self.root)
+        # The tool for mutation testing builds in a copy under the folder for temporary files.
+        beside = [temporary_folder(self.env)] if self.name == "mutants" else []
+        outside = settings_from_outside(self.caller, self.root, [folder for folder in beside if folder])
         for path in outside:
             arrives = set_from_outside(path)
             if arrives:
                 raise Refused("NOT RUN: Cargo reads %s, which is no file of the repository, and it sets %s. That "
                               "can change what is built or what a test runs, and a gate cannot switch it off. "
-                              "Take the setting out of that file while a gate runs. What such a file may hold: "
-                              "the tables %s, and in `build` what a gate sets itself"
-                              % (path, ", ".join(arrives), ", ".join(OUTSIDE_TABLES)))
+                              "Take the setting out of that file while a gate runs. What such a file may hold "
+                              "is how Cargo reaches the network, the number of jobs, and what a gate sets "
+                              "itself: the page Development has the lists" % (path, ", ".join(arrives)))
         found = rustc_version(self.env, self.root)
         if found is None or not accept(found):
             self.compiler = found or "no compiler"
@@ -373,8 +453,8 @@ class Gate:
         if outside and note not in self.notes:
             # The names stay out of the last line, which is quoted elsewhere: they are paths of this machine.
             for path in outside:
-                say("gate %s: Cargo also reads %s, which is no file of the repository. It sets only how Cargo "
-                    "reaches the network and what it prints, and what a gate sets itself" % (self.name, path))
+                say("gate %s: Cargo also reads %s, which is no file of the repository. It sets only what "
+                    "changes no result, and what a gate sets itself" % (self.name, path))
             self.notes.append(note)
 
     def use_stable(self):
@@ -499,7 +579,9 @@ class Gate:
                                     env=env)
         except OSError:
             return "no commit"
-        changed = " with changes that are not committed" if status.stdout.strip() else ""
+        # A file that git was told not to compare may hold a change that no status shows.
+        changed = " with changes that are not committed" if status.stdout.strip() or not_compared(self.root, env) \
+            else ""
         return "commit %s%s" % (head.stdout.strip()[:12], changed)
 
     def last_line(self, result):
@@ -511,14 +593,23 @@ class Gate:
 
     def fmt(self):
         self.use_stable()
-        # `cargo fmt` builds nothing and resolves nothing, so it takes no `--locked`.
-        self.cargo("fmt", "--all", "--check", what="the check of the formatting")
+        # `cargo fmt` reads no lock file and writes none, so it takes no `--locked`.
+        # rustfmt looks for its settings beside each source, in every folder above
+        # it, and in the folders of the user. It is given the file of the
+        # repository, and then reads no other.
+        self.cargo("fmt", "--all", "--check", "--", "--config-path", str(self.root / FORMAT_SETTINGS),
+                   what="the check of the formatting")
 
     def lint(self, packages=None):
         self.use_stable()
         selection = sum((["-p", name] for name in packages), []) if packages is not None else ["--workspace"]
         if packages is not None and not packages:
             return
+        hidden = self.root / LINT_SETTINGS_BEFORE
+        if hidden.exists() or hidden.is_symlink():
+            raise Refused("NOT RUN: the repository holds `%s`, whether git tracks it or not. Clippy reads it in "
+                          "the place of `clippy.toml`, and the lists of forbidden methods and macros would not "
+                          "be read. Remove it" % LINT_SETTINGS_BEFORE)
         # Every warning is an error: those of the compiler and of the linter, and
         # those of Cargo about a manifest.
         self.cargo("clippy", "--locked", *selection, "--all-targets", "--config", 'build.warnings="deny"',
@@ -735,6 +826,12 @@ class Gate:
             raise Refused("REFUSED: the tree holds changes that are not committed, so what would pass is not "
                           "what would be pushed: %s%s" % (", ".join(line[3:] for line in dirty[:5]),
                                                           " and more" if len(dirty) > 5 else ""))
+        hidden = not_compared(self.root, passed_on(self.caller))
+        if hidden:
+            raise Refused("REFUSED: git was told not to compare %s%s with what is committed "
+                          "(`assume-unchanged` or `skip-worktree`), so a change there shows in no status, and "
+                          "what would pass is not what would be pushed. `git update-index` takes the mark off"
+                          % (", ".join(hidden[:5]), " and more" if len(hidden) > 5 else ""))
         head = self.git("rev-parse", "HEAD").strip()
         for name in pushed or []:
             # A tag with a message is an object of its own: what counts is the commit that it names.
@@ -804,7 +901,8 @@ class Gate:
 # What git is asked for the changes that are not committed. A file that git
 # does not track yet counts, also where the caller's settings keep such files
 # out of a status. A file that a rule of ignoring names does not count: a rule
-# of the repository, or one that a machine keeps for itself.
+# of the repository, or one that a machine keeps for itself. A file that git
+# was told not to compare is asked for apart: `not_compared`.
 UNCOMMITTED = ("status", "--porcelain", "--untracked-files=all")
 
 

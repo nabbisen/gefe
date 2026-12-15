@@ -26,7 +26,11 @@ will see it.
 
 The standard library has no reader for YAML. This file reads the small part of
 the language that a workflow of gefe needs, and refuses everything else: a
-construct that it does not know is a problem, and never a pass.
+construct that it does not know is a problem, and never a pass. What it
+accepts has to be YAML to every other reader too. The service refuses a file
+that is none and creates no job, and a workflow that a schedule starts then
+never runs and fails nothing. So a value has a form that is named here, with
+quotes and without, and so has an item of a list and a block of lines.
 
 Standard library only.
 """
@@ -85,14 +89,24 @@ def is_item(content):
     return content == "-" or content.startswith("- ")
 
 
+# How a value without quotes begins. Every other first character means
+# something to YAML: a list, a key, an anchor, a tag, a block, a comment.
+PLAIN_START = re.compile(r"^[A-Za-z0-9$~]")
+# An item of a list in brackets, where a comma and a bracket mean something too.
+WORD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+
 def scalar(text, number):
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
         if text[0] in text[1:-1]:
             raise Unreadable(number, "a quoted text that holds its own quote: %s" % text)
         return text[1:-1]
-    if text[:1] in ("&", "*", "!", "{", ">", "|", "@", "`", "%") or text[:1] in ("'", '"'):
-        raise Unreadable(number, "a form of YAML that this check does not read: %s" % text)
+    if not PLAIN_START.match(text):
+        raise Unreadable(number, "a value without quotes begins with a letter, a digit, `$` or `~`: %s" % text)
+    if ": " in text or text.endswith(":"):
+        # To YAML this is a key inside a value, which is no value.
+        raise Unreadable(number, "a colon before a blank or at the end of a value without quotes: %s" % text)
     return text
 
 
@@ -103,11 +117,19 @@ def value(text, number):
         if not text.endswith("]"):
             raise Unreadable(number, "a list in brackets that does not end on its line")
         inner = text[1:-1].strip()
-        return [scalar(part, number) for part in inner.split(",")] if inner else []
+        parts = [part.strip() for part in inner.split(",")] if inner else []
+        for part in parts:
+            if not WORD.match(part):
+                raise Unreadable(number, "an item of a list in brackets that is no plain word: `%s`" % part)
+        return parts
     return scalar(text, number)
 
 
 KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
+# The keys that may hold a block of lines, `key: |`: the commands of a step,
+# and the folders of a cache. YAML ends such a block with a line break, which
+# this check drops, so that for another key the two would read different texts.
+BLOCKS = ("run", "path")
 
 
 class Reader:
@@ -123,6 +145,10 @@ class Reader:
                 # A blank of another kind is a blank to this check and none to a shell.
                 raise Unreadable(number, "a character outside ASCII")
             line = line.rstrip("\r")
+            if line.endswith(" "):
+                # In a block of lines a blank at the end is part of the text, and a line
+                # of blanks alone can end the block or break it.
+                raise Unreadable(number, "a blank at the end of a line")
             if line.strip() == "---" or line.strip() == "...":
                 raise Unreadable(number, "more than one document")
             content = strip_comment(line, number)
@@ -154,10 +180,16 @@ class Reader:
         """The lines of a literal block, `key: |`, as they stand in the file."""
         lines = []
         position = number          # index into raw of the line after the key
+        first = None               # the indentation of the first line of the block
         while position < len(self.raw):
-            line = self.raw[position]
-            if line.strip() and len(line) - len(line.lstrip(" ")) <= indent:
+            line = self.raw[position].rstrip("\r")
+            width = len(line) - len(line.lstrip(" "))
+            if line.strip() and width <= indent:
                 break
+            if line.strip():
+                first = width if first is None else first
+                if width < first:
+                    raise Unreadable(position + 1, "a line of a block that stands to the left of its first line")
             lines.append(line)
             position += 1
         while self.peek() is not None and self.peek()[0] <= position:
@@ -174,6 +206,9 @@ class Reader:
         if rest is None:
             into[key] = self.child(number, indent)
         elif rest.strip() == "|":
+            if key not in BLOCKS:
+                raise Unreadable(number, "a block of lines, `|`, for `%s`. Only %s may hold one"
+                                 % (key, " and ".join("`%s`" % one for one in BLOCKS)))
             into[key] = self.literal(number, indent)
         else:
             into[key] = value(rest, number)
@@ -197,6 +232,10 @@ class Reader:
             rest = content[1:].strip()
             if not rest:
                 raise Unreadable(number, "a list item without a value on its line")
+            if content.startswith("-  "):
+                # The keys below stand two columns in from the dash, and YAML asks
+                # for them under the first one.
+                raise Unreadable(number, "more than one blank after the dash of a list item")
             if KEY.match(rest):
                 # A mapping that starts on the line of its dash. Its keys stand two columns in.
                 item = {}
@@ -232,7 +271,17 @@ def read(text):
 
 READ_ONLY = {"contents": "read"}
 BASH = {"run": {"shell": "bash"}}
+# How a runner is named: by its version, and never as `latest`.
 RUNNER = re.compile(r"^(ubuntu|macos|windows)-\d+(\.\d+)?(-arm)?$")
+# The runners that a workflow may use. A name that the service does not know
+# starts no job and fails nothing, so the form above is not enough. A name is
+# entered here by the change that first uses it, after it was looked up in the
+# service's own list of runners, and that change is reviewed.
+RUNNERS = ()
+# A line of a schedule: a minute, an hour, and a day of the week. A day of a
+# month can be one that never comes, and a workflow that never starts fails
+# nothing.
+CRON = re.compile(r"^([0-9]|[1-5][0-9]) ([0-9]|1[0-9]|2[0-3]) \* \* [0-6]$")
 PINNED = re.compile(r"^(actions/[A-Za-z0-9_.-]+)@[0-9a-f]{40}$")
 MATRIX = re.compile(r"^\$\{\{ matrix\.([A-Za-z_][A-Za-z0-9_-]*) \}\}$")
 MATRIX_IN_LINE = re.compile(r"\$\{\{ matrix\.([A-Za-z_][A-Za-z0-9_-]*) \}\}")
@@ -513,9 +562,10 @@ def triggers(value):
         elif name == "schedule":
             good = isinstance(below, list) and below and all(
                 isinstance(one, dict) and list(one) == ["cron"] and isinstance(one["cron"], str)
-                and re.fullmatch(r"[0-9*/, -]+", one["cron"]) for one in below)
+                and CRON.match(one["cron"]) for one in below)
             if not good:
-                found.append("`on`: `schedule` is a list of `cron:` lines")
+                found.append("`on`: `schedule` is a list of `cron:` lines of the form `MINUTE HOUR * * DAY`, "
+                             "with a day of the week from 0 to 6")
         elif below is not None:
             # No list of branches: a filter can leave out every branch, and the workflow then never starts.
             found.append("`on`: `%s` holds nothing. The workflow starts for every branch" % name)
@@ -630,6 +680,10 @@ def problems_of(text):
         for one in runners:
             if not isinstance(one, str) or not RUNNER.match(one):
                 found.append("job %s: the runner `%s` is not named by its version, as `ubuntu-24.04` is" % (name, one))
+            elif one not in RUNNERS:
+                found.append("job %s: the runner `%s` is not one that the table of this check names. A runner "
+                             "is entered there after it was looked up in the service's list of runners"
+                             % (name, one))
 
         # 6. Only the job of the notice may fail without failing the run.
         if "continue-on-error" in job:

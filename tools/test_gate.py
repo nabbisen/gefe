@@ -45,6 +45,7 @@ def workspace(folder, versions=None):
     text = (HERE / "versions").read_text(encoding="utf-8")
     (root / "tools" / "versions").write_text(versions(text) if versions else text, encoding="utf-8")
     (root / ".gitignore").write_text("target\n", encoding="utf-8")
+    (root / gate.FORMAT_SETTINGS).write_bytes((HERE.parent / gate.FORMAT_SETTINGS).read_bytes())
     manifest = root / "Cargo.toml"
     manifest.write_text(manifest.read_text(encoding="utf-8").replace(
         'unsafe_code = "forbid"',
@@ -155,7 +156,9 @@ class Environment(unittest.TestCase):
         set_here = {"RUSTUP_TOOLCHAIN", "RUSTUP_AUTO_INSTALL", "CLIPPY_CONF_DIR", "PYTHONUTF8",
                     "PYTHONDONTWRITEBYTECODE", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS", "RUSTFLAGS",
                     "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_TARGET_DIR",
-                    "CARGO_BUILD_BUILD_DIR"}
+                    "CARGO_BUILD_BUILD_DIR", "CARGO_NET_OFFLINE", "CARGO_TERM_QUIET", "CARGO_TERM_VERBOSE",
+                    "CARGO_TERM_COLOR", "CARGO_TERM_PROGRESS_WHEN", "CARGO_TERM_PROGRESS_TERM_INTEGRATION",
+                    "CARGO_TERM_HYPERLINKS", "CARGO_TERM_UNICODE"}
         self.assertLessEqual(set(env), passed | set_here)
         self.assertEqual(env["PATH"], "/somewhere/bin")
 
@@ -182,11 +185,20 @@ class Environment(unittest.TestCase):
         self.assertEqual([name for name in gate.passed_on(caller) if name.startswith("GIT")], [])
 
     def test_offline_is_asked_for_and_not_found_in_the_environment(self):
+        # It is said either way, so that neither the caller's variable nor a file decides it.
         caller = dict(self.CALLER, CARGO_NET_OFFLINE="true")
-        self.assertNotIn("CARGO_NET_OFFLINE", gate.environment(caller, "1.100.1", jobs=None, offline=False,
-                                                               root=pathlib.Path("/repository")))
+        self.assertEqual(gate.environment(caller, "1.100.1", jobs=None, offline=False,
+                                          root=pathlib.Path("/repository"))["CARGO_NET_OFFLINE"], "false")
         self.assertEqual(gate.environment(self.CALLER, "1.100.1", jobs=None, offline=True,
                                           root=pathlib.Path("/repository"))["CARGO_NET_OFFLINE"], "true")
+
+    def test_what_cargo_prints_is_set_here(self):
+        # A gate reads the lines of the tests. `quiet` would take them away.
+        caller = dict(self.CALLER, CARGO_TERM_QUIET="true", CARGO_TERM_COLOR="always", CARGO_TERM_VERBOSE="true")
+        env = gate.environment(caller, "1.100.1", jobs=None, offline=False, root=pathlib.Path("/repository"))
+        self.assertEqual((env["CARGO_TERM_QUIET"], env["CARGO_TERM_VERBOSE"], env["CARGO_TERM_COLOR"]),
+                         ("false", "false", "never"))
+        self.assertEqual(env["CARGO_TERM_PROGRESS_WHEN"], "never")
 
     def test_every_variable_that_is_passed_on_has_its_reason(self):
         for system, names in gate.PASSED_ON.items():
@@ -225,7 +237,7 @@ class ChangedPackages(unittest.TestCase):
         self.assertEqual(self.changed("tools/versions")[0], self.ALL)
 
     def test_a_file_of_the_workspace_changes_every_package(self):
-        for path in ("Cargo.toml", "Cargo.lock", "clippy.toml", "deny.toml", ".gitattributes", ".gitignore",
+        for path in ("Cargo.toml", "Cargo.lock", "clippy.toml", "rustfmt.toml", "deny.toml", ".gitattributes", ".gitignore",
                      ".github/workflows/push.yml", "rust-toolchain.toml", ".cargo/config.toml"):
             with self.subTest(path):
                 self.assertEqual(self.changed(path)[0], self.ALL)
@@ -275,10 +287,32 @@ class BeforeAPush(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             other = workspace(pathlib.Path(folder) / "other")
             put(other, "not-committed.txt", "A change in another repository.\n")
+            # It does not know the main branch of the remote either. A question about that
+            # branch that went to it would make every package count as changed.
+            fixtures.git(other, "update-ref", "-d", "refs/remotes/origin/main")
             # The caller's variables name the other repository, whose tree holds a change.
             with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
                 made = plan(self.root)
         self.assertEqual(made, [("fmt", None), ("rules", None), ("docs", None)])
+
+    def test_a_file_that_git_was_told_not_to_compare_is_refused(self):
+        # A change to such a file shows in no status.
+        for mark, back in (("--skip-worktree", "--no-skip-worktree"),
+                           ("--assume-unchanged", "--no-assume-unchanged")):
+            with self.subTest(mark):
+                fixtures.git(self.root, "update-index", mark, "crates/gefe-ga/src/lib.rs")
+                try:
+                    put(self.root, "crates/gefe-ga/src/lib.rs", "//! Changed, and not compared.\n")
+                    self.assertEqual(fixtures.git(self.root, *gate.UNCOMMITTED).strip(), "")
+                    self.assertEqual(gate.not_compared(self.root, dict(os.environ)), ["crates/gefe-ga/src/lib.rs"])
+                    with self.assertRaises(gate.Refused) as refused:
+                        plan(self.root)
+                    self.assertIn("git was told not to compare crates/gefe-ga/src/lib.rs", str(refused.exception))
+                    status, said = call("fmt", self.root)
+                    self.assertIn("with changes that are not committed |", said.splitlines()[-1])
+                finally:
+                    fixtures.git(self.root, "update-index", back, "crates/gefe-ga/src/lib.rs")
+        self.assertEqual(gate.not_compared(self.root, dict(os.environ)), [])
 
     def test_a_change_to_a_document_runs_the_gates_of_the_whole(self):
         put(self.root, "docs/src/page.md", "A page.\n")
@@ -733,6 +767,55 @@ class SettingsFromOutside(unittest.TestCase):
             fixtures.git(root, "add", "--force", ".cargo/config.toml")
             fixtures.commit(root, "settings of the project")
             self.assertEqual(found(), [])
+            # Whether git tracks it is asked of this repository, whatever the caller tells git.
+            with tempfile.TemporaryDirectory() as second:
+                other = workspace(second)
+                told = {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}
+                with mock.patch.dict(os.environ, told):
+                    caller.update(told)
+                    self.assertEqual(found(), [])
+
+    def test_a_folder_of_cargo_that_is_named_from_where_cargo_runs_is_read_there(self):
+        # Cargo reads such a name against the folder that it runs in: the repository.
+        with tempfile.TemporaryDirectory() as folder:
+            base = pathlib.Path(folder).resolve()
+            root = base / "copy"
+            root.mkdir()
+            put(root, "its-home/config.toml", "[profile.dev]\nopt-level = 3\n")
+            found = gate.settings_from_outside({"CARGO_HOME": "its-home"}, root)
+        self.assertIn(root / "its-home" / "config.toml", found)
+
+    def test_the_folders_above_a_further_folder_are_read_too(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = pathlib.Path(folder).resolve()
+            root = base / "copy"
+            root.mkdir()
+            put(base, "temporary/.cargo/config.toml", "[env]\nA = '1'\n")
+            put(base, "temporary/files/.cargo/config", "[env]\nA = '1'\n")
+            caller = {"CARGO_HOME": str(base / "home")}
+            inside = [p for p in gate.settings_from_outside(caller, root) if base in p.parents]
+            beside = [p for p in gate.settings_from_outside(caller, root, [base / "temporary" / "files"])
+                      if base in p.parents]
+        self.assertEqual(inside, [])
+        self.assertEqual(beside, [base / "temporary" / "files" / ".cargo" / "config",
+                                  base / "temporary" / ".cargo" / "config.toml"])
+
+    def test_the_gate_that_builds_in_a_copy_reads_the_files_above_the_copy(self):
+        # The tool for mutation testing copies the repository to the folder for temporary files.
+        name = "TMP" if gate.system() == "win32" else "TMPDIR"
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(pathlib.Path(folder) / "copy")
+            temporary = pathlib.Path(folder).resolve() / "temporary"
+            put(temporary, ".cargo/config.toml", "[target.%s]\nrunner = 'true'\n" % host_of_the_compiler())
+            caller = dict(os.environ, CARGO_HOME=str(root / "no-such-folder"))
+            caller[name] = str(temporary)
+            self.assertEqual(gate.temporary_folder(gate.passed_on(caller)), temporary)
+            status, said = call("mutants", root, caller=caller)
+            self.assertEqual(status, 2, said)
+            self.assertIn("NOT RUN: Cargo reads %s" % (temporary / ".cargo" / "config.toml"), said)
+            # A gate that builds in the repository does not read them, and neither does Cargo.
+            status, said = call("fmt", root, caller=caller)
+            self.assertEqual(status, 0, said)
 
     def test_what_such_a_file_may_set_is_named_and_everything_else_is_found(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -743,12 +826,23 @@ class SettingsFromOutside(unittest.TestCase):
                 return gate.set_from_outside(path)
 
             self.assertEqual(sets(""), [])
-            self.assertEqual(sets("[net]\nretry = 3\n[http]\ntimeout = 10\n[term]\ncolor = 'never'\n"
-                                  "[registries.crates-io]\nprotocol = 'sparse'\n[registry]\ndefault = 'x'\n"), [])
+            # How Cargo reaches the network, and what changes no result.
+            self.assertEqual(sets("[net]\nretry = 3\ngit-fetch-with-cli = true\n[http]\ntimeout = 10\n"
+                                  "[registries.crates-io]\nprotocol = 'sparse'\n[registry]\ndefault = 'x'\n"
+                                  "[build]\njobs = 2\n"), [])
             # What a gate sets itself does not arrive, so it may stand there.
-            self.assertEqual(sets("[build]\nrustflags = ['-A', 'dead_code']\nrustdocflags = []\njobs = 2\n"
+            self.assertEqual(sets("[build]\nrustflags = ['-A', 'dead_code']\nrustdocflags = []\n"
                                   "rustc-wrapper = 'sccache'\nrustc-workspace-wrapper = 'x'\n"
-                                  "target-dir = '/elsewhere'\nbuild-dir = '/elsewhere'\n"), [])
+                                  "target-dir = '/elsewhere'\nbuild-dir = '/elsewhere'\n"
+                                  "[net]\noffline = true\n"
+                                  "[term]\nquiet = true\nverbose = false\ncolor = 'always'\nhyperlinks = true\n"
+                                  "unicode = true\nprogress = { when = 'always', width = 80 }\n"), [])
+            # A setting of those tables that no list names.
+            for text, name in (("[term]\nquiet = true\nnew = 1\n", "`term.new`"),
+                               ("[net]\nssh = { known-hosts = ['x'] }\n", "`net.ssh`"),
+                               ("term = 1\n", "`term`"),
+                               ("net = 'x'\n", "`net`")):
+                self.assertEqual(sets(text), [name], text)
             for text, name in (("[target.x86_64-unknown-linux-gnu]\nrunner = 'true'\n", "`target`"),
                                ("[target.'cfg(all())']\nrustflags = ['--cfg', 'x']\n", "`target`"),
                                ("[profile.dev]\nopt-level = 1\n", "`profile`"),
@@ -771,14 +865,100 @@ class SettingsFromOutside(unittest.TestCase):
             self.assertIn("cannot be read", gate.set_from_outside(path)[0])
             self.assertIn("cannot be read", gate.set_from_outside(pathlib.Path(folder) / "none.toml")[0])
 
-    def test_every_setting_of_the_build_that_such_a_file_may_hold_is_set_by_a_gate(self):
-        env = gate.environment({}, "1.100.1", jobs=4, offline=False, root=pathlib.Path("/repository"))
-        variable = {"rustflags": "RUSTFLAGS", "rustdocflags": "RUSTDOCFLAGS", "rustc-wrapper": "RUSTC_WRAPPER",
-                    "rustc-workspace-wrapper": "RUSTC_WORKSPACE_WRAPPER", "target-dir": "CARGO_TARGET_DIR",
-                    "build-dir": "CARGO_BUILD_BUILD_DIR", "jobs": "CARGO_BUILD_JOBS"}
-        self.assertEqual(set(variable), set(gate.OUTSIDE_BUILD))
-        for name in variable.values():
-            self.assertIn(name, env)
+    def test_every_setting_that_such_a_file_may_hold_because_a_gate_sets_it_is_set_by_every_gate(self):
+        # On a developer's machine and with `--ci`, with the network and without it.
+        for jobs in (None, 4):
+            for offline in (False, True):
+                env = gate.environment({}, "1.100.1", jobs=jobs, offline=offline, root=pathlib.Path("/repository"))
+                for table, settings in gate.OUTSIDE_SET_HERE.items():
+                    for setting, variables in settings.items():
+                        self.assertTrue(variables, setting)
+                        for variable in variables:
+                            self.assertIn(variable, env, "%s.%s with jobs=%s" % (table, setting, jobs))
+        # The name of a variable is that of its setting, but for the four that are older than that rule.
+        older = {"rustflags": "RUSTFLAGS", "rustdocflags": "RUSTDOCFLAGS", "rustc-wrapper": "RUSTC_WRAPPER",
+                 "rustc-workspace-wrapper": "RUSTC_WORKSPACE_WRAPPER", "target-dir": "CARGO_TARGET_DIR"}
+        for table, settings in gate.OUTSIDE_SET_HERE.items():
+            for setting, variables in settings.items():
+                expected = older.get(setting) or "CARGO_%s_%s" % (table.upper(), setting.upper().replace("-", "_"))
+                self.assertTrue(variables[0] == expected or variables[0].startswith(expected + "_"),
+                                (setting, variables))
+
+    def test_no_list_names_a_setting_twice(self):
+        for table in set(gate.OUTSIDE_KEYS) | set(gate.OUTSIDE_SET_HERE):
+            self.assertNotIn(table, gate.OUTSIDE_TABLES)
+            self.assertEqual(set(gate.OUTSIDE_KEYS.get(table, ())) & set(gate.OUTSIDE_SET_HERE.get(table, {})),
+                             set())
+
+    def test_a_setting_of_what_cargo_prints_does_not_take_the_lines_of_the_tests_away(self):
+        # With `quiet` from such a file the test programs print no line for a test, and the
+        # fresh pass could not be told from one that did not run.
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(pathlib.Path(folder) / "copy")
+            put(root, "joint-tests/src/lib.rs", MARKER)
+            fixtures.commit(root, "the marker of the fresh pass")
+            home = pathlib.Path(folder).resolve() / "cargo-home"
+            put(pathlib.Path(folder), "cargo-home/config.toml", "[term]\nquiet = true\ncolor = 'always'\n")
+            caller = dict(os.environ, CARGO_HOME=str(home))
+            status, said = call("test", root, caller=caller, fresh=True)
+        self.assertEqual(status, 0, said)
+        self.assertIn("| fresh seeds", said.splitlines()[-1])
+
+
+class SettingsOfTheFormatterAndTheLinter(unittest.TestCase):
+    """rustfmt and Clippy read the settings of the repository, and no file that a machine adds."""
+
+    TABS = "//! A fixture.\n\n/// One.\n#[must_use]\npub fn one() -> u32 {\n\t1\n}\n"
+    BLANKS = TABS.replace("\t", "    ")
+
+    def test_settings_above_the_repository_or_hidden_in_it_change_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(pathlib.Path(folder) / "above" / "copy")
+            put(root, "crates/gefe-ga/src/lib.rs", self.BLANKS)
+            status, said = call("fmt", root)
+            self.assertEqual(status, 0, said)
+            # Each of these asks for tabs, with which the source above would be refused.
+            put(pathlib.Path(folder) / "above", "rustfmt.toml", "hard_tabs = true\n")
+            status, said = call("fmt", root)
+            self.assertEqual(status, 0, said)
+            put(root, ".rustfmt.toml", "hard_tabs = true\n")
+            put(root, "crates/gefe-ga/rustfmt.toml", "hard_tabs = true\n")
+            put(root, ".git/info/exclude", ".rustfmt.toml\nrustfmt.toml\n")
+            status, said = call("fmt", root)
+            self.assertEqual(status, 0, said)
+            # And a source with tabs is refused, which those files would let pass.
+            put(root, "crates/gefe-ga/src/lib.rs", self.TABS)
+            status, said = call("fmt", root)
+            self.assertEqual(status, 1, said)
+
+    def test_the_gate_names_the_file_of_the_repository_to_the_formatter(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            one = Recorded("fmt", root)
+            with contextlib.redirect_stdout(io.StringIO()):
+                one.fmt()
+            self.assertEqual(one.commands, [["cargo", "fmt", "--all", "--check", "--", "--config-path",
+                                             str(root / "rustfmt.toml")]])
+            # Without the file the gate fails, and does not fall back on whatever rustfmt finds.
+            (root / "rustfmt.toml").unlink()
+            status, said = call("fmt", root)
+            self.assertEqual(status, 1, said)
+
+    def test_the_file_of_the_repository_sets_nothing(self):
+        text = (HERE.parent / gate.FORMAT_SETTINGS).read_text(encoding="utf-8")
+        self.assertEqual([line for line in text.splitlines() if line.strip() and not line.startswith("#")], [])
+
+    def test_a_file_that_the_linter_reads_before_the_lists_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            put(root, ".clippy.toml", "")
+            # Hidden from a status, and read by Clippy all the same.
+            put(root, ".git/info/exclude", ".clippy.toml\n")
+            self.assertEqual(fixtures.git(root, *gate.UNCOMMITTED).strip(), "")
+            status, said = call("lint", root)
+            self.assertEqual(status, 2, said)
+            self.assertIn("NOT RUN: the repository holds `.clippy.toml`", said)
+            self.assertNotIn("$ cargo clippy", said)
 
     def test_a_gate_says_that_such_a_file_was_read_and_keeps_its_path_out_of_the_last_line(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -852,6 +1032,20 @@ class EveryCallOfCargo(unittest.TestCase):
                     locked = "--locked" in command or "--cargo-arg=--locked" in command
                     self.assertTrue(locked, "gate %s: %s" % (name, " ".join(command)))
         self.assertGreaterEqual(seen, 14)
+
+    def test_every_question_about_the_workspace_takes_the_lock_file_as_it_is(self):
+        # The scripts ask Cargo about the workspace in three places. A question without the
+        # dependencies reads no lock file today, and carries the option all the same, so
+        # that a later change of the question cannot forget it.
+        asked = []
+        for path in sorted(HERE.glob("*.py")) + sorted((HERE / "checks").glob("*.py")):
+            if path.name.startswith("test_"):
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if '"metadata"' in line:
+                    asked.append("%s:%d" % (path.name, number))
+                    self.assertIn('"--locked"', line, "%s:%d" % (path.name, number))
+        self.assertGreaterEqual(len(asked), 3, asked)
 
 
 class SmallDecisions(unittest.TestCase):

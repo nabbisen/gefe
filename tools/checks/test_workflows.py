@@ -76,6 +76,9 @@ jobs:
 REAL_COMMITS = {action: dict(commits) for action, commits in workflows.COMMITS.items()}
 workflows.COMMITS["actions/checkout"] = {COMMIT: "v9.9.9"}
 workflows.COMMITS["actions/cache"] = {COMMIT: "v9.9.9"}
+# The table of the runners is empty too until a workflow uses one.
+REAL_RUNNERS = tuple(workflows.RUNNERS)
+workflows.RUNNERS = ("ubuntu-24.04", "macos-15", "windows-2025")
 
 
 def found(text):
@@ -262,7 +265,7 @@ class Workflows(unittest.TestCase):
                  "the key `shell` is not one that a workflow of gefe may hold here")
 
     def test_a_job_that_calls_another_workflow_is_refused(self):
-        text = GOOD + "  other:\n    uses: ./.github/workflows/other.yml\n"
+        text = GOOD + "  other:\n    uses: someone/else/.github/workflows/other.yml@main\n"
         self.one(text, "calls another workflow")
 
     # What cannot be read is refused.
@@ -349,8 +352,13 @@ class OnlyWhatIsNamed(unittest.TestCase):
     # A value of the matrix is pasted into a line before the shell reads it.
 
     def test_a_value_of_the_matrix_that_swallows_a_failure_is_refused(self):
-        self.some(changed("gate: [lint, test, msrv, rules]", 'gate: ["lint || true", test]'),
+        # In a list of lines, where a value may stand in quotes.
+        self.some(changed("        gate: [lint, test, msrv, rules]\n",
+                          '        gate:\n          - "lint || true"\n          - test\n'),
                   "`matrix.gate` is no list of plain values")
+        # In a list in brackets an item is a plain word, and the reader refuses any other.
+        self.one(changed("gate: [lint, test, msrv, rules]", 'gate: ["lint || true", test]'),
+                 "an item of a list in brackets that is no plain word")
 
     def test_a_value_of_the_matrix_that_is_no_gate_is_refused(self):
         self.one(changed("gate: [lint, test, msrv, rules]", "gate: [lint, test, versions]"),
@@ -424,7 +432,11 @@ class OnlyWhatIsNamed(unittest.TestCase):
         # repository would replace the commit of the run by the files of an older run.
         for path in ("../elsewhere", ".", "tools", "crates", ".git", ".github", "Cargo.lock", "/", "/usr/bin",
                      "~/.rustup", "~/.cargo/config.toml", "~/.cargo", "target/../tools", "target/"):
-            self.one(changed(CACHE, "          path: %s\n" % path), "the setting `path` has to be one of target")
+            # As one of several lines, where the reader takes every line as it stands.
+            self.one(changed(CACHE, "          path: |\n            %s\n" % path),
+                     "the setting `path` has to be one of target")
+            # And on the line of its key, where the reader refuses some of them before the rule does.
+            self.assertEqual(len(found(changed(CACHE, "          path: %s\n" % path))), 1, path)
 
     def test_the_folders_that_a_cache_may_hold_are_accepted(self):
         for path in workflows.CACHED:
@@ -552,7 +564,7 @@ class OnlyWhatIsNamed(unittest.TestCase):
 
     def test_a_workflow_that_starts_for_some_branches_only_is_refused(self):
         # A filter can leave out every branch, and a workflow that never starts fails nothing.
-        for below in ("branches: [main]", "branches-ignore: ['**']", "tags: [x]", "paths: [crates]"):
+        for below in ("branches: [main]", "branches-ignore: [main]", "tags: [x]", "paths: [crates]"):
             self.one(changed("  push:\n", "  push:\n    %s\n" % below), "`push` holds nothing")
 
     # What the reader could be made to pass over.
@@ -653,6 +665,170 @@ class OnlyWhatIsNamed(unittest.TestCase):
                 self.assertEqual(gate.print_versions(gate.ROOT, name), 0, name)
             self.assertTrue(said.getvalue().strip(), name)
         self.assertIn(workflows.NOTICE, gate.GATES)
+
+
+SECOND_LINE = '\n          rustup toolchain install "$(python3 tools/gate.py versions msrv)"'
+
+
+# trace: TH-49
+class WhatIsAcceptedIsYaml(unittest.TestCase):
+    """What the check accepts, every other reader of YAML accepts too.
+
+    The service refuses a file that is no YAML and creates no job. Each test
+    is a text that this check read as a workflow and that is none.
+    """
+
+    def unreadable(self, text, *words):
+        problems = found(text)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("cannot be read", problems[0])
+        for word in words:
+            self.assertIn(word, problems[0])
+
+    def test_a_colon_in_a_value_without_quotes_is_refused(self):
+        # To YAML the colon starts a key inside a value. A name of a step is where it happens.
+        self.unreadable(changed("      - name: The gate\n", "      - name: The gate: one\n"), "a colon before a blank")
+        self.unreadable(changed("name: push\n", "name: push:\n"), "a colon before a blank or at the end")
+        self.assertEqual(found(changed("      - name: The gate\n", "      - name: 'The gate: one'\n")), [])
+        self.assertEqual(found(changed("      - name: The gate\n", "      - name: The gate:one\n")), [])
+
+    def test_a_value_without_quotes_that_begins_like_something_else_is_refused(self):
+        for start in ("- push", "? push", "]push", "}push", ",push", ": push", "#push", ".push", "/push",
+                      "&push", "*push", "!push", "{push", ">push", "@push", "`push", "%push", "[push", "-push"):
+            with self.subTest(start):
+                self.assertEqual(len(found(changed("name: push\n", "name: %s\n" % start))), 1)
+        self.unreadable(changed("name: push\n", "name: - push\n"), "begins with a letter, a digit")
+        self.unreadable(changed("      - name: The gate\n", '      - name: - "The gate"\n'), "begins with a letter")
+
+    def test_the_first_characters_that_a_workflow_of_gefe_needs_are_accepted(self):
+        for value in ("push", "9 gates", "$HOME is no place", "~ is home"):
+            with self.subTest(value):
+                self.assertEqual(found(changed("name: push\n", "name: %s\n" % value)), [])
+
+    def test_an_item_in_brackets_that_is_no_plain_word_is_refused(self):
+        for items in ("[lint, 'test']", "[lint, [test]]", "[lint, te st]", "[lint,, test]", "[lint, test,]",
+                      "[lint, {a: b}]", "[lint, -test]", "[lint, t:est]"):
+            with self.subTest(items):
+                self.unreadable(changed("[lint, test, msrv, rules]", items))
+
+    def test_more_than_one_blank_after_a_dash_is_refused(self):
+        # The keys of the step stand two columns in from the dash, and YAML wants them under the first.
+        self.unreadable(changed("      - name: The gate\n", "      -   name: The gate\n"),
+                        "more than one blank after the dash")
+        self.unreadable(changed("      - name: The gate\n", "      -  name: The gate\n"),
+                        "more than one blank after the dash")
+
+    def test_a_line_of_a_block_to_the_left_of_its_first_is_refused(self):
+        self.unreadable(changed(SECOND_LINE, SECOND_LINE.replace("          rustup", "         rustup")),
+                        "to the left of its first line")
+        # Further to the right is a line of the block like any other.
+        self.assertEqual(found(changed(SECOND_LINE, SECOND_LINE.replace("          rustup", "            rustup"))), [])
+
+    def test_a_blank_at_the_end_of_a_line_is_refused(self):
+        self.unreadable(changed("name: push\n", "name: push \n"), "a blank at the end of a line")
+        # A line of blanks alone after the key of a block is no YAML where it is longer than the block.
+        self.unreadable(changed("        run: |\n", "        run: |\n" + " " * 30 + "\n"), "a blank at the end of a line")
+        self.unreadable(changed("jobs:\n", "  \njobs:\n"), "a blank at the end of a line")
+        # An empty line is none of that.
+        self.assertEqual(found(changed("        run: |\n", "        run: |\n\n")), [])
+
+    def test_a_block_of_lines_for_another_key_is_refused(self):
+        # YAML ends a block with a line break, which this check drops: `bash` here, and `bash`
+        # with a line break there.
+        for old, new in (("    shell: bash\n", "    shell: |\n      bash\n"),
+                         ("    runs-on: ubuntu-24.04\n", "    runs-on: |\n      ubuntu-24.04\n"),
+                         ("name: push\n", "name: |\n  push\n"),
+                         ("          persist-credentials: false\n", "          persist-credentials: |\n            false\n"),
+                         ("      - uses: actions/cache@" + COMMIT + "\n", "      - uses: |\n          actions/cache@" + COMMIT + "\n"),
+                         (KEY, "          key: |\n  " + KEY)):
+            with self.subTest(new):
+                self.unreadable(changed(old, new), "a block of lines, `|`, for")
+
+    def test_the_other_forms_of_a_block_are_refused(self):
+        for mark in ("|-", "|+", "|2", ">", ">-"):
+            with self.subTest(mark):
+                self.assertEqual(len(found(changed("        run: |\n", "        run: %s\n" % mark))), 1)
+
+    def test_a_quoted_text_that_holds_its_own_quote_is_refused(self):
+        # Without this, `"a" "b"` is the one text `a" "b` to this check, and no YAML.
+        for name in ('"a" "b"', "'a' 'b'", '"a" b "c"'):
+            with self.subTest(name):
+                self.unreadable(changed("name: push\n", "name: %s\n" % name), "holds its own quote")
+
+
+# trace: TH-49
+class WhatNeverStarts(unittest.TestCase):
+    """A workflow that never starts, or a job that no runner takes, fails nothing."""
+
+    def one(self, text, *words):
+        problems = found(text)
+        self.assertEqual(len(problems), 1, problems)
+        for word in words:
+            self.assertIn(word, problems[0])
+
+    def scheduled(self, cron):
+        return changed("  push:\n", "  push:\n  schedule:\n    - cron: '%s'\n" % cron)
+
+    def test_a_schedule_on_a_day_of_the_week_is_accepted(self):
+        for cron in ("0 0 * * 0", "17 3 * * 1", "59 23 * * 6"):
+            with self.subTest(cron):
+                self.assertEqual(found(self.scheduled(cron)), [])
+
+    def test_a_schedule_of_another_form_is_refused(self):
+        # The 31st of February never comes.
+        for cron in ("0 0 31 2 *", "0 0 * * *", "*/5 * * * *", "60 3 * * 1", "17 24 * * 1", "17 3 * * 7",
+                     "17 3 * 2 1", "17 3 * * 1-5", "17 3 * * 1,3", "17 3 * * MON", "17 3 * * 1 ", " 17 3 * * 1",
+                     "17  3 * * 1", "017 3 * * 1", "@weekly", ""):
+            with self.subTest(cron):
+                self.one(self.scheduled(cron), "`MINUTE HOUR * * DAY`")
+
+    def test_a_runner_that_the_table_does_not_name_is_refused(self):
+        for runner in ("ubuntu-99", "ubuntu-22.04", "macos-15-arm", "windows-2022"):
+            with self.subTest(runner):
+                self.one(changed("    runs-on: ubuntu-24.04\n", "    runs-on: %s\n" % runner),
+                         "the runner `%s` is not one that the table of this check names" % runner)
+        self.one(changed("macos-15", "macos-99"), "the runner `macos-99` is not one that the table")
+
+    def test_the_table_of_runners_names_each_by_its_version(self):
+        for runner in REAL_RUNNERS + workflows.RUNNERS:
+            self.assertRegex(runner, workflows.RUNNER)
+        self.assertEqual(len(set(REAL_RUNNERS)), len(REAL_RUNNERS))
+
+
+class TheFolder(unittest.TestCase):
+    """The files of the folder of the workflows."""
+
+    def problems(self, name, data):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / workflows.FOLDER).mkdir(parents=True)
+            if data is None:
+                (root / workflows.FOLDER / name).mkdir()
+            else:
+                (root / workflows.FOLDER / name).write_bytes(data)
+            return workflows.problems(root)
+
+    def test_a_workflow_that_the_check_accepts_is_accepted_as_a_file(self):
+        self.assertEqual(self.problems("push.yml", GOOD.encode("utf-8")), [])
+
+    def test_a_file_that_is_no_text_is_refused_and_ends_nothing(self):
+        problems = self.problems("push.yml", b"name: push\n\xff\xfe\n")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("push.yml: cannot be read as a file of text", problems[0])
+
+    def test_a_folder_with_the_name_of_a_workflow_is_refused_and_ends_nothing(self):
+        problems = self.problems("push.yml", None)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("push.yml: cannot be read as a file of text", problems[0])
+
+    def test_a_file_of_another_kind_is_refused(self):
+        problems = self.problems("notes.txt", b"notes\n")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("notes.txt: a file in the folder of the workflows that is no workflow", problems[0])
+
+    def test_a_repository_without_the_folder_has_no_problem(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(workflows.problems(folder), [])
 
 
 if __name__ == "__main__":

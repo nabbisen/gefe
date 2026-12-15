@@ -3,12 +3,14 @@
 The readings of the temperature and of the load are given by the test, so
 that each rule of the guard is tried without heating a machine.
 """
+import io
 import os
 import pathlib
 import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -216,6 +218,19 @@ class Guard(unittest.TestCase):
             again = heavy.Lock(pathlib.Path(folder) / "heavy.lock")
             self.assertTrue(again.take())
             again.give_back()
+
+
+class WhatAScriptPrints(unittest.TestCase):
+    def test_a_line_ends_the_same_way_on_every_system(self):
+        # Where a system ends a line with two characters, a shell that takes a version from
+        # `gate.py versions` would keep the first of them.
+        written = io.BytesIO()
+        stream = io.TextIOWrapper(written, encoding="ascii", newline="\r\n")
+        with mock.patch.object(sys, "stdout", stream), mock.patch.object(sys, "stderr", stream):
+            child.write_as_utf8()
+            print("1.100.1")
+            stream.flush()
+        self.assertEqual(written.getvalue(), b"1.100.1\n")
 
 
 if __name__ == "__main__":
