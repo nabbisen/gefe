@@ -1308,13 +1308,13 @@ class EveryGate(unittest.TestCase):
         self.assertEqual(status, 1, said)
 
 
-@unittest.skipUnless(shutil.which("sh") and shutil.which("git") and os.name == "posix",
-                     "the stand-ins of this test are scripts of a POSIX shell")
+@unittest.skipUnless(shutil.which("sh") and shutil.which("git"), "the hook and the stand-ins of this test need a POSIX shell")
 class TheHookFindsPython(unittest.TestCase):
     """The hook calls Python by the first of its names that really runs.
 
     On Windows a name can be found and start nothing: `python3` may be a stub
-    that points to a store. Stand-ins play that here.
+    that points to a store. Stand-ins play that here, on every system: git
+    brings the shell that runs the hook, and the same shell runs them.
     """
 
     STUB = "#!/bin/sh\nexit 49\n"
@@ -1325,29 +1325,36 @@ class TheHookFindsPython(unittest.TestCase):
 
     def hook(self, **programs):
         with tempfile.TemporaryDirectory() as folder:
+            # git from where it is, through a stand-in of its own; Python only from the stand-ins.
+            programs["git"] = '#!/bin/sh\nexec "' + pathlib.Path(shutil.which("git")).as_posix() + '" "$@"\n'
             for name, text in programs.items():
                 path = pathlib.Path(folder) / name
-                path.write_text(text % name if "%s" in text else text, encoding="utf-8")
+                # With the line ends of the shell, on every system.
+                path.write_text(text % name if "%s: " in text else text, encoding="utf-8", newline="\n")
                 path.chmod(0o755)
-            # git, and the tools of the shell, from where they are; Python only from the stand-ins.
-            (pathlib.Path(folder) / "git").symlink_to(shutil.which("git"))
             done = subprocess.run([shutil.which("sh"), str(HERE / "hooks" / "pre-push")], cwd=str(HERE.parent),
                                   env={"PATH": folder}, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         return done
 
+    def gate(self):
+        """The script of the gates as the hook names it: under the root that git prints."""
+        root = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=str(HERE.parent), capture_output=True,
+                              text=True, check=True).stdout.strip()
+        return root + "/tools/gate.py"
+
     def test_the_first_name_is_taken_where_it_runs(self):
         done = self.hook(python3=self.WORKS, python=self.WORKS)
-        self.assertEqual(done.stdout.strip(), "python3: -B %s prepush --hook" % (HERE / "gate.py"))
+        self.assertEqual(done.stdout.strip(), "python3: -B %s prepush --hook" % self.gate(), done.stderr)
         # The status of the gate is the status of the hook.
         self.assertEqual(done.returncode, 7)
 
     def test_a_name_that_starts_nothing_is_passed_over(self):
         done = self.hook(python3=self.STUB, python=self.WORKS)
-        self.assertEqual(done.stdout.strip(), "python: -B %s prepush --hook" % (HERE / "gate.py"))
+        self.assertEqual(done.stdout.strip(), "python: -B %s prepush --hook" % self.gate(), done.stderr)
 
     def test_the_launcher_is_called_with_its_version(self):
         done = self.hook(python3=self.STUB, py=self.LAUNCHER)
-        self.assertEqual(done.stdout.strip(), "py: -3 -B %s prepush --hook" % (HERE / "gate.py"))
+        self.assertEqual(done.stdout.strip(), "py: -3 -B %s prepush --hook" % self.gate(), done.stderr)
 
     def test_a_python_that_is_too_old_is_passed_over(self):
         done = self.hook(python3=self.OLD, python=self.WORKS)
