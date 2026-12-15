@@ -114,8 +114,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
 | ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | — |
 | ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | M5 | PBT, DET | — |
-| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | — |
-| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | — |
+| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 1 |
+| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 7 |
 | ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | M2 | PBT, STR | — |
 | ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET, STR | — |
 | ENG-18 | Checkpoint and resume | A2§3, B13, C2.3, C4.5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | L | DET | — |
@@ -230,15 +230,15 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 |---|---|---|---|---|---|---|---|---|
 | REP-01 | Reproducibility | T0, T3, T6 | S2 | [0006](../adr/0006-random-numbers.md), [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | M1+ | DET | — |
 | REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT | — |
-| REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA, INS | — |
-| REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA | — |
+| REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA, INS | 1 |
+| REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA | 2 |
 | REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET | — |
 | REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET | — |
 | REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
 | REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md) | D-03 | M1+ | DOC, DET | — |
-| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md) | Q-03 | M1+ | DET | — |
-| REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md) | Q-03, Q-16 | M1 | DET | — |
+| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md) | Q-03 | M1+ | DET | 22 |
+| REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md) | Q-03, Q-16 | M1 | DET | 5 |
 | REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
 | REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md), [0029](../adr/0029-code-policies.md) | Q-03 | M1+ | DET, INS | 1 |
 | REP-14 | Math functions in software | S0 §5 | S2 | [0009](../adr/0009-numerics.md), [0040](../adr/0040-nan-results.md) | D-03, Q-13 | M1+ | DET | 24 |
@@ -403,7 +403,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | — |
 | SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
 | SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | — |
-| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | — |
+| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 2 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
 | SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |
@@ -435,7 +435,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
 | VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | — |
-| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 10 |
+| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 14 |
 | VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
 | VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md), [0040](../adr/0040-nan-results.md) | Q-31 | M1+ | INS | — |
 

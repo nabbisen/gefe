@@ -8,7 +8,7 @@ from workspace import load
 
 # Reference crates of tests are oracles: a silent update would change what
 # "correct" means. They are pinned to an exact version (ADR-0030, rule 8).
-REFERENCES = {"rand_chacha", "libm"}
+REFERENCES = {"chacha20", "libm"}
 
 EXACT = re.compile(r"^=\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 

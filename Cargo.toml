@@ -25,14 +25,11 @@ repository = "https://github.com/nabbisen/gefe"
 publish = false
 
 # gefe's crates require each other by exact version and by path (ADR-0018,
-# ADR-0030). No crate requires another one yet, and so there is no table
-# `[workspace.dependencies]` yet. The unit that first uses such a dependency
-# adds the table at this place, with one line in this form:
-#
-#     gefe-math = { path = "crates/gefe-math", version = "=0.1.0-dev" }
-#
-# The compiler of the gates reports a dependency that nothing uses, and the
-# gates treat a warning as an error.
+# ADR-0030). A line is added here by the unit whose code first uses the
+# dependency: the compiler of the gates reports a dependency that nothing
+# uses, and the gates treat a warning as an error.
+[workspace.dependencies]
+gefe-math = { path = "crates/gefe-math", version = "=0.1.0-dev" }
 
 # One table of lints. Every package inherits it, and a check holds that.
 # Each row of the table "The workspace" of RFC 001 is one block here.

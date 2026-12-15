@@ -11,3 +11,13 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+gefe-math.workspace = true
+
+# For tests only (ADR-0018, ADR-0042). `chacha20` is the reference that the
+# generator is compared with, word for word: its version is exact, and of its
+# features only the one with its generators is on.
+[dev-dependencies]
+chacha20 = { version = "=0.10.2", default-features = false, features = ["rng"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

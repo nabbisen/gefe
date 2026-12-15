@@ -26,7 +26,7 @@ HELPERS = {"joint-tests", "benches"}
 # layer has none outside its tests.
 ADMITTED = {
     "proptest": {"dev"},
-    "rand_chacha": {"dev"},
+    "chacha20": {"dev"},
     "libm": {"dev"},
 }
 

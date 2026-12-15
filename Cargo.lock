@@ -53,6 +53,11 @@ dependencies = [
 [[package]]
 name = "gefe-core"
 version = "0.1.0-dev"
+dependencies = [
+ "chacha20",
+ "gefe-math",
+ "proptest",
+]
 
 [[package]]
 name = "gefe-engine"
