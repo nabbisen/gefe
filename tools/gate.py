@@ -51,6 +51,13 @@ if sys.version_info < (3, 11):
     sys.exit("gate: Python 3.11 or later is needed, and this is %s" % platform.python_version())
 
 sys.dont_write_bytecode = True
+# No compiled file beside a source is read. The folders of such files are
+# ignored, so the gate before a push does not compare them, and a compiled
+# file can be made to be read in the place of a changed source. Python looks
+# for compiled files below this place instead, and it is below a file of the
+# commit, where no folder can be.
+NO_COMPILED_FILES = pathlib.PurePath("tools", "versions", "no-compiled-files")
+sys.pycache_prefix = str(pathlib.Path(__file__).resolve().parent.parent / NO_COMPILED_FILES)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import tomllib  # noqa: E402
 
@@ -227,9 +234,11 @@ def environment(caller, toolchain, *, jobs, offline, root):
     env["CARGO_NET_OFFLINE"] = "true" if offline else "false"
     # The lists of forbidden methods and macros are those of this repository.
     env["CLIPPY_CONF_DIR"] = str(root)
-    # A script of gefe reads and writes text as UTF-8, and leaves no cache behind.
+    # A script of gefe reads and writes text as UTF-8, leaves no compiled file
+    # behind, and reads none: see `NO_COMPILED_FILES`.
     env["PYTHONUTF8"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONPYCACHEPREFIX"] = str(pathlib.Path(root) / NO_COMPILED_FILES)
     if jobs is not None:
         env["CARGO_BUILD_JOBS"] = str(jobs)
         env["RUST_TEST_THREADS"] = str(jobs)
@@ -362,13 +371,15 @@ def set_from_outside(path):
 
 # How a gate asks git. The objects are read as they are stored: a machine can
 # keep an object in the place of another one, and what is pushed is what is
-# stored. Two names that differ in the case of a letter are two names: a
-# machine that takes them for one hides a new file beside a committed one.
+# stored. Two names that differ in the case of a letter are two names: a copy
+# with the setting of a system that takes them for one hides a new file beside
+# a committed one. The summary of the history that git keeps in a file is not
+# asked: a damaged one names another tree for the commit, and the index then
+# looks like the commit where it is not.
 #
-# The other three settings are a precaution, which no self-test holds: with
-# the git that this was written with, the commands below ask neither a program
-# that watches the files, nor git's list of the files that it has not seen,
-# nor the summary of the history that git keeps in a file.
+# The other two settings are a precaution, which no self-test holds: with the
+# git that this was written with, the commands below ask neither a program
+# that watches the files, nor git's list of the files that it has not seen.
 GIT = ("git", "--no-replace-objects", "-c", "core.ignoreCase=false", "-c", "core.fsmonitor=false",
        "-c", "core.untrackedCache=false", "-c", "core.commitGraph=false")
 
@@ -394,17 +405,19 @@ def other_than_the_commit(root, env):
     A file that git has not seen yet counts, and so does a file that the index
     holds in another state than the commit. A file that a rule of ignoring
     names does not: a rule that the commit holds, or one that a machine keeps
-    for itself. A list of such rules that the commit does not hold counts,
-    also where a rule of its own hides it. A folder of the commit that is a
-    link counts: its files would be read from another place.
+    for itself. A list of such rules that the commit does not hold counts
+    wherever git reads it, which is in every folder that no rule hides,
+    whatever rule names the list itself. A folder of the commit that is a link
+    counts: its files would be read from another place.
 
     Where the comparison cannot be made, the list holds one `NotCompared`,
     which says why: it is never empty for a tree that nobody compared.
     """
-    def ask(*arguments, given=None):
+    def ask(*arguments, given=None, statuses=(0,)):
         done = subprocess.run([*GIT, "-C", str(root), *arguments], capture_output=True, env=env, input=given)
-        if done.returncode != 0:
-            raise OSError("git %s: %s" % (arguments[0], done.stderr.decode("utf-8", "replace").strip()))
+        if done.returncode not in statuses:
+            raise OSError("git %s ended with status %d: %s"
+                          % (arguments[0], done.returncode, done.stderr.decode("utf-8", "replace").strip()))
         return done.stdout
 
     def names(listed):
@@ -430,7 +443,7 @@ def other_than_the_commit(root, env):
         folders = sorted({str(folder) for entry in entries for folder in pathlib.PurePosixPath(entry[3]).parents}
                          - {"."})
         found += ["%s (a link, where the commit holds a folder)" % folder for folder in folders
-                  if os.path.islink(pathlib.Path(root) / folder)]
+                  if is_link(pathlib.Path(root) / folder)]
         for (mode, _, _, name), content in zip(files, stored):
             other = other_than_stored(pathlib.Path(root) / name, mode, content)
             if other:
@@ -442,18 +455,45 @@ def other_than_the_commit(root, env):
                   if name not in named]
         found += ["%s (git has not seen it)" % name
                   for name in names(ask("ls-files", "--others", "--exclude-standard", "-z")) if name not in seen]
-        # Every list of rules that git has not seen, also one that a rule hides. For each, git
-        # says which list holds the rule that hides it: the source, a line, the rule, the name.
-        lists = ask("ls-files", "--others", "-z", "--", ":(glob)**/" + IGNORE_LIST)
-        hidden = ask("check-ignore", "--verbose", "-z", "--stdin", given=lists).split(b"\0") if lists else []
-        for source, name in zip(hidden[0::4], hidden[3::4]):
-            source = os.fsdecode(source)
-            # A list of the commit or of the machine may hide a folder with a list of its own in it.
-            if pathlib.PurePosixPath(source).name == IGNORE_LIST and not os.path.isabs(source) and source not in seen:
-                found.append("%s (a list of ignored files that the commit does not hold)" % os.fsdecode(name))
+        # Every list of rules that git has not seen, also one that a rule hides. git reads such a
+        # list where no rule hides the folder that holds it, whatever rule names the list itself.
+        # A folder that a tool keeps for itself, with a list of its own in it, is hidden as a whole.
+        lists = [name for name in ask("ls-files", "--others", "-z", "--", ":(glob)**/" + IGNORE_LIST).split(b"\0")
+                 if name]
+        read = [name for name in lists if b"/" not in name]
+        below = [name for name in lists if b"/" in name]
+        if below:
+            # The status is 1 where git ignores none of the folders.
+            read += in_folders_that_git_reads(below, ask(
+                "check-ignore", "--verbose", "--non-matching", "-z", "--stdin", statuses=(0, 1),
+                given=b"".join(name.rpartition(b"/")[0] + b"\0" for name in below)))
+        for name in sorted(os.fsdecode(name) for name in read):
+            if "%s (git has not seen it)" % name not in found:
+                found.append("%s (a list of ignored files that the commit does not hold: commit it, remove it, or "
+                             "name its folder in a list that counts)" % name)
     except (OSError, ValueError) as error:
         return [NotCompared("the tree could not be compared with the commit (%s)" % error)]
     return found
+
+
+def in_folders_that_git_reads(lists, answer):
+    """Of `lists`, those in a folder that no rule hides, from what `git check-ignore` answered for the folders.
+
+    For each folder, git answers with four texts: the list that holds the rule
+    which decides, its line, the rule, the folder. The first three are empty
+    where no rule names the folder, and a rule that begins with `!` takes a
+    folder out again.
+    """
+    texts = answer.split(b"\0")
+    if len(texts) != 4 * len(lists) + 1:
+        raise ValueError("git answered for %d folders in another form than it was asked in" % len(lists))
+    return [name for name, rule in zip(lists, texts[2::4]) if not rule or rule.startswith(b"!")]
+
+
+def is_link(path):
+    """Whether a folder is a link to another place, of either kind that a system has."""
+    # Windows has a second kind, which Python names apart from version 3.12 on.
+    return os.path.islink(path) or getattr(os.path, "isjunction", lambda _: False)(path)
 
 
 def shortly(found):
@@ -990,6 +1030,9 @@ class Gate:
                 raise Failed("the gate %s did not pass" % name)
         # The gates ran for minutes. What they checked has to be what is there now.
         other = other_than_the_commit(self.root, passed_on(self.caller))
+        if other and isinstance(other[0], NotCompared):
+            raise Failed("after the gates ran, %s, so nothing shows that what passed is what would be pushed"
+                         % other[0])
         if other:
             raise Failed("the tree changed while the gates ran, so what passed is not what would be pushed: %s"
                          % shortly(other))

@@ -56,6 +56,37 @@ class LockFile(unittest.TestCase):
             fixtures.git(root, "add", "Cargo.lock")
             self.one(lock_file.problems(root), "differs from the commit")
 
+    def test_the_lock_file_of_the_commit_is_read_as_it_is_stored(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = committed(folder)
+            stored = fixtures.git(root, "rev-parse", "HEAD:Cargo.lock").strip()
+            (root / "other.txt").write_text("# Another content.\n", encoding="utf-8")
+            other = fixtures.git(root, "hash-object", "-w", "other.txt").strip()
+            (root / "other.txt").unlink()
+            # This machine keeps another object in the place of the lock file of the commit.
+            fixtures.git(root, "replace", stored, other)
+            self.assertEqual(lock_file.problems(root), [])
+
+    def test_a_lock_file_that_is_a_link_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = committed(pathlib.Path(folder) / "workspace")
+            copy = pathlib.Path(folder) / "copy.lock"
+            copy.write_bytes((root / "Cargo.lock").read_bytes())
+            (root / "Cargo.lock").unlink()
+            try:
+                (root / "Cargo.lock").symlink_to(copy)
+            except OSError:
+                self.skipTest("a system on which this test cannot make a link")
+            self.one(lock_file.problems(root), "is a link")
+
+    def test_the_lock_file_is_that_of_the_workspace_where_a_repository_holds_it_in_a_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outer = fixtures.repository(pathlib.Path(folder))
+            root = fixtures.write(outer / "inner", fixtures.base())
+            fixtures.lock(root)
+            fixtures.commit(outer, "a workspace in a folder")
+            self.assertEqual(lock_file.problems(root), [])
+
     def test_a_change_to_a_lock_file_that_git_was_told_not_to_compare_is_seen(self):
         with tempfile.TemporaryDirectory() as folder:
             root = committed(folder)

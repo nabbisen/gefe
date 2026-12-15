@@ -286,27 +286,11 @@ class TheHistoryAsItIsStored(unittest.TestCase):
     def test_the_summary_of_the_history_that_git_keeps_in_a_file_is_not_asked(self):
         with tempfile.TemporaryDirectory() as folder:
             root, wrong = self.wrong(folder)
-            fixtures.git(root, "commit-graph", "write", "--reachable")
-            head = bytes.fromhex(fixtures.git(root, "rev-parse", "HEAD").strip())
-            summary = root / ".git/objects/info/commit-graph"
-            held = bytearray(summary.read_bytes())
-            # The file: eight bytes, then a table of its parts, each with four letters and its place.
-            self.assertEqual(bytes(held[:4]), b"CGPH")
-            parts = {bytes(held[at:at + 4]): int.from_bytes(held[at + 4:at + 12], "big")
-                     for at in range(8, 8 + 12 * held[6], 12)}
-            # The part of the names holds the commits in their order, and the part of the facts holds
-            # for each, in that order: its tree, its first parent, its second parent, eight bytes.
-            count = (parts[b"CDAT"] - parts[b"OIDL"]) // len(head)
-            listed = [bytes(held[parts[b"OIDL"] + i * len(head):parts[b"OIDL"] + (i + 1) * len(head)])
-                      for i in range(count)]
-            first_parent = parts[b"CDAT"] + listed.index(head) * (len(head) + 16) + len(head)
+            head = fixtures.git(root, "rev-parse", "HEAD").strip()
             # The last commit gets no parent, in the summary only: the wrong commit is out of sight.
-            held[first_parent:first_parent + 4] = (0x70000000).to_bytes(4, "big")
-            # git writes the file as one that is only read.
-            summary.chmod(0o644)
-            summary.write_bytes(held)
-            self.assertEqual(fixtures.git(root, "rev-list", "HEAD").split(),
-                             [fixtures.git(root, "rev-parse", "HEAD").strip()], "git does not read the summary")
+            fixtures.name_in_the_summary(root, head, no_parent=True)
+            self.assertEqual(fixtures.git(root, "-c", "core.commitGraph=true", "rev-list", "HEAD").split(), [head],
+                             "git does not read the summary")
             problems = pinned_files.problems(root)
         self.assertEqual(len(problems), 1, problems)
         self.assertIn(wrong[:12], problems[0])

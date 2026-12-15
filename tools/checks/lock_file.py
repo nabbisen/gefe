@@ -12,6 +12,8 @@ from workspace import CheckError, cargo
 def problems(root):
     root = pathlib.Path(root)
     lock = root / "Cargo.lock"
+    if lock.is_symlink():
+        return ["Cargo.lock is a link, and the commit holds a file"]
     if not lock.is_file():
         return ["Cargo.lock is missing"]
     found = []
@@ -29,7 +31,7 @@ def problems(root):
         found.append("Cargo.lock was changed by reading the workspace")
     # The file is compared here with what the commit holds, as it is stored. git is not asked
     # for a status: a mark on the file, or a setting of a machine, keeps a change out of one.
-    stored = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "cat-file", "blob", "HEAD:Cargo.lock"],
+    stored = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "cat-file", "blob", "HEAD:./Cargo.lock"],
                             capture_output=True)
     if stored.returncode != 0:
         found.append("Cargo.lock is not committed")

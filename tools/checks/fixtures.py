@@ -85,6 +85,8 @@ def git(root, *arguments):
     """Run git in a fixture, as an author that names nobody."""
     done = subprocess.run(["git", "-C", str(root), "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
                            "-c", "commit.gpgsign=false", "-c", "core.hooksPath=", "-c", "init.defaultBranch=main",
+                           # A fixture has no rule for the ends of lines, and a machine may have one.
+                           "-c", "core.autocrlf=false",
                            *arguments], capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         raise AssertionError("git %s failed in a fixture: %s" % (" ".join(arguments), done.stderr))
@@ -108,3 +110,32 @@ def lock(root):
     done = subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=str(root), capture_output=True, text=True)
     if done.returncode != 0:
         raise AssertionError("the lock file of a fixture could not be written: %s" % done.stderr)
+
+
+def name_in_the_summary(root, commit, *, tree=None, no_parent=False):
+    """Write git's summary of the history, and change in it what it says of one commit.
+
+    The summary is a file that git keeps beside the objects, to read a history
+    faster. Here it gets another tree for the commit, or no first parent: what
+    a damaged file would say. The objects stay as they are.
+    """
+    git(root, "-c", "core.commitGraph=true", "commit-graph", "write", "--reachable")
+    summary = pathlib.Path(root) / ".git" / "objects" / "info" / "commit-graph"
+    held = bytearray(summary.read_bytes())
+    name = bytes.fromhex(commit)
+    # The file: eight bytes, then a table of its parts, each with four letters and its place.
+    assert bytes(held[:4]) == b"CGPH", "another form of the summary"
+    parts = {bytes(held[at:at + 4]): int.from_bytes(held[at + 4:at + 12], "big")
+             for at in range(8, 8 + 12 * held[6], 12)}
+    # The part of the names holds the commits in their order, and the part of the facts holds
+    # for each, in that order: its tree, its first parent, its second parent, eight bytes.
+    count = (parts[b"CDAT"] - parts[b"OIDL"]) // len(name)
+    listed = [bytes(held[parts[b"OIDL"] + i * len(name):parts[b"OIDL"] + (i + 1) * len(name)]) for i in range(count)]
+    facts = parts[b"CDAT"] + listed.index(name) * (len(name) + 16)
+    if tree is not None:
+        held[facts:facts + len(name)] = bytes.fromhex(tree)
+    if no_parent:
+        held[facts + len(name):facts + len(name) + 4] = (0x70000000).to_bytes(4, "big")
+    # git writes the file as one that is only read.
+    summary.chmod(0o644)
+    summary.write_bytes(held)

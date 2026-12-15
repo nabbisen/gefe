@@ -7,6 +7,7 @@ import contextlib
 import io
 import os
 import pathlib
+import py_compile
 import re
 import shutil
 import subprocess
@@ -36,6 +37,10 @@ mod fresh_pass {
 
 # What git says of a tree, which a gate does not ask: the tests show what it does not see.
 STATUS = ("status", "--porcelain", "--untracked-files=all")
+
+# What the gate says of a list of ignored files that the commit does not hold.
+A_LIST = ("a list of ignored files that the commit does not hold: commit it, remove it, or name its folder in a list "
+          "that counts")
 
 # A line that does not compile where a flag of the caller reaches the build.
 CALLER_FLAG = '//! A fixture.\n#[cfg(caller_flag)]\ncompile_error!("a flag of the caller reached the build");\n'
@@ -157,7 +162,7 @@ class Environment(unittest.TestCase):
         env = gate.environment(self.CALLER, "1.100.1", jobs=4, offline=False, root=pathlib.Path("/repository"))
         passed = set(gate.PASSED_ON[gate.system()])
         set_here = {"RUSTUP_TOOLCHAIN", "RUSTUP_AUTO_INSTALL", "CLIPPY_CONF_DIR", "PYTHONUTF8",
-                    "PYTHONDONTWRITEBYTECODE", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS", "RUSTFLAGS",
+                    "PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS", "RUSTFLAGS",
                     "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_TARGET_DIR",
                     "CARGO_BUILD_BUILD_DIR", "CARGO_NET_OFFLINE", "CARGO_TERM_QUIET", "CARGO_TERM_VERBOSE",
                     "CARGO_TERM_COLOR", "CARGO_TERM_PROGRESS_WHEN", "CARGO_TERM_PROGRESS_TERM_INTEGRATION",
@@ -405,11 +410,12 @@ class BeforeAPush(unittest.TestCase):
                 self.assertEqual(fixtures.git(self.root, *STATUS).strip(), "")
                 found = self.other()
                 self.assertEqual(len(found), 1, found)
-                self.assertIn("git takes %s as the tree" % elsewhere, found[0])
+                # git writes a path with the strokes of its own, on every system.
+                self.assertIn("git takes %s as the tree" % elsewhere.as_posix(), found[0])
                 with self.assertRaises(gate.Refused) as refused:
                     plan(self.root)
                 # Nobody compared, so the refusal does not speak of changes.
-                self.assertIn("git takes %s as the tree" % elsewhere, str(refused.exception))
+                self.assertIn("git takes %s as the tree" % elsewhere.as_posix(), str(refused.exception))
                 self.assertIn("nothing shows", str(refused.exception))
                 self.assertNotIn("changes that are not committed", str(refused.exception))
             finally:
@@ -467,9 +473,59 @@ class BeforeAPush(unittest.TestCase):
         try:
             put(self.root, "crates/gefe-ga/tests/.gitignore", "*\n")
             put(self.root, "crates/gefe-ga/tests/extra.rs", "//! A test that the commit does not hold.\n")
-            self.assert_seen("crates/gefe-ga/tests/.gitignore", "a list of ignored files that the commit does not hold")
+            self.assert_seen("crates/gefe-ga/tests/.gitignore", A_LIST)
         finally:
             shutil.rmtree(self.root / "crates/gefe-ga/tests")
+
+    def test_such_a_list_counts_where_another_list_names_it(self):
+        # The list does not hide itself. A rule of the machine hides it, and git reads it all the same,
+        # because no rule hides its folder.
+        exclude, before = self.machine_list()
+        try:
+            put(self.root, "crates/gefe-ga/tests/.gitignore", "extra.rs\n")
+            put(self.root, "crates/gefe-ga/tests/extra.rs", "//! A test that the commit does not hold.\n")
+            exclude.write_bytes(before + b".*\n")
+            self.assert_seen("crates/gefe-ga/tests/.gitignore", A_LIST)
+        finally:
+            exclude.write_bytes(before)
+            shutil.rmtree(self.root / "crates/gefe-ga/tests")
+
+    def test_each_such_list_is_named_and_one_at_the_top_as_well(self):
+        # The commit holds no list at the top from here on.
+        fixtures.git(self.root, "rm", "--quiet", "--cached", ".gitignore")
+        fixtures.git(self.root, "commit", "--quiet", "-m", "without a list")
+        try:
+            put(self.root, ".gitignore", "target\n.gitignore\n")
+            put(self.root, "benches/tests/.gitignore", "*\n")
+            put(self.root, "crates/gefe-ga/tests/.gitignore", "*\n")
+            self.assertEqual(self.other(), ["%s (%s)" % (name, A_LIST) for name in (
+                ".gitignore", "benches/tests/.gitignore", "crates/gefe-ga/tests/.gitignore")])
+        finally:
+            (self.root / ".gitignore").unlink()
+            shutil.rmtree(self.root / "benches/tests")
+            shutil.rmtree(self.root / "crates/gefe-ga/tests")
+
+    def test_a_list_is_read_by_git_where_no_rule_hides_its_folder(self):
+        lists = [b"a/.gitignore", b"b/.gitignore", b"c/.gitignore"]
+        # No rule for the first folder, a rule for the second, and a rule that takes the third out again.
+        answer = b"\0\0\0a\0" + b".git/info/exclude\x003\0b/\0b\0" + b".gitignore\x007\0!c\0c\0"
+        self.assertEqual(gate.in_folders_that_git_reads(lists, answer), [b"a/.gitignore", b"c/.gitignore"])
+        # An answer in another form is not read as one for fewer folders.
+        with self.assertRaises(ValueError):
+            gate.in_folders_that_git_reads(lists, b"\0\0\0a\0")
+        with self.assertRaises(ValueError):
+            gate.in_folders_that_git_reads(lists, b"a\0b\0c\0")
+
+    def test_a_new_list_that_nothing_hides_is_a_new_file_like_another(self):
+        # No rule of it hides anything that is there, and git ignores nothing: it says so by a status of its own.
+        put(self.root, "notes/.gitignore", "*.tmp\n")
+        put(self.root, "crates/gefe-ga/src/new.rs", "//! New.\n")
+        self.assertEqual(self.other(), ["crates/gefe-ga/src/new.rs (git has not seen it)",
+                                        "notes/.gitignore (git has not seen it)"])
+        # A list that hides everything but itself is named once.
+        put(self.root, "notes/.gitignore", "*\n!.gitignore\n")
+        (self.root / "crates/gefe-ga/src/new.rs").unlink()
+        self.assertEqual(self.other(), ["notes/.gitignore (git has not seen it)"])
 
     def test_a_folder_with_a_list_of_its_own_does_not_count_where_another_list_hides_it(self):
         exclude, before = self.machine_list()
@@ -513,6 +569,63 @@ class BeforeAPush(unittest.TestCase):
                 exclude.write_bytes(before)
                 (self.root / "crates").unlink()
                 shutil.move(str(elsewhere), str(self.root / "crates"))
+
+    @unittest.skipUnless(os.name == "posix", "a system on which a test can make a link")
+    def test_a_folder_deep_in_the_commit_that_is_a_link_is_seen(self):
+        with tempfile.TemporaryDirectory() as folder:
+            elsewhere = pathlib.Path(folder).resolve() / "src"
+            inside = self.root / "crates/gefe-ga/src"
+            shutil.move(str(inside), str(elsewhere))
+            inside.symlink_to(elsewhere)
+            try:
+                self.assertIn("crates/gefe-ga/src (a link, where the commit holds a folder)", self.other())
+            finally:
+                inside.unlink()
+                shutil.move(str(elsewhere), str(inside))
+
+    def test_the_index_is_compared_with_the_commit_as_it_is_stored(self):
+        name = "crates/gefe-ga/src/lib.rs"
+        before = (self.root / name).read_bytes()
+        put(self.root, name, "//! Changed, and added.\n")
+        fixtures.git(self.root, "add", name)
+        added = fixtures.git(self.root, "write-tree").strip()
+        (self.root / name).write_bytes(before)
+        # The summary of the history that git keeps in a file names the tree of the index for the commit.
+        fixtures.name_in_the_summary(self.root, self.first, tree=added)
+        try:
+            self.assertEqual(fixtures.git(self.root, "-c", "core.commitGraph=true", "diff-index", "--cached",
+                                          "--name-only", "HEAD").strip(), "", "git does not read the summary")
+            self.assertEqual(self.other(), ["%s (the index holds another state)" % name])
+        finally:
+            (self.root / ".git/objects/info/commit-graph").unlink()
+
+    def test_a_compiled_file_beside_a_source_is_not_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            put(root, "tools/versions", "rust = 1.0.0\n")
+            put(root, "planted.py", 'print("the compiled file")\n')
+            # Compiled so that Python does not look at the source again.
+            compiled = root / "__pycache__" / ("planted.%s.pyc" % sys.implementation.cache_tag)
+            compiled.parent.mkdir()
+            py_compile.compile(str(root / "planted.py"), cfile=str(compiled),
+                               invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+            put(root, "planted.py", 'print("the source")\n')
+
+            def said(code, env):
+                done = subprocess.run([sys.executable, "-B", "-c", code], cwd=str(root), capture_output=True, text=True,
+                                      env=env)
+                return done.stdout.strip() or done.stderr
+            plain = {key: value for key, value in os.environ.items() if key != "PYTHONPYCACHEPREFIX"}
+            self.assertEqual(said("import planted", plain), "the compiled file", "the fixture shows nothing")
+            # A Python that a gate starts.
+            env = gate.environment(dict(os.environ), "stable", jobs=None, offline=True, root=root)
+            self.assertEqual(env["PYTHONPYCACHEPREFIX"], str(root / "tools" / "versions" / "no-compiled-files"))
+            self.assertEqual(said("import planted", env), "the source")
+            # The gate itself, for what it reads after its first lines.
+            code = "import sys; sys.path.insert(0, %r); import gate; import planted" % str(HERE)
+            self.assertEqual(said(code, plain), "the source")
+        self.assertEqual(sys.pycache_prefix, str(HERE.parent / "tools" / "versions" / "no-compiled-files"))
+        self.assertTrue((HERE / "versions").is_file(), "no folder can be below a file")
 
     @unittest.skipUnless(os.name == "posix", "a system with modes of files")
     def test_a_file_that_may_be_run_is_compared_with_its_mode(self):
@@ -616,6 +729,29 @@ class BeforeAPush(unittest.TestCase):
             self.after_its_gates(lambda: put(self.root, "crates/gefe-ga/src/lib.rs", "//! Saved by an editor.\n"))
         self.assertIn("changed while the gates ran", str(failed.exception))
         self.assertIn("crates/gefe-ga/src/lib.rs (changed)", str(failed.exception))
+        # The gates ran, so the gate failed: it did not refuse to run.
+        self.assertIs(type(failed.exception), gate.Failed)
+
+    def test_the_tree_is_compared_after_the_gates_whatever_git_is_told_by_the_caller(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = workspace(pathlib.Path(folder) / "other")
+            # The caller's variables name the other repository, whose tree is its commit.
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+                with self.assertRaises(gate.Failed) as failed:
+                    self.after_its_gates(lambda: put(self.root, "crates/gefe-ga/src/lib.rs", "//! Saved.\n"))
+        self.assertIn("crates/gefe-ga/src/lib.rs (changed)", str(failed.exception))
+
+    def test_a_tree_that_cannot_be_compared_after_the_gates_fails_the_gate_with_that_reason(self):
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                with self.assertRaises(gate.Failed) as failed:
+                    self.after_its_gates(lambda: fixtures.git(self.root, "config", "core.worktree", folder))
+            finally:
+                fixtures.git(self.root, "config", "--unset", "core.worktree")
+        self.assertIn("after the gates ran, git takes", str(failed.exception))
+        self.assertIn("nothing shows", str(failed.exception))
+        self.assertNotIn("changed while", str(failed.exception))
+        self.assertIs(type(failed.exception), gate.Failed)
 
     def test_a_commit_that_was_made_while_the_gates_ran_fails_the_gate(self):
         def commits():
@@ -648,7 +784,7 @@ class BeforeAPush(unittest.TestCase):
         found = gate.other_than_the_commit(self.root / "crates", gate.passed_on(dict(os.environ)))
         self.assertEqual(len(found), 1, found)
         self.assertIsInstance(found[0], gate.NotCompared)
-        self.assertIn("git takes %s as the tree" % self.root.resolve(), found[0])
+        self.assertIn("git takes %s as the tree" % self.root.resolve().as_posix(), found[0])
 
     def test_the_comparison_is_of_this_repository_whatever_git_is_told_by_the_caller(self):
         with tempfile.TemporaryDirectory() as folder:
