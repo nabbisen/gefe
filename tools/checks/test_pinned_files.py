@@ -73,6 +73,32 @@ class PinnedFiles(unittest.TestCase):
             fixtures.commit(root, "two pinned runs, one named")
             self.one(pinned_files.problems(root), "sphere.txt")
 
+    def test_a_line_that_names_a_file_whose_name_holds_the_name_does_not_count(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = start(folder)
+            put(root, "joint-tests/pinned/1.txt", "3ff0000000000000\n")
+            put(root, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n- Pinned: `11.txt`, `1.txt.old`, `1.txt-old`.\n")
+            commit = fixtures.commit(root, "a pinned run, and a line about files of similar names")
+            self.one(pinned_files.problems(root), commit[:12], "`1.txt`")
+
+    def test_a_file_in_a_folder_is_named_with_its_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = start(folder)
+            put(root, "joint-tests/pinned/real/sphere.txt", "0000000000000000\n")
+            put(root, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n- Pinned: `sphere.txt`.\n")
+            commit = fixtures.commit(root, "a pinned run in a folder, named without it")
+            self.one(pinned_files.problems(root), commit[:12], "`real/sphere.txt`")
+
+    def test_a_file_is_named_by_its_whole_path_or_at_the_end_of_a_sentence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = start(folder)
+            put(root, "joint-tests/pinned/real/sphere.txt", "0000000000000000\n")
+            put(root, "joint-tests/pinned/onemax.txt", "3ff0000000000000\n")
+            put(root, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n"
+                "- Pinned: joint-tests/pinned/real/sphere.txt, and the run onemax.txt.\n")
+            fixtures.commit(root, "two pinned runs, named in a sentence")
+            self.assertEqual(pinned_files.problems(root), [])
+
     def test_a_line_in_a_later_commit_does_not_count(self):
         with tempfile.TemporaryDirectory() as folder:
             root = start(folder)

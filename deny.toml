@@ -11,10 +11,11 @@ targets = [
 all-features = true
 
 [advisories]
-# No known vulnerability, and no crate that is marked as unmaintained without a
-# recorded decision. An exception is an entry of `ignore` with the record that
-# decided it.
+# No known vulnerability, and no crate that is marked as unmaintained or as
+# unsound without a recorded decision, anywhere in the graph. An exception is
+# an entry of `ignore` with the record that decided it.
 unmaintained = "all"
+unsound = "all"
 yanked = "deny"
 ignore = []
 

@@ -7,6 +7,8 @@ import contextlib
 import io
 import os
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +20,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "checks"))
 
+import child  # noqa: E402
 import fixtures  # noqa: E402
 import gate  # noqa: E402
 
@@ -122,6 +125,14 @@ class Versions(unittest.TestCase):
             gate.print_versions(HERE.parent, "msrv")
         self.assertEqual(said.getvalue().strip(), gate.minimum_rust(HERE.parent))
 
+    def test_the_newest_stable_compiler_is_named_for_the_notice(self):
+        # What a workflow hands to rustup for the notice `latest`, and what that gate then picks up.
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(gate.print_versions(HERE.parent, "latest"), 0)
+        self.assertEqual(said.getvalue().strip(), "stable")
+        self.assertTrue(re.match(r"(stable|\d+\.\d+(\.\d+)?)-", said.getvalue().strip() + "-x86_64-unknown-linux-gnu"))
+
     def test_a_name_that_is_not_there_is_an_error(self):
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(gate.print_versions(HERE.parent, "python"), 2)
@@ -142,16 +153,20 @@ class Environment(unittest.TestCase):
         env = gate.environment(self.CALLER, "1.100.1", jobs=4, offline=False, root=pathlib.Path("/repository"))
         passed = set(gate.PASSED_ON[gate.system()])
         set_here = {"RUSTUP_TOOLCHAIN", "RUSTUP_AUTO_INSTALL", "CLIPPY_CONF_DIR", "PYTHONUTF8",
-                    "PYTHONDONTWRITEBYTECODE", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"}
+                    "PYTHONDONTWRITEBYTECODE", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS", "RUSTFLAGS",
+                    "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_TARGET_DIR"}
         self.assertLessEqual(set(env), passed | set_here)
         self.assertEqual(env["PATH"], "/somewhere/bin")
 
     def test_no_setting_of_the_caller_changes_a_build(self):
         env = gate.environment(self.CALLER, "1.100.1", jobs=4, offline=False, root=pathlib.Path("/repository"))
-        for name in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC",
-                     "CARGO_TARGET_DIR", "PROPTEST_CASES", "PROPTEST_RNG_SEED", "CARGO_INCREMENTAL",
-                     "CARGO_PROFILE_RELEASE_LTO", "RUST_BACKTRACE", "CI", "MIRIFLAGS"):
+        for name in ("CARGO_ENCODED_RUSTFLAGS", "RUSTC", "PROPTEST_CASES", "PROPTEST_RNG_SEED",
+                     "CARGO_INCREMENTAL", "CARGO_PROFILE_RELEASE_LTO", "RUST_BACKTRACE", "CI", "MIRIFLAGS"):
             self.assertNotIn(name, env)
+        # Set here, and empty: a variable goes before a configuration file of Cargo, also an empty one.
+        for name in ("RUSTFLAGS", "RUSTDOCFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"):
+            self.assertEqual(env[name], "", name)
+        self.assertEqual(pathlib.Path(env["CARGO_TARGET_DIR"]), pathlib.Path("/repository") / "target")
         self.assertEqual(env["RUSTUP_TOOLCHAIN"], "1.100.1")
         self.assertEqual(env["CARGO_BUILD_JOBS"], "4")
         self.assertEqual(env["RUST_TEST_THREADS"], "4")
@@ -297,6 +312,40 @@ class BeforeAPush(unittest.TestCase):
         put(self.root, "crates/gefe-ga/src/new.rs", "//! New.\n")
         with self.assertRaises(gate.Refused):
             plan(self.root)
+
+    def test_a_new_file_is_seen_whatever_the_settings_of_git_say(self):
+        fixtures.git(self.root, "config", "status.showUntrackedFiles", "no")
+        try:
+            put(self.root, "crates/gefe-ga/src/new.rs", "//! New.\n")
+            self.assertEqual(fixtures.git(self.root, "status", "--porcelain").strip(), "")
+            with self.assertRaises(gate.Refused) as raised:
+                plan(self.root)
+            self.assertIn("crates/gefe-ga/src/new.rs", str(raised.exception))
+        finally:
+            fixtures.git(self.root, "config", "--unset", "status.showUntrackedFiles")
+
+    def test_a_file_that_moved_out_of_a_package_changes_that_package(self):
+        put(self.root, "crates/gefe-ga/src/crossover.rs", "//! A module of the crate, long enough to be paired.\n" * 5)
+        moved_from = fixtures.commit(self.root, "a module")
+        fixtures.git(self.root, "update-ref", "refs/remotes/origin/main", moved_from)
+        (self.root / "docs").mkdir(exist_ok=True)
+        fixtures.git(self.root, "mv", "crates/gefe-ga/src/crossover.rs", "docs/crossover.md")
+        fixtures.commit(self.root, "the module moves under the documents")
+        found = plan(self.root)
+        self.assertIn(("lint", ["gefe-ga", "joint-tests"]), found)
+        self.assertIn(("test", ["gefe-ga", "joint-tests"]), found)
+
+    def test_a_push_of_a_tag_with_a_message_counts_as_its_commit(self):
+        put(self.root, "benches/src/lib.rs", "//! Changed.\n")
+        fixtures.commit(self.root, "a change")
+        fixtures.git(self.root, "-c", "user.name=somebody", "-c", "user.email=somebody@example.invalid",
+                     "tag", "-a", "0.0.1", "-m", "a tag with a message")
+        tag = fixtures.git(self.root, "rev-parse", "0.0.1").strip()
+        try:
+            self.assertNotEqual(tag, fixtures.git(self.root, "rev-parse", "HEAD").strip())
+            self.assertIn(("test", ["benches"]), plan(self.root, pushed=[tag]))
+        finally:
+            fixtures.git(self.root, "tag", "-d", "0.0.1")
 
     def test_a_refusal_ends_the_gate_with_a_status_that_is_not_0_and_runs_nothing(self):
         put(self.root, "crates/gefe-ga/src/lib.rs", "//! Changed, and not committed.\n")
@@ -459,7 +508,8 @@ class EveryGate(unittest.TestCase):
         fixtures.commit(self.root, "the marker")
         status, said = call("test", self.root, fresh=True)
         self.assertEqual(status, 0, said)
-        self.assertEqual(said.count("test fresh_pass::the_fresh_pass_ran ... ok"), 2, said)
+        # In each build once with every test, and once by itself.
+        self.assertEqual(said.count("test fresh_pass::the_fresh_pass_ran ... ok"), 4, said)
         self.assertIn("fresh seeds", said.strip().splitlines()[-1])
         # Without the flag the marker does not exist, and the gate does not ask for it.
         status, said = call("test", self.root)
@@ -467,10 +517,42 @@ class EveryGate(unittest.TestCase):
         self.assertNotIn("the_fresh_pass_ran", said)
 
     def test_the_marker_in_another_package_does_not_count(self):
-        put(self.root, "benches/src/lib.rs", MARKER.replace("fn the_fresh_pass_ran", "fn another_test"))
-        fixtures.commit(self.root, "another test under the flag")
+        put(self.root, "benches/src/lib.rs", MARKER)
+        fixtures.commit(self.root, "the marker, in a package that is not the one of the joint tests")
         status, said = call("test", self.root, fresh=True)
+        self.assertIn("test fresh_pass::the_fresh_pass_ran ... ok", said)
         self.assertEqual(status, 1, said)
+        self.assertIn("of joint-tests did not run", said)
+
+    def test_a_configuration_file_of_cargo_outside_the_repository_does_not_set_flags(self):
+        put(self.root, "crates/gefe-math/src/lib.rs", CALLER_FLAG)
+        fixtures.commit(self.root, "a line that a flag of the caller would break")
+        with tempfile.TemporaryDirectory() as home:
+            put(home, "config.toml", '[build]\nrustflags = ["--cfg", "caller_flag"]\n')
+            caller = dict(os.environ, CARGO_HOME=home)
+            # The fixture does notice the flag where the file is read. This test may itself run
+            # under a gate, whose variables go before the file: the trial runs without them.
+            bare = {name: value for name, value in caller.items()
+                    if name not in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS")}
+            reached = subprocess.run(["cargo", "check", "--locked", "--offline", "-p", "gefe-math"],
+                                     cwd=str(self.root), capture_output=True, text=True,
+                                     env=dict(bare, CARGO_TARGET_DIR=str(self.root / "target" / "reached")))
+            self.assertNotEqual(reached.returncode, 0)
+            self.assertIn("a flag of the caller reached the build", reached.stderr)
+            # Through the gate it does not arrive.
+            status, said = call("test", self.root, caller=caller)
+        self.assertEqual(status, 0, said)
+
+    def test_a_configuration_file_of_cargo_outside_the_repository_does_not_silence_a_lint(self):
+        put(self.root, "benches/src/lib.rs", "//! A fixture.\nfn never_called() {}\n")
+        fixtures.commit(self.root, "a function that nothing calls")
+        status, said = call("lint", self.root)
+        self.assertEqual(status, 1, said)
+        with tempfile.TemporaryDirectory() as home:
+            put(home, "config.toml", '[build]\nrustflags = ["-A", "dead_code"]\n')
+            status, said = call("lint", self.root, caller=dict(os.environ, CARGO_HOME=home))
+        self.assertEqual(status, 1, said)
+        self.assertIn("never_called", said)
 
     def test_the_stress_runs_fail_where_their_program_does_not_exist(self):
         status, said = call("stress", self.root)
@@ -493,6 +575,233 @@ class EveryGate(unittest.TestCase):
             fixtures.commit(root, "a workspace without one of the four crates")
             status, said = call("nostd", root)
         self.assertEqual(status, 1, said)
+
+
+@unittest.skipUnless(shutil.which("sh") and shutil.which("git") and os.name == "posix",
+                     "the stand-ins of this test are scripts of a POSIX shell")
+class TheHookFindsPython(unittest.TestCase):
+    """The hook calls Python by the first of its names that really runs.
+
+    On Windows a name can be found and start nothing: `python3` may be a stub
+    that points to a store. Stand-ins play that here.
+    """
+
+    STUB = "#!/bin/sh\nexit 49\n"
+    WORKS = "#!/bin/sh\nif [ \"$1\" = \"-c\" ]; then exit 0; fi\necho \"%s: $*\"\nexit 7\n"
+    # The launcher of Windows takes the version first.
+    LAUNCHER = "#!/bin/sh\nif [ \"$1\" != \"-3\" ]; then exit 2; fi\nif [ \"$2\" = \"-c\" ]; then exit 0; fi\necho \"%s: $*\"\nexit 0\n"
+    OLD = "#!/bin/sh\nif [ \"$1\" = \"-c\" ]; then exit 1; fi\necho \"%s: $*\"\nexit 0\n"
+
+    def hook(self, **programs):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in programs.items():
+                path = pathlib.Path(folder) / name
+                path.write_text(text % name if "%s" in text else text, encoding="utf-8")
+                path.chmod(0o755)
+            # git, and the tools of the shell, from where they are; Python only from the stand-ins.
+            (pathlib.Path(folder) / "git").symlink_to(shutil.which("git"))
+            done = subprocess.run([shutil.which("sh"), str(HERE / "hooks" / "pre-push")], cwd=str(HERE.parent),
+                                  env={"PATH": folder}, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        return done
+
+    def test_the_first_name_is_taken_where_it_runs(self):
+        done = self.hook(python3=self.WORKS, python=self.WORKS)
+        self.assertEqual(done.stdout.strip(), "python3: -B %s prepush --hook" % (HERE / "gate.py"))
+        # The status of the gate is the status of the hook.
+        self.assertEqual(done.returncode, 7)
+
+    def test_a_name_that_starts_nothing_is_passed_over(self):
+        done = self.hook(python3=self.STUB, python=self.WORKS)
+        self.assertEqual(done.stdout.strip(), "python: -B %s prepush --hook" % (HERE / "gate.py"))
+
+    def test_the_launcher_is_called_with_its_version(self):
+        done = self.hook(python3=self.STUB, py=self.LAUNCHER)
+        self.assertEqual(done.stdout.strip(), "py: -3 -B %s prepush --hook" % (HERE / "gate.py"))
+
+    def test_a_python_that_is_too_old_is_passed_over(self):
+        done = self.hook(python3=self.OLD, python=self.WORKS)
+        self.assertTrue(done.stdout.startswith("python: "), done.stdout)
+
+    def test_nothing_is_pushed_where_no_python_runs(self):
+        done = self.hook(python3=self.STUB)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stdout, "")
+        self.assertIn("Nothing is pushed", done.stderr)
+
+
+class SettingsFromOutside(unittest.TestCase):
+    """A configuration file of Cargo outside the repository is an input that a gate cannot switch off."""
+
+    def test_a_file_above_the_repository_and_one_of_the_user_are_found(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = pathlib.Path(folder).resolve()
+            root = base / "above" / "copy"
+            root.mkdir(parents=True)
+            self.assertEqual([p for p in gate.settings_from_outside({"CARGO_HOME": str(base / "home")}, root)
+                              if base in p.parents], [])
+            put(base, "above/.cargo/config.toml", "[build]\n")
+            put(base, "home/config.toml", "[build]\n")
+            # A file of the repository itself is a file of the project, and git shows it.
+            put(base, "above/copy/.cargo/config.toml", "[build]\n")
+            found = [p for p in gate.settings_from_outside({"CARGO_HOME": str(base / "home")}, root)
+                     if base in p.parents]
+        self.assertEqual(found, [base / "above" / ".cargo" / "config.toml", base / "home" / "config.toml"])
+
+    def test_a_gate_says_that_such_a_file_was_read_and_keeps_its_path_out_of_the_last_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            home = pathlib.Path(folder).resolve() / "cargo-home"
+            put(pathlib.Path(folder), "cargo-home/config.toml", "[profile.dev]\nopt-level = 1\n")
+            caller = dict(os.environ, CARGO_HOME=str(home))
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                status = gate.Gate("fmt", root=root, offline=True, caller=caller).call()
+        lines = said.getvalue().splitlines()
+        self.assertEqual(status, 0, said.getvalue())
+        self.assertTrue(any("Cargo also reads %s" % (home / "config.toml") in line for line in lines), lines)
+        self.assertIn("| Cargo also reads 1 configuration file from outside the repository", lines[-1])
+        self.assertNotIn(str(home), lines[-1])
+
+
+class Recorded(gate.Gate):
+    """A gate that runs nothing, and keeps the commands that it would run."""
+
+    def __init__(self, name, root):
+        super().__init__(name, root=root, offline=False, caller={})
+        self.commands = []
+        self.env = {}
+        self.compiler = "rustc 0.0.0 (recorded)"
+
+    def use(self, toolchain, accept, wanted):
+        pass
+
+    def tool(self, name, command, version_of):
+        pass
+
+    def run(self, command, **options):
+        self.commands.append([str(part) for part in command])
+        return child.Outcome(0, 0.0, 1, "Found 0 mutants to test\ntest result: ok. 0 passed\n", False)
+
+    def guarded(self, command, *, timing, limit=None):
+        return self.run(command), None
+
+    def generated_pages(self):
+        pass
+
+    def programs(self, package, selection, missing):
+        self.run(["cargo", "build", "--locked", "--release", "-p", package, *selection])
+        return {"stress": "stress"}
+
+
+class EveryCallOfCargo(unittest.TestCase):
+    """The lock file decides: a gate does not resolve the dependencies anew."""
+
+    # `cargo fmt` reads no lock file, and has no such option.
+    WITHOUT = ("fmt",)
+
+    def test_every_call_that_reads_the_lock_file_takes_it_as_it_is(self):
+        seen = 0
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            (root / "docs" / "tools").mkdir(parents=True)
+            for folder_of_tests in ("docs/tools", "tools", "tools/checks"):
+                put(root, folder_of_tests + "/test_nothing.py", "")
+            for name in gate.GATES:
+                if name == "prepush":
+                    continue
+                one = Recorded(name, root)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    getattr(one, name)()
+                for command in one.commands:
+                    if command[0] != "cargo" or command[1] in self.WITHOUT:
+                        continue
+                    seen += 1
+                    locked = "--locked" in command or "--cargo-arg=--locked" in command
+                    self.assertTrue(locked, "gate %s: %s" % (name, " ".join(command)))
+        self.assertGreaterEqual(seen, 14)
+
+
+class SmallDecisions(unittest.TestCase):
+    """What a gate decides from text that it was given."""
+
+    def test_the_commits_of_a_push_are_the_second_field_of_each_line(self):
+        zeros = "0" * 40
+        lines = ["refs/heads/main %s refs/heads/main %s\n" % ("a" * 40, "b" * 40),
+                 "\n",
+                 "refs/tags/0.1.0 %s refs/tags/0.1.0 %s\n" % ("c" * 40, zeros)]
+        self.assertEqual(gate.pushed_commits(lines), ["a" * 40, "c" * 40])
+
+    def test_a_reference_that_is_deleted_sends_no_commit(self):
+        zeros = "0" * 40
+        self.assertEqual(gate.pushed_commits(["(delete) %s refs/heads/old %s\n" % (zeros, "b" * 40)]), [])
+
+    def test_a_line_of_another_form_fails_the_hook(self):
+        with self.assertRaises(gate.Failed):
+            gate.pushed_commits(["refs/heads/main %s refs/heads/main\n" % ("a" * 40)])
+
+    def test_pinned_files_without_a_pinned_run_fail_the_interpreter_gate(self):
+        none = "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out\n"
+        some = "running 2 tests\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out\n"
+        self.assertEqual(gate.pinned_runs(none, 0, "a-target"), 0)
+        self.assertEqual(gate.pinned_runs(some, 4, "a-target"), 2)
+        self.assertEqual(gate.pinned_runs(some + none, 4, "a-target"), 2)
+        with self.assertRaises(gate.Failed) as raised:
+            gate.pinned_runs(none, 4, "a-target")
+        self.assertIn("4 pinned files", str(raised.exception))
+        self.assertIn("a-target", str(raised.exception))
+
+    def test_the_number_of_mutants_is_read_from_what_the_tool_says(self):
+        self.assertEqual(gate.mutants_found("Found 233 mutants to test\nok\n"), 233)
+        self.assertEqual(gate.mutants_found("Found 1 mutant to test\n"), 1)
+        self.assertEqual(gate.mutants_found("Found 0 mutants to test\n"), 0)
+        self.assertIsNone(gate.mutants_found("error: no such package\n"))
+
+    def test_the_marker_of_the_fresh_pass_has_to_run_alone_and_pass(self):
+        ran = "running 1 test\ntest fresh_pass::the_fresh_pass_ran ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored\n"
+        self.assertTrue(gate.fresh_marker_ran(ran))
+        self.assertFalse(gate.fresh_marker_ran("running 0 tests\n\ntest result: ok. 0 passed; 0 failed\n"))
+        self.assertFalse(gate.fresh_marker_ran(ran.replace("... ok", "... FAILED").replace("ok. 1 passed; 0", "FAILED. 0 passed; 1")))
+
+    def test_the_last_line_of_mutation_testing_says_how_many_mutants_were_found(self):
+        with tempfile.TemporaryDirectory() as folder:
+            one = Recorded("mutants", workspace(folder))
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                status = one.call()
+        self.assertEqual(status, 0, said.getvalue())
+        self.assertIn("mutants found: 0", said.getvalue().strip().splitlines()[-1])
+
+
+class GeneratedPages(unittest.TestCase):
+    """The pages that the generator writes are committed as it writes them."""
+
+    GENERATOR = ("import pathlib, sys\n"
+                 "pathlib.Path(sys.argv[1], 'docs', 'src', 'made.md').write_text('made by the generator\\n')\n")
+
+    def pages(self, folder, committed):
+        root = workspace(folder)
+        put(root, "docs/tools/generate.py", self.GENERATOR)
+        put(root, "docs/src/made.md", committed)
+        fixtures.commit(root, "the generator and its page")
+        one = gate.Gate("docs", root=root, offline=True)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            one.use_stable()
+            one.generated_pages()
+        return root
+
+    def test_pages_that_are_up_to_date_pass(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.pages(folder, "made by the generator\n")
+
+    def test_a_page_that_is_not_up_to_date_fails_and_is_written(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(gate.Failed) as raised:
+                self.pages(folder, "written by hand\n")
+            self.assertIn("docs/src/made.md", str(raised.exception))
+            self.assertIn("not up to date", str(raised.exception))
+            written = pathlib.Path(folder, "docs", "src", "made.md").read_text()
+            self.assertEqual(written, "made by the generator\n")
 
 
 class StressRuns(unittest.TestCase):

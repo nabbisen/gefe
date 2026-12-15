@@ -34,6 +34,12 @@ ADMITTED = {
 def problems(root):
     packages, _ = load(root)
     found = []
+    # The tables name the packages that exist. A check that runs on each
+    # package of a set would pass for a set with one member less.
+    for name in sorted(set(CORE_LAYER) | HELPERS):
+        if name not in packages:
+            found.append("%s: the dependency rules name this package, and the workspace does not have it"
+                         % name)
     for name in sorted(packages):
         package = packages[name]
         if name not in CORE_LAYER and name not in HELPERS:

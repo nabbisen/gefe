@@ -88,7 +88,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ARC-01 | Defined areas | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
 | ARC-02 | Core definitions | T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02, Q-07 | — | INS | — |
 | ARC-03 | Pure core | A2§1, A7§1, A8§2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS | — |
-| ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1+ | STA | 12 |
+| ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1+ | STA | 13 |
 | ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1+ | DET, INS | — |
 | ARC-06 | Not too fine | B2, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
 | ARC-07 | Opt-in weight | A4§2, B2 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
@@ -397,7 +397,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-13 | Experiment data | A6§2 | S3 | [0022](../adr/0022-limits.md), [0032](../adr/0032-measurement-and-allowances.md) | Q-21 | — | — | — |
 | SAF-14 | Untrusted input | B6, B9 | S3 | [0020](../adr/0020-data-input.md), [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M3+ | PBT, FUZ | — |
 | SAF-15 | Trusted operator | B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | — | — |
-| SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA | 1 |
+| SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA | 2 |
 | SAF-17 | Documented boundaries | A3§1, B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | DOC | — |
 | SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS | — |
 | SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | — |
@@ -449,7 +449,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | QLT-04 | Minimal dependencies | T0 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M1+ | STA | 4 |
 | QLT-05 | Pure Rust | A4§2, B12 | S2 | [0009](../adr/0009-numerics.md), [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M1+ | STA | — |
 | QLT-06 | Named dependencies | B3, B4, B6, B7, B8, C1.3 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | — | — | — |
-| QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20 | M1+ | STA | 18 |
+| QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20 | M1+ | STA | 2 |
 | QLT-08 | Admission of dependencies | — | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20, Q-33 | M1+ | STA, INS | — |
 | QLT-09 | `no_std` core layer | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | [0002](../adr/0002-workspace-layout.md), [0033](../adr/0033-ci-and-gates.md) | D-06 | M1+ | STA | — |
 | QLT-10 | Toolchain | C1.3 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-09 | M1 | STA | — |

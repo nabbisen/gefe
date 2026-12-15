@@ -4,7 +4,8 @@ description = "Math functions computed in software, with the same bits on every 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# The crate carries code under the MIT license (ADR-0030). `CARRIED.md` is its record.
+# The crate carries code under the MIT license (ADR-0030). The record of what
+# is carried, and from where, comes into this folder together with that code.
 license = "Apache-2.0 AND MIT"
 authors.workspace = true
 repository.workspace = true

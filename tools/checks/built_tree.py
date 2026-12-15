@@ -13,9 +13,11 @@ def problems(root):
     found = []
     for name in sorted(CORE_LAYER):
         if name not in packages:
+            # The check of the dependency rules reports a crate that is missing.
             continue
         # Normal and build edges, for every target that gefe could be built for.
-        out = cargo(root, "tree", "--locked", "--offline", "-p", name, "-e", "normal,build",
+        # Whether Cargo may fetch is the caller's to say, as for the lock file.
+        out = cargo(root, "tree", "--locked", "-p", name, "-e", "normal,build",
                     "--target", "all", "--prefix", "none", "--format", "{p}")
         for line in sorted(set(out.splitlines())):
             crate = line.split(" ")[0]

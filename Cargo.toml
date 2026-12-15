@@ -25,8 +25,9 @@ repository = "https://github.com/nabbisen/gefe"
 publish = false
 
 # gefe's crates require each other by exact version and by path (ADR-0018,
-# ADR-0030), in a table `[workspace.dependencies]` that stands here. A line of
-# it is written by the unit that first uses the dependency, in this form:
+# ADR-0030). No crate requires another one yet, and so there is no table
+# `[workspace.dependencies]` yet. The unit that first uses such a dependency
+# adds the table at this place, with one line in this form:
 #
 #     gefe-math = { path = "crates/gefe-math", version = "=0.1.0-dev" }
 #

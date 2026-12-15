@@ -62,6 +62,14 @@ class DependencyRules(unittest.TestCase):
         packages["benches"]["dependencies"].append("joint-tests")
         self.one(packages, "benches -> joint-tests (normal)", "helper")
 
+    def test_a_workspace_without_a_crate_that_the_rules_name_is_refused(self):
+        for gone in ("gefe-ga", "benches"):
+            packages = fixtures.base()
+            del packages[gone]
+            if gone == "gefe-ga":
+                packages["joint-tests"]["dependencies"].remove("gefe-ga")
+            self.one(packages, gone, "the workspace does not have it")
+
     def test_a_package_that_the_rules_do_not_know_is_refused(self):
         packages = fixtures.base()
         packages["gefe-extra"] = {"folder": "crates/gefe-extra"}

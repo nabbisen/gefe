@@ -18,9 +18,13 @@ def problems(root):
     before = lock.read_bytes()
     try:
         # With `--locked`, Cargo fails when the lock file would have to change.
-        cargo(root, "metadata", "--format-version", "1", "--locked", "--offline")
+        # Whether Cargo may fetch is the caller's to say: `gate.py --offline`
+        # sets it for everything that a gate runs. A machine that has not
+        # fetched the crates of the lock file yet could otherwise not check.
+        cargo(root, "metadata", "--format-version", "1", "--locked")
     except CheckError as error:
-        found.append("Cargo.lock does not agree with the manifests: %s" % str(error).splitlines()[-1])
+        found.append("Cargo.lock does not agree with the manifests, or the crates that it names could not "
+                     "be read: %s" % " ".join(line.strip() for line in str(error).splitlines()[1:]))
     if lock.read_bytes() != before:
         found.append("Cargo.lock was changed by reading the workspace")
     tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "Cargo.lock"],

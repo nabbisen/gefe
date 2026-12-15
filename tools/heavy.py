@@ -7,7 +7,9 @@ A heavy run is one that keeps the machine busy for long: a stress run, the
 benchmarks, mutation testing. The guard runs it
 
 - at the lowest priority;
-- on at most half the cores;
+- on at most half the cores: Cargo and the test harness are told so, and on
+  Linux the run is bound to half of the processors, which holds for every
+  command;
 - one at a time, in this copy of the repository;
 - after a look at the load and at the temperature;
 - pausing above 85 degrees Celsius, until below 70;
@@ -130,20 +132,44 @@ class Lock:
             self.handle = None
 
 
-def lower_priority():
-    """The lowest priority, for this process and for what it starts."""
+def lower_priority(say=print):
+    """The lowest priority, for this process and for what it starts. Says so where it cannot."""
     if child.WINDOWS:
         import ctypes
+        from ctypes import wintypes
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x00000040)  # IDLE_PRIORITY_CLASS
+        kernel.GetCurrentProcess.argtypes = []
+        kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel.SetPriorityClass.restype = wintypes.BOOL
+        if not kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x00000040):  # IDLE_PRIORITY_CLASS
+            say("heavy: the priority could not be lowered: error %d" % ctypes.get_last_error())
         return
     try:
         os.setpriority(os.PRIO_PROCESS, 0, 19)
-    except OSError:
-        pass
+    except OSError as error:
+        say("heavy: the priority could not be lowered: %s" % error)
     tool = shutil.which("ionice")
     if tool:
         subprocess.run([tool, "-c", "3", "-p", str(os.getpid())], capture_output=True)
+
+
+def bind_to_half():
+    """Bind this process, and what it starts, to half of its processors. Linux only.
+
+    Returns the number of processors that it is bound to, or None where the
+    system has no such binding. A command that does not ask how many jobs it
+    may run is held to half the cores by this, and by nothing else.
+    """
+    if not hasattr(os, "sched_setaffinity"):
+        return None
+    try:
+        allowed = sorted(os.sched_getaffinity(0))
+        half = allowed[:max(1, min(len(allowed), jobs()))]
+        os.sched_setaffinity(0, half)
+        return len(half)
+    except OSError:
+        return None
 
 
 class Report:
@@ -188,10 +214,16 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
     """
     report = Report()
     lock = Lock(lock_path or ROOT / "target" / "heavy.lock")
-    if not _wait_for(lock.take, patience, step, sleep):
-        raise Busy("another heavy run holds %s" % lock.path.name)
+    if not lock.take():
+        say("heavy: another heavy run holds %s. Waiting for it, for at most %d minutes"
+            % (lock.path.name, patience // 60))
+        if not _wait_for(lock.take, patience, step, sleep):
+            raise Busy("another heavy run holds %s" % lock.path.name)
     try:
-        lower_priority()
+        lower_priority(say)
+        if bind_to_half() is None:
+            say("heavy: this system does not bind a run to processors. Cargo and the test harness "
+                "are told to use %d" % jobs())
         env = dict(env)
         env["CARGO_BUILD_JOBS"] = str(jobs())
         env["RUST_TEST_THREADS"] = str(jobs())
@@ -207,6 +239,9 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
                 break
             if waited >= patience:
                 raise Busy("the load stayed at %.1f, at or above half the cores (%d)" % (busy, jobs()))
+            if waited == 0.0:
+                say("heavy: the load is %.1f, at or above half the cores (%d). Waiting for the machine "
+                    "to come to rest, for at most %d minutes" % (busy, jobs(), patience // 60))
             sleep(step)
             waited += step
 
@@ -252,13 +287,13 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
                                 return
                             stopped = time.monotonic()
                             say("heavy: %.0f °C, paused until below %.0f °C" % (value, COOL))
-                            _signal_group(process, signal.SIGSTOP)
+                            _signal_family(process, signal.SIGSTOP)
                             while not done.is_set():
                                 value = note(sensor())
                                 if value is None or value < COOL:
                                     break
                                 sleep(step)
-                            _signal_group(process, signal.SIGCONT)
+                            _signal_family(process, signal.SIGCONT)
                             report.paused += time.monotonic() - stopped
                             say("heavy: goes on")
                         done.wait(step)
@@ -281,13 +316,11 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
         lock.give_back()
 
 
-def _signal_group(process, number):
+def _signal_family(process, number):
+    """Stop a run, or let it go on: the child and everything that it started."""
     if child.WINDOWS:
         return
-    try:
-        os.killpg(process.pid, number)
-    except (OSError, ProcessLookupError):
-        pass
+    child.signal_family(process, number)
 
 
 def main(arguments):
@@ -298,11 +331,15 @@ def main(arguments):
     if arguments[:1] != ["--"] or len(arguments) < 2:
         print("usage: python3 tools/heavy.py [--timing] -- COMMAND [ARGUMENT ...]", file=sys.stderr)
         return 2
+    child.end_on_signals()
     try:
         outcome, report = run(arguments[1:], env=dict(os.environ), cwd=os.getcwd(), timing=timing)
     except Busy as busy:
         print("heavy: not run: %s" % busy)
         return VOID
+    except child.Ended as ended:
+        print("heavy: ended by signal %d, and the run with it" % ended.number)
+        return 128 + ended.number
     print(report.line())
     if outcome is None:
         return VOID

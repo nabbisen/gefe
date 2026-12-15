@@ -1,7 +1,11 @@
 """Self-tests of the reading of one child process: its peak of memory, its time, its end."""
 import os
 import pathlib
+import signal
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
 
 sys.dont_write_bytecode = True
@@ -14,6 +18,49 @@ MIB = 2 ** 20
 
 # A child that holds `amount` bytes of memory that it has written to.
 HOLD = "import sys; held = bytearray(b'\\x01') * int(sys.argv[1]); print(len(held))"
+
+
+# A child that starts a child of its own in another process group, as a tool
+# does that ends its work by itself. That one writes its process id into the
+# file of the first argument, and both would sleep for a minute.
+APART = ("import subprocess, sys, time\n"
+         "inner = 'import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); time.sleep(60)'\n"
+         "subprocess.Popen([sys.executable, '-c', inner, sys.argv[1]], process_group=0)\n"
+         "time.sleep(60)\n")
+
+
+def alive(pid):
+    """Whether a process runs. One that has ended and was not waited for does not count."""
+    try:
+        os.kill(pid, 0)
+    except (OSError, ProcessLookupError):
+        return False
+    try:
+        with open("/proc/%d/stat" % pid) as stat:
+            return stat.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return True
+
+
+def gone(pid, patience=10.0):
+    """Whether a process ends within `patience` seconds."""
+    until = time.monotonic() + patience
+    while alive(pid):
+        if time.monotonic() > until:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def written(path, patience=10.0):
+    """The process id that a child wrote into a file."""
+    until = time.monotonic() + patience
+    while time.monotonic() < until:
+        text = path.read_text() if path.is_file() else ""
+        if text.strip().isdigit():
+            return int(text)
+        time.sleep(0.05)
+    raise AssertionError("the child wrote no process id into %s" % path)
 
 
 def python(code, *arguments, **options):
@@ -73,6 +120,68 @@ class OneChild(unittest.TestCase):
         self.assertTrue(outcome.ended)
         self.assertNotEqual(outcome.status, 0)
         self.assertLess(outcome.seconds, 30)
+
+    @unittest.skipIf(child.WINDOWS, "process groups and sessions are those of POSIX")
+    def test_what_a_child_started_in_another_group_is_ended_with_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            note = pathlib.Path(folder) / "pid"
+            outcome = python(APART, note, limit=1.5)
+            inner = written(note)
+            self.assertTrue(outcome.ended)
+            # Not after the minute that the inner process would sleep: it was ended.
+            self.assertLess(outcome.seconds, 30)
+            self.assertTrue(gone(inner), "the process %d of another group still runs" % inner)
+
+    @unittest.skipIf(child.WINDOWS, "process groups and sessions are those of POSIX")
+    def test_the_family_of_a_child_holds_what_it_started_in_another_group(self):
+        with tempfile.TemporaryDirectory() as folder:
+            note = pathlib.Path(folder) / "pid"
+            seen = {}
+
+            def started(process):
+                seen["inner"] = written(note)
+                seen["family"] = child.family(process.pid)
+                seen["outer"] = process.pid
+                child.end(process)
+            python(APART, note, started=started)
+        self.assertIn(seen["outer"], seen["family"])
+        self.assertIn(seen["inner"], seen["family"])
+        self.assertNotIn(os.getpid(), seen["family"])
+        self.assertTrue(gone(seen["inner"]))
+
+    def test_ending_a_child_that_has_ended_does_nothing(self):
+        seen = {}
+        outcome = python("print('done')", started=lambda process: seen.update(process=process))
+        self.assertEqual(outcome.status, 0)
+        # The status is known, so nothing is signalled: the process id may belong to another by now.
+        self.assertIsNotNone(seen["process"].returncode)
+        child.end(seen["process"])
+
+    @unittest.skipIf(child.WINDOWS, "the signals are those of POSIX")
+    def test_a_request_to_end_the_script_ends_its_child_too(self):
+        # A script as `gate.py` and `heavy.py` are: it runs a child that would sleep for a minute.
+        script = ("import os, sys\n"
+                  "sys.path.insert(0, %r)\n"
+                  "import child\n"
+                  "child.end_on_signals()\n"
+                  "try:\n"
+                  "    child.run([sys.executable, '-c', %r, sys.argv[1]], env=dict(os.environ), cwd=%r)\n"
+                  "except child.Ended as ended:\n"
+                  "    sys.exit(128 + ended.number)\n"
+                  % (str(HERE), APART, str(HERE)))
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            with tempfile.TemporaryDirectory() as folder:
+                note = pathlib.Path(folder) / "pid"
+                outer = subprocess.Popen([sys.executable, "-B", "-c", script, str(note)],
+                                         start_new_session=True)
+                try:
+                    inner = written(note)
+                    outer.send_signal(number)
+                    self.assertEqual(outer.wait(timeout=20), 128 + number)
+                    self.assertTrue(gone(inner), "after signal %d the process %d still runs" % (number, inner))
+                finally:
+                    if outer.poll() is None:
+                        outer.kill()
 
     def test_the_time_of_a_child_is_measured(self):
         outcome = python("import time; time.sleep(0.5)")

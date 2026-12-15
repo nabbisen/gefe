@@ -22,10 +22,12 @@
 What holds for every gate, so that it shows the same thing wherever it runs:
 
 - The compiler and the tools are those of tools/versions. With another, the
-  gate says so in its first line and ends with a status that is not 0.
-- The lock file decides: every build is made with --locked.
+  gate says so before it runs anything and ends with a status that is not 0.
+- The lock file decides: every call of cargo that reads it is made with --locked.
 - The caller's environment does not reach a gate. A fixed list of variables is
-  passed on, and nothing else.
+  passed on, and nothing else. Flags for the compiler, a wrapper for it and
+  the folder of the build are set here, so that a configuration file of Cargo
+  outside the repository does not set them.
 - The last line names the gate, the result, the commit and the compiler.
 
 --ci       for a machine that runs nothing else: all cores, and no guard
@@ -139,6 +141,20 @@ def say(text=""):
     sys.stdout.flush()
 
 
+def write_as_utf8():
+    """Write as UTF-8 whatever the system's own encoding is.
+
+    Where a system encodes what a program writes in another way, a character
+    that the encoding does not have would end a gate in the middle of a
+    failure, and the diagnostics and the last line would be lost.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def system():
     return sys.platform if sys.platform in PASSED_ON else "linux"
 
@@ -193,6 +209,14 @@ def environment(caller, toolchain, *, jobs, offline, root):
     # Which toolchain runs, and that none is fetched on the way.
     env["RUSTUP_TOOLCHAIN"] = toolchain
     env["RUSTUP_AUTO_INSTALL"] = "0"
+    # A configuration file of Cargo outside the repository can name flags for
+    # the compiler, a wrapper for it, and another folder for the build. A
+    # variable goes before such a file, also an empty one, so each is set here.
+    env["RUSTFLAGS"] = ""
+    env["RUSTDOCFLAGS"] = ""
+    env["RUSTC_WRAPPER"] = ""
+    env["RUSTC_WORKSPACE_WRAPPER"] = ""
+    env["CARGO_TARGET_DIR"] = str(pathlib.Path(root) / "target")
     # The lists of forbidden methods and macros are those of this repository.
     env["CLIPPY_CONF_DIR"] = str(root)
     # A script of gefe reads and writes text as UTF-8, and leaves no cache behind.
@@ -204,6 +228,33 @@ def environment(caller, toolchain, *, jobs, offline, root):
     if offline:
         env["CARGO_NET_OFFLINE"] = "true"
     return env
+
+
+def settings_from_outside(caller, root):
+    """The configuration files of Cargo outside the repository that a build here reads.
+
+    Cargo reads `.cargo/config.toml` in every folder above the one it runs in,
+    and in its own folder of the user. The variables that `environment` sets go
+    before what such a file says of flags, wrappers and the folder of the
+    build. The rest of such a file still arrives: a profile, a linker, another
+    source for the registry. A gate cannot switch that off, so it says so.
+    """
+    folders = [above / ".cargo" for above in pathlib.Path(root).resolve().parents]
+    home = caller.get("CARGO_HOME")
+    try:
+        folders.append(pathlib.Path(home) if home else pathlib.Path.home() / ".cargo")
+    except RuntimeError:
+        pass          # no folder of the user is known, and so Cargo has none either
+    found = []
+    for folder in folders:
+        for name in ("config.toml", "config"):
+            path = folder / name
+            try:
+                if path.is_file() and path not in found:
+                    found.append(path)
+            except OSError:
+                pass
+    return found
 
 
 # ---------------------------------------------------------------------------
@@ -267,6 +318,15 @@ class Gate:
                           % (wanted, found or "none. Is the toolchain `%s` installed?" % toolchain))
         self.compiler = found
         say("gate %s: %s" % (self.name, found))
+        outside = settings_from_outside(self.caller, self.root)
+        note = "Cargo also reads %d configuration file%s from outside the repository" \
+               % (len(outside), "" if len(outside) == 1 else "s")
+        if outside and note not in self.notes:
+            # The names stay out of the last line, which is quoted elsewhere: they are paths of this machine.
+            for path in outside:
+                say("gate %s: Cargo also reads %s, which is no file of the repository. What it says of flags, "
+                    "wrappers and the folder of the build does not arrive; the rest does" % (self.name, path))
+            self.notes.append(note)
 
     def use_stable(self):
         version = self.versions["rust"]
@@ -384,8 +444,7 @@ class Gate:
                                   capture_output=True, text=True)
             if head.returncode != 0:
                 return "no commit"
-            status = subprocess.run(["git", "-C", str(self.root), "status", "--porcelain"],
-                                    capture_output=True, text=True)
+            status = subprocess.run(["git", "-C", str(self.root), *UNCOMMITTED], capture_output=True, text=True)
         except OSError:
             return "no commit"
         changed = " with changes that are not committed" if status.stdout.strip() else ""
@@ -425,11 +484,15 @@ class Gate:
             self.notes.append("fresh seeds")
         for build in ([], ["--release"]):
             kind = "release" if build else "debug"
-            outcome = self.cargo("test", "--locked", *selection, *build, env=env,
-                                 what="the tests of the %s build" % kind)
-            if fresh and not re.search(r"^test %s \.\.\. ok$" % re.escape(FRESH_MARKER), outcome.output, re.M):
-                raise Failed("the test `%s` of %s did not run in the %s build, so this was not the fresh "
-                             "pass" % (FRESH_MARKER, FRESH_PACKAGE, kind))
+            self.cargo("test", "--locked", *selection, *build, env=env, what="the tests of the %s build" % kind)
+            if fresh:
+                # The marker is asked for by itself, in its package: the same test in
+                # another package would show nothing about this one.
+                outcome = self.cargo("test", "--locked", "-p", FRESH_PACKAGE, *build, "--lib", "--",
+                                     "--exact", FRESH_MARKER, env=env, check=False)
+                if outcome.status != 0 or not fresh_marker_ran(outcome.output):
+                    raise Failed("the test `%s` of %s did not run in the %s build, so this was not the "
+                                 "fresh pass" % (FRESH_MARKER, FRESH_PACKAGE, kind))
 
     def nostd(self):
         self.use_stable()
@@ -459,7 +522,7 @@ class Gate:
         offline = ["--offline"] if self.offline else []
         if self.offline:
             self.notes.append("offline: the advisories are those of the last fetch")
-        self.cargo("deny", "--manifest-path", "Cargo.toml", *offline, "check", what="cargo-deny")
+        self.cargo("deny", "--manifest-path", "Cargo.toml", "--locked", *offline, "check", what="cargo-deny")
 
     def docs(self):
         self.use_stable()
@@ -469,6 +532,17 @@ class Gate:
             raise Failed("docs/tools holds no test")
         for test in tests:
             self.python(test.relative_to(self.root).as_posix(), what="the tests of the tools of the documentation")
+        self.generated_pages()
+        self.python("docs/tools/check.py", ".", what="the checks of the documentation")
+        self.python("docs/tools/links.py", ".", what="the check of the links")
+        self.run(["mdbook", "build", "docs", "--dest-dir", str(self.root / "target" / "book")],
+                 what="the build of the book")
+        env = dict(self.env, RUSTDOCFLAGS="-D warnings")
+        self.cargo("doc", "--locked", "--workspace", "--no-deps", "--config", 'build.warnings="deny"', env=env,
+                   what="the API documentation")
+
+    def generated_pages(self):
+        """Run the generator of the documentation, and fail where it changed a page."""
         pages = self.root / "docs" / "src"
         before = {p: p.read_bytes() for p in sorted(pages.rglob("*")) if p.is_file()}
         self.python("docs/tools/generate.py", ".", what="the generator of the documentation")
@@ -478,13 +552,6 @@ class Gate:
         if stale:
             raise Failed("the generated pages were not up to date: %s. They are written now: commit them"
                          % ", ".join(stale))
-        self.python("docs/tools/check.py", ".", what="the checks of the documentation")
-        self.python("docs/tools/links.py", ".", what="the check of the links")
-        self.run(["mdbook", "build", "docs", "--dest-dir", str(self.root / "target" / "book")],
-                 what="the build of the book")
-        env = dict(self.env, RUSTDOCFLAGS="-D warnings")
-        self.cargo("doc", "--locked", "--workspace", "--no-deps", "--config", 'build.warnings="deny"', env=env,
-                   what="the API documentation")
 
     def programs(self, package, selection, missing):
         """Build programs of a package in a release build, and return name -> path."""
@@ -569,8 +636,12 @@ class Gate:
         outcome, _ = self.guarded(["cargo", "mutants", *sum((["--package", name] for name in CORE_CRATES), []),
                                    "--cargo-arg=--locked", "--output", "target", "--no-shuffle",
                                    "--colors", "never"], timing=False)
+        count = mutants_found(outcome.output)
+        self.notes.append("mutants found: %s" % ("not said" if count is None else count))
         if outcome.status != 0:
             raise Failed("cargo-mutants ended with status %d" % outcome.status)
+        if count is None:
+            raise Failed("cargo-mutants did not say how many mutants it found, so the run shows nothing")
 
     def miri(self):
         self.use_nightly()
@@ -583,10 +654,7 @@ class Gate:
             outcome = self.cargo("miri", "test", "--locked", "--target", target, "-p", "joint-tests",
                                  "--", PINNED_MODULE,
                                  what="the pinned runs under the interpreter for %s" % target)
-            ran = sum(int(n) for n in re.findall(r"^test result: ok\. (\d+) passed", outcome.output, re.M))
-            if files and ran == 0:
-                raise Failed("%s holds %d pinned files, and no test of `%s` ran under the interpreter for %s"
-                             % (PINNED_FOLDER, len(files), PINNED_MODULE, target))
+            ran = pinned_runs(outcome.output, len(files), target)
             self.notes.append("%s: %d pinned runs" % (target, ran))
 
     def latest(self):
@@ -610,13 +678,15 @@ class Gate:
         a push of another commit than the one that is checked out.
         """
         self.use_stable()
-        dirty = self.git("status", "--porcelain").splitlines()
+        dirty = self.git(*UNCOMMITTED).splitlines()
         if dirty:
             raise Refused("REFUSED: the tree holds changes that are not committed, so what would pass is not "
                           "what would be pushed: %s%s" % (", ".join(line[3:] for line in dirty[:5]),
                                                           " and more" if len(dirty) > 5 else ""))
         head = self.git("rev-parse", "HEAD").strip()
-        for commit in pushed or []:
+        for name in pushed or []:
+            # A tag with a message is an object of its own: what counts is the commit that it names.
+            commit = self.git("rev-parse", "--verify", name + "^{commit}").strip()
             if commit != head:
                 raise Refused("REFUSED: the push sends commit %s, and commit %s is checked out. The gates "
                               "check what is checked out" % (commit[:12], head[:12]))
@@ -627,7 +697,10 @@ class Gate:
             say("gate %s: %s is not known here, so every package counts as changed" % (self.name, REMOTE_MAIN))
             paths = None
         else:
-            paths = [p for p in self.git("diff", "--name-only", REMOTE_MAIN, "HEAD").splitlines() if p.strip()]
+            # Without the pairing of renames: a file that moved out of a package changed that
+            # package, and the pairing would name the new place only.
+            paths = [p for p in self.git("diff", "--name-only", "--no-renames", REMOTE_MAIN, "HEAD").splitlines()
+                     if p.strip()]
         changed, manifests = changed_packages(paths, packages)
         plan = [("fmt", None), ("rules", None), ("docs", None)]
         if changed:
@@ -673,6 +746,51 @@ class Gate:
             return 1
         say(self.last_line("PASSED"))
         return 0
+
+
+# What git is asked for the changes that are not committed. A file that git
+# does not track yet counts, whatever the caller's settings of git say.
+UNCOMMITTED = ("status", "--porcelain", "--untracked-files=all")
+
+
+def fresh_marker_ran(output):
+    """Whether the output of the test harness shows that the marker of the fresh pass ran, alone."""
+    return (re.search(r"^test %s \.\.\. ok$" % re.escape(FRESH_MARKER), output, re.M) is not None
+            and re.search(r"^test result: ok\. 1 passed; 0 failed", output, re.M) is not None)
+
+
+def pinned_runs(output, files, target):
+    """The number of pinned runs that passed under the interpreter. Fails where files exist and none ran."""
+    ran = sum(int(n) for n in re.findall(r"^test result: ok\. (\d+) passed", output, re.M))
+    if files and ran == 0:
+        raise Failed("%s holds %d pinned files, and no test of `%s` ran under the interpreter for %s"
+                     % (PINNED_FOLDER, files, PINNED_MODULE, target))
+    return ran
+
+
+def mutants_found(output):
+    """The number of mutants that cargo-mutants says it found, or None where it does not say."""
+    found = re.search(r"^Found (\d+) mutants? to test", output, re.M)
+    return int(found.group(1)) if found else None
+
+
+def pushed_commits(lines):
+    """The commits that a push sends, from what git gives its hook.
+
+    Each line names one reference: local name, local commit, remote name,
+    remote commit. A reference that is deleted has a local commit of zeros.
+    A line of another form is a failure: the hook would check nothing.
+    """
+    found = []
+    for line in lines:
+        fields = line.split()
+        if not fields:
+            continue
+        if len(fields) != 4:
+            raise Failed("the hook was given a line that is not of git's form: %s" % line.strip())
+        if set(fields[1]) != {"0"}:
+            found.append(fields[1])
+    return found
 
 
 # A document changes no package: the gate `docs` reads it, and that gate always runs.
@@ -724,9 +842,16 @@ def changed_packages(paths, packages):
     return changed, manifests
 
 
+# The name under which rustup installs the newest stable compiler, for the
+# notice `latest`. It is no version, and it stands here so that no workflow
+# and no page has to write it.
+NEWEST_STABLE = "stable"
+
+
 def print_versions(root, name):
     values = read_versions(root)
     values["msrv"] = minimum_rust(root)
+    values["latest"] = NEWEST_STABLE
     if name is None:
         for key in sorted(values):
             print("%s = %s" % (key, values[key]))
@@ -759,19 +884,24 @@ def main(arguments):
     versions.add_argument("name", nargs="?", help="print this one value")
     options = parser.parse_args(arguments)
 
+    write_as_utf8()
+    child.end_on_signals()
     try:
         if options.gate == "versions":
             return print_versions(ROOT, options.name)
         pushed = None
         if options.gate == "prepush" and options.hook:
-            # git names each reference that is pushed: local name, local commit, remote name, remote commit.
-            pushed = [fields[1] for fields in (line.split() for line in sys.stdin)
-                      if len(fields) == 4 and set(fields[1]) != {"0"}]
+            pushed = pushed_commits(sys.stdin)
         gate = Gate(options.gate, ci=options.ci, offline=options.offline)
     except Failed as failed:
         say("gate %s: %s" % (options.gate, failed))
         return 2
-    return gate.call(fresh=getattr(options, "fresh", False), pushed=pushed)
+    try:
+        return gate.call(fresh=getattr(options, "fresh", False), pushed=pushed)
+    except child.Ended as ended:
+        say("gate %s: ended by signal %d, and what it ran with it" % (options.gate, ended.number))
+        say(gate.last_line("FAILED"))
+        return 128 + ended.number
 
 
 if __name__ == "__main__":

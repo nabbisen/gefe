@@ -62,18 +62,118 @@ def _peak_windows(handle):
     return int(counters.PeakWorkingSetSize)
 
 
+def _listed():
+    """Every process that the system lists: pid -> (parent, session). POSIX only.
+
+    Linux shows them under `/proc`. Elsewhere the system's `ps` is asked.
+    """
+    found = {}
+    if os.path.isdir("/proc/self"):
+        for entry in os.listdir("/proc"):
+            if not entry.isdigit():
+                continue
+            try:
+                with open("/proc/%s/stat" % entry, "rb") as stat:
+                    # The name of the program stands in brackets and may hold anything.
+                    fields = stat.read().decode("utf-8", "replace").rsplit(")", 1)[1].split()
+                found[int(entry)] = (int(fields[1]), int(fields[3]))
+            except (OSError, ValueError, IndexError):
+                continue
+        return found
+    try:
+        done = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,sess="], capture_output=True, text=True)
+    except OSError:
+        return found
+    for line in done.stdout.splitlines():
+        fields = line.split()
+        try:
+            found[int(fields[0])] = (int(fields[1]), int(fields[2]) if fields[2].isdigit() else -1)
+        except (ValueError, IndexError):
+            continue
+    return found
+
+
+def family(pid):
+    """`pid` and everything that it started, as the system lists it now.
+
+    A tool may start its work in a process group of its own, which a signal
+    to the group of `pid` does not reach. The family is therefore: what
+    descends from `pid`, and what is in the session that `pid` leads, which
+    holds a process whose parent has ended.
+    """
+    listed = _listed()
+    found = [pid]
+    seen = {pid}
+    for one in found:
+        for other, (parent, _) in listed.items():
+            if parent == one and other not in seen:
+                seen.add(other)
+                found.append(other)
+    for other, (_, session) in listed.items():
+        if session == pid and other not in seen:
+            seen.add(other)
+            found.append(other)
+    return found
+
+
+def signal_family(process, number):
+    """Send a signal to a child and to everything that it started. POSIX only.
+
+    The list is read again until a round finds no process that the round
+    before did not signal: a process that was just started is caught too.
+    """
+    if process.returncode is not None:
+        return
+    signalled = set()
+    for _ in range(20):
+        fresh = [pid for pid in family(process.pid) if pid not in signalled]
+        if not fresh:
+            return
+        for pid in fresh:
+            signalled.add(pid)
+            try:
+                os.kill(pid, number)
+            except (OSError, ProcessLookupError):
+                pass
+
+
 def end(process):
     """End a child and everything that it started."""
-    if process.poll() is not None:
+    # `returncode` is set where the child was waited for. It is not asked for
+    # here: asking would take the child's status away from the one who waits.
+    if process.returncode is not None:
         return
     try:
         if WINDOWS:
             subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
         else:
             # A stopped process does not die of a signal that it never sees.
-            os.killpg(process.pid, signal.SIGKILL)
+            signal_family(process, signal.SIGKILL)
     except (OSError, ProcessLookupError):
         pass
+
+
+class Ended(BaseException):
+    """This script was told to end. `run` ends its child on the way out."""
+
+    def __init__(self, number):
+        super().__init__("signal %d" % number)
+        self.number = number
+
+
+def end_on_signals():
+    """Make a request to end this script end its child too.
+
+    Without this, a closed terminal or a `kill` would end the script and leave
+    the child running, or stopped for ever. Called once, by a script that is
+    run as a program.
+    """
+    def ended(number, _frame):
+        raise Ended(number)
+    for name in ("SIGTERM", "SIGHUP"):
+        number = getattr(signal, name, None)
+        if number is not None:
+            signal.signal(number, ended)
 
 
 def run(command, *, env, cwd, capture=False, echo=True, started=None, limit=None):

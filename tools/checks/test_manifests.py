@@ -16,7 +16,7 @@ def found(packages):
         return manifests.problems(fixtures.write(folder, packages))
 
 
-# trace: TH-32 QLT-07
+# trace: TH-32
 class Manifests(unittest.TestCase):
     def one(self, packages, *words):
         problems = found(packages)
@@ -63,6 +63,11 @@ class Manifests(unittest.TestCase):
         packages["benches"]["version"] = 'version = "0.1.0-dev"'
         self.one(packages, "benches", "`version` is not inherited")
 
+    def test_a_minimum_rust_version_of_its_own_is_refused(self):
+        packages = fixtures.base()
+        packages["benches"]["rust-version"] = 'rust-version = "1.90"'
+        self.one(packages, "benches", "`rust-version` is not inherited")
+
     def test_an_edition_of_its_own_is_refused(self):
         packages = fixtures.base()
         packages["benches"]["edition"] = 'edition = "2021"'
@@ -80,17 +85,6 @@ class Manifests(unittest.TestCase):
         packages = fixtures.base()
         packages["gefe-core"]["dependencies"] = ['gefe-math = "=0.1.0-dev"']
         self.one(packages, "gefe-core", "gefe-math", "not a dependency by path")
-
-    def test_a_default_feature_is_refused(self):
-        packages = fixtures.base()
-        packages["gefe-core"]["dev-dependencies"] = ['proptest = "1"']
-        self.one(packages, "gefe-core", "proptest", "default features")
-
-    def test_a_named_feature_without_the_defaults_is_accepted(self):
-        packages = fixtures.base()
-        packages["gefe-core"]["dev-dependencies"] = [
-            'proptest = { version = "1", default-features = false, features = ["std"] }']
-        self.assertEqual(found(packages), [])
 
     def test_a_reference_crate_that_is_not_pinned_is_refused(self):
         packages = fixtures.base()
@@ -127,6 +121,26 @@ class Manifests(unittest.TestCase):
         packages = fixtures.base()
         packages["gefe-core"]["dev-dependencies"] = ['proptest = { version = "*", default-features = false }']
         self.one(packages, "gefe-core", "proptest", "accepts anything")
+
+
+# trace: TH-32 QLT-07
+class DefaultFeatures(unittest.TestCase):
+    def one(self, packages, *words):
+        problems = found(packages)
+        self.assertEqual(len(problems), 1, problems)
+        for word in words:
+            self.assertIn(word, problems[0])
+
+    def test_a_default_feature_is_refused(self):
+        packages = fixtures.base()
+        packages["gefe-core"]["dev-dependencies"] = ['proptest = "1"']
+        self.one(packages, "gefe-core", "proptest", "default features")
+
+    def test_a_named_feature_without_the_defaults_is_accepted(self):
+        packages = fixtures.base()
+        packages["gefe-core"]["dev-dependencies"] = [
+            'proptest = { version = "1", default-features = false, features = ["std"] }']
+        self.assertEqual(found(packages), [])
 
 
 if __name__ == "__main__":

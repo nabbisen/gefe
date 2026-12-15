@@ -29,6 +29,17 @@ GAPS = [sys.executable, "-B", "-c",
         "print('%.3f' % longest)\n"]
 SHOW = [sys.executable, "-B", "-c",
         "import os; print(os.environ['CARGO_BUILD_JOBS'], os.environ['RUST_TEST_THREADS'])"]
+# A child that starts the program of GAPS in a process group of its own, as a
+# tool does that ends its work by itself, and passes on what that one says.
+GAPS_APART = [sys.executable, "-B", "-c",
+              "import subprocess, sys\n"
+              "done = subprocess.run([sys.executable, '-c', sys.argv[1]], process_group=0, capture_output=True, text=True)\n"
+              "print(done.stdout.strip())\n", GAPS[-1]]
+# A child that says its priority, and how many processors it may run on.
+PLACE = [sys.executable, "-B", "-c",
+         "import os\n"
+         "print(os.getpriority(os.PRIO_PROCESS, 0) if hasattr(os, 'getpriority') else 'none',\n"
+         "      len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else 'none')\n"]
 
 
 class Readings:
@@ -86,6 +97,47 @@ class Guard(unittest.TestCase):
         self.assertTrue(any("paused until below 70" in line for line in said), said)
         self.assertTrue(any("goes on" in line for line in said), said)
         self.assertIn("paused for", report.line())
+
+    @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
+    def test_a_pause_holds_what_the_run_started_in_another_group(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, report, _ = guarded(GAPS_APART, folder, step=0.2,
+                                         sensor=Readings(50.0, 50.0, 50.0, 90.0, 80.0, 75.0, 72.0, 60.0))
+        self.assertEqual(outcome.status, 0)
+        self.assertGreaterEqual(float(outcome.output), 0.4, outcome.output)
+        self.assertGreaterEqual(report.paused, 0.4)
+
+    @unittest.skipIf(child.WINDOWS, "the priority of a process is read in another way on this system")
+    def test_a_run_has_the_lowest_priority(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, _, said = guarded(PLACE, folder)
+        self.assertEqual(outcome.output.split()[0], "19", said)
+
+    @unittest.skipUnless(hasattr(os, "sched_getaffinity"), "this system does not bind a run to processors")
+    def test_a_run_is_bound_to_at_most_half_the_cores(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outcome, _, said = guarded(PLACE, folder)
+        self.assertLessEqual(int(outcome.output.split()[1]), heavy.jobs(), said)
+        self.assertGreaterEqual(int(outcome.output.split()[1]), 1)
+
+    def test_a_run_that_waits_says_what_it_waits_for(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = heavy.Lock(pathlib.Path(folder) / "heavy.lock")
+            self.assertTrue(other.take())
+            said = []
+            try:
+                with self.assertRaises(heavy.Busy):
+                    heavy.run(SHOW, env=dict(os.environ), cwd=HERE, capture=True, echo=False, patience=0.1,
+                              step=0.05, lock_path=pathlib.Path(folder) / "heavy.lock", say=said.append,
+                              sensor=Readings(50.0), load_of=lambda: 0.0)
+            finally:
+                other.give_back()
+            self.assertTrue(any("Waiting for it" in line for line in said), said)
+            with self.assertRaises(heavy.Busy):
+                heavy.run(SHOW, env=dict(os.environ), cwd=HERE, capture=True, echo=False, patience=0.1,
+                          step=0.05, lock_path=pathlib.Path(folder) / "heavy.lock", say=said.append,
+                          sensor=Readings(50.0), load_of=lambda: float(heavy.cores()))
+            self.assertTrue(any("Waiting for the machine to come to rest" in line for line in said), said)
 
     def test_a_run_that_measures_time_is_void_above_the_threshold_and_repeated_after_cooling(self):
         # In the first attempt the temperature passes the threshold. The second stays cool.

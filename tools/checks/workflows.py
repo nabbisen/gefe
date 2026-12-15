@@ -1,12 +1,28 @@
 """The workflows of CI: what ADR-0033 and RFC 001 ask of each file.
 
-1. Every action is one of the host's own, and is pinned to a commit.
+1. Every action is one of the host's own, is pinned to a commit, and is one of
+   the table below, with the settings that the table names.
 2. The token only reads, and no secret is used.
 3. A runner is named by its version.
 4. No workflow states the version of a toolchain or of a tool.
 5. Every step installs a toolchain or a tool at the version that
-   `gate.py versions` prints, or calls `tools/gate.py`. A workflow contains no
-   check of its own.
+   `gate.py versions` prints, or calls a gate of `tools/gate.py`. A workflow
+   contains no check of its own.
+6. A step that fails fails the run: nothing is skipped, and nothing may fail
+   but the job of the notice `latest`.
+
+**Everything is refused that is not named here.** The rules are lists of what
+a workflow may hold: the keys at each level, the settings of each action, the
+gates and their options, the tools that are installed. A key, a setting or a
+word that a list does not name is a problem, also where it would be harmless.
+A list of what is forbidden would pass whatever its author did not think of,
+and the host has many ways to run code or to hide a failure: a shell of
+another kind, a container, an expression, a variable that a tool reads, a
+step that may fail.
+
+A value of a matrix is pasted into a line by the host before a shell reads
+it. The check therefore reads each line once for every value, as the shell
+will see it.
 
 The standard library has no reader for YAML. This file reads the small part of
 the language that a workflow of gefe needs, and refuses everything else: a
@@ -28,11 +44,15 @@ class Unreadable(Exception):
 # ---------------------------------------------------------------------------
 # Reading
 
-def strip_comment(line):
+def strip_comment(line, number):
     """The line without its comment. A `#` starts one at the start of a line or after a blank."""
     quote = None
     for i, c in enumerate(line):
         if quote:
+            if c == "\\" and quote == '"':
+                # In double quotes a backslash changes what the next character means,
+                # a quote among them. This check does not read that form.
+                raise Unreadable(number, "a backslash inside double quotes")
             if c == quote:
                 quote = None
         elif c in "'\"":
@@ -72,9 +92,15 @@ class Reader:
         for number, line in enumerate(self.raw, 1):
             if "\t" in line:
                 raise Unreadable(number, "a tab")
+            if any(ord(c) < 32 or ord(c) == 127 for c in line.rstrip("\r")) or "\r" in line.rstrip("\r"):
+                raise Unreadable(number, "a control character")
+            if not line.isascii():
+                # A blank of another kind is a blank to this check and none to a shell.
+                raise Unreadable(number, "a character outside ASCII")
+            line = line.rstrip("\r")
             if line.strip() == "---" or line.strip() == "...":
                 raise Unreadable(number, "more than one document")
-            content = strip_comment(line)
+            content = strip_comment(line, number)
             if content.strip():
                 self.lines.append((number, len(content) - len(content.lstrip(" ")), content.strip()))
         self.at = 0
@@ -177,64 +203,213 @@ def read(text):
 
 
 # ---------------------------------------------------------------------------
-# The rules
+# The rules: what a workflow may hold
 
 READ_ONLY = {"contents": "read"}
-ACTION = re.compile(r"^actions/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}$")
+BASH = {"run": {"shell": "bash"}}
 RUNNER = re.compile(r"^(ubuntu|macos|windows)-\d+(\.\d+)?(-arm)?$")
+PINNED = re.compile(r"^(actions/[A-Za-z0-9_.-]+)@[0-9a-f]{40}$")
 MATRIX = re.compile(r"^\$\{\{ matrix\.([A-Za-z_][A-Za-z0-9_-]*) \}\}$")
-
-# What a line of a `run:` step may be. First the two forms with blanks inside
-# are replaced by one word each, then every word is looked at.
-VERSION_OF = re.compile(r'"\$\(python3? tools/gate\.py versions [a-z][a-z0-9-]*\)"')
-MATRIX_IN_LINE = re.compile(r"\$\{\{ matrix\.[A-Za-z_][A-Za-z0-9_-]* \}\}")
-OPTION = re.compile(r"^--[a-z][a-z0-9-]*$")
-WORD = re.compile(r"^[A-Za-z][A-Za-z0-9_,-]*$")
+MATRIX_IN_LINE = re.compile(r"\$\{\{ matrix\.([A-Za-z_][A-Za-z0-9_-]*) \}\}")
+EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}")
 STATED = re.compile(r"\d+\.\d+|\b(stable|beta|nightly)\b")
 
-COMMANDS = (
-    ("python3", "tools/gate.py"),
-    ("python", "tools/gate.py"),
-    ("rustup", "toolchain", "install"),
-    ("rustup", "target", "add"),
-    ("rustup", "component", "add"),
-    ("cargo", "install"),
-)
+# The gates that a workflow may call, and the options of a call. `--ci` is not
+# an option here: every call has it. `prepush` is for a developer's machine,
+# and `versions` checks nothing.
+GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "stress", "miri", "latest",
+         "mutants", "bench")
+GATE_OPTIONS = {"--fresh": ("test",)}
+# The job of this gate may fail without failing the run (RFC 001, "CI").
+NOTICE = "latest"
+
+# What `gate.py versions NAME` may be asked for: a toolchain, or a tool.
+TOOLCHAINS = ("rust", "nightly", "msrv", "latest")
+TOOLS = ("cargo-deny", "cargo-mutants", "mdbook")
+
+# The keys of each level.
+WORKFLOW_KEYS = ("name", "on", "permissions", "defaults", "jobs")
+TRIGGERS = ("push", "pull_request", "workflow_dispatch", "schedule")
+JOB_KEYS = ("name", "runs-on", "strategy", "timeout-minutes", "needs", "permissions", "defaults",
+            "continue-on-error", "steps")
+STRATEGY_KEYS = ("fail-fast", "max-parallel", "matrix")
+
+PLAIN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+NUMBER = re.compile(r"^[0-9]{1,6}$")
+A_PATH = re.compile(r"^~?[A-Za-z0-9_./-]+$")
+BRANCH = re.compile(r"^[A-Za-z0-9_./*-]+$")
+# What an expression may read: a value of the matrix, the system of the runner, a hash of files.
+READABLE = re.compile(r"^ (matrix\.[A-Za-z_][A-Za-z0-9_-]*|runner\.os|runner\.arch|"
+                      r"hashFiles\('[A-Za-z0-9_.*/-]+'(, '[A-Za-z0-9_.*/-]+')*\)) $")
+
+
+def _false(value):
+    return None if value == "false" else "has to be `false`"
+
+
+def _number(value):
+    return None if isinstance(value, str) and NUMBER.match(value) else "has to be a number"
+
+
+def _paths(value):
+    lines = value.splitlines() if isinstance(value, str) else []
+    if not lines or not all(A_PATH.match(line) and ".." not in line for line in lines):
+        return "has to be a path, or one path to a line"
+    return None
+
+
+def _key(value):
+    return None if isinstance(value, str) and value.strip() else "has to be a text"
+
+
+# The actions that a workflow may use, each with its settings: name -> (the
+# settings that it has to have, the settings that it may have). A setting is a
+# function that says what is wrong with a value, or None.
+ACTIONS = {
+    # The token of the run is not left behind in the copy, where a later step could read it.
+    "actions/checkout": ({"persist-credentials": _false}, {"fetch-depth": _number}),
+    "actions/cache": ({"path": _paths, "key": _key}, {}),
+}
+
+
+def expressions(text):
+    """What is wrong with the expressions of a text, as a list."""
+    found = []
+    for inner in EXPRESSION.findall(text):
+        if not READABLE.match(inner):
+            found.append("the expression `${{%s}}` reads something else than a value of the matrix, the "
+                         "system of the runner, or a hash of files" % inner)
+    if "${{" in EXPRESSION.sub("", text) or "}}" in EXPRESSION.sub("", text):
+        found.append("an expression that does not end on its line: `%s`" % text.splitlines()[0])
+    return found
+
+
+# A version that `gate.py versions` prints, as a shell writes it. In a line it
+# is replaced by one word that begins with a character which no file may hold.
+VERSION_OF = re.compile(r'"\$\(python3? tools/gate\.py versions ([a-z][a-z0-9-]*)\)"')
+MARK = "\x00"
+
+
+def words_of(line):
+    """The words of a line. A version of tools/versions is one word: the mark, and its name."""
+    return VERSION_OF.sub(lambda found: " %s%s " % (MARK, found.group(1)), line).split()
+
+
+def versions_in(words):
+    return [word[1:] for word in words if word.startswith(MARK)]
 
 
 def run_line(line):
-    """What is wrong with one line of a `run:` step, or None."""
-    words = MATRIX_IN_LINE.sub("<matrix>", VERSION_OF.sub("<version>", line)).split()
-    command = next((c for c in COMMANDS if tuple(words[:len(c)]) == c), None)
-    if command is None:
-        return ("it is neither a call of tools/gate.py nor the installation of a toolchain or a tool. "
-                "A workflow contains no check of its own")
-    rest = words[len(command):]
-    wrong = None
-    if command[0] in ("python3", "python"):
-        if "<version>" in rest:
-            wrong = "a call of a gate takes no version"
-    elif command == ("cargo", "install"):
-        if "--locked" not in rest:
-            wrong = "a tool is installed with its lock file: `--locked`"
-        elif "--version" not in rest or rest[rest.index("--version") + 1:][:1] != ["<version>"]:
-            wrong = ('a tool is installed at the version of tools/versions: '
-                     '`--version "$(python3 tools/gate.py versions NAME)"`')
-    elif command == ("rustup", "toolchain", "install"):
-        if rest[:1] != ["<version>"]:
-            wrong = ('a toolchain is installed at the version of tools/versions: '
-                     '`"$(python3 tools/gate.py versions NAME)"`')
-    # A target or a component: for the toolchain that tools/versions names.
-    elif "--toolchain" not in rest or rest[rest.index("--toolchain") + 1:][:1] != ["<version>"]:
-        wrong = 'it names no toolchain of tools/versions: `--toolchain "$(python3 tools/gate.py versions NAME)"`'
+    """What is wrong with one line of a `run:` step, as the shell will see it, or None."""
+    if "${{" in line:
+        return "an expression that is no value of the matrix"
+    words = words_of(line)
+    # First what the command asks for, so that the report names it. Then every
+    # word: a command that is right in its form still holds nothing of the shell.
+    wrong = command_line(words)
     if wrong:
         return wrong
-    for word in rest:
-        if word in ("<version>", "<matrix>"):
-            continue
-        if not (OPTION.match(word) or WORD.match(word)):
-            return "`%s` is no plain word and no option: one command to a line, and nothing of the shell" % word
+    for word in words:
+        if MARK in word[1:] or (not word.startswith(MARK) and not re.match(r"^(--)?[A-Za-z][A-Za-z0-9_,./-]*$", word)):
+            return "`%s` is no plain word and no option: one command to a line, and nothing of the shell" \
+                   % word.replace(MARK, "")
     return None
+
+
+def command_line(words):
+    """What is wrong with the words of a line as a command, or None."""
+    if words[:2] in (["python3", "tools/gate.py"], ["python", "tools/gate.py"]):
+        rest = words[2:]
+        if not rest or rest[0] not in GATES:
+            return "it calls no gate that a workflow may call: %s" % ", ".join(GATES)
+        if versions_in(rest):
+            return "a call of a gate takes no version"
+        options = rest[1:]
+        if "--ci" not in options:
+            return "a gate is called with `--ci` in a workflow"
+        for option in options:
+            if option == "--ci":
+                continue
+            if option not in GATE_OPTIONS or rest[0] not in GATE_OPTIONS[option]:
+                return "`%s` is no option of the gate `%s` in a workflow" % (option, rest[0])
+        if len(set(options)) != len(options):
+            return "an option twice"
+        return None
+    if words[:3] == ["rustup", "toolchain", "install"]:
+        rest = words[3:]
+        if len(rest) < 1 or not rest[0].startswith(MARK) or rest[0][1:] not in TOOLCHAINS:
+            return ('a toolchain is installed at the version of tools/versions: '
+                    '`"$(python3 tools/gate.py versions NAME)"`, with one of %s' % ", ".join(TOOLCHAINS))
+        return _options(rest[1:], {"--profile": ("minimal",), "--component": None, "--target": None,
+                                   "--no-self-update": ()})
+    if words[:3] in (["rustup", "target", "add"], ["rustup", "component", "add"]):
+        rest = words[3:]
+        if "--toolchain" not in rest:
+            return 'it names no toolchain of tools/versions: `--toolchain "$(python3 tools/gate.py versions NAME)"`'
+        at = rest.index("--toolchain")
+        named = rest[at + 1:at + 2]
+        if not named or not named[0].startswith(MARK) or named[0][1:] not in TOOLCHAINS:
+            return 'it names no toolchain of tools/versions: `--toolchain "$(python3 tools/gate.py versions NAME)"`'
+        others = rest[:at] + rest[at + 2:]
+        if not others or not all(PLAIN.match(word.replace(".", "x")) for word in others):
+            return "it names no target or component, as plain words"
+        return None
+    if words[:2] == ["cargo", "install"]:
+        rest = words[2:]
+        # In this order and nothing else: the lock file of the tool, its name, its version.
+        if len(rest) != 4 or rest[0] != "--locked" or rest[2] != "--version" or not rest[3].startswith(MARK):
+            return ('a tool is installed as `cargo install --locked NAME --version '
+                    '"$(python3 tools/gate.py versions NAME)"`, and with nothing else')
+        if rest[1] not in TOOLS:
+            return "`%s` is no tool of tools/versions: %s" % (rest[1], ", ".join(TOOLS))
+        if rest[3][1:] != rest[1]:
+            return "the tool `%s` is installed at the version of `%s`" % (rest[1], rest[3][1:])
+        return None
+    return ("it is neither a call of tools/gate.py nor the installation of a toolchain or a tool. "
+            "A workflow contains no check of its own")
+
+
+def _options(words, allowed):
+    """What is wrong with the options of a line. `allowed`: option -> its values, None for any plain
+    word, () for none."""
+    at = 0
+    seen = set()
+    while at < len(words):
+        option = words[at]
+        if option not in allowed:
+            return "`%s` is no option that a workflow may give here" % option.replace(MARK, "")
+        if option in seen:
+            return "the option `%s` twice" % option
+        seen.add(option)
+        values = allowed[option]
+        at += 1
+        if values == ():
+            continue
+        if at >= len(words):
+            return "the option `%s` has no value" % option
+        value = words[at]
+        if values is None:
+            if not re.match(r"^[A-Za-z][A-Za-z0-9_,-]*$", value):
+                return "`%s` is no plain word" % value.replace(MARK, "")
+        elif value not in values:
+            return "the option `%s` takes %s" % (option, " or ".join(values))
+        at += 1
+    return None
+
+
+def expanded(line, matrix):
+    """The line once for every value of the matrix that it names: (line, None), or (None, problem)."""
+    keys = []
+    for key in MATRIX_IN_LINE.findall(line):
+        if key not in keys:
+            keys.append(key)
+    lines = [line]
+    for key in keys:
+        values = matrix.get(key)
+        if not isinstance(values, list) or not values:
+            return [(None, "it names `matrix.%s`, and the matrix has no such list" % key)]
+        lines = [one.replace("${{ matrix.%s }}" % key, str(value)) for one in lines for value in values]
+    return [(one, None) for one in lines]
 
 
 def walk(node, path=()):
@@ -259,13 +434,67 @@ def scalars(node):
         yield node
 
 
+def unknown(mapping, allowed, where):
+    """A problem for each key of a mapping that the list does not name."""
+    return ["%s: the key `%s` is not one that a workflow of gefe may hold here. Allowed: %s"
+            % (where, key, ", ".join(allowed)) for key in mapping if key not in allowed]
+
+
+def triggers(value):
+    """What is wrong with `on:`."""
+    found = []
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, list):
+        value = {name: None for name in value if isinstance(name, str)} if all(
+            isinstance(name, str) for name in value) else None
+    if not isinstance(value, dict) or not value:
+        return ["`on` names no event that starts the workflow"]
+    for name, below in value.items():
+        if name not in TRIGGERS:
+            found.append("`on`: the event `%s` is not one that a workflow of gefe may start with. Allowed: %s"
+                         % (name, ", ".join(TRIGGERS)))
+        elif name == "workflow_dispatch":
+            if below is not None:
+                found.append("`on`: `workflow_dispatch` takes no input")
+        elif name == "schedule":
+            good = isinstance(below, list) and below and all(
+                isinstance(one, dict) and list(one) == ["cron"] and isinstance(one["cron"], str)
+                and re.fullmatch(r"[0-9*/, -]+", one["cron"]) for one in below)
+            if not good:
+                found.append("`on`: `schedule` is a list of `cron:` lines")
+        elif below is not None:
+            good = isinstance(below, dict) and all(
+                key in ("branches", "branches-ignore", "tags") and isinstance(names, list) and names
+                and all(isinstance(one, str) and BRANCH.match(one) for one in names)
+                for key, names in below.items())
+            if not good:
+                found.append("`on`: `%s` holds nothing, or lists of names under `branches`, "
+                             "`branches-ignore` or `tags`" % name)
+    return found
+
+
+def gates_called(job):
+    """The gates that the `run` steps of a job call, as far as a line names one."""
+    matrix = (job.get("strategy") or {}).get("matrix") if isinstance(job.get("strategy"), dict) else {}
+    called = set()
+    for step in job.get("steps") if isinstance(job.get("steps"), list) else []:
+        if isinstance(step, dict) and isinstance(step.get("run"), str):
+            for line in step["run"].splitlines():
+                for one, _ in expanded(line, matrix if isinstance(matrix, dict) else {}):
+                    words = words_of(one or "")
+                    if words[1:2] == ["tools/gate.py"] and len(words) > 2:
+                        called.add(words[2])
+    return called
+
+
 def problems_of(text):
     """What is wrong with the text of one workflow."""
     try:
         tree = read(text)
     except Unreadable as error:
         return ["cannot be read, and what cannot be read is refused: %s" % error]
-    found = []
+    found = unknown(tree, WORKFLOW_KEYS, "the workflow")
 
     # 2. The token only reads, and no secret.
     if tree.get("permissions") != READ_ONLY:
@@ -273,13 +502,18 @@ def problems_of(text):
     for path, mapping in walk(tree):
         if path and "permissions" in mapping and mapping["permissions"] != READ_ONLY:
             found.append("%s: `permissions` gives the token more than `contents: read`" % "/".join(path))
-    triggers = tree.get("on")
-    names = triggers if isinstance(triggers, (dict, list)) else [triggers]
-    if "pull_request_target" in names:
-        found.append("`pull_request_target` runs code from outside with the rights of the repository")
     for text_value in scalars(tree):
-        if re.search(r"\bsecrets\b", text_value):
+        if re.search(r"\bsecrets\b", text_value, re.I):
             found.append("a secret is used: `%s`" % text_value.splitlines()[0])
+        found += expressions(text_value)
+    if "name" in tree and not isinstance(tree["name"], str):
+        found.append("the workflow: `name` has to be a text")
+    found += triggers(tree.get("on"))
+
+    # 6. The shell of every step ends a step at the first command that fails, on
+    # every system. Without this, the shell of one system reports only the last.
+    if tree.get("defaults") != BASH:
+        found.append("the workflow does not hold `defaults:` with `run:` and `shell: bash`, and nothing else")
 
     jobs = tree.get("jobs")
     if not isinstance(jobs, dict) or not jobs:
@@ -290,9 +524,47 @@ def problems_of(text):
         if not isinstance(job, dict):
             found.append("job %s: is no mapping" % name)
             continue
+        if not PLAIN.match(name):
+            found.append("job %s: its name is no plain word" % name)
         if "uses" in job:
             found.append("job %s: calls another workflow, which this check cannot read" % name)
             continue
+        found += unknown(job, JOB_KEYS, "job %s" % name)
+        if "defaults" in job and job["defaults"] != BASH:
+            found.append("job %s: `defaults` names another shell than the workflow" % name)
+        if "name" in job and not isinstance(job["name"], str):
+            found.append("job %s: `name` has to be a text" % name)
+        if "timeout-minutes" in job and _number(job["timeout-minutes"]):
+            found.append("job %s: `timeout-minutes` has to be a number" % name)
+        if "needs" in job:
+            needed = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
+            if not all(isinstance(one, str) and one in jobs for one in needed):
+                found.append("job %s: `needs` names something that is no job of this workflow" % name)
+
+        # The matrix: lists of plain values, and nothing that adds a combination by itself.
+        strategy = job.get("strategy", {})
+        matrix = {}
+        if not isinstance(strategy, dict):
+            found.append("job %s: `strategy` is no mapping" % name)
+        else:
+            found += unknown(strategy, STRATEGY_KEYS, "job %s, strategy" % name)
+            if "fail-fast" in strategy and strategy["fail-fast"] not in ("true", "false"):
+                found.append("job %s: `fail-fast` has to be `true` or `false`" % name)
+            if "max-parallel" in strategy and _number(strategy["max-parallel"]):
+                found.append("job %s: `max-parallel` has to be a number" % name)
+            matrix = strategy.get("matrix", {})
+            if not isinstance(matrix, dict):
+                found.append("job %s: the matrix is no mapping" % name)
+                matrix = {}
+            for key, values in matrix.items():
+                if key in ("include", "exclude"):
+                    found.append("job %s: the matrix holds `%s`, which adds or removes a combination outside "
+                                 "its lists. A matrix of gefe is lists of values" % (name, key))
+                elif not isinstance(values, list) or not values or not all(
+                        isinstance(one, str) and re.match(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$", one) for one in values):
+                    found.append("job %s: `matrix.%s` is no list of plain values" % (name, key))
+            matrix = {key: values for key, values in matrix.items()
+                      if key not in ("include", "exclude") and isinstance(values, list)}
 
         # 3. The runner.
         runner = job.get("runs-on")
@@ -300,8 +572,7 @@ def problems_of(text):
         if isinstance(runner, str) and MATRIX.match(runner):
             key = MATRIX.match(runner).group(1)
             lists_of_runners.add((name, key))
-            matrix = (job.get("strategy") or {}).get("matrix") if isinstance(job.get("strategy"), dict) else None
-            values = matrix.get(key) if isinstance(matrix, dict) else None
+            values = matrix.get(key)
             if not isinstance(values, list) or not values:
                 found.append("job %s: the runner is `matrix.%s`, and the matrix has no such list" % (name, key))
             else:
@@ -314,30 +585,73 @@ def problems_of(text):
             if not isinstance(one, str) or not RUNNER.match(one):
                 found.append("job %s: the runner `%s` is not named by its version, as `ubuntu-24.04` is" % (name, one))
 
+        # 6. Only the job of the notice may fail without failing the run.
+        if "continue-on-error" in job:
+            if job["continue-on-error"] != "true":
+                found.append("job %s: `continue-on-error` has to be `true`, or absent" % name)
+            elif gates_called(job) != {NOTICE}:
+                found.append("job %s: may fail without failing the run, and calls %s. Only a job that calls "
+                             "the gate `%s`, and no other gate, may" % (
+                                 name, ", ".join(sorted(gates_called(job))) or "no gate", NOTICE))
+
         # 1 and 5. The steps.
         steps = job.get("steps")
         if not isinstance(steps, list) or not steps:
             found.append("job %s: has no step" % name)
             continue
+        used = set()
         for index, step in enumerate(steps, 1):
             where = "job %s, step %d" % (name, index)
             if not isinstance(step, dict) or ("uses" in step) == ("run" in step):
                 found.append("%s: has to hold either `uses` or `run`" % where)
                 continue
-            if "shell" in step:
-                found.append("%s: names a shell of its own" % where)
+            if "name" in step and not isinstance(step["name"], str):
+                found.append("%s: `name` has to be a text" % where)
+            for text_value in scalars(step):
+                used.update(MATRIX_IN_LINE.findall(text_value))
             if "uses" in step:
-                if not isinstance(step["uses"], str) or not ACTION.match(step["uses"]):
+                found += unknown(step, ("name", "uses", "with"), where)
+                pinned = PINNED.match(step["uses"]) if isinstance(step["uses"], str) else None
+                if not pinned:
                     found.append("%s: `%s` is not an action of the host that is pinned to a commit: "
                                  "`actions/NAME@` and the 40 digits of the commit" % (where, step["uses"]))
+                    continue
+                action = pinned.group(1)
+                if action not in ACTIONS:
+                    found.append("%s: `%s` is not an action that a workflow of gefe may use. Allowed: %s"
+                                 % (where, action, ", ".join(sorted(ACTIONS))))
+                    continue
+                needed, optional = ACTIONS[action]
+                settings = step.get("with", {})
+                if not isinstance(settings, dict):
+                    found.append("%s: `with` is no mapping" % where)
+                    continue
+                for key in needed:
+                    if key not in settings:
+                        found.append("%s: `%s` needs the setting `%s`" % (where, action, key))
+                for key, value in settings.items():
+                    rule = needed.get(key) or optional.get(key)
+                    if rule is None:
+                        found.append("%s: `%s` is no setting of `%s` that a workflow of gefe may give. "
+                                     "Allowed: %s" % (where, key, action, ", ".join(list(needed) + list(optional))))
+                    elif rule(value):
+                        found.append("%s: the setting `%s` %s" % (where, key, rule(value)))
                 continue
+            found += unknown(step, ("name", "run"), where)
             if not isinstance(step["run"], str) or not step["run"].strip():
                 found.append("%s: `run` holds no command" % where)
                 continue
             for line in step["run"].splitlines():
-                wrong = run_line(line)
-                if wrong:
-                    found.append("%s: `%s`: %s" % (where, line, wrong))
+                for one, wrong in expanded(line, matrix):
+                    wrong = wrong or run_line(one)
+                    if wrong:
+                        shown = line if one in (None, line) else "%s`, as `%s" % (line, one)
+                        found.append("%s: `%s`: %s" % (where, shown, wrong))
+        if isinstance(job.get("name"), str):
+            used.update(MATRIX_IN_LINE.findall(job["name"]))
+        for key in matrix:
+            if key not in used and (name, key) not in lists_of_runners:
+                found.append("job %s: `matrix.%s` is used by no step" % (name, key))
 
     # 4. No version of a toolchain or of a tool. The names of runners carry the
     # version of a system, which rule 3 asks for, and are left out here.
@@ -351,13 +665,14 @@ def problems_of(text):
             values = [below] if isinstance(below, str) else below if isinstance(below, list) else []
             for one in values:
                 for line in (one.splitlines() if isinstance(one, str) else []):
-                    hit = STATED.search(MATRIX_IN_LINE.sub("", VERSION_OF.sub("", line)))
+                    hit = STATED.search(EXPRESSION.sub("", VERSION_OF.sub("", line)))
                     if hit:
                         text = "`%s` states a version (`%s`). A version stands in tools/versions only" \
                                % (line, hit.group(0))
                         if text not in stated:
                             stated.append(text)
-    return found + stated
+    # One problem is said once.
+    return list(dict.fromkeys(found + stated))
 
 
 def problems(root):

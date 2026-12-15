@@ -11,6 +11,12 @@ The lines are this test's own list, written from RFC 001, and not read from
 the configuration: an entry that is taken out of the configuration thereby
 fails the test.
 
+So is the level of each lint. A lint that only warns is reported under its
+name all the same, and a build with it passes: the test therefore holds the
+level in the manifest against its own table, and holds that the tool reports
+the line as an error. `unsafe_code` is forbidden and not only denied: a line
+that allows it for one item is itself an error, which a probe of its own tries.
+
 Standard library only.
 """
 import json
@@ -69,6 +75,20 @@ LINTS = {
     "unexpected_cfgs": ("unexpected_cfgs", "#[cfg(gefe_fresh_seed)] " + DOC + "pub fn probe() {}",
                         "gefe_fresh_seed"),
 }
+
+# The level of each lint in the manifest, from the table of RFC 001. `forbid`: no line of the code
+# can allow it. `warn`: the one lint that a developer may see as a warning; the gate `lint` turns
+# every warning into an error.
+LEVELS = {name: "deny" for name, _, _ in LINTS.values()}
+LEVELS.update({"clippy::disallowed_methods": "deny", "clippy::disallowed_macros": "deny",
+               "unsafe_code": "forbid", "missing_docs": "warn"})
+# What the tool calls a report of each level.
+REPORTED_AS = {"forbid": "error", "deny": "error", "warn": "warning"}
+
+# A line that allows `unsafe` for one item. Under `forbid` the line is itself an error, with this
+# code; under `deny` it would be accepted, and the item with it.
+ALLOWED_UNSAFE = "#[allow(unsafe_code)] " + DOC + "pub unsafe fn probe() {}"
+FORBIDDEN = "E0453"
 
 MATH = "pub fn probe(x: f64) -> f64 { x.%s }"
 MATH_METHODS = {
@@ -262,7 +282,12 @@ def clippy(root):
             if span.get("is_primary"):
                 where = (pathlib.PurePosixPath(span["file_name"].replace("\\", "/")), span["line_start"])
                 reports.setdefault(where, []).append((code, inner["message"]))
+                LEVEL_OF[where, code] = inner.get("level")
     return reports, done.returncode, done.stderr
+
+
+# (file, line), lint -> the level under which the tool reported it: "error" or "warning".
+LEVEL_OF = {}
 
 
 def build():
@@ -284,7 +309,10 @@ def build():
     tests.files["tests/integration.rs"] = INTEGRATION_TEST
     tests.files["tests/with_its_line.rs"] = WITH_ITS_LINE
     tests.files["examples/example.rs"] = EXAMPLE
-    return [std, bare, tests]
+    # A package of its own: this error is found before the lints run, and would hide them.
+    allowed = Probe("allowed-unsafe")
+    allowed.add("an allowance of unsafe_code", FORBIDDEN, ALLOWED_UNSAFE, "unsafe_code")
+    return [std, bare, tests, allowed]
 
 
 class Lints(unittest.TestCase):
@@ -318,6 +346,10 @@ class Lints(unittest.TestCase):
             self.assertTrue(any(code == lint and text in message for code, message in got),
                             "%s: the line is not reported as %s with %r.\n  line: %s\n  reported there: %s\n%s"
                             % (title, lint, text, line, got, self.errors[-2000:] if not self.reports else ""))
+            # And at its level: a lint that only warns is reported too, and refuses nothing.
+            wanted = REPORTED_AS[LEVELS[lint]] if lint in LEVELS else "error"
+            self.assertEqual(LEVEL_OF.get((where, lint)), wanted,
+                             "%s: %s is reported as %s, and not as %s" % (title, lint, LEVEL_OF.get((where, lint)), wanted))
             return
         self.fail("no probe is named %s" % title)
 
@@ -366,6 +398,22 @@ class Lints(unittest.TestCase):
     # trace: SAF-16
     def test_unsafe_code_is_refused(self):
         self.reported(self.probes[0], "the lint unsafe_code")
+
+    # trace: SAF-16
+    def test_a_line_that_allows_unsafe_code_is_itself_refused(self):
+        self.reported(self.probes[3], "an allowance of unsafe_code")
+
+    def test_every_lint_has_the_level_of_the_table(self):
+        import tomllib
+        manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["lints"]
+        stated = {}
+        for group, prefix in (("rust", ""), ("clippy", "clippy::")):
+            for name, entry in manifest[group].items():
+                stated[prefix + name] = entry["level"] if isinstance(entry, dict) else entry
+        self.assertEqual(stated, LEVELS)
+        # The table of this test holds one lint that warns, and none that is allowed.
+        self.assertEqual(sorted(name for name, level in LEVELS.items() if level not in ("deny", "forbid")),
+                         ["missing_docs"])
 
     def test_every_math_and_rounding_method_of_the_platform_is_refused(self):
         self.assertEqual(len(MATH_METHODS), 37)

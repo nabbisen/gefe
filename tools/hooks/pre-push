@@ -9,8 +9,19 @@
 # git names on standard input what is pushed, and the gate reads it: it
 # refuses a push of another commit than the one that is checked out.
 
+#
+# Python is called by the first of its names that really runs. On Windows a
+# name can exist and start nothing: `python3` may be a stub that only points to
+# a store, so that a name which is found is not yet a Python that works.
+
 root="$(git rev-parse --show-toplevel)" || exit 1
-if command -v python3 >/dev/null 2>&1; then
-    exec python3 "$root/tools/gate.py" prepush --hook
-fi
-exec python "$root/tools/gate.py" prepush --hook
+for python in python3 python "py -3"; do
+    # The words of `py -3` are split on purpose.
+    # shellcheck disable=SC2086
+    if $python -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        exec $python -B "$root/tools/gate.py" prepush --hook
+    fi
+done
+echo "pre-push: no Python 3.11 or newer runs here as python3, python or py -3. Nothing is pushed." >&2
+exit 1

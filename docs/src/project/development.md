@@ -23,7 +23,7 @@ The versions stand in one file, `tools/versions`, and nowhere else. The gates re
 {{#include ../../../tools/versions}}
 ```
 
-The minimum Rust version is the `rust-version` of the workspace in `Cargo.toml`. `python3 tools/gate.py versions` prints it as `msrv`, beside the values of the file.
+The minimum Rust version is the `rust-version` of the workspace in `Cargo.toml`. `python3 tools/gate.py versions` prints it as `msrv`, beside the values of the file. It also prints `latest`: the name under which `rustup` installs the newest stable compiler, for the notice of that name.
 
 The toolchains and tools, each at the version of that file:
 
@@ -35,6 +35,9 @@ rustup target add thumbv7em-none-eabihf --toolchain "$(python3 tools/gate.py ver
 # The minimum Rust version, for the gate `msrv`.
 rustup toolchain install "$(python3 tools/gate.py versions msrv)" --profile minimal
 
+# The newest stable compiler, for the notice `latest`.
+rustup toolchain install "$(python3 tools/gate.py versions latest)" --profile minimal
+
 # The nightly toolchain of the interpreter, for the gate `miri`.
 rustup toolchain install "$(python3 tools/gate.py versions nightly)" --profile minimal
 rustup component add miri rust-src --toolchain "$(python3 tools/gate.py versions nightly)"
@@ -45,7 +48,7 @@ cargo install --locked mdbook --version "$(python3 tools/gate.py versions mdbook
 cargo install --locked cargo-mutants --version "$(python3 tools/gate.py versions cargo-mutants)"
 ```
 
-A gate does not fetch a toolchain. Where the toolchain or a tool of `tools/versions` is missing, or another version answers, the gate says so in its first line and ends without running anything.
+A gate does not fetch a toolchain. Where the toolchain or a tool of `tools/versions` is missing, or another version answers, the gate says so before it runs anything, and ends with a status that is not 0.
 
 ## Building and testing
 
@@ -94,6 +97,7 @@ A gate that runs a named set fails when a member of the set is missing. `stress`
 - **The compiler and the tools are those of `tools/versions`.** `msrv`, `miri` and `latest` name their own toolchains.
 - **The lock file decides.** Every build is made with `--locked`.
 - **The caller's environment does not reach a gate.** A gate passes a fixed list of variables on to what it runs: the paths that the system and the toolchain need. The list, with the reason for each entry and for each platform, is the table `PASSED_ON` in `tools/gate.py`. Flags for the compiler, a wrapper for it, another folder for the build, or a setting of a test library do not arrive.
+- **A configuration file of Cargo outside the repository is named.** Cargo reads `.cargo/config.toml` in every folder above the repository and in its own folder of the user. What such a file says of flags for the compiler, of a wrapper and of the folder of the build does not arrive, because a gate sets each of these itself. The rest does: a profile, a linker, another source for the registry. A gate cannot switch that off. It names each such file before it runs, and its last line says how many there were, so that a result which rests on one shows it.
 - **What a caller may ask for is an option.** `--offline`: nothing is fetched, no crate and no list of advisories. `--ci`: for a machine that runs nothing else, all cores and no guard. Without it a gate uses half the cores.
 - **A gate says what it checked.** Its first line names the compiler. Its last line names the gate, the result, the commit, the compiler and the platform, and says where the tree held changes that were not committed:
 
@@ -105,7 +109,7 @@ That line is the evidence that a review request quotes.
 
 ### The peak of memory
 
-`stress` and `bench` measure one process: the built program itself, and not Cargo. On Linux a reading is never below the peak of the script that started the program, which is some megabytes: the system counts the memory that a new process shares with its parent until it starts its own program.
+`stress` measures one process: the built program itself, and not Cargo. On Linux a reading is never below the peak of the script that started the program, which is some megabytes: the system counts the memory that a new process shares with its parent until it starts its own program.
 
 ## The gate before a push
 
@@ -113,9 +117,10 @@ That line is the evidence that a review request quotes.
 python3 tools/gate.py prepush
 ```
 
-It checks a commit, and not a working tree:
+It checks what is committed:
 
-- It refuses a tree with changes that are not committed, so that what passed is what is pushed.
+- It refuses a tree with changes that are not committed, so that what passed is what is pushed. A file that git has not seen yet counts.
+- A file that `.gitignore` names does not count, and a build reads it all the same. That list therefore names only what tools write, and names the folder of built files by its place at the root. Do not add a name to it that a source file could have.
 - The changed packages are those that differ between the main branch of the remote, as it was last fetched, and the commit. The packages that depend on them count as changed.
 - A change outside every package counts as a change to all of them: a manifest of the workspace, the lock file, a configuration file, anything under `tools/`.
 - A document changes no package: a file under `docs/` or `rfcs/`, and a Markdown file, the license or the notice at the top of the repository.
@@ -127,14 +132,14 @@ The hook of git runs it before each push. It is switched on once in a copy of th
 git config core.hooksPath tools/hooks
 ```
 
-The hook also refuses a push of another commit than the one that is checked out, because the gates check what is checked out.
+The hook also refuses a push of another commit than the one that is checked out, because the gates check what is checked out. It calls Python by the first of the names `python3`, `python` and `py -3` that really runs, and pushes nothing where none does.
 
 ## Heavy runs
 
 A stress run, the benchmarks and mutation testing keep a machine busy for long. On a developer's machine they go through a guard, `tools/heavy.py`, and the gates `stress`, `bench` and `mutants` use it by themselves. The guard runs a command
 
 - at the lowest priority;
-- on at most half the cores;
+- on at most half the cores: Cargo and the test harness are told so, and on Linux the run is bound to half of the processors, which holds for every command;
 - one at a time, in one copy of the repository;
 - after a look at the load and at the temperature;
 - pausing above 85 °C, until below 70 °C;
@@ -157,13 +162,33 @@ python3 tools/heavy.py --timing -- COMMAND ARGUMENT
 | The manifests | Exact versions and paths between gefe's crates; no default features of a dependency; no build script; no procedural macro; no Cargo feature; every package inherits the lints of the workspace and is not published |
 | The built tree | Each crate of the core layer is built, outside tests, with packages of the workspace only |
 | The lock file | It is committed, it agrees with the manifests, and reading the workspace does not change it |
-| The workflows | Actions of the host, pinned to a commit; a token that only reads; a runner named by its version; no version of a toolchain or tool; no step that checks something without `tools/gate.py` |
+| The workflows | Actions of the host, pinned to a commit; a token that only reads; a runner named by its version; no version of a toolchain or tool; no step that checks something without `tools/gate.py`; no step that may fail without failing the run. The check holds lists of what a workflow may hold, and refuses everything else: see below |
 | The pinned files | A commit that changes a file under `joint-tests/pinned/` adds a line to the changelog that names the file |
 | The configuration of the property tests | Its copies in the packages are the same text |
 
 **The checks are tested themselves.** A check that never fails proves nothing. Each check has fixtures that it has to refuse, at least one for each of its rules, and fixtures that it has to accept. `gate.py rules` runs these self-tests first. A new crate is added to the tables of `tools/checks/dependency_rules.py` in the change that creates it.
 
-**The lists of lints are tested too.** A self-test makes a workspace in a temporary folder, with the lints of the manifest and `clippy.toml` as they are, and one line for each rule that breaks it. Each line has to be reported under the name of its rule, and a twin without those lines has to be reported nowhere. An entry that is taken out of a list fails that test.
+**The lists of lints are tested too.** A self-test makes a workspace in a temporary folder, with the lints of the manifest and `clippy.toml` as they are, and one line for each rule that breaks it. Each line has to be reported under the name of its rule and as an error, and a twin without those lines has to be reported nowhere. An entry that is taken out of a list fails that test, and so does a lint whose level is lowered: the test holds each level against a table of its own.
+
+### What a workflow may hold
+
+The check of the workflows does not look for what is forbidden. It holds lists of what is allowed, in `tools/checks/workflows.py`, and a key, a setting or a word that no list names is refused, also where it would be harmless. The service has many ways to run code or to hide a failure, and a list of them would never be complete.
+
+- **Keys.** Of a workflow: `name`, `on`, `permissions`, `defaults`, `jobs`. Of a job: `name`, `runs-on`, `strategy`, `timeout-minutes`, `needs`, `permissions`, `defaults`, `continue-on-error`, `steps`. Of a step: `name`, and either `uses` with `with`, or `run`. There is no `env`, no `if`, no `container`, and no shell or folder of a step.
+- **Events.** A push, a pull request, a start by hand without inputs, a schedule.
+- **The shell.** The workflow holds `defaults:` with `run:` and `shell: bash`. Every step then runs in the same shell on the three platforms, and ends at its first command that fails.
+- **Actions.** `actions/checkout`, with `persist-credentials: false` and, where needed, `fetch-depth`; `actions/cache`, with `path` and `key`. Each is pinned to the 40 digits of a commit, with its version in a comment beside it.
+- **Expressions.** `${{ matrix.NAME }}`, `${{ runner.os }}`, `${{ runner.arch }}` and `${{ hashFiles('FILE') }}`.
+- **A matrix** is lists of plain values, without `include` and `exclude`. The check reads a line once for every value that the service will paste into it.
+- **A line of a step** is one command, without anything of the shell:
+  - `python3 tools/gate.py GATE --ci`, for a gate of the table above except `prepush`; `test` also takes `--fresh`;
+  - `rustup toolchain install "$(python3 tools/gate.py versions NAME)"`, with `--profile minimal`, `--component`, `--target` and `--no-self-update`;
+  - `rustup target add` and `rustup component add`, with `--toolchain "$(python3 tools/gate.py versions NAME)"`;
+  - `cargo install --locked NAME --version "$(python3 tools/gate.py versions NAME)"`, for a tool of `tools/versions`, with the same name twice and nothing else.
+- **Only the notice may fail.** A job with `continue-on-error: true` calls `latest`, and no other gate.
+- **The text** is ASCII, without a control character, and without a backslash inside double quotes.
+
+A workflow that needs something else adds it to the list in the same change, with a fixture that the check accepts and one that it refuses. Such a change is reviewed before it reaches the main branch.
 
 ## Lints
 
