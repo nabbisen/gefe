@@ -86,9 +86,26 @@ Each gate is a subcommand of `tools/gate.py`.
 | `bench` | The benchmark programs | When measurements are taken |
 | `prepush` | The gate before a push, below | Before a push |
 
-"With every push" and "weekly" are the workflows of CI, which the second unit of the milestone sets up. Until then every gate is run by hand.
+"With every push" and "weekly" are the workflows of CI, below.
 
 A gate that runs a named set fails when a member of the set is missing. `stress` fails until the program of the stress runs exists, and `bench` until there is a benchmark program: a gate that ran nothing does not pass.
+
+### What runs in CI
+
+Two workflows under `.github/workflows/` run the gates on the service of the repository's host. A workflow installs the toolchains and the tools at the versions of `tools/versions` and calls `tools/gate.py`. It checks nothing itself, so a gate that passes there is the gate that a developer runs.
+
+| Workflow | Starts | Jobs |
+|---|---|---|
+| `push.yml` | With every push to any branch and every pull request; by hand | On each of the three platforms `lint`, `test`, `msrv` and `rules`, each as a job of its own. Once, on Linux: `fmt`, `nostd`, `deny`, `docs` |
+| `weekly.yml` | By hand. It gets its weekly schedule when the program of the stress runs exists | On each of the three platforms `stress` and `test --fresh`. Once, on Linux: `miri`, `deny`, `latest` |
+
+The platforms are the runners `ubuntu-26.04`, `macos-26` and `windows-2025`; [Platforms](../reference/platforms.md) says what differs between them.
+
+A run is read on the page Actions of the repository, under the name of its workflow and the commit. A job is one gate on one platform, and its name says both. The last line of its step "The gate" is the last line of that gate, as above, and is what a review request quotes. A job that failed fails the run, with one exception: `latest` is a notice, so its failure shows at the job and the run passes.
+
+The token of a run only reads the repository, and no workflow uses a secret. A pull request from a copy of the repository under another account runs the same jobs with the same rights.
+
+Until `stress` has a program to run, its three jobs fail and say so, and a run of `weekly.yml` fails with them. Its other jobs are read one by one.
 
 ### What holds for every gate
 

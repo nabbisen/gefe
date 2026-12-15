@@ -10,6 +10,7 @@
 
 - [API and Functional Specifications]()
 - [Glossary](reference/glossary.md)
+- [Platforms](reference/platforms.md)
 
 # Design
 
