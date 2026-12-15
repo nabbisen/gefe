@@ -13,6 +13,15 @@ a test builds for itself has the same defaults. This check therefore refuses
 the names through which a test could go around the module, everywhere but in
 the module: the table `AROUND` below.
 
+Two of the names are words that gefe may use for something of its own: a
+runner, and a new tree. Those two are refused only in a file that names the
+library.
+
+The module itself takes no value from the library's defaults, which read the
+environment. Its tests hold the values, and cannot hold where they come from:
+a test may not change the environment. So the check refuses a call of
+`default` in the code of the module.
+
 The module keeps no file of failures. The check refuses such a file in a
 package, by the names that the library gives one: a test that wrote it went
 around the module, and a file that somebody put there would be read by no
@@ -20,8 +29,11 @@ test.
 
 It is a guard against a mistake, and no proof. It reads the sources as text,
 line by line: a comment that holds one of the names is refused too, and a
-name that a macro builds, or that stands on two lines, is not seen. A review
-reads the tests.
+name that a macro builds, or that stands on two lines, is not seen. Neither
+is a source that is no `.rs` file of the package: one that `include!` takes
+in, or a module that an attribute places outside the package. A strategy
+that takes the library's default range of sizes without naming it, such as
+`any::<Vec<u8>>()`, is not seen either. A review reads the tests.
 
 Standard library only.
 """
@@ -34,26 +46,39 @@ MODULE = pathlib.Path("src") / "property_config.rs"
 TESTS = pathlib.Path("src") / "property_config" / "tests.rs"
 FILES = (MODULE, TESTS)
 
-# What goes around the module, each with what the report says of it.
+# What goes around the module, each with what the report says of it, and
+# whether it is refused in every source or only in one that names the library.
+EVERYWHERE, WITH_THE_LIBRARY = True, False
 AROUND = (
-    (re.compile(r"\bproptest\s*!"), "the macro `proptest!`"),
+    (re.compile(r"\bproptest\s*!"), "the macro `proptest!`", EVERYWHERE),
     # The macro, or the library, under a name that the line above would not see.
-    (re.compile(r"\bproptest\s+as\b"), "the library or its macro under another name, `proptest as`"),
-    (re.compile(r"\bTestRunner\b"), "a runner of its own, `TestRunner`"),
-    (re.compile(r"\bProptestConfig\b"), "a configuration of its own, `ProptestConfig`"),
-    (re.compile(r"\btest_runner\s*::\s*Config\b"), "a configuration of its own, `test_runner::Config`"),
+    (re.compile(r"\bproptest\s+as\b"), "the library or its macro under another name, `proptest as`", EVERYWHERE),
+    # gefe may have a runner of its own, of something else.
+    (re.compile(r"\bTestRunner\b"), "a runner of its own, `TestRunner`", WITH_THE_LIBRARY),
+    (re.compile(r"\bProptestConfig\b"), "a configuration of its own, `ProptestConfig`", EVERYWHERE),
+    (re.compile(r"\btest_runner\s*::\s*Config\b"), "a configuration of its own, `test_runner::Config`", EVERYWHERE),
     # A runner whose type is never written can only be handed to this method.
-    (re.compile(r"\bnew_tree\b"), "a value drawn without `check`, by `new_tree`"),
+    # gefe may have a function of that name, for a tree of its own.
+    (re.compile(r"\bnew_tree\b"), "a value drawn without `check`, by `new_tree`", WITH_THE_LIBRARY),
     # It builds a runner of the library's defaults inside.
-    (re.compile(r"\bcheck_strategy_sanity\b"), "a runner of the library's defaults, in `check_strategy_sanity`"),
+    (re.compile(r"\bcheck_strategy_sanity\b"), "a runner of the library's defaults, in `check_strategy_sanity`",
+     EVERYWHERE),
+    # The library reads this range from the environment, whatever a configuration says.
+    (re.compile(r"\bSizeRange\s*::\s*default\b"), "the library's default range of sizes, `SizeRange::default`, "
+                                                   "which the library reads from the environment", EVERYWHERE),
 )
+# How a source names the library.
+THE_LIBRARY = re.compile(r"\bproptest\b")
+# What takes a value from a default, in the code of the module.
+A_DEFAULT = re.compile(r"\bdefault\s*\(")
 # What a build writes, and what git keeps: at the top of a package only. A
 # module of a package may have such a name.
 SKIP_DIRS = {"target", ".git"}
 # The names that the library gives its files of failures: a folder beside the
-# sources, or a file whose name ends like this.
+# sources, or a file beside a source whose extension is `regressions` or ends
+# in `-regressions`. A file `known-regressions.md` is none.
 FAILURES_FOLDER = "proptest-regressions"
-FAILURES_SUFFIX = "-regressions"
+FAILURES_FILE = re.compile(r".+\.(?:[^.]*-)?regressions")
 
 
 def _sources(directory):
@@ -72,7 +97,7 @@ def _files_of_failures(directory):
         rel = path.relative_to(directory)
         if rel.parts[0] in SKIP_DIRS:
             continue
-        if path.name == FAILURES_FOLDER or (path.name.endswith(FAILURES_SUFFIX) and not path.is_dir()):
+        if path.name == FAILURES_FOLDER or (FAILURES_FILE.fullmatch(path.name) and not path.is_dir()):
             found.append(rel)
     return found
 
@@ -109,14 +134,25 @@ def problems(root):
             if rel == MODULE:
                 continue
             text = path.read_text(encoding="utf-8")
+            names_the_library = THE_LIBRARY.search(text) is not None
             for number, line in enumerate(text.splitlines(), 1):
-                for pattern, what in AROUND:
-                    if pattern.search(line):
+                for pattern, what, everywhere in AROUND:
+                    if (everywhere or names_the_library) and pattern.search(line):
                         found.append("%s/%s:%d: %s. A property test calls `check` of %s, which sets every "
                                      "value of the configuration" % (name, rel.as_posix(), number, what,
                                                                      MODULE.as_posix()))
 
-    # 4. No package holds a file of failures.
+    # 4. The module takes no value from a default. Its comments may speak of one.
+    for name in sorted(packages):
+        path = packages[name].directory / MODULE
+        if path.is_file():
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if not line.lstrip().startswith("//") and A_DEFAULT.search(line):
+                    found.append("%s/%s:%d: a value from a default. The defaults of the test library read the "
+                                 "environment: the module writes every value out"
+                                 % (name, MODULE.as_posix(), number))
+
+    # 5. No package holds a file of failures.
     for name in sorted(packages):
         for rel in _files_of_failures(packages[name].directory):
             found.append("%s/%s: a file of failures of the test library. The property tests keep none: a "

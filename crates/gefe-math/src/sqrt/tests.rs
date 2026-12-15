@@ -5,8 +5,8 @@ use proptest::prelude::{Strategy, prop_assert, prop_oneof};
 use super::sqrt;
 use crate::property_config::check;
 use crate::reference::{
-    BELOW_ONE, SMALLEST_SUBNORMAL, SPECIAL, agrees, arguments, difference, drawn, power_of_two,
-    stored_exponent,
+    BELOW_ONE, SMALLEST_SUBNORMAL, SPECIAL, agrees, arguments, assert_the_low_bits_vary,
+    difference, drawn, power_of_two, stored_exponent,
 };
 
 /// Fails unless `sqrt(x)` is what the reference `libm` returns.
@@ -373,6 +373,35 @@ fn four_times_a_generated_number_has_twice_the_root() {
     );
 }
 
+/// The table of first estimates, written a second time, from the file of the
+/// origin. The iterations after the table correct much: an entry that is off
+/// by a little gives the same root for almost every number, and a comparison
+/// of roots does not see it. A second reviewer moved an entry by 128, and of
+/// 4,000,000,000 roots 97 changed.
+#[rustfmt::skip]
+#[test]
+fn the_table_of_first_estimates_is_that_of_the_origin() {
+    let origin: [u16; 128] = [
+        0xb451, 0xb2f0, 0xb196, 0xb044, 0xaef9, 0xadb6, 0xac79, 0xab43,
+        0xaa14, 0xa8eb, 0xa7c8, 0xa6aa, 0xa592, 0xa480, 0xa373, 0xa26b,
+        0xa168, 0xa06a, 0x9f70, 0x9e7b, 0x9d8a, 0x9c9d, 0x9bb5, 0x9ad1,
+        0x99f0, 0x9913, 0x983a, 0x9765, 0x9693, 0x95c4, 0x94f8, 0x9430,
+        0x936b, 0x92a9, 0x91ea, 0x912e, 0x9075, 0x8fbe, 0x8f0a, 0x8e59,
+        0x8daa, 0x8cfe, 0x8c54, 0x8bac, 0x8b07, 0x8a64, 0x89c4, 0x8925,
+        0x8889, 0x87ee, 0x8756, 0x86c0, 0x862b, 0x8599, 0x8508, 0x8479,
+        0x83ec, 0x8361, 0x82d8, 0x8250, 0x81c9, 0x8145, 0x80c2, 0x8040,
+        0xff02, 0xfd0e, 0xfb25, 0xf947, 0xf773, 0xf5aa, 0xf3ea, 0xf234,
+        0xf087, 0xeee3, 0xed47, 0xebb3, 0xea27, 0xe8a3, 0xe727, 0xe5b2,
+        0xe443, 0xe2dc, 0xe17a, 0xe020, 0xdecb, 0xdd7d, 0xdc34, 0xdaf1,
+        0xd9b3, 0xd87b, 0xd748, 0xd61a, 0xd4f1, 0xd3cd, 0xd2ad, 0xd192,
+        0xd07b, 0xcf69, 0xce5b, 0xcd51, 0xcc4a, 0xcb48, 0xca4a, 0xc94f,
+        0xc858, 0xc764, 0xc674, 0xc587, 0xc49d, 0xc3b7, 0xc2d4, 0xc1f4,
+        0xc116, 0xc03c, 0xbf65, 0xbe90, 0xbdbe, 0xbcef, 0xbc23, 0xbb59,
+        0xba91, 0xb9cc, 0xb90a, 0xb84a, 0xb78c, 0xb6d0, 0xb617, 0xb560,
+    ];
+    assert_eq!(super::RSQRT_TAB, origin);
+}
+
 /// The number of generated arguments that the counts below are taken of.
 const COUNTED: u32 = 20_000;
 
@@ -388,12 +417,14 @@ fn the_numbers_from_one_up_to_four_are_of_both_exponents() {
         (8000..=12_000).contains(&below_two),
         "{below_two} of {COUNTED} numbers are below 2"
     );
+    // Every bit of the significand is drawn.
+    assert_the_low_bits_vary("a number from 1 up to 4", &values, 52);
 }
 
 // trace: VER-20
 #[cfg_attr(miri, ignore)]
 #[test]
-fn the_numbers_above_zero_are_of_every_size() {
+fn the_numbers_above_zero_are_of_almost_every_size() {
     let values = drawn(0x5c17_0006, COUNTED, &numbers_above_zero());
     assert!(values.iter().all(|x| *x > 0.0 && x.is_finite()));
     // About a quarter are subnormal, with a significand of every length.
@@ -412,33 +443,37 @@ fn the_numbers_above_zero_are_of_every_size() {
         .map(|x| u64::BITS - x.to_bits().leading_zeros())
         .collect();
     assert_eq!(lengths, (1..=52).collect::<BTreeSet<u32>>());
-    // The rest are of the 2046 exponents of the normal numbers.
-    let exponents: BTreeSet<u64> = values
-        .iter()
-        .filter(|x| x.is_normal())
-        .map(|x| stored_exponent(*x))
-        .collect();
+    // The rest are of the 2046 exponents of the normal numbers. Of about
+    // 15,000 numbers, one or two exponents are expected to be missing: 17
+    // would be no chance.
+    let normal: std::vec::Vec<f64> = values.iter().copied().filter(|x| x.is_normal()).collect();
+    let exponents: BTreeSet<u64> = normal.iter().map(|x| stored_exponent(*x)).collect();
     assert!(
-        exponents.len() >= 1900,
+        exponents.len() >= 2030,
         "only {} of 2046 exponents came out",
         exponents.len()
     );
+    // Every bit of the significand of a normal number is drawn.
+    assert_the_low_bits_vary("a normal number above zero", &normal, 52);
 }
 
 // trace: VER-20
 #[cfg_attr(miri, ignore)]
 #[test]
-fn the_numbers_with_a_finite_fourfold_are_of_every_exponent() {
+fn the_numbers_with_a_finite_fourfold_are_of_almost_every_exponent() {
     let values = drawn(0x5c17_0007, COUNTED, &numbers_with_a_finite_fourfold());
     assert!(
         values
             .iter()
             .all(|x| x.is_normal() && (4.0 * x).is_finite())
     );
+    // One exponent in ten runs is expected to be missing: seven would be no
+    // chance.
     let exponents: BTreeSet<u64> = values.iter().map(|x| stored_exponent(*x)).collect();
     assert!(
-        exponents.len() >= 1900,
+        exponents.len() >= 2038,
         "only {} of 2044 exponents came out",
         exponents.len()
     );
+    assert_the_low_bits_vary("a number with a finite fourfold", &values, 52);
 }

@@ -295,6 +295,12 @@ fn the_model_rounds_each_way_as_the_rule_says() {
     assert_eq!(rounded(just_above_one, Rounding::TowardZero), one);
     assert_eq!(rounded(just_above_one, Rounding::Downward), one);
     assert_eq!(rounded(just_above_one, Rounding::Upward), one + 1);
+    // And far below it: the smaller number is not lost, it is replaced by one
+    // that every rounding takes the same way.
+    let hardly_above_one = sum(exact(one), exact(1));
+    assert_eq!(rounded(hardly_above_one, Rounding::ToNearest), one);
+    assert_eq!(rounded(hardly_above_one, Rounding::TowardZero), one);
+    assert_eq!(rounded(hardly_above_one, Rounding::Upward), one + 1);
     let just_below_minus_one = Exact {
         negative: true,
         ..just_above_one

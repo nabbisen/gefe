@@ -97,7 +97,7 @@ const LG7: f64 = f64::from_bits(0x3fc2_f112_df3e_5244); /* 1.479819860511658591e
 /// be a neighbor of the nearest. The analysis of the method, which the code
 /// carries from its origin, gives an error below one unit in the last place;
 /// gefe has not proved that bound itself. What gefe tests is that the result
-/// is the same one everywhere.
+/// is the one that the code of the origin gives.
 ///
 /// The function never panics, and allocates nothing.
 ///

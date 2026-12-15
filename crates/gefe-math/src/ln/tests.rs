@@ -5,8 +5,8 @@ use proptest::prelude::{Strategy, prop_assert};
 use super::{LG1, LG2, LG3, LG4, LG5, LG6, LG7, LN2_HI, LN2_LO, ln};
 use crate::property_config::check;
 use crate::reference::{
-    ABOVE_ONE, BELOW_ONE, SPECIAL, agrees, arguments, difference, drawn, power_of_two,
-    stored_exponent,
+    ABOVE_ONE, BELOW_ONE, SPECIAL, agrees, arguments, assert_the_low_bits_vary, difference, drawn,
+    power_of_two, stored_exponent,
 };
 
 /// Fails unless `ln(x)` is what the reference `libm` returns.
@@ -144,9 +144,14 @@ fn every_constant_is_the_number_that_the_origin_names() {
 /// Arguments at which a change to the method shows, and which generated
 /// arguments seldom meet: one unit in the last place of a coefficient,
 /// another order of the additions, another place for the change of the power
-/// of two. A second reviewer found them by changing the code and looking for
+/// of two. Two reviewers found them by changing the code and looking for
 /// the first argument that told the two apart.
-const TELLING: [u64; 7] = [
+///
+/// The last five are there for changes that move fewer than one result in a
+/// million from one half up to 2: three other orders of the additions, and
+/// one unit more in `Lg3`, `Lg4` and `Lg5`. The million generated arguments
+/// of the test below would not meet such a change.
+const TELLING: [u64; 12] = [
     0x3fe5_6d81_e088_32cc,
     0x3ff6_ce79_89d6_c933,
     0x3ff6_a60d_eee1_4ec3,
@@ -154,6 +159,11 @@ const TELLING: [u64; 7] = [
     0x3fe6_a066_d6b6_c656,
     0x3ff6_a09d_cdeb_451d,
     0x3fe6_a09d_aeb3_ada1,
+    0x3fe6_e9a3_7451_28cf,
+    0x3fe7_0e4b_8fd3_4103,
+    0x3fe7_3d8d_024b_ee4c,
+    0x3fe6_f79e_a8eb_6ddf,
+    0x3fe7_09a7_f0be_ddb8,
 ];
 
 // trace: REP-14 TH-43
@@ -280,12 +290,14 @@ fn the_arguments_from_one_half_up_to_two_are_of_both_halves() {
         let count = values.iter().filter(|x| (from..to).contains(*x)).count();
         assert!(count >= 3000, "{count} arguments from {from} up to {to}");
     }
+    // Every bit of the significand is drawn.
+    assert_the_low_bits_vary("an argument from one half up to 2", &values, 52);
 }
 
 // trace: VER-20
 #[cfg_attr(miri, ignore)]
 #[test]
-fn the_arguments_next_to_the_change_lie_on_both_sides_of_it_at_every_exponent() {
+fn the_arguments_next_to_the_change_lie_on_both_sides_of_it_at_almost_every_exponent() {
     let values = drawn(0x1097_0005, COUNTED, &next_to_the_change());
     let change = THE_CHANGE & 0x000f_ffff;
     let upper = |x: f64| (x.to_bits() >> 32) & 0x000f_ffff;
@@ -300,10 +312,14 @@ fn the_arguments_next_to_the_change_lie_on_both_sides_of_it_at_every_exponent() 
         (8000..=12_000).contains(&from_the_change_on),
         "{from_the_change_on} of {COUNTED} arguments lie from the change on"
     );
+    // Of 20,000 numbers of 2046 exponents, one exponent in ten runs is
+    // expected to be missing: seven would be no chance.
     let exponents: BTreeSet<u64> = values.iter().map(|x| stored_exponent(*x)).collect();
     assert!(
-        exponents.len() >= 1900,
+        exponents.len() >= 2040,
         "only {} of 2046 exponents came out",
         exponents.len()
     );
+    // Every bit below the 20 that the change fixes is drawn.
+    assert_the_low_bits_vary("an argument next to the change", &values, 32);
 }

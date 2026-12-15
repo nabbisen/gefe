@@ -67,6 +67,32 @@ class BuiltTree(unittest.TestCase):
         problems = built_tree.with_features(tree(["arch"]))
         self.assertIn("libm 0.2.16 is built with the feature arch.", problems[0])
 
+    def test_a_feature_that_another_package_asks_for_is_found_in_a_workspace(self):
+        # Through the whole check, with Cargo: a crate named as the reference, with a feature.
+        with tempfile.TemporaryDirectory() as folder:
+            reference = pathlib.Path(folder) / "libm"
+            (reference / "src").mkdir(parents=True)
+            (reference / "Cargo.toml").write_text(
+                '[package]\nname = "libm"\nversion = "0.2.16"\nedition = "2024"\n\n'
+                '[features]\ndefault = ["arch"]\narch = []\n', encoding="utf-8")
+            (reference / "src" / "lib.rs").write_text("", encoding="utf-8")
+            packages = fixtures.base()
+            packages["gefe-math"]["dev-dependencies"] = [
+                'libm = { path = "../../../libm", version = "=0.2.16", default-features = false }']
+            inside = pathlib.Path(folder) / "inside"
+            inside.mkdir()
+            root = fixtures.write(inside, packages)
+            fixtures.lock(root)
+            self.assertEqual(built_tree.problems(root), [])
+            # The manifest of the math crate is as before. Another package of the tree asks.
+            packages["benches"]["dependencies"] = list(packages["benches"].get("dependencies", [])) + [
+                'libm = { path = "../../libm", version = "=0.2.16" }']
+            root = fixtures.write(inside, packages)
+            fixtures.lock(root)
+            problems = built_tree.problems(root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("libm 0.2.16 is built with the features arch, default", problems[0])
+
     def test_a_tree_without_the_reference_is_accepted(self):
         self.assertEqual(built_tree.with_features({"packages": [], "resolve": {"nodes": []}}), [])
 

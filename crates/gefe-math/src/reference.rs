@@ -124,6 +124,31 @@ pub(crate) fn drawn<S: Strategy<Value = f64>>(seed: u64, cases: u32, strategy: &
     values.into_inner()
 }
 
+/// Fails unless each of the `bits` lowest bits of the values is set in about
+/// half of them: in 40 to 60 of a hundred.
+///
+/// A generator that draws those bits alike sets each in half of its values.
+/// With 2000 values or more, a share outside 40 to 60 of a hundred would be
+/// no chance: it is nine standard deviations away. A generator that holds one
+/// of the bits fixed fails here, and so does one that gives few values.
+pub(crate) fn assert_the_low_bits_vary(what: &str, values: &[f64], bits: u32) {
+    let all = values.len();
+    assert!(
+        all >= 2000,
+        "{what}: {all} values are too few to count bits in"
+    );
+    for bit in 0..bits {
+        let set = values
+            .iter()
+            .filter(|x| (x.to_bits() >> bit) & 1 == 1)
+            .count();
+        assert!(
+            (all * 2 / 5..=all * 3 / 5).contains(&set),
+            "{what}: bit {bit} is set in {set} of {all} values"
+        );
+    }
+}
+
 /// The stored exponent of a number: eleven bits.
 pub(crate) fn stored_exponent(x: f64) -> u64 {
     (x.to_bits() >> 52) & 0x7ff

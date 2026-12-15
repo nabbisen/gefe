@@ -35,7 +35,9 @@
 //!   a test could go around this module.
 //! - **A strategy states its sizes.** A collection whose size is not stated
 //!   takes the library's default range, which the library reads from the
-//!   environment.
+//!   environment, whatever the configuration below says. The check refuses
+//!   the name of that range, `SizeRange::default`. A strategy that takes it
+//!   without naming it, such as `any::<Vec<u8>>()`, is found by a review.
 //! - **Fewer cases under the interpreter**, which is slow: at most
 //!   [`CASES_UNDER_INTERPRETER`].
 
@@ -62,10 +64,15 @@ pub(crate) fn check<S: Strategy>(
     property: impl Fn(S::Value) -> Result<(), TestCaseError>,
 ) {
     let seed = seed_of_this_run(seed);
-    let mut runner = TestRunner::new(config(seed, cases_of_this_run(cases)));
+    let mut runner = runner(seed, cases_of_this_run(cases));
     if let Err(failure) = runner.run(strategy, property) {
         panic!("{failure}\n{}", how_to_repeat(seed));
     }
+}
+
+/// The runner of a run: its configuration is that of [`config`], whole.
+fn runner(seed: u64, cases: u32) -> TestRunner {
+    TestRunner::new(config(seed, cases))
 }
 
 /// The number of cases that a test runs, of the number that it states.
@@ -141,8 +148,11 @@ fn config(seed: u64, cases: u32) -> Config {
         max_local_rejects: 65_536,
         max_global_rejects: 1024,
         max_flat_map_regens: 1_000_000,
-        // The size of a collection whose strategy states none. gefe's
-        // strategies state theirs.
+        // The library has this field for the size of a collection whose
+        // strategy states none, and does not read it there: it reads its
+        // own default configuration, and with it the environment. So gefe's
+        // strategies state their sizes, and a check refuses the name of the
+        // default range.
         max_default_size_range: 100,
         // No record of the values that a run has tried: each is tried as it
         // comes.

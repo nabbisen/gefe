@@ -1,9 +1,11 @@
 //! Math functions computed in software.
 //!
 //! gefe promises the same result on every supported platform. The math
-//! functions of a platform do not keep that promise: two builds on one machine
-//! can differ in the last bit. This crate therefore carries its functions as
-//! code, and each returns the same bits everywhere.
+//! functions of a platform do not keep that promise: the last bit of a
+//! logarithm is each library's own, and a crate without the standard library
+//! has no square root at all. This crate therefore carries its functions as
+//! code, and each returns the same bits on every supported platform, in the
+//! default floating-point environment.
 //!
 //! | Item | What it gives |
 //! |---|---|

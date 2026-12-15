@@ -177,8 +177,79 @@ class NothingGoesAround(unittest.TestCase):
         files[TESTS] = TESTS_TEXT + "use proptest::test_runner::{RngAlgorithm, RngSeed};\n"
         self.assertEqual(found({"gefe-core": files}), [])
 
+    def test_the_module_is_exempt_by_its_place_and_not_by_its_name(self):
+        files = dict(BOTH)
+        files["src/other/property_config.rs"] = "proptest! {}\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("gefe-core/src/other/property_config.rs:1: the macro `proptest!`", problems[0])
+
+    def test_the_configuration_by_its_path_with_blanks_is_refused(self):
+        files = dict(BOTH)
+        files["src/sum/tests.rs"] = "fn f() { let _ = proptest::test_runner :: Config::default(); }\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("`test_runner::Config`", problems[0])
+
+    def test_a_runner_and_a_new_tree_of_gefe_s_own_are_accepted(self):
+        # Words that gefe may use for something else, in a source that does not name the library.
+        files = dict(BOTH)
+        files["src/tree.rs"] = "pub struct TestRunner;\npub fn new_tree() -> Tree { Tree }\n"
+        self.assertEqual(found({"gefe-core": files}), [])
+        # In a source that names it, each is refused, also in a call without the path.
+        files["src/tree.rs"] = "use proptest::prelude::*;\nfn f(r: &mut R) { let _ = any::<u8>().new_tree(r); }\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("by `new_tree`", problems[0])
+
+    def test_the_default_range_of_sizes_is_refused(self):
+        files = dict(BOTH)
+        files["src/sum/tests.rs"] = "fn sizes() -> SizeRange { SizeRange::default() }\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("`SizeRange::default`", problems[0])
+        # A range that is stated is none of that.
+        files["src/sum/tests.rs"] = "fn sizes() -> SizeRange { SizeRange::from(0..=8) }\n"
+        self.assertEqual(found({"gefe-core": files}), [])
+
+
+class TheModuleTakesNoDefault(unittest.TestCase):
+    def test_a_value_from_a_default_in_the_module_is_refused(self):
+        for line in ("        max_global_rejects: Config::default().max_global_rejects,\n",
+                     "        ..Config::default()\n", "        ..Default::default()\n",
+                     "    let config = Config { cases, ..Default :: default () };\n"):
+            with self.subTest(line):
+                files = dict(BOTH)
+                files[MODULE] = TEXT + line
+                problems = found({"gefe-core": files})
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("gefe-core/src/property_config.rs:3: a value from a default", problems[0])
+
+    def test_a_comment_of_the_module_may_speak_of_a_default(self):
+        files = dict(BOTH)
+        files[MODULE] = TEXT + "/// No value is taken from `Config::default()`.\n    // Nor from `default()`.\n"
+        self.assertEqual(found({"gefe-core": files}), [])
+
+    def test_each_copy_is_looked_at(self):
+        files = dict(BOTH)
+        files[MODULE] = TEXT + "..Config::default()\n"
+        problems = found({"gefe-core": files, "gefe-ga": files})
+        self.assertEqual(len(problems), 2, problems)
+
 
 class NoFileOfFailures(unittest.TestCase):
+    def test_a_file_that_only_speaks_of_regressions_is_accepted(self):
+        files = dict(BOTH)
+        files["notes/known-regressions"] = "None.\n"
+        files["notes/known-regressions.md"] = "None.\n"
+        files["src/regressions.rs"] = "//! Tests of regressions.\n"
+        self.assertEqual(found({"gefe-core": files}), [])
+
+    def test_a_file_of_failures_by_the_library_s_other_name_is_refused(self):
+        files = dict(BOTH)
+        files["src/sum/tests.regressions"] = "cc 2cf9\n"
+        self.assertEqual(len(found({"gefe-core": files})), 1)
+
     def test_a_file_of_failures_beside_a_source_is_refused(self):
         files = dict(BOTH)
         files["src/sum/tests.proptest-regressions"] = "cc 2cf9 # shrinks to 1000\n"

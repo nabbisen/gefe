@@ -6,7 +6,7 @@ use std::vec::Vec;
 use proptest::num::u64::ANY;
 use proptest::test_runner::{RngAlgorithm, RngSeed, TestCaseError};
 
-use super::{CASES_UNDER_INTERPRETER, cases_of_this_run, check, config};
+use super::{CASES_UNDER_INTERPRETER, cases_of_this_run, check, runner};
 
 /// The values that a run of `cases` cases draws.
 fn values(seed: u64, cases: u32) -> Vec<u64> {
@@ -64,9 +64,13 @@ fn a_seed_gives_the_values_that_are_written_here() {
     );
 }
 
+/// Every field of the configuration, of the runner that `check` runs with.
+/// A value that came from the library's default would be one that a variable
+/// of the environment can change.
 #[test]
-fn the_configuration_takes_nothing_from_the_surroundings() {
-    let config = config(7, 300);
+fn the_configuration_of_a_run_takes_nothing_from_the_surroundings() {
+    let runner = runner(7, 300);
+    let config = runner.config();
     assert_eq!(config.cases, 300);
     assert!(matches!(config.rng_seed, RngSeed::Fixed(7)));
     assert!(matches!(config.rng_algorithm, RngAlgorithm::ChaCha));
@@ -77,7 +81,16 @@ fn the_configuration_takes_nothing_from_the_surroundings() {
     // A number of steps bounds the search for a smaller case, and no span of time.
     assert_eq!(config.max_shrink_iters, 4096);
     assert_eq!(config.max_shrink_time, 0);
+    // How often a strategy may refuse a value.
+    assert_eq!(config.max_local_rejects, 65_536);
+    assert_eq!(config.max_global_rejects, 1024);
+    assert_eq!(config.max_flat_map_regens, 1_000_000);
+    assert_eq!(config.max_default_size_range, 100);
     assert_eq!(config.verbose, 0);
+    // No record of the values that a run has tried: what is put there is not there.
+    let mut record = (config.result_cache)();
+    record.put(1, &Ok(()));
+    assert!(record.get(1).is_none());
 }
 
 /// The fresh pass: the stated seed is not used. Two runs agree by chance once

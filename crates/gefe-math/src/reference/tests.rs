@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    ABOVE_ONE, BELOW_ONE, LARGEST_SUBNORMAL, SMALLEST_SUBNORMAL, SPECIAL, agrees, arguments, drawn,
-    power_of_two, stored_exponent,
+    ABOVE_ONE, BELOW_ONE, LARGEST_SUBNORMAL, SMALLEST_SUBNORMAL, SPECIAL, agrees, arguments,
+    assert_the_low_bits_vary, drawn, power_of_two, stored_exponent,
 };
 
 #[test]
@@ -116,15 +116,26 @@ fn a_power_of_two_is_that_power() {
 /// The number of generated arguments that the counts below are taken of.
 const COUNTED: u32 = 20_000;
 
+/// How many steps `x` lies after `origin`, away from zero, in the order of
+/// the bits.
+fn steps_after(x: f64, origin: f64) -> u64 {
+    x.to_bits().wrapping_sub(origin.to_bits())
+}
+
+/// How many steps `x` lies before `origin`, toward zero.
+fn steps_before(x: f64, origin: f64) -> u64 {
+    origin.to_bits().wrapping_sub(x.to_bits())
+}
+
 /// Whether `x` is one of the 4096 numbers that follow `origin` away from
 /// zero, in the order of the bits.
 fn follows(x: f64, origin: f64) -> bool {
-    (1..=4096).contains(&x.to_bits().wrapping_sub(origin.to_bits()))
+    (1..=4096).contains(&steps_after(x, origin))
 }
 
 /// Whether `x` is one of the 4096 numbers before `origin`, toward zero.
 fn precedes(x: f64, origin: f64) -> bool {
-    (1..=4096).contains(&origin.to_bits().wrapping_sub(x.to_bits()))
+    (1..=4096).contains(&steps_before(x, origin))
 }
 
 /// Whether a number above zero is a power of two.
@@ -150,47 +161,84 @@ fn is_a_large_square(x: f64) -> bool {
         && (root * root).to_bits() == x.to_bits()
 }
 
+/// The whole number that a large square is the square of.
+fn root_of_a_large_square(x: f64) -> u64 {
+    let root = libm::sqrt(x);
+    let significand = (root.to_bits() & ((1 << 52) - 1)) | (1 << 52);
+    significand >> (1075 - stored_exponent(root))
+}
+
+/// The place of a power of two among the 2098 of them, from the smallest on.
+fn place_of_a_power_of_two(x: f64) -> u64 {
+    if x.is_subnormal() {
+        u64::from(x.to_bits().trailing_zeros())
+    } else {
+        stored_exponent(x) + 51
+    }
+}
+
 /// Whether `x` has an exponent far from every number that an arm aims at,
 /// and a significand that no power of two has.
 fn is_of_a_middle_exponent(x: f64) -> bool {
     (100..=900).contains(&stored_exponent(x)) && x.to_bits() & ((1 << 52) - 1) != 0
 }
 
-/// A kind of argument: its name, whether a number is of it, and how many of
-/// [`COUNTED`] arguments are of it at least.
-type Kind = (&'static str, fn(f64) -> bool, usize);
+/// Where a number lies among those of its kind: its place, counted from 0,
+/// and the number of places.
+type Place = (fn(f64) -> u64, u64);
+
+/// A kind of argument: its name, whether a number is of it, how many of
+/// [`COUNTED`] arguments are of it at least, and, for a kind that one arm
+/// gives over a range, the place of a number in that range.
+type Kind = (&'static str, fn(f64) -> bool, usize, Option<Place>);
 
 /// The kinds of argument that have to come out, each with its share.
 ///
 /// Each arm of the strategy has a kind that almost only that arm gives. The
 /// least number is far below the share that the arm gives, so that a run
 /// with another seed does not fail by chance, and far above what the other
-/// arms give, so that an arm that is lost or narrowed fails the test.
+/// arms give, so that an arm that is lost fails the test. The places are for
+/// an arm that is narrowed: a test below holds that the numbers of a kind
+/// lie in every quarter of its range.
 const KINDS: [Kind; 15] = [
     // Every pattern of bits alike: about 1840 of each sign.
     (
         "a number above zero with a middle exponent",
         |x| x > 0.0 && is_of_a_middle_exponent(x),
         1400,
+        Some((|x| stored_exponent(x) - 100, 801)),
     ),
     (
         "a number below zero with a middle exponent",
         |x| x < 0.0 && is_of_a_middle_exponent(x),
         1400,
+        Some((|x| stored_exponent(x) - 100, 801)),
     ),
     // Up to 4096 steps from 1, on both sides: about 1175 on each.
-    ("a number that follows 1", |x| follows(x, 1.0), 900),
-    ("a number that precedes 1", |x| precedes(x, 1.0), 900),
+    (
+        "a number that follows 1",
+        |x| follows(x, 1.0),
+        900,
+        Some((|x| steps_after(x, 1.0) - 1, 4096)),
+    ),
+    (
+        "a number that precedes 1",
+        |x| precedes(x, 1.0),
+        900,
+        Some((|x| steps_before(x, 1.0) - 1, 4096)),
+    ),
     // Up to 4096 steps from zero: about 590 of each sign.
     (
         "a number that follows positive zero",
         |x| follows(x, 0.0),
         420,
+        Some((|x| steps_after(x, 0.0) - 1, 4096)),
     ),
     (
         "a number that follows negative zero",
         |x| follows(x, -0.0),
         420,
+        Some((|x| steps_after(x, -0.0) - 1, 4096)),
     ),
     // Up to 4096 steps from the smallest normal number: about 290 on each
     // side, of each sign.
@@ -198,35 +246,54 @@ const KINDS: [Kind; 15] = [
         "a number that follows the smallest normal number, above zero",
         |x| follows(x, f64::MIN_POSITIVE),
         180,
+        Some((|x| steps_after(x, f64::MIN_POSITIVE) - 1, 4096)),
     ),
     (
         "a number that precedes the smallest normal number, above zero",
         |x| precedes(x, f64::MIN_POSITIVE),
         180,
+        Some((|x| steps_before(x, f64::MIN_POSITIVE) - 1, 4096)),
     ),
     (
         "a number that follows the smallest normal number, below zero",
         |x| follows(x, -f64::MIN_POSITIVE),
         180,
+        Some((|x| steps_after(x, -f64::MIN_POSITIVE) - 1, 4096)),
     ),
     (
         "a number that precedes the smallest normal number, below zero",
         |x| precedes(x, -f64::MIN_POSITIVE),
         180,
+        Some((|x| steps_before(x, -f64::MIN_POSITIVE) - 1, 4096)),
     ),
-    // Squares of whole numbers: about 1160.
-    ("the square of a large whole number", is_a_large_square, 800),
+    // Squares of whole numbers: about 1160, of roots from 2^20 up to the
+    // largest one that the arm draws.
+    (
+        "the square of a large whole number",
+        is_a_large_square,
+        800,
+        Some((
+            |x| root_of_a_large_square(x) - (1 << 20),
+            94_906_265 - (1 << 20) + 1,
+        )),
+    ),
     // Powers of two: about 1180 from their arm, and about 300 from the others.
-    ("a power of two", is_power_of_two, 1100),
+    (
+        "a power of two",
+        is_power_of_two,
+        1100,
+        Some((place_of_a_power_of_two, 2098)),
+    ),
     // The largest numbers: about 1180.
     (
         "a number that precedes the largest one",
         |x| precedes(x, f64::MAX),
         800,
+        Some((|x| steps_before(x, f64::MAX) - 1, 4096)),
     ),
     // And what several arms give together.
-    ("a NaN", f64::is_nan, 500),
-    ("a subnormal number", f64::is_subnormal, 1800),
+    ("a NaN", f64::is_nan, 500, None),
+    ("a subnormal number", f64::is_subnormal, 1800, None),
 ];
 
 /// How often each value of the table comes out at least. The arm of the
@@ -238,13 +305,68 @@ const OF_EACH_VALUE_OF_THE_TABLE: usize = 40;
 #[test]
 fn the_generated_arguments_hold_every_kind_with_its_share() {
     let values = drawn(0x6e0e_0001, COUNTED, &arguments());
-    for (kind, holds, least) in KINDS {
+    for (kind, holds, least, _) in KINDS {
         let count = values.iter().filter(|x| holds(**x)).count();
         assert!(
             count >= least,
             "of {COUNTED} generated arguments, {count} are {kind}, and at least {least} have to be"
         );
     }
+}
+
+/// An arm that is narrowed still gives its share, of fewer numbers. So the
+/// numbers of a kind have to lie in every quarter of the range of the kind,
+/// and have to be many different ones.
+///
+/// A quarter gets a quarter of what the arm gives, which is more than a
+/// quarter of the least number. A tenth of the least number is asked for:
+/// fewer would be no chance, and a range that is cut to less than about four
+/// fifths leaves its last quarter below that. A cut that is smaller is not
+/// seen here.
+// trace: VER-20
+#[cfg_attr(miri, ignore)]
+#[test]
+fn the_generated_arguments_of_a_kind_spread_over_its_range() {
+    let values = drawn(0x6e0e_0004, COUNTED, &arguments());
+    for (kind, holds, least, place) in KINDS {
+        let Some((place, places)) = place else {
+            continue;
+        };
+        let of_the_kind: std::vec::Vec<f64> =
+            values.iter().copied().filter(|x| holds(*x)).collect();
+        for quarter in 0..4 {
+            let count = of_the_kind
+                .iter()
+                .filter(|x| place(**x) * 4 / places == quarter)
+                .count();
+            assert!(
+                count >= least / 10,
+                "{kind}: {count} lie in quarter {quarter} of the range, and at least {} have to",
+                least / 10
+            );
+        }
+        let different: BTreeSet<u64> = of_the_kind.iter().map(|x| x.to_bits()).collect();
+        assert!(
+            different.len() >= least / 2,
+            "{kind}: {} different numbers, and at least {} have to be",
+            different.len(),
+            least / 2
+        );
+    }
+}
+
+/// The arm of every pattern of bits draws every bit alike. The numbers with
+/// a middle exponent and a significand that is not zero come from that arm
+/// only.
+// trace: VER-20
+#[cfg_attr(miri, ignore)]
+#[test]
+fn the_generated_arguments_of_every_pattern_vary_in_every_bit_of_the_significand() {
+    let values: std::vec::Vec<f64> = drawn(0x6e0e_0005, COUNTED, &arguments())
+        .into_iter()
+        .filter(|x| is_of_a_middle_exponent(*x))
+        .collect();
+    assert_the_low_bits_vary("an argument with a middle exponent", &values, 52);
 }
 
 // trace: VER-20
@@ -274,8 +396,9 @@ fn the_generated_arguments_spread_over_the_exponents() {
         .into_iter()
         .map(stored_exponent)
         .collect();
+    // About 12 of them are expected to be missing: 48 would be no chance.
     assert!(
-        seen.len() >= 1900,
+        seen.len() >= 2000,
         "only {} of 2048 exponents came out of {COUNTED} arguments",
         seen.len()
     );

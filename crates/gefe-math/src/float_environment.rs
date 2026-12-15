@@ -27,7 +27,10 @@ impl Probe {
     /// them, computes the result when the program is built, and the check
     /// answers `true` in every environment. No test can show that: a test may
     /// not change the environment. A change to these two lines is a matter
-    /// for a review.
+    /// for a review, and so is the one line of
+    /// [`float_environment_is_default`](super::float_environment_is_default):
+    /// a function that answered `true` without a computation would pass
+    /// every test.
     fn result(&self) -> u64 {
         let (left, right) = (black_box(self.left), black_box(self.right));
         match self.operation {
@@ -119,7 +122,9 @@ const DEFAULT: [u64; 5] = [
 ///   comes later, or on another thread, is not seen.
 /// - **Only what five computations show.** They are additions and
 ///   multiplications of `f64`. A setting that leaves these five results as
-///   they are is not seen.
+///   they are is not seen. One is known: a rounding to nearest that takes a
+///   number halfway between two away from zero, which some processors
+///   have and none of the supported platforms uses. No probe is halfway.
 /// - **`true` is no proof.** In Rust, running code in a changed environment is
 ///   outside the language: the compiler assumes the default one and may
 ///   compute a result when the program is built. The numbers of the five
