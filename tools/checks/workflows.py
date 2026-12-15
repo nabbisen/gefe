@@ -280,7 +280,14 @@ RUNNER = re.compile(r"^(ubuntu|macos|windows)-\d+(\.\d+)?(-arm)?$")
 # starts no job and fails nothing, so the form above is not enough. A name is
 # entered here by the change that first uses it, after it was looked up in the
 # service's own list of runners, and that change is reviewed.
-RUNNERS = ()
+RUNNERS = (
+    # Looked up on 2026-12-16 in the table "Available Images" of the service's
+    # repository of runner images: each is the version that the name of its
+    # system with `latest` stands for on that day.
+    "ubuntu-26.04",
+    "macos-26",
+    "windows-2025",
+)
 # A line of a schedule: a minute, an hour, and a day of the week. A day of a
 # month can be one that never comes, and a workflow that never starts fails
 # nothing.
@@ -370,8 +377,10 @@ ACTIONS = {
 # commit is entered here by the change that first uses it, after it was looked
 # up in the action's repository, and that change is reviewed.
 COMMITS = {
-    "actions/checkout": {},
-    "actions/cache": {},
+    # Each looked up on 2026-12-16 in the list of tags of the action's own
+    # repository: the commit that the tag of its newest release names.
+    "actions/checkout": {"3d3c42e5aac5ba805825da76410c181273ba90b1": "v7.0.1"},
+    "actions/cache": {"55cc8345863c7cc4c66a329aec7e433d2d1c52a9": "v6.1.0"},
 }
 
 

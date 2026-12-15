@@ -1,0 +1,89 @@
+# By hand, until the program of the stress runs exists: the long gates of each
+# platform, and those that run once. A schedule is added with that program.
+# `python3 tools/gate.py rules` holds what this file may contain.
+name: weekly
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  stress:
+    name: stress on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-26.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --no-self-update
+      - name: The gate
+        run: python3 tools/gate.py stress --ci
+
+  fresh:
+    name: test with fresh seeds on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-26.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --no-self-update
+      - name: The gate
+        run: python3 tools/gate.py test --fresh --ci
+
+  miri:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the interpreter
+        run: rustup toolchain install "$(python3 tools/gate.py versions nightly)" --profile minimal --component miri,rust-src --no-self-update
+      - name: The gate
+        run: python3 tools/gate.py miri --ci
+
+  deny:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --no-self-update
+      - name: The tool of the gate
+        run: cargo install --locked cargo-deny --version "$(python3 tools/gate.py versions cargo-deny)"
+      - name: The gate
+        run: python3 tools/gate.py deny --ci
+
+  # The newest compiler. A failure here shows and does not fail the run.
+  latest:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The newest toolchain
+        run: rustup toolchain install "$(python3 tools/gate.py versions latest)" --profile minimal --component clippy --no-self-update
+      - name: The gate
+        run: python3 tools/gate.py latest --ci

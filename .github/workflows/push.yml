@@ -1,0 +1,99 @@
+# Every push and pull request, and by hand: the gates of each platform, and
+# the gates that run once. A step installs a toolchain or a tool at the
+# version of tools/versions, or calls tools/gate.py: this file checks nothing
+# itself. `python3 tools/gate.py rules` holds what it may contain.
+name: push
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  platform:
+    name: ${{ matrix.gate }} on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-26.04, macos-26, windows-2025]
+        gate: [lint, test, msrv, rules]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    steps:
+      # The whole history: the check of the pinned files reads it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The toolchains of the gates
+        run: |
+          rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --component clippy,rustfmt --no-self-update
+          rustup toolchain install "$(python3 tools/gate.py versions msrv)" --profile minimal --no-self-update
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: push-${{ matrix.gate }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'tools/versions') }}
+      - name: The gate
+        run: python3 tools/gate.py ${{ matrix.gate }} --ci
+
+  fmt:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --component rustfmt --no-self-update
+      - name: The gate
+        run: python3 tools/gate.py fmt --ci
+
+  nostd:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates, with the target that has no standard library
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --target thumbv7em-none-eabihf --no-self-update
+      - name: The gate
+        run: python3 tools/gate.py nostd --ci
+
+  deny:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --no-self-update
+      - name: The tool of the gate
+        run: cargo install --locked cargo-deny --version "$(python3 tools/gate.py versions cargo-deny)"
+      - name: The gate
+        run: python3 tools/gate.py deny --ci
+
+  docs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --no-self-update
+      - name: The tool of the gate
+        run: cargo install --locked mdbook --version "$(python3 tools/gate.py versions mdbook)"
+      - name: The gate
+        run: python3 tools/gate.py docs --ci
