@@ -4,6 +4,7 @@ The tests run the gates on a small workspace in a temporary folder, and never
 on this repository: a gate that tested itself by running itself would not end.
 """
 import contextlib
+import importlib.util
 import io
 import os
 import pathlib
@@ -40,7 +41,7 @@ STATUS = ("status", "--porcelain", "--untracked-files=all")
 
 # What the gate says of a list of ignored files that the commit does not hold.
 A_LIST = ("a list of ignored files that the commit does not hold: commit it, remove it, or name its folder in "
-          "`.git/info/exclude`")
+          "the file that `git rev-parse --git-path info/exclude` names")
 A_LIST_AT_THE_TOP = "a list of ignored files that the commit does not hold: commit it or remove it"
 
 # A line that does not compile where a flag of the caller reaches the build.
@@ -521,9 +522,18 @@ class BeforeAPush(unittest.TestCase):
             put(self.root, "crates/gefe-ga/tests/.GITIGNORE", "*\n")
             exclude.write_bytes(before + b".GITIGNORE\n")
             self.assertEqual(self.other(), ["crates/gefe-ga/tests/.GITIGNORE (%s)" % A_LIST])
+            # And at the top, where nothing is asked about a folder.
+            if not (self.root / ".GitIgnore").exists():
+                put(self.root, ".GitIgnore", "*.new\n")
+                exclude.write_bytes(before + b".GITIGNORE\n.GitIgnore\n")
+                self.assertEqual(self.other(), [".GitIgnore (%s)" % A_LIST_AT_THE_TOP,
+                                                "crates/gefe-ga/tests/.GITIGNORE (%s)" % A_LIST])
         finally:
             exclude.write_bytes(before)
             shutil.rmtree(self.root / "crates/gefe-ga/tests")
+            if not (self.root / ".gitignore").samefile(self.root / ".GitIgnore") if (self.root / ".GitIgnore").exists() \
+                    else False:
+                (self.root / ".GitIgnore").unlink()
 
     def test_each_such_list_is_named_and_one_at_the_top_as_well(self):
         # The commit holds no list at the top from here on.
@@ -666,7 +676,7 @@ class BeforeAPush(unittest.TestCase):
 
     def test_the_gate_reads_no_compiled_file_of_its_own_modules(self):
         with tempfile.TemporaryDirectory() as folder:
-            tools = pathlib.Path(folder) / "tools"
+            tools = pathlib.Path(folder).resolve() / "tools"
             tools.mkdir()
             for name in ("gate.py", "child.py", "heavy.py", "versions"):
                 shutil.copy(HERE / name, tools / name)
@@ -678,9 +688,17 @@ class BeforeAPush(unittest.TestCase):
             # Without the option that writes no compiled file, as a caller may start it.
             said = self.said([str(tools / "gate.py"), "versions", "rust"], self.PLAIN)
             self.assertEqual(said, gate.read_versions(HERE.parent)["rust"])
-            # Where the file that the place is below is none, the gate ends before it reads a module.
+            # Where the file that the place is below is none, the gate ends before it reads a module:
+            # as a folder, it can hold a compiled file at the very place where Python is told to look.
             (tools / "versions").unlink()
-            (tools / "versions").mkdir()
+            with mock.patch.object(sys, "pycache_prefix", str(tools / "versions" / "no-compiled-files")):
+                there = pathlib.Path(importlib.util.cache_from_source(str(tools / "child.py")))
+            there.parent.mkdir(parents=True)
+            beside = tools / "__pycache__" / ("child.%s.pyc" % sys.implementation.cache_tag)
+            shutil.copy(beside, there)
+            code = ("import sys; sys.pycache_prefix = %r; sys.path.insert(0, %r); import child"
+                    % (str(tools / "versions" / "no-compiled-files"), str(tools)))
+            self.assertEqual(self.said(["-B", "-c", code], self.PLAIN), "the compiled file", "the fixture shows nothing")
             said = self.said([str(tools / "gate.py"), "versions", "rust"], self.PLAIN)
             self.assertIn("tools/versions is no file", said)
             self.assertNotIn("the compiled file", said)
@@ -983,20 +1001,48 @@ class BeforeAPush(unittest.TestCase):
 class TheListOfIgnoredFiles(unittest.TestCase):
     """The list of this repository: what it hides, the gate before a push does not compare."""
 
-    def test_a_rule_that_names_a_folder_names_it_by_its_place_at_the_root(self):
-        rules = [line.strip() for line in (HERE.parent / ".gitignore").read_text(encoding="utf-8").splitlines()
-                 if line.strip() and not line.startswith("#")]
+    # One folder by its whole path from the root: names of letters, digits, `_`, `-` and `.`, and no pattern.
+    A_FOLDER = re.compile(r"^(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+/$")
+    ADVICE = ("a rule of .gitignore is the whole path of one folder from the root, like `/target/`, with no pattern: "
+              "any other rule also meets a file or a folder inside a package, which a build reads and the gate "
+              "before a push would not compare. What a tool writes elsewhere is named in the list that a copy keeps "
+              "for itself")
+
+    def rules(self, text):
+        """The lines that git reads as rules, as they stand: a space at an end of a line is part of the rule here."""
+        return [line for line in text.split("\n") if line and not line.startswith("#")]
+
+    def wrong(self, rules):
+        return [rule for rule in rules if not self.A_FOLDER.match(rule)]
+
+    def test_every_rule_is_the_whole_path_of_one_folder_from_the_root(self):
+        rules = self.rules((HERE.parent / ".gitignore").read_text(encoding="utf-8"))
         self.assertIn("/target/", rules)
-        for rule in rules:
+        self.assertEqual(self.wrong(rules), [], self.ADVICE)
+
+    def test_a_rule_of_another_form_is_seen(self):
+        for rule in ("target/", "/target", "__pycache__/", "*.pdb", "**/*.rs.bk", "rustc-ice-*.txt", "*.rs", "**/*.toml",
+                     "lib*.txt", "/*/", "/crates/*/src/", "/[a-z]*/", "/tools/*/__pycache__/", "/mutants.out*/",
+                     "!/target/keep/", "/a?c/", ".DS_Store", "/target/ ", " /target/", " # no comment", "/tar get/",
+                     "\\/target/", "//", "/", "/target/\r"):
             with self.subTest(rule):
-                self.assertFalse(rule.startswith("!"), "a rule that takes a file out again")
-                if rule.endswith("/"):
-                    # From the root, and with no part that stands for any folder.
-                    self.assertTrue(rule.startswith("/"), "a folder of this name anywhere")
-                    self.assertNotIn("**", rule)
-                else:
-                    # A kind of file by its ending or its beginning, which no source has.
-                    self.assertRegex(rule, r"^(\*\*/)?(\*\.[a-z.]+|[a-z-]+\*\.txt)$")
+                self.assertEqual(self.wrong(self.rules("/target/\n%s\n" % rule)), [rule])
+        self.assertEqual(self.wrong(self.rules("# A comment\n\n/target/\n/docs/book/\n/a.b/c_d/e-f/\n")), [])
+
+    def test_a_fixture_takes_no_list_of_ignored_files_from_the_machine(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = pathlib.Path(folder) / "home"
+            put(home, ".config/git/ignore", "*\n")
+            put(home, ".gitconfig", "[core]\n\texcludesFile = %s\n" % (home / ".config/git/ignore").as_posix())
+            with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home),
+                                              "XDG_CONFIG_HOME": str(home / ".config"),
+                                              "GIT_CONFIG_GLOBAL": str(home / ".gitconfig")}):
+                root = fixtures.repository(pathlib.Path(folder) / "repository")
+                put(root, "new.rs", "//! New.\n")
+                self.assertEqual(fixtures.git(root, "status", "--porcelain").strip(), "?? new.rs")
+                # The machine's list is what would have hidden it.
+                fixtures.git(root, "config", "--unset", "core.excludesFile")
+                self.assertEqual(fixtures.git(root, "status", "--porcelain").strip(), "", "the fixture shows nothing")
 
 
 class EveryGate(unittest.TestCase):

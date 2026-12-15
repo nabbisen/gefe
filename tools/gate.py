@@ -394,7 +394,7 @@ IGNORE_LIST = ".gitignore"
 # What is said of a list of ignored files that the commit does not hold, with what to do.
 A_LIST_AT_THE_TOP = "a list of ignored files that the commit does not hold: commit it or remove it"
 A_LIST_BELOW = ("a list of ignored files that the commit does not hold: commit it, remove it, or name its folder "
-                "in `.git/info/exclude`")
+                "in the file that `git rev-parse --git-path info/exclude` names")
 
 
 class NotCompared(str):
