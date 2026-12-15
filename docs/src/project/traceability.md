@@ -4,7 +4,7 @@
 
 The matrix traces in two directions. Forward: from each requirement to its sources, to the stage that designs it, to the ADRs that design it, to the decisions it depends on, to the milestone that first meets it, and to the way it is verified. Backward: from each section of each source to the requirements taken from it, so that nothing in the sources is dropped without a record.
 
-The ADR column was added in stage S2, and stage S3 filled it for the rows it designs. Stage S4 put the milestone of the [Implementation Plan](implementation-plan.md) in the place of the step of the first outline. The RFC of each milestone and the tests are added during implementation.
+The ADR column was added in stage S2, and stage S3 filled it for the rows it designs. Stage S4 put the milestone of the [Implementation Plan](implementation-plan.md) in the place of the step of the first outline. The Tests column was added with the first milestone, and is filled from the tests themselves as they are written.
 
 ## How to read the matrix
 
@@ -16,6 +16,7 @@ The ADR column was added in stage S2, and stage S3 filled it for the rows it des
 | Decisions | The owner decisions (D) and design questions (Q) in [Open Decisions](open-decisions.md) that the requirement depends on |
 | Milestone | The milestone of the [Implementation Plan](implementation-plan.md) that first meets the requirement. "M3+" means from M3 on, growing with later milestones. "L" means later than the thirteen milestones: a backlog row, or a row that waits for a decision. "—" means not tied to a milestone: a standing rule, or a row that is not adopted as it stands |
 | Verify | How the requirement is verified; see the codes below. "—" means there is nothing to verify until the row's status is settled |
+| Tests | How many tests name the row in a trace line. [Traced Tests](traced-tests.md) lists them, and says what a trace line is. "—" means that no test names the row |
 
 The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed its cut into phases. A row moves only together with the plan.
 
@@ -37,430 +38,430 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 
 ### PRN: Principles
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| PRN-01 | Design quality | RULES-G | — | — | — | — | INS |
-| PRN-02 | No confusion | RULES-G | — | [0003](../adr/0003-vocabulary.md) | D-05 | — | INS |
-| PRN-03 | Design first | RULES-G, T0, TP | — | — | — | — | INS |
-| PRN-04 | Data structures first | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS |
-| PRN-05 | Balance | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS |
-| PRN-06 | Tests follow the design | RULES-G | S3 | [0028](../adr/0028-testing-strategy.md) | — | — | INS |
-| PRN-07 | Less is more | RULES-G | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | — | — | INS |
-| PRN-08 | Priorities | T0 | — | — | D-05 | — | INS |
-| PRN-09 | Critical evaluation | T0 | — | — | — | — | INS |
-| PRN-10 | General purpose | T0, TP | — | [0014](../adr/0014-symbolic-regression.md) | — | — | INS |
-| PRN-11 | Lightweight core | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS |
-| PRN-12 | No over-engineering | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS |
-| PRN-13 | Simple structure | RULES-G | — | [0002](../adr/0002-workspace-layout.md) | — | — | INS |
-| PRN-14 | Quality attributes | T0 | — | — | — | — | INS |
-| PRN-15 | Order of safety work | A3§4 | S3 | [0021](../adr/0021-trust-boundaries.md), [0031](../adr/0031-milestones.md) | Q-34 | — | INS |
-| PRN-16 | Data is the boundary | A8§2, A8§4 | S2 | [0002](../adr/0002-workspace-layout.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | — | INS |
-| PRN-17 | Start small, split later | A2§6, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| PRN-01 | Design quality | RULES-G | — | — | — | — | INS | — |
+| PRN-02 | No confusion | RULES-G | — | [0003](../adr/0003-vocabulary.md) | D-05 | — | INS | — |
+| PRN-03 | Design first | RULES-G, T0, TP | — | — | — | — | INS | — |
+| PRN-04 | Data structures first | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS | — |
+| PRN-05 | Balance | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS | — |
+| PRN-06 | Tests follow the design | RULES-G | S3 | [0028](../adr/0028-testing-strategy.md) | — | — | INS | — |
+| PRN-07 | Less is more | RULES-G | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | — | — | INS | — |
+| PRN-08 | Priorities | T0 | — | — | D-05 | — | INS | — |
+| PRN-09 | Critical evaluation | T0 | — | — | — | — | INS | — |
+| PRN-10 | General purpose | T0, TP | — | [0014](../adr/0014-symbolic-regression.md) | — | — | INS | — |
+| PRN-11 | Lightweight core | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS | — |
+| PRN-12 | No over-engineering | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
+| PRN-13 | Simple structure | RULES-G | — | [0002](../adr/0002-workspace-layout.md) | — | — | INS | — |
+| PRN-14 | Quality attributes | T0 | — | — | — | — | INS | — |
+| PRN-15 | Order of safety work | A3§4 | S3 | [0021](../adr/0021-trust-boundaries.md), [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
+| PRN-16 | Data is the boundary | A8§2, A8§4 | S2 | [0002](../adr/0002-workspace-layout.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | — | INS | — |
+| PRN-17 | Start small, split later | A2§6, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
 
 ### CON: Constraints
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| CON-01 | Language | RULES-R | — | — | — | M1 | STA |
-| CON-02 | Module style | RULES-R | — | — | — | M1 | STA |
-| CON-03 | Test layout | RULES-R | — | — | — | M1 | INS |
-| CON-04 | License | RULES-G | — | [0030](../adr/0030-supply-chain.md) | — | — | INS |
-| CON-05 | Language of documents | RULES-G | — | — | — | — | DOC |
-| CON-06 | Documentation layout | RULES-G | — | — | — | — | DOC |
-| CON-07 | Planning records | RULES-G, RFC-000 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
-| CON-08 | Release tags | RULES-R, ROLES | — | [0034](../adr/0034-releases-and-distribution.md) | — | — | INS |
-| CON-09 | No irreversible external action | T0, TP | — | [0034](../adr/0034-releases-and-distribution.md) | — | — | INS |
-| CON-10 | Startup gate | T0, TP | — | — | — | — | INS |
-| CON-11 | Decisions on record | T0, T2, A2q | S2 | — | — | — | INS |
-| CON-12 | Evidence | T6, TP, ROLES | — | [0028](../adr/0028-testing-strategy.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
-| CON-13 | Whole snapshots | T5, T8, TP | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0038](../adr/0038-residual-risk-ledger.md) | — | — | INS |
-| CON-14 | No silent change | T5 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
-| CON-15 | Release duties | RULES-G | S4 | [0034](../adr/0034-releases-and-distribution.md) | Q-37 | — | INS |
-| CON-16 | Traceability | ROLES | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS |
-| CON-17 | Release content | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | DOC, INS |
-| CON-18 | Where tests run | RULES-R | S4 | [0033](../adr/0033-ci-and-gates.md) | Q-36 | — | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| CON-01 | Language | RULES-R | — | — | — | M1 | STA | — |
+| CON-02 | Module style | RULES-R | — | — | — | M1 | STA | — |
+| CON-03 | Test layout | RULES-R | — | — | — | M1 | INS | — |
+| CON-04 | License | RULES-G | — | [0030](../adr/0030-supply-chain.md) | — | — | INS | — |
+| CON-05 | Language of documents | RULES-G | — | — | — | — | DOC | — |
+| CON-06 | Documentation layout | RULES-G | — | — | — | — | DOC | — |
+| CON-07 | Planning records | RULES-G, RFC-000 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
+| CON-08 | Release tags | RULES-R, ROLES | — | [0034](../adr/0034-releases-and-distribution.md) | — | — | INS | — |
+| CON-09 | No irreversible external action | T0, TP | — | [0034](../adr/0034-releases-and-distribution.md) | — | — | INS | — |
+| CON-10 | Startup gate | T0, TP | — | — | — | — | INS | — |
+| CON-11 | Decisions on record | T0, T2, A2q | S2 | — | — | — | INS | — |
+| CON-12 | Evidence | T6, TP, ROLES | — | [0028](../adr/0028-testing-strategy.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
+| CON-13 | Whole snapshots | T5, T8, TP | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0038](../adr/0038-residual-risk-ledger.md) | — | — | INS | — |
+| CON-14 | No silent change | T5 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
+| CON-15 | Release duties | RULES-G | S4 | [0034](../adr/0034-releases-and-distribution.md) | Q-37 | — | INS | — |
+| CON-16 | Traceability | ROLES | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
+| CON-17 | Release content | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | DOC, INS | — |
+| CON-18 | Where tests run | RULES-R | S4 | [0033](../adr/0033-ci-and-gates.md) | Q-36 | — | INS | — |
 
 ### ARC: Architecture
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| ARC-01 | Defined areas | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS |
-| ARC-02 | Core definitions | T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02, Q-07 | — | INS |
-| ARC-03 | Pure core | A2§1, A7§1, A8§2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS |
-| ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1+ | STA |
-| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1+ | DET, INS |
-| ARC-06 | Not too fine | B2, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS |
-| ARC-07 | Opt-in weight | A4§2, B2 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA |
-| ARC-08 | Additive features | C1.2, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA |
-| ARC-09 | Only needed dependencies | A7§3 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07, Q-20 | M3+ | STA |
-| ARC-10 | Independent representations | C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-07 | M5 | STA |
-| ARC-11 | Facade crate | C1.2, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M2 | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| ARC-01 | Defined areas | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
+| ARC-02 | Core definitions | T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02, Q-07 | — | INS | — |
+| ARC-03 | Pure core | A2§1, A7§1, A8§2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS | — |
+| ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1+ | STA | — |
+| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1+ | DET, INS | — |
+| ARC-06 | Not too fine | B2, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
+| ARC-07 | Opt-in weight | A4§2, B2 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
+| ARC-08 | Additive features | C1.2, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
+| ARC-09 | Only needed dependencies | A7§3 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07, Q-20 | M3+ | STA | — |
+| ARC-10 | Independent representations | C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-07 | M5 | STA | — |
+| ARC-11 | Facade crate | C1.2, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M2 | INS | — |
 
 ### ENG: Evolutionary engine
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| ENG-01 | Shared engine | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-02 | M1+ | INS |
-| ENG-02 | Several strategies | T0 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | INS |
-| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET, PBT |
-| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | STA, INS |
-| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET |
-| ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET |
-| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET, PBT |
-| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET |
-| ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT |
-| ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT |
-| ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT |
-| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET |
-| ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | M5 | PBT, DET |
-| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET |
-| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET |
-| ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | M2 | PBT, STR |
-| ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET, STR |
-| ENG-18 | Checkpoint and resume | A2§3, B13, C2.3, C4.5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | L | DET |
-| ENG-19 | Allocation discipline | C2.4 (NFR-PERF-01, NFR-PERF-02), C3.3, C4.2 | S4 | — | Q-35 | L | BEN |
-| ENG-20 | Bounded growth | — | S2 | [0005](../adr/0005-engine-control.md), [0016](../adr/0016-observation-and-telemetry.md), [0022](../adr/0022-limits.md) | Q-25 | M1+ | STR, INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| ENG-01 | Shared engine | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-02 | M1+ | INS | — |
+| ENG-02 | Several strategies | T0 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | INS | — |
+| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET, PBT | — |
+| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | STA, INS | — |
+| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | — |
+| ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | — |
+| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET, PBT | — |
+| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET | — |
+| ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
+| ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT | — |
+| ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
+| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | — |
+| ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | M5 | PBT, DET | — |
+| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | — |
+| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | — |
+| ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | M2 | PBT, STR | — |
+| ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET, STR | — |
+| ENG-18 | Checkpoint and resume | A2§3, B13, C2.3, C4.5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | L | DET | — |
+| ENG-19 | Allocation discipline | C2.4 (NFR-PERF-01, NFR-PERF-02), C3.3, C4.2 | S4 | — | Q-35 | L | BEN | — |
+| ENG-20 | Bounded growth | — | S2 | [0005](../adr/0005-engine-control.md), [0016](../adr/0016-observation-and-telemetry.md), [0022](../adr/0022-limits.md) | Q-25 | M1+ | STR, INS | — |
 
 ### GA: Genetic algorithms
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| GA-01 | GA foundation first | T0, T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1 | REG |
-| GA-02 | First slice | B10, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-12, Q-34 | M1 | REG, PBT |
-| GA-03 | Standard genotypes | C2.1 (FR-GA-01), C4.2 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md), [0031](../adr/0031-milestones.md) | D-13, Q-12 | M1+ | PBT |
-| GA-04 | Domain mapping | C2.1 (FR-GA-02), C3.2 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-02 | M2 | PBT |
-| GA-05 | Operator compatibility | C2.1 (FR-GA-03), C3.3 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-12 | M2 | STA |
-| GA-06 | Selection and survival | A2§3, C2.1 (FR-GA-04) | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-12, Q-34 | M1 | PBT, DET |
-| GA-07 | Mutation modes | C2.1 (FR-GA-05) | S4 | — | Q-34 | L | PBT |
-| GA-08 | Other search engines | C2.1 (FR-GA-06), C4.2 | S4 | — | Q-06, Q-34 | L | REG |
-| GA-09 | Multi-objective engines | C2.1 (FR-GA-07) | S4 | — | Q-34 | L | REG |
-| GA-10 | Population resets | C2.1 (FR-GA-08) | S4 | — | Q-34 | L | DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| GA-01 | GA foundation first | T0, T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1 | REG | — |
+| GA-02 | First slice | B10, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-12, Q-34 | M1 | REG, PBT | — |
+| GA-03 | Standard genotypes | C2.1 (FR-GA-01), C4.2 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md), [0031](../adr/0031-milestones.md) | D-13, Q-12 | M1+ | PBT | — |
+| GA-04 | Domain mapping | C2.1 (FR-GA-02), C3.2 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-02 | M2 | PBT | — |
+| GA-05 | Operator compatibility | C2.1 (FR-GA-03), C3.3 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-12 | M2 | STA | — |
+| GA-06 | Selection and survival | A2§3, C2.1 (FR-GA-04) | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-12, Q-34 | M1 | PBT, DET | — |
+| GA-07 | Mutation modes | C2.1 (FR-GA-05) | S4 | — | Q-34 | L | PBT | — |
+| GA-08 | Other search engines | C2.1 (FR-GA-06), C4.2 | S4 | — | Q-06, Q-34 | L | REG | — |
+| GA-09 | Multi-objective engines | C2.1 (FR-GA-07) | S4 | — | Q-34 | L | REG | — |
+| GA-10 | Population resets | C2.1 (FR-GA-08) | S4 | — | Q-34 | L | DET | — |
 
 ### GP: Genetic programming
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| GP-01 | Four representations | T2, TP | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-08, Q-09, Q-10, Q-11 | M5+ | INS |
-| GP-02 | Order | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS |
-| GP-03 | Closure | A1§1, B2, C2.2 (FR-GP-02, FR-GP-03) | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5+ | PBT |
-| GP-04 | Bloat control | A3§3, B4, C2.2 (FR-GP-03), C1.5 (RSK-04) | S2 | [0011](../adr/0011-tree-gp.md), [0014](../adr/0014-symbolic-regression.md), [0022](../adr/0022-limits.md) | Q-08, Q-25 | M5 | PBT |
-| GP-05 | Safe mapping | A1§1 | S2 | [0004](../adr/0004-core-abstraction.md), [0008](../adr/0008-faults-and-errors.md) | Q-02 | M1+ | PBT |
-| GP-06 | Round trip | A1§1 | S2 | [0010](../adr/0010-expression-language.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | M4+ | PBT |
-| GP-07 | Checkable invariants | B2 | S2 | [0011](../adr/0011-tree-gp.md) | Q-02 | M1+ | PBT |
-| GP-08 | Tree GP | A2§2, B4, B11 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5 | PBT, REG |
-| GP-09 | Tree operators | C2.2 (FR-GP-03) | S4 | [0031](../adr/0031-milestones.md) | Q-08 | M5 | PBT |
-| GP-10 | Primitive sets | C2.2 (FR-GP-01) | S2 | [0010](../adr/0010-expression-language.md), [0011](../adr/0011-tree-gp.md) | Q-08, Q-13 | M4+ | PBT |
-| GP-11 | Strong typing | A1§1, C1.4, C2.2 (FR-GP-02), C4.3 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | L | PBT |
-| GP-12 | Flat trees | C2.4 (NFR-PERF-01), C4.3 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5 | BEN, PBT |
-| GP-13 | Linear GP | A2§2, B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-09 | M7 | PBT |
-| GP-14 | VM safety | A1§1, A3§2 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-09, Q-13 | M7 | PBT |
-| GP-15 | Grammar GP | A1§1, A2§2, B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-10 | M7 | PBT |
-| GP-16 | Grammar input | B4, B6, B12 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-10 | M7 | PBT, FUZ |
-| GP-17 | Graph GP | T2, A2§2, B4 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11 | M7 | PBT |
-| GP-18 | Cartesian GP | C2.2 (FR-GP-04, FR-GP-05), C4.4 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11 | L | PBT, REG |
-| GP-19 | CGP extensions | C2.2 (FR-GP-06, FR-GP-07), C4.4 | S4 | — | Q-11 | L | PBT |
-| GP-20 | Graph library and neural architectures | B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11, Q-20 | — | — |
-| GP-21 | No candidate-deep recursion | S0 §5 | S2 | [0010](../adr/0010-expression-language.md), [0011](../adr/0011-tree-gp.md), [0029](../adr/0029-code-policies.md) | Q-08 | M4+ | PBT, STR |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| GP-01 | Four representations | T2, TP | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-08, Q-09, Q-10, Q-11 | M5+ | INS | — |
+| GP-02 | Order | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
+| GP-03 | Closure | A1§1, B2, C2.2 (FR-GP-02, FR-GP-03) | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5+ | PBT | — |
+| GP-04 | Bloat control | A3§3, B4, C2.2 (FR-GP-03), C1.5 (RSK-04) | S2 | [0011](../adr/0011-tree-gp.md), [0014](../adr/0014-symbolic-regression.md), [0022](../adr/0022-limits.md) | Q-08, Q-25 | M5 | PBT | — |
+| GP-05 | Safe mapping | A1§1 | S2 | [0004](../adr/0004-core-abstraction.md), [0008](../adr/0008-faults-and-errors.md) | Q-02 | M1+ | PBT | — |
+| GP-06 | Round trip | A1§1 | S2 | [0010](../adr/0010-expression-language.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | M4+ | PBT | — |
+| GP-07 | Checkable invariants | B2 | S2 | [0011](../adr/0011-tree-gp.md) | Q-02 | M1+ | PBT | — |
+| GP-08 | Tree GP | A2§2, B4, B11 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5 | PBT, REG | — |
+| GP-09 | Tree operators | C2.2 (FR-GP-03) | S4 | [0031](../adr/0031-milestones.md) | Q-08 | M5 | PBT | — |
+| GP-10 | Primitive sets | C2.2 (FR-GP-01) | S2 | [0010](../adr/0010-expression-language.md), [0011](../adr/0011-tree-gp.md) | Q-08, Q-13 | M4+ | PBT | — |
+| GP-11 | Strong typing | A1§1, C1.4, C2.2 (FR-GP-02), C4.3 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | L | PBT | — |
+| GP-12 | Flat trees | C2.4 (NFR-PERF-01), C4.3 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5 | BEN, PBT | — |
+| GP-13 | Linear GP | A2§2, B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-09 | M7 | PBT | — |
+| GP-14 | VM safety | A1§1, A3§2 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-09, Q-13 | M7 | PBT | — |
+| GP-15 | Grammar GP | A1§1, A2§2, B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-10 | M7 | PBT | — |
+| GP-16 | Grammar input | B4, B6, B12 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-10 | M7 | PBT, FUZ | — |
+| GP-17 | Graph GP | T2, A2§2, B4 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11 | M7 | PBT | — |
+| GP-18 | Cartesian GP | C2.2 (FR-GP-04, FR-GP-05), C4.4 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11 | L | PBT, REG | — |
+| GP-19 | CGP extensions | C2.2 (FR-GP-06, FR-GP-07), C4.4 | S4 | — | Q-11 | L | PBT | — |
+| GP-20 | Graph library and neural architectures | B4, B11 | S2 | [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-11, Q-20 | — | — | — |
+| GP-21 | No candidate-deep recursion | S0 §5 | S2 | [0010](../adr/0010-expression-language.md), [0011](../adr/0011-tree-gp.md), [0029](../adr/0029-code-policies.md) | Q-08 | M4+ | PBT, STR | — |
 
 ### EVL: Evaluation
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| EVL-01 | Defined everywhere | A1§1, A3§3, B6 | S2 | [0009](../adr/0009-numerics.md), [0010](../adr/0010-expression-language.md) | Q-13 | M4 | PBT |
-| EVL-02 | Step budget | A1§1, A3§3 | S3 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT |
-| EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | [0022](../adr/0022-limits.md) | Q-25 | — | — |
-| EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS |
-| EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT |
-| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M12 | — |
-| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET |
-| EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET |
-| EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT |
-| EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET |
-| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-47 | M2 | DET, PBT |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| EVL-01 | Defined everywhere | A1§1, A3§3, B6 | S2 | [0009](../adr/0009-numerics.md), [0010](../adr/0010-expression-language.md) | Q-13 | M4 | PBT | — |
+| EVL-02 | Step budget | A1§1, A3§3 | S3 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
+| EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | [0022](../adr/0022-limits.md) | Q-25 | — | — | — |
+| EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS | — |
+| EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT | — |
+| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M12 | — | — |
+| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET | — |
+| EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET | — |
+| EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
+| EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET | — |
+| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-47 | M2 | DET, PBT | — |
 
 ### SR: Symbolic regression
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| SR-01 | Symbolic regression | T0, T4 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | REG |
-| SR-02 | Data input | A5§1, A5§2 | S2 | [0020](../adr/0020-data-input.md) | Q-23 | M5+ | DET, PBT |
-| SR-03 | Several candidates | A4§3, A5§4, A8§1 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | DET |
-| SR-04 | Candidate record | A4§3, A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M5+ | DET |
-| SR-05 | Held-out data | A3§3, A5§3, A9§1, A10§2 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | DET |
-| SR-06 | Simplification | A2§2, A8§1, A9§1, B4 | S2 | [0010](../adr/0010-expression-language.md) | Q-15 | M4 | PBT |
-| SR-07 | Meaning preserved | A1§1 | S2 | [0010](../adr/0010-expression-language.md) | Q-15 | M4 | PBT |
-| SR-08 | Complexity limit | A5§2, A5§3 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | PBT |
-| SR-09 | Benchmark sets | C1.4, C2.5 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | D-13, Q-35 | M5+ | REG |
-| SR-10 | Reproducible split | — | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | DET |
-| SR-11 | One definition | — | S2 | [0010](../adr/0010-expression-language.md), [0024](../adr/0024-validation-gates.md) | Q-15 | M4+ | PBT, INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| SR-01 | Symbolic regression | T0, T4 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | REG | — |
+| SR-02 | Data input | A5§1, A5§2 | S2 | [0020](../adr/0020-data-input.md) | Q-23 | M5+ | DET, PBT | — |
+| SR-03 | Several candidates | A4§3, A5§4, A8§1 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | DET | — |
+| SR-04 | Candidate record | A4§3, A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M5+ | DET | — |
+| SR-05 | Held-out data | A3§3, A5§3, A9§1, A10§2 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | DET | — |
+| SR-06 | Simplification | A2§2, A8§1, A9§1, B4 | S2 | [0010](../adr/0010-expression-language.md) | Q-15 | M4 | PBT | — |
+| SR-07 | Meaning preserved | A1§1 | S2 | [0010](../adr/0010-expression-language.md) | Q-15 | M4 | PBT | — |
+| SR-08 | Complexity limit | A5§2, A5§3 | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | PBT | — |
+| SR-09 | Benchmark sets | C1.4, C2.5 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | D-13, Q-35 | M5+ | REG | — |
+| SR-10 | Reproducible split | — | S2 | [0014](../adr/0014-symbolic-regression.md) | Q-14 | M5 | DET | — |
+| SR-11 | One definition | — | S2 | [0010](../adr/0010-expression-language.md), [0024](../adr/0024-validation-gates.md) | Q-15 | M4+ | PBT, INS | — |
 
 ### GRD: Guardrails and validation
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| GRD-01 | Guardrails | A2§1, A7§1 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M4+ | PBT |
-| GRD-02 | Gate kinds | A2§4, A3§3, A5§3, A9§1, A11§1 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M3+ | PBT, DET |
-| GRD-03 | Gate reports | A9§1 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M3+ | DET |
-| GRD-04 | Results per candidate | A3§4, A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0024](../adr/0024-validation-gates.md) | Q-18, Q-44 | M3+ | DET |
-| GRD-05 | Mandatory gates | T3, A6§2, A7§2 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M8 | DET, INS |
-| GRD-06 | Guardrails in the result | A5§3, A5§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0022](../adr/0022-limits.md) | Q-18 | M3+ | DET |
-| GRD-07 | Declared domain | — | S3 | [0023](../adr/0023-policy.md), [0024](../adr/0024-validation-gates.md) | Q-27, Q-30 | M6+ | PBT, DET |
-| GRD-08 | Held-out rows from the policy | — | S3 | [0023](../adr/0023-policy.md), [0024](../adr/0024-validation-gates.md) | Q-26, Q-27 | M8 | PBT, DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| GRD-01 | Guardrails | A2§1, A7§1 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M4+ | PBT | — |
+| GRD-02 | Gate kinds | A2§4, A3§3, A5§3, A9§1, A11§1 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M3+ | PBT, DET | — |
+| GRD-03 | Gate reports | A9§1 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M3+ | DET | — |
+| GRD-04 | Results per candidate | A3§4, A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0024](../adr/0024-validation-gates.md) | Q-18, Q-44 | M3+ | DET | — |
+| GRD-05 | Mandatory gates | T3, A6§2, A7§2 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M8 | DET, INS | — |
+| GRD-06 | Guardrails in the result | A5§3, A5§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0022](../adr/0022-limits.md) | Q-18 | M3+ | DET | — |
+| GRD-07 | Declared domain | — | S3 | [0023](../adr/0023-policy.md), [0024](../adr/0024-validation-gates.md) | Q-27, Q-30 | M6+ | PBT, DET | — |
+| GRD-08 | Held-out rows from the policy | — | S3 | [0023](../adr/0023-policy.md), [0024](../adr/0024-validation-gates.md) | Q-26, Q-27 | M8 | PBT, DET | — |
 
 ### JOB: Job execution
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| JOB-01 | Job states | A2§1, A3§4, A7§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-22 | M9 | PBT |
-| JOB-02 | Time limit and cancellation | A1§1, A3§3, B6 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0022](../adr/0022-limits.md) | Q-22, Q-25 | M2+ | PBT, STR |
-| JOB-03 | Parameter limits | A3§3, A7§2 | S3 | [0022](../adr/0022-limits.md), [0023](../adr/0023-policy.md) | Q-25 | M8 | PBT |
-| JOB-04 | Policy and request | A3§3, A7§2 | S3 | [0023](../adr/0023-policy.md) | Q-26, Q-43 | M8 | PBT |
-| JOB-05 | No relaxation field | T3, A6§2, A7§2 | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | STA, INS |
-| JOB-06 | Validated requests | A3§3, A7§4 | S3 | [0023](../adr/0023-policy.md) | Q-22 | M8 | PBT, FUZ |
-| JOB-07 | Job records | A7§1, A7§4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-22 | M9 | DET |
-| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-22, Q-45, Q-46 | M12 | — |
-| JOB-09 | Consistent after interruption | from A3§2 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-22 | M9 | DET, STR |
-| JOB-10 | Policy identity | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8+ | DET, PBT |
-| JOB-11 | No defaults in governed files | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | PBT, DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| JOB-01 | Job states | A2§1, A3§4, A7§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-22 | M9 | PBT | — |
+| JOB-02 | Time limit and cancellation | A1§1, A3§3, B6 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0022](../adr/0022-limits.md) | Q-22, Q-25 | M2+ | PBT, STR | — |
+| JOB-03 | Parameter limits | A3§3, A7§2 | S3 | [0022](../adr/0022-limits.md), [0023](../adr/0023-policy.md) | Q-25 | M8 | PBT | — |
+| JOB-04 | Policy and request | A3§3, A7§2 | S3 | [0023](../adr/0023-policy.md) | Q-26, Q-43 | M8 | PBT | — |
+| JOB-05 | No relaxation field | T3, A6§2, A7§2 | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | STA, INS | — |
+| JOB-06 | Validated requests | A3§3, A7§4 | S3 | [0023](../adr/0023-policy.md) | Q-22 | M8 | PBT, FUZ | — |
+| JOB-07 | Job records | A7§1, A7§4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-22 | M9 | DET | — |
+| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-22, Q-45, Q-46 | M12 | — | — |
+| JOB-09 | Consistent after interruption | from A3§2 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-22 | M9 | DET, STR | — |
+| JOB-10 | Policy identity | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8+ | DET, PBT | — |
+| JOB-11 | No defaults in governed files | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | PBT, DET | — |
 
 ### REP: Reproducibility
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| REP-01 | Reproducibility | T0, T3, T6 | S2 | [0006](../adr/0006-random-numbers.md), [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | M1+ | DET |
-| REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT |
-| REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA, INS |
-| REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA |
-| REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET |
-| REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET |
-| REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET |
-| REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — |
-| REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md) | D-03 | M1+ | DOC, DET |
-| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1+ | DET |
-| REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md) | Q-03, Q-16 | M1 | DET |
-| REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET |
-| REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md), [0029](../adr/0029-code-policies.md) | Q-03 | M1+ | DET, INS |
-| REP-14 | Math functions in software | S0 §5 | S2 | [0009](../adr/0009-numerics.md) | D-03, Q-13 | M1+ | DET |
-| REP-15 | Floating-point environment | — | S3 | [0029](../adr/0029-code-policies.md) | D-03, Q-32 | M1+ | DET |
-| REP-16 | Versions and results | — | S4 | [0034](../adr/0034-releases-and-distribution.md) | D-03, D-13, Q-37 | M3 | DET, DOC |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| REP-01 | Reproducibility | T0, T3, T6 | S2 | [0006](../adr/0006-random-numbers.md), [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | M1+ | DET | — |
+| REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT | — |
+| REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA, INS | — |
+| REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA | — |
+| REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET | — |
+| REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET | — |
+| REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
+| REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
+| REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md) | D-03 | M1+ | DOC, DET | — |
+| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1+ | DET | — |
+| REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md) | Q-03, Q-16 | M1 | DET | — |
+| REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
+| REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md), [0029](../adr/0029-code-policies.md) | Q-03 | M1+ | DET, INS | — |
+| REP-14 | Math functions in software | S0 §5 | S2 | [0009](../adr/0009-numerics.md) | D-03, Q-13 | M1+ | DET | — |
+| REP-15 | Floating-point environment | — | S3 | [0029](../adr/0029-code-policies.md) | D-03, Q-32 | M1+ | DET | — |
+| REP-16 | Versions and results | — | S4 | [0034](../adr/0034-releases-and-distribution.md) | D-03, D-13, Q-37 | M3 | DET, DOC | — |
 
 ### TEL: Telemetry
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| TEL-01 | Generation statistics | T7, A2§1, A8§1, B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M1 | DET |
-| TEL-02 | Run metrics | B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M2 | DET |
-| TEL-03 | Hooks | A2§2, C2.3, C3.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M2 | DET |
-| TEL-04 | Silent libraries | C1.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M1+ | INS |
-| TEL-05 | Logging | B9 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17, Q-18, Q-20 | M3 | INS |
-| TEL-06 | Telemetry backends | B7, B11, C1.3, C3.3 | S4 | — | Q-17, Q-20 | L | — |
-| TEL-07 | Provenance | A2§1, A9§1 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-18 | M3+ | DET |
-| TEL-08 | Cost of observation | C2.4 (NFR-PERF-03), C3.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md), [0032](../adr/0032-measurement-and-allowances.md) | Q-17, Q-35 | M2 | BEN |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| TEL-01 | Generation statistics | T7, A2§1, A8§1, B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M1 | DET | — |
+| TEL-02 | Run metrics | B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M2 | DET | — |
+| TEL-03 | Hooks | A2§2, C2.3, C3.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M2 | DET | — |
+| TEL-04 | Silent libraries | C1.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M1+ | INS | — |
+| TEL-05 | Logging | B9 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17, Q-18, Q-20 | M3 | INS | — |
+| TEL-06 | Telemetry backends | B7, B11, C1.3, C3.3 | S4 | — | Q-17, Q-20 | L | — | — |
+| TEL-07 | Provenance | A2§1, A9§1 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-18 | M3+ | DET | — |
+| TEL-08 | Cost of observation | C2.4 (NFR-PERF-03), C3.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md), [0032](../adr/0032-measurement-and-allowances.md) | Q-17, Q-35 | M2 | BEN | — |
 
 ### ART: Artifacts and output
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| ART-01 | Structured results | A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET |
-| ART-02 | Two forms | A5§3, A8§3, B2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET |
-| ART-03 | Formats | A5§3, A8§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET |
-| ART-04 | Schema as contract | A8§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET, INS |
-| ART-05 | Data for views | A8§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET |
-| ART-06 | Nothing hidden | A5§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET |
-| ART-07 | Identity by hash | A10§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-29 | M3+ | DET |
-| ART-08 | Write once | A3§3 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M3+ | DET |
-| ART-09 | Standard packaging | A2§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0027](../adr/0027-handoff.md) | Q-18, Q-30 | M9+ | DET |
-| ART-10 | Format rules | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET, PBT |
-| ART-11 | Stable machine output | — | S2 | [0003](../adr/0003-vocabulary.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET |
-| ART-12 | No data in artifacts | — | S3 | [0024](../adr/0024-validation-gates.md), [0027](../adr/0027-handoff.md) | Q-18, Q-27 | M3+ | PBT, INS |
-| ART-13 | Readable by its own reader | — | S3 | [0022](../adr/0022-limits.md) | Q-18, Q-25 | M3+ | PBT, DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| ART-01 | Structured results | A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET | — |
+| ART-02 | Two forms | A5§3, A8§3, B2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
+| ART-03 | Formats | A5§3, A8§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET | — |
+| ART-04 | Schema as contract | A8§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET, INS | — |
+| ART-05 | Data for views | A8§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET | — |
+| ART-06 | Nothing hidden | A5§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
+| ART-07 | Identity by hash | A10§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-29 | M3+ | DET | — |
+| ART-08 | Write once | A3§3 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M3+ | DET | — |
+| ART-09 | Standard packaging | A2§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0027](../adr/0027-handoff.md) | Q-18, Q-30 | M9+ | DET | — |
+| ART-10 | Format rules | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET, PBT | — |
+| ART-11 | Stable machine output | — | S2 | [0003](../adr/0003-vocabulary.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
+| ART-12 | No data in artifacts | — | S3 | [0024](../adr/0024-validation-gates.md), [0027](../adr/0027-handoff.md) | Q-18, Q-27 | M3+ | PBT, INS | — |
+| ART-13 | Readable by its own reader | — | S3 | [0022](../adr/0022-limits.md) | Q-18, Q-25 | M3+ | PBT, DET | — |
 
 ### CLI: Command line and installation
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| CLI-01 | Quick-start CLI | T4, A4q, A5q | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3+ | SMK |
-| CLI-02 | Minutes to a first result | A4q, A5q | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-21 | M3+ | SMK |
-| CLI-03 | Zero configuration | A4§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3+ | SMK |
-| CLI-04 | Bundled samples | A4§1, A5§1 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M3+ | SMK |
-| CLI-05 | Short by default | A4§1, A5§1 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-21, Q-25 | M3+ | SMK |
-| CLI-06 | Readable result | A4§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET |
-| CLI-07 | Own data | A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0020](../adr/0020-data-input.md) | Q-21, Q-23 | M6 | DET |
-| CLI-08 | Summary layout | A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET |
-| CLI-09 | All algorithms | B4, B8, B13 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0031](../adr/0031-milestones.md) | D-13, Q-21 | M3+ | SMK |
-| CLI-10 | Exit status | B6 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET |
-| CLI-11 | Installation | A4§2 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M3 | STA |
-| CLI-12 | Install routes | A4§2, A5§1 | S4 | [0031](../adr/0031-milestones.md), [0034](../adr/0034-releases-and-distribution.md) | D-13, Q-39 | M3+ | — |
-| CLI-13 | Configuration files | A7§1, B11 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M8 | DET, PBT |
-| CLI-14 | History and resume | B9, B13 | S4 | — | Q-19 | L | — |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| CLI-01 | Quick-start CLI | T4, A4q, A5q | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3+ | SMK | — |
+| CLI-02 | Minutes to a first result | A4q, A5q | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-21 | M3+ | SMK | — |
+| CLI-03 | Zero configuration | A4§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3+ | SMK | — |
+| CLI-04 | Bundled samples | A4§1, A5§1 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M3+ | SMK | — |
+| CLI-05 | Short by default | A4§1, A5§1 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-21, Q-25 | M3+ | SMK | — |
+| CLI-06 | Readable result | A4§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET | — |
+| CLI-07 | Own data | A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0020](../adr/0020-data-input.md) | Q-21, Q-23 | M6 | DET | — |
+| CLI-08 | Summary layout | A5§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | DET | — |
+| CLI-09 | All algorithms | B4, B8, B13 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0031](../adr/0031-milestones.md) | D-13, Q-21 | M3+ | SMK | — |
+| CLI-10 | Exit status | B6 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET | — |
+| CLI-11 | Installation | A4§2 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M3 | STA | — |
+| CLI-12 | Install routes | A4§2, A5§1 | S4 | [0031](../adr/0031-milestones.md), [0034](../adr/0034-releases-and-distribution.md) | D-13, Q-39 | M3+ | — | — |
+| CLI-13 | Configuration files | A7§1, B11 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M8 | DET, PBT | — |
+| CLI-14 | History and resume | B9, B13 | S4 | — | Q-19 | L | — | — |
 
 ### API: Rust API
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| API-01 | Thin Rust API | T4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M2 | INS |
-| API-02 | Facade | A4§1, A5§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M2+ | DET |
-| API-03 | Promotion path | A4§3 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M8+ | INS |
-| API-04 | Limits in every configuration | A4§3, A5§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21, Q-25 | M2 | PBT |
-| API-05 | Examples | B2, B8, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M2+ | SMK |
-| API-06 | Composable traits | B4 | S2 | [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| API-01 | Thin Rust API | T4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M2 | INS | — |
+| API-02 | Facade | A4§1, A5§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M2+ | DET | — |
+| API-03 | Promotion path | A4§3 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M8+ | INS | — |
+| API-04 | Limits in every configuration | A4§3, A5§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21, Q-25 | M2 | PBT | — |
+| API-05 | Examples | B2, B8, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M2+ | SMK | — |
+| API-06 | Composable traits | B4 | S2 | [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | INS | — |
 
 ### VIS: Visualization and viewer
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| VIS-01 | Visualization matters | A8q, T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0039](../adr/0039-reports-with-review.md) | — | M10+ | INS |
-| VIS-02 | Independent viewer | T7 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M10+ | STA |
-| VIS-03 | Views | T7 | S4 | [0031](../adr/0031-milestones.md), [0039](../adr/0039-reports-with-review.md) | Q-40, Q-42 | M10+ | DEM, DET |
-| VIS-04 | Comparison and summaries | T7, A9q | S4 | [0031](../adr/0031-milestones.md), [0039](../adr/0039-reports-with-review.md) | Q-40, Q-42 | M10+ | DEM |
-| VIS-05 | Languages | RULES-U | Later | — | Q-40 | M13 | DET |
-| VIS-06 | Testable GUI | RULES-U | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31, Q-40 | M13 | DET, DEM |
-| VIS-07 | Automation hooks | RULES-U | Later | — | D-10, Q-40 | M13 | DEM |
-| VIS-08 | Reviewers | A9q | S4 | — | Q-40 | M10+ | INS |
-| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M10+ | STA |
-| VIS-10 | Static reports | A8§2, A8§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0039](../adr/0039-reports-with-review.md) | Q-42 | M10 | DET |
-| VIS-11 | Interaction | A8§2 | Later | — | Q-40 | M13 | DEM |
-| VIS-12 | Layout | A9§1 | Later | — | Q-40 | M13 | DEM |
-| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | — | Q-40, Q-42 | M10+ | DEM, DET |
-| VIS-14 | Two levels of detail | A9§3 | Later | — | Q-40 | M13 | DEM |
-| VIS-15 | Review flow | A9§2 | S4 | — | Q-28, Q-40 | M10+ | DEM |
-| VIS-16 | Balanced candidates marked | A8§1, A9§1 | Later | — | Q-40 | M13 | DET |
-| VIS-17 | Live progress | A8§2 | Later | — | Q-40 | L | — |
-| VIS-18 | Viewer technology | A8§2, B7, B12 | Later | — | D-10 | M13 | — |
-| VIS-19 | External tools | B7, B11 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| VIS-01 | Visualization matters | A8q, T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0039](../adr/0039-reports-with-review.md) | — | M10+ | INS | — |
+| VIS-02 | Independent viewer | T7 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M10+ | STA | — |
+| VIS-03 | Views | T7 | S4 | [0031](../adr/0031-milestones.md), [0039](../adr/0039-reports-with-review.md) | Q-40, Q-42 | M10+ | DEM, DET | — |
+| VIS-04 | Comparison and summaries | T7, A9q | S4 | [0031](../adr/0031-milestones.md), [0039](../adr/0039-reports-with-review.md) | Q-40, Q-42 | M10+ | DEM | — |
+| VIS-05 | Languages | RULES-U | Later | — | Q-40 | M13 | DET | — |
+| VIS-06 | Testable GUI | RULES-U | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31, Q-40 | M13 | DET, DEM | — |
+| VIS-07 | Automation hooks | RULES-U | Later | — | D-10, Q-40 | M13 | DEM | — |
+| VIS-08 | Reviewers | A9q | S4 | — | Q-40 | M10+ | INS | — |
+| VIS-09 | Artifacts only | A8§2, A9§1 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M10+ | STA | — |
+| VIS-10 | Static reports | A8§2, A8§3 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0039](../adr/0039-reports-with-review.md) | Q-42 | M10 | DET | — |
+| VIS-11 | Interaction | A8§2 | Later | — | Q-40 | M13 | DEM | — |
+| VIS-12 | Layout | A9§1 | Later | — | Q-40 | M13 | DEM | — |
+| VIS-13 | Extrapolation view | A8§1, A9§1 | S4 | — | Q-40, Q-42 | M10+ | DEM, DET | — |
+| VIS-14 | Two levels of detail | A9§3 | Later | — | Q-40 | M13 | DEM | — |
+| VIS-15 | Review flow | A9§2 | S4 | — | Q-28, Q-40 | M10+ | DEM | — |
+| VIS-16 | Balanced candidates marked | A8§1, A9§1 | Later | — | Q-40 | M13 | DET | — |
+| VIS-17 | Live progress | A8§2 | Later | — | Q-40 | L | — | — |
+| VIS-18 | Viewer technology | A8§2, B7, B12 | Later | — | D-10 | M13 | — | — |
+| VIS-19 | External tools | B7, B11 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3+ | INS | — |
 
 ### REV: Review, adoption and handoff
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| REV-01 | Records | T7 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-28 | M11 | DET |
-| REV-02 | Edited means new | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT, DET |
-| REV-03 | Structured conditions | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
-| REV-04 | No write to production | T7 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11+ | STA, INS |
-| REV-05 | Append-only audit | T7 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M9+ | PBT |
-| REV-06 | Handoff artifacts | T7, A10q | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
-| REV-07 | Decision aid | A9§3, A10§1 | S3 | [0025](../adr/0025-review-model.md), [0027](../adr/0027-handoff.md) | Q-30 | M11 | INS |
-| REV-08 | States and verdicts | A9§1, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT |
-| REV-09 | Decision record | A10§2, A11§3 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
-| REV-10 | Edit lineage | A10§4, A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
-| REV-11 | Validation revoked on change | A11§1 | S3 | [0024](../adr/0024-validation-gates.md), [0025](../adr/0025-review-model.md) | Q-27, Q-28 | M11 | PBT |
-| REV-12 | Scores kept apart | A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
-| REV-13 | Mandatory condition fields | A11§2, A11§4 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT |
-| REV-14 | Gate for conditions | A11§2, A11§3 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M11 | DET |
-| REV-15 | Guarded handoff | A11§2 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
-| REV-16 | Locked until validated | A11§4, B9 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT |
-| REV-17 | History kept | A11§4, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | PBT |
-| REV-18 | Handoff patterns | A10§3, B9 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
-| REV-19 | Re-validation on receipt | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
-| REV-20 | Fallback handed over | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-28, Q-30 | M11 | DET |
-| REV-21 | Send-back notes | A9§2, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET |
-| REV-22 | Signatures | A10§1, A10§3, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | — |
-| REV-23 | Reviewer identity | A10§2, A11§3, B9 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | DET |
-| REV-24 | Run ledger | B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | L | — |
-| REV-25 | Tamper-evident records | S0 §6 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M9+ | PBT |
-| REV-26 | Authority stays outside | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | DOC |
-| REV-27 | Given dates | — | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET, PBT |
-| REV-28 | Bundle identity | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET |
-| REV-29 | Test vectors | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | PBT, DET |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| REV-01 | Records | T7 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-28 | M11 | DET | — |
+| REV-02 | Edited means new | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT, DET | — |
+| REV-03 | Structured conditions | T7, A11q | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET | — |
+| REV-04 | No write to production | T7 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11+ | STA, INS | — |
+| REV-05 | Append-only audit | T7 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M9+ | PBT | — |
+| REV-06 | Handoff artifacts | T7, A10q | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET | — |
+| REV-07 | Decision aid | A9§3, A10§1 | S3 | [0025](../adr/0025-review-model.md), [0027](../adr/0027-handoff.md) | Q-30 | M11 | INS | — |
+| REV-08 | States and verdicts | A9§1, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT | — |
+| REV-09 | Decision record | A10§2, A11§3 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET | — |
+| REV-10 | Edit lineage | A10§4, A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET | — |
+| REV-11 | Validation revoked on change | A11§1 | S3 | [0024](../adr/0024-validation-gates.md), [0025](../adr/0025-review-model.md) | Q-27, Q-28 | M11 | PBT | — |
+| REV-12 | Scores kept apart | A11§1 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET | — |
+| REV-13 | Mandatory condition fields | A11§2, A11§4 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT | — |
+| REV-14 | Gate for conditions | A11§2, A11§3 | S3 | [0024](../adr/0024-validation-gates.md) | Q-27 | M11 | DET | — |
+| REV-15 | Guarded handoff | A11§2 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET | — |
+| REV-16 | Locked until validated | A11§4, B9 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | PBT | — |
+| REV-17 | History kept | A11§4, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | PBT | — |
+| REV-18 | Handoff patterns | A10§3, B9 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET | — |
+| REV-19 | Re-validation on receipt | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET | — |
+| REV-20 | Fallback handed over | A10§4 | S3 | [0027](../adr/0027-handoff.md) | Q-28, Q-30 | M11 | DET | — |
+| REV-21 | Send-back notes | A9§2, A10§2 | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET | — |
+| REV-22 | Signatures | A10§1, A10§3, B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | — | — |
+| REV-23 | Reviewer identity | A10§2, A11§3, B9 | S3 | [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | DET | — |
+| REV-24 | Run ledger | B9 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | L | — | — |
+| REV-25 | Tamper-evident records | S0 §6 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M9+ | PBT | — |
+| REV-26 | Authority stays outside | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md), [0026](../adr/0026-audit-integrity.md) | Q-29 | M11 | DOC | — |
+| REV-27 | Given dates | — | S3 | [0025](../adr/0025-review-model.md) | Q-28 | M11 | DET, PBT | — |
+| REV-28 | Bundle identity | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | DET | — |
+| REV-29 | Test vectors | — | S3 | [0027](../adr/0027-handoff.md) | Q-30 | M11 | PBT, DET | — |
 
 ### INT: External interfaces
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| INT-01 | Thin adapters | A2§1, A2§3, A3§4, A7§5 | S2 | [0002](../adr/0002-workspace-layout.md) | D-04, Q-07 | M9 | INS |
-| INT-02 | Narrow MCP surface | A3§4 | Later | — | D-04, Q-41 | L | — |
-| INT-03 | Server-side limits | A3§3, A6§2 | S3 | [0023](../adr/0023-policy.md) | D-04, Q-26 | L | PBT |
-| INT-04 | Access control | A3§1, A3§2 | Later | — | D-04, Q-41 | L | — |
-| INT-05 | Robust to disconnects | A3§2, A3§3 | Later | — | D-04, Q-41 | L | — |
-| INT-06 | No loose route | A6§1 | S3 | [0002](../adr/0002-workspace-layout.md), [0021](../adr/0021-trust-boundaries.md) | Q-21 | M3 | STA, INS |
-| INT-07 | Daemon | A7§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | D-04, Q-22 | L | — |
-| INT-08 | Exporters and service inputs | B4, B11 | S4 | — | D-04, Q-20 | L | — |
-| INT-09 | Language bindings | C0 | — | — | — | — | — |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| INT-01 | Thin adapters | A2§1, A2§3, A3§4, A7§5 | S2 | [0002](../adr/0002-workspace-layout.md) | D-04, Q-07 | M9 | INS | — |
+| INT-02 | Narrow MCP surface | A3§4 | Later | — | D-04, Q-41 | L | — | — |
+| INT-03 | Server-side limits | A3§3, A6§2 | S3 | [0023](../adr/0023-policy.md) | D-04, Q-26 | L | PBT | — |
+| INT-04 | Access control | A3§1, A3§2 | Later | — | D-04, Q-41 | L | — | — |
+| INT-05 | Robust to disconnects | A3§2, A3§3 | Later | — | D-04, Q-41 | L | — | — |
+| INT-06 | No loose route | A6§1 | S3 | [0002](../adr/0002-workspace-layout.md), [0021](../adr/0021-trust-boundaries.md) | Q-21 | M3 | STA, INS | — |
+| INT-07 | Daemon | A7§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | D-04, Q-22 | L | — | — |
+| INT-08 | Exporters and service inputs | B4, B11 | S4 | — | D-04, Q-20 | L | — | — |
+| INT-09 | Language bindings | C0 | — | — | — | — | — | — |
 
 ### SAF: Safety and security
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| SAF-01 | Structural separation | T3, A6q, A7q | S3 | [0002](../adr/0002-workspace-layout.md), [0021](../adr/0021-trust-boundaries.md) | Q-21 | M3+ | STA, INS |
-| SAF-02 | No relaxation switch | T3 | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8+ | STA, INS |
-| SAF-03 | Defined safeguards | T3 | S3 | [0024](../adr/0024-validation-gates.md), [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-27, Q-28, Q-29 | — | INS |
-| SAF-04 | Security review topics | T3, A3q | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24, Q-25 | — | INS |
-| SAF-05 | Untrusted candidates | A3§1 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | M2+ | PBT |
-| SAF-06 | Scope, not relaxation | A6§2 | S3 | [0022](../adr/0022-limits.md) | Q-21 | M3+ | INS, DET |
-| SAF-07 | Basics always on | A4§3, A7§4 | S3 | [0022](../adr/0022-limits.md) | Q-21, Q-25 | M3+ | SMK, PBT |
-| SAF-08 | No bridge | A6§2, A7§1 | S3 | [0002](../adr/0002-workspace-layout.md), [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8 | STA |
-| SAF-09 | Separate configuration types | A7§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0023](../adr/0023-policy.md) | Q-21 | M8 | STA |
-| SAF-10 | Fail closed on governed routes | A6§2 | S3 | [0023](../adr/0023-policy.md), [0024](../adr/0024-validation-gates.md) | Q-27 | M8+ | DET, PBT |
-| SAF-11 | Abort on violation | B2, B6 | S3 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | — | — |
-| SAF-12 | No switch in the core | A7§1 | S2 | [0002](../adr/0002-workspace-layout.md), [0029](../adr/0029-code-policies.md) | Q-07 | M1 | STA |
-| SAF-13 | Experiment data | A6§2 | S3 | [0022](../adr/0022-limits.md), [0032](../adr/0032-measurement-and-allowances.md) | Q-21 | — | — |
-| SAF-14 | Untrusted input | B6, B9 | S3 | [0020](../adr/0020-data-input.md), [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M3+ | PBT, FUZ |
-| SAF-15 | Trusted operator | B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | — |
-| SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA |
-| SAF-17 | Documented boundaries | A3§1, B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | DOC |
-| SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS |
-| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET |
-| SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC |
-| SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT |
-| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ |
-| SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT |
-| SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ |
-| SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR |
-| SAF-26 | Checked sizes | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA, PBT |
-| SAF-27 | Evidence is a job directory | — | S3 | [0021](../adr/0021-trust-boundaries.md), [0025](../adr/0025-review-model.md) | Q-24, Q-28 | M9+ | PBT, DET |
-| SAF-28 | Exit status fails closed | — | S3 | [0029](../adr/0029-code-policies.md) | Q-21, Q-32 | M3+ | SMK, DET |
-| SAF-29 | No code in governed execution | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M8 | STA, INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| SAF-01 | Structural separation | T3, A6q, A7q | S3 | [0002](../adr/0002-workspace-layout.md), [0021](../adr/0021-trust-boundaries.md) | Q-21 | M3+ | STA, INS | — |
+| SAF-02 | No relaxation switch | T3 | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8+ | STA, INS | — |
+| SAF-03 | Defined safeguards | T3 | S3 | [0024](../adr/0024-validation-gates.md), [0025](../adr/0025-review-model.md), [0026](../adr/0026-audit-integrity.md) | Q-27, Q-28, Q-29 | — | INS | — |
+| SAF-04 | Security review topics | T3, A3q | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24, Q-25 | — | INS | — |
+| SAF-05 | Untrusted candidates | A3§1 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | M2+ | PBT | — |
+| SAF-06 | Scope, not relaxation | A6§2 | S3 | [0022](../adr/0022-limits.md) | Q-21 | M3+ | INS, DET | — |
+| SAF-07 | Basics always on | A4§3, A7§4 | S3 | [0022](../adr/0022-limits.md) | Q-21, Q-25 | M3+ | SMK, PBT | — |
+| SAF-08 | No bridge | A6§2, A7§1 | S3 | [0002](../adr/0002-workspace-layout.md), [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8 | STA | — |
+| SAF-09 | Separate configuration types | A7§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0023](../adr/0023-policy.md) | Q-21 | M8 | STA | — |
+| SAF-10 | Fail closed on governed routes | A6§2 | S3 | [0023](../adr/0023-policy.md), [0024](../adr/0024-validation-gates.md) | Q-27 | M8+ | DET, PBT | — |
+| SAF-11 | Abort on violation | B2, B6 | S3 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | — | — | — |
+| SAF-12 | No switch in the core | A7§1 | S2 | [0002](../adr/0002-workspace-layout.md), [0029](../adr/0029-code-policies.md) | Q-07 | M1 | STA | — |
+| SAF-13 | Experiment data | A6§2 | S3 | [0022](../adr/0022-limits.md), [0032](../adr/0032-measurement-and-allowances.md) | Q-21 | — | — | — |
+| SAF-14 | Untrusted input | B6, B9 | S3 | [0020](../adr/0020-data-input.md), [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M3+ | PBT, FUZ | — |
+| SAF-15 | Trusted operator | B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | — | — |
+| SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA | — |
+| SAF-17 | Documented boundaries | A3§1, B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | DOC | — |
+| SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS | — |
+| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | — |
+| SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
+| SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | — |
+| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | — |
+| SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
+| SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
+| SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |
+| SAF-26 | Checked sizes | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA, PBT | — |
+| SAF-27 | Evidence is a job directory | — | S3 | [0021](../adr/0021-trust-boundaries.md), [0025](../adr/0025-review-model.md) | Q-24, Q-28 | M9+ | PBT, DET | — |
+| SAF-28 | Exit status fails closed | — | S3 | [0029](../adr/0029-code-policies.md) | Q-21, Q-32 | M3+ | SMK, DET | — |
+| SAF-29 | No code in governed execution | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M8 | STA, INS | — |
 
 ### VER: Verification
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| VER-01 | Testing strategy | T3 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS |
-| VER-02 | Limits stated | T3, A1q | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | DOC |
-| VER-03 | Tests over proofs | A1q | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS |
-| VER-04 | Tests per milestone | T5 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | INS |
-| VER-05 | Acceptance criteria | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS |
-| VER-06 | Release review | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | INS |
-| VER-07 | Properties | A1§1, A1§4, B2, B3, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | PBT |
-| VER-08 | Regression tests | A1§4, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | REG |
-| VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-31, Q-36 | M1+ | SMK |
-| VER-10 | Workspace-wide | A7§3 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-36 | M1+ | INS |
-| VER-11 | Stress tests | A1§2, B10, C2.4 (NFR-CONC-01) | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | STR |
-| VER-12 | Known limits | A1§2 | S3 | [0028](../adr/0028-testing-strategy.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-31 | — | DOC |
-| VER-13 | Proofs for the remainder | A1§3, A1§4 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | L | INS |
-| VER-14 | Pass or fail | B10 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS |
-| VER-15 | CI matrix | B2, B10, C1.4 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-06, D-09, Q-36 | M1 | STA |
-| VER-16 | Benchmarks | C1.4, C2.4 (NFR-PERF-01, NFR-PERF-02), C2.5 | S4 | — | Q-35 | L | BEN |
-| VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG |
-| VER-18 | Monotonic improvement | B10 | — | — | — | — | — |
-| VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET |
-| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS |
-| VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS |
-| VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| VER-01 | Testing strategy | T3 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
+| VER-02 | Limits stated | T3, A1q | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | DOC | — |
+| VER-03 | Tests over proofs | A1q | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
+| VER-04 | Tests per milestone | T5 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | INS | — |
+| VER-05 | Acceptance criteria | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
+| VER-06 | Release review | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | INS | — |
+| VER-07 | Properties | A1§1, A1§4, B2, B3, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | PBT | — |
+| VER-08 | Regression tests | A1§4, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | REG | — |
+| VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-31, Q-36 | M1+ | SMK | — |
+| VER-10 | Workspace-wide | A7§3 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-36 | M1+ | INS | — |
+| VER-11 | Stress tests | A1§2, B10, C2.4 (NFR-CONC-01) | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | STR | — |
+| VER-12 | Known limits | A1§2 | S3 | [0028](../adr/0028-testing-strategy.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-31 | — | DOC | — |
+| VER-13 | Proofs for the remainder | A1§3, A1§4 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | L | INS | — |
+| VER-14 | Pass or fail | B10 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
+| VER-15 | CI matrix | B2, B10, C1.4 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-06, D-09, Q-36 | M1 | STA | — |
+| VER-16 | Benchmarks | C1.4, C2.4 (NFR-PERF-01, NFR-PERF-02), C2.5 | S4 | — | Q-35 | L | BEN | — |
+| VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
+| VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
+| VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | — |
+| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | — |
+| VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
+| VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | — |
 
 ### QLT: Performance, portability and dependencies
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| QLT-01 | Performance targets | T0, T4, T6 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | — | BEN |
-| QLT-02 | Low overhead | C2.4 (NFR-PERF-01), C3.3 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M1+ | BEN |
-| QLT-03 | Measured claims | S0 §6 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M1+ | BEN |
-| QLT-04 | Minimal dependencies | T0 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M1+ | STA |
-| QLT-05 | Pure Rust | A4§2, B12 | S2 | [0009](../adr/0009-numerics.md), [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M1+ | STA |
-| QLT-06 | Named dependencies | B3, B4, B6, B7, B8, C1.3 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | — | — |
-| QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20 | M1+ | STA |
-| QLT-08 | Admission of dependencies | — | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20, Q-33 | M1+ | STA, INS |
-| QLT-09 | `no_std` core layer | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | [0002](../adr/0002-workspace-layout.md), [0033](../adr/0033-ci-and-gates.md) | D-06 | M1+ | STA |
-| QLT-10 | Toolchain | C1.3 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-09 | M1 | STA |
-| QLT-11 | Stated support | — | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-09 | M1+ | DOC |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| QLT-01 | Performance targets | T0, T4, T6 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | — | BEN | — |
+| QLT-02 | Low overhead | C2.4 (NFR-PERF-01), C3.3 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M1+ | BEN | — |
+| QLT-03 | Measured claims | S0 §6 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M1+ | BEN | — |
+| QLT-04 | Minimal dependencies | T0 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M1+ | STA | — |
+| QLT-05 | Pure Rust | A4§2, B12 | S2 | [0009](../adr/0009-numerics.md), [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M1+ | STA | — |
+| QLT-06 | Named dependencies | B3, B4, B6, B7, B8, C1.3 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | — | — | — |
+| QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20 | M1+ | STA | — |
+| QLT-08 | Admission of dependencies | — | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20, Q-33 | M1+ | STA, INS | — |
+| QLT-09 | `no_std` core layer | A2§3, C1.1, C1.4, C2.4 (NFR-PORT-01), C3.3 | S2 | [0002](../adr/0002-workspace-layout.md), [0033](../adr/0033-ci-and-gates.md) | D-06 | M1+ | STA | — |
+| QLT-10 | Toolchain | C1.3 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-09 | M1 | STA | — |
+| QLT-11 | Stated support | — | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-09 | M1+ | DOC | — |
 
 ### DOC: Documentation
 
-| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |
-|---|---|---|---|---|---|---|---|
-| DOC-01 | Well documented | T0 | S4 | [0031](../adr/0031-milestones.md) | — | M1+ | DOC |
-| DOC-02 | Kept current | T5, RULES-G | S4 | [0031](../adr/0031-milestones.md) | — | M1+ | DOC |
-| DOC-03 | Usage documentation | B2, B8, B11, C1.4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | DOC |
+| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
+|---|---|---|---|---|---|---|---|---|
+| DOC-01 | Well documented | T0 | S4 | [0031](../adr/0031-milestones.md) | — | M1+ | DOC | — |
+| DOC-02 | Kept current | T5, RULES-G | S4 | [0031](../adr/0031-milestones.md) | — | M1+ | DOC | — |
+| DOC-03 | Usage documentation | B2, B8, B11, C1.4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | DOC | — |
 
 ## Backward: from source to requirement
 
@@ -719,7 +720,7 @@ D-01 and D-02 concern every row. D-07, D-11, D-12, D-14, Q-01 and Q-38 are not t
 
 ## Gaps
 
-- **Tests.** No test exists, so no row traces to a test yet. The Verify column states the intended method only.
+- **Tests.** No test exists yet, so no row traces to one. The Verify column states the intended method. The Tests column counts the tests that name a row. It does not show that they cover every part of the row: that is read in the review of each unit of work.
 - **ADRs.** The ADR column shows which records name a row. It does not show that a record covers every part of the row.
 - **Milestones and RFCs.** The Milestone column follows the plan that the owner authorized (D-13). No RFC exists yet, so no row traces to one.
 - **Granularity.** Some rows bundle several items: GRD-02 lists seven kinds of gate, and VER-06 nine items of review. They are split when a milestone needs to verify the parts separately.

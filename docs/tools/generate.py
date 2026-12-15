@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Generate the requirements page and the traceability matrix.
+"""Generate the requirements page, the traceability matrix and the page of traced tests.
 
 Usage: python3 docs/tools/generate.py <repo-root>
 
 Both pages come from the records in requirements_data.py, so they cannot disagree.
 The ADR column of the matrix comes from the "Requirements" line of each ADR, and
 the state of a design question from the "Answers" lines.
+
+The test column of the matrix, and the page of traced tests, come from the trace
+lines of the tests, which trace_lines.py reads. A trace line that is wrong is an
+error here.
 
 Two lists are rewritten from the ADR files as well: the index table at the end of
 docs/src/adr/README.md, and the ADR entries in docs/src/SUMMARY.md.
@@ -22,6 +26,7 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from requirements_data import REQS  # noqa: E402
+import trace_lines  # noqa: E402
 
 ROOT = pathlib.Path(sys.argv[1]).resolve()
 OUT = ROOT / "docs" / "src" / "project"
@@ -488,12 +493,13 @@ def rtm():
     for area in AREAS:
         rows = [q for q in REQS if q["area"] == area]
         out += ["### %s: %s" % (area, AREAS[area]), "",
-                "| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify |",
-                "|---|---|---|---|---|---|---|---|"]
+                "| ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |",
+                "|---|---|---|---|---|---|---|---|---|"]
         for q in rows:
-            out.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
                 q["id"], q["title"], sources_cell(q), q["stage"], adr_links(REQ_ADRS.get(q["id"], [])),
-                ", ".join(q["decisions"]) or "—", q["milestone"], ", ".join(q["verify"]) or "—"))
+                ", ".join(q["decisions"]) or "—", q["milestone"], ", ".join(q["verify"]) or "—",
+                len(TESTS_BY_NAME[q["id"]]) if q["id"] in TESTS_BY_NAME else "—"))
         out.append("")
     return "\n".join(out).rstrip() + "\n"
 
@@ -586,6 +592,73 @@ def verify_legend():
     return "\n".join(out)
 
 
+# ------------------------------------------------------------------ tests
+def known_names():
+    """Every name that a trace line may use, by kind."""
+    design = ROOT / "docs" / "src" / "design"
+    threats = sorted(set(re.findall(r"^\| (TH-\d\d) \| ", (design / "threat-model.md").read_text(encoding="utf-8"), re.M)))
+    core = (design / "core-model.md").read_text(encoding="utf-8")
+    at = core.find("\n## Invariants\n")
+    numbers = []
+    if at < 0:
+        err("core-model.md: the section 'Invariants' was not found")
+    else:
+        end = core.find("\n## ", at + 1)
+        numbers = [int(n) for n in re.findall(r"^(\d+)\. \*\*", core[at:end if end > 0 else len(core)], re.M)]
+        if not numbers or numbers != list(range(1, len(numbers) + 1)):
+            err("core-model.md: the invariants are not numbered 1, 2, 3, ...: %s" % numbers)
+    limits = []
+    for folder in ("proposed", "accepted", "done"):
+        for f in sorted((ROOT / "rfcs" / folder).glob("[0-9][0-9][0-9]-*.md")):
+            for name in re.findall(r"^\| [^|]+ \| `(LIM-[a-z0-9-]+)` \| ", f.read_text(encoding="utf-8"), re.M):
+                if name in limits:
+                    err("%s: the limit %s has its trace name twice" % (f.name, name))
+                limits.append(name)
+    return collections.OrderedDict([
+        ("requirements", [q["id"] for q in REQS]),
+        ("threats", threats),
+        ("invariants", ["INV-%02d" % n for n in numbers]),
+        ("limits", limits),
+    ])
+
+
+KNOWN = known_names()
+TRACED = trace_lines.read(ROOT, set(n for names in KNOWN.values() for n in names))
+for e in TRACED.errors:
+    err("trace line: " + e)
+TESTS_BY_NAME = TRACED.by_name()
+
+
+def tests_cell(tests):
+    by_file = collections.OrderedDict()
+    for t in tests:
+        by_file.setdefault(t.file, []).append(t.name)
+    return "; ".join("`%s`: %s" % (f, ", ".join("`%s`" % n for n in names)) for f, names in by_file.items())
+
+
+def tests_table(kind):
+    rows = [(n, TESTS_BY_NAME[n]) for n in KNOWN[kind] if n in TESTS_BY_NAME]
+    if not rows:
+        return "None yet."
+    out = ["| Name | Tests | Where |", "|---|---|---|"]
+    out += ["| %s | %d | %s |" % (n if kind in ("requirements", "threats") else "`%s`" % n, len(t), tests_cell(t))
+            for n, t in rows]
+    return "\n".join(out)
+
+
+def tests_counts():
+    if not TRACED.by_test:
+        return "**No test exists yet.** The first tests come with the first milestone."
+    out = ["| | Count |", "|---|---|",
+           "| Tests that a trace line names | %d |" % len(TRACED.by_test),
+           "| Trace lines | %d |" % TRACED.lines,
+           "| Source files read | %d |" % TRACED.files]
+    for kind in KNOWN:
+        out.append("| Of %d %s, named by a test | %d |" % (
+            len(KNOWN[kind]), kind, sum(1 for n in KNOWN[kind] if n in TESTS_BY_NAME)))
+    return "\n".join(out)
+
+
 def fill(tpl_name, out_name, mapping):
     text = (HERE / "templates" / tpl_name).read_text(encoding="utf-8")
     for k, v in mapping.items():
@@ -608,6 +681,14 @@ fill("requirements.md", "requirements.md", {
     "CATALOG": catalog(),
     "TOTAL": str(total),
     "BASELINE": str(baseline),
+})
+fill("traced-tests.md", "traced-tests.md", {
+    "NINV": "%02d" % len(KNOWN["invariants"]),
+    "COUNTS": tests_counts(),
+    "REQUIREMENTS": tests_table("requirements"),
+    "THREATS": tests_table("threats"),
+    "INVARIANTS": tests_table("invariants"),
+    "LIMITS": tests_table("limits"),
 })
 fill("traceability.md", "traceability.md", {
     "VERIFY": verify_legend(),
@@ -661,5 +742,7 @@ print("baseline (Binding+Keep+Add): %d" % baseline)
 print("by area:", {a: sum(1 for q in REQS if q["area"] == a) for a in AREAS})
 
 print("source keys:", len(KEYS))
+print("trace lines: %d in %d source files; tests named: %d; names known: %s" % (
+    TRACED.lines, TRACED.files, len(TRACED.by_test), {k: len(v) for k, v in KNOWN.items()}))
 print("ADRs read: %d; requirements named by an ADR: %d; questions answered: %d" % (
     len(ADRS), sum(1 for i in IDSET if REQ_ADRS.get(i)), sum(1 for q in Q_ADRS if Q_ADRS[q])))

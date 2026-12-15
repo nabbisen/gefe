@@ -69,6 +69,7 @@
 - [Project Charter](project/charter.md)
 - [Requirements](project/requirements.md)
   - [Traceability Matrix](project/traceability.md)
+  - [Traced Tests](project/traced-tests.md)
 - [Risk Register](project/risk-register.md)
 - [Residual Risks](project/residual-risks.md)
 - [Open Decisions](project/open-decisions.md)

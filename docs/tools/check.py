@@ -59,8 +59,8 @@ for m in re.finditer(r"^\| (%s-\d\d) \| \*\*(.+?)\.\*\* (.*?) \| ([^|]+?) \| ([^
     req_rows[rid] = dict(title=title, origin=origin.strip(), status=status.strip())
 
 rtm_rows = collections.OrderedDict()
-for m in re.finditer(r"^\| (%s-\d\d) \| ([^|]+?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \|$" % AREA_RE, rtm_md, re.M):
-    rid, title, sources, design, adr, decisions, milestone, verify = m.groups()
+for m in re.finditer(r"^\| (%s-\d\d) \| ([^|]+?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \|$" % AREA_RE, rtm_md, re.M):
+    rid, title, sources, design, adr, decisions, milestone, verify, tests = m.groups()
     if rid in rtm_rows:
         bad("traceability: duplicate row %s" % rid)
     rtm_rows[rid] = dict(title=title.strip(), sources=sources, design=design, adr=adr, decisions=decisions, milestone=milestone, verify=verify)
