@@ -62,6 +62,7 @@
   - [ADR-0037: Checks on a caller's evaluator, and isolated evaluation](adr/0037-evaluator-checks-and-isolation.md)
   - [ADR-0038: A ledger of residual risks](adr/0038-residual-risk-ledger.md)
   - [ADR-0039: The reports come with the release that brings review](adr/0039-reports-with-review.md)
+  - [ADR-0040: A NaN result of a math function is compared as a NaN](adr/0040-nan-results.md)
   - [Template](adr/template.md)
 
 # Project

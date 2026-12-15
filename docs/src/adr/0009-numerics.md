@@ -6,6 +6,7 @@
 - **Answers:** Q-13, in part. The rest is in [ADR-0010](0010-expression-language.md)
 - **Requirements:** EVL-01, EVL-05, REP-13, REP-14, QLT-05
 - **Related:** D-03, D-06; [ADR-0018](0018-dependencies-and-features.md); [Representations and Evaluation](../design/representations.md#numbers)
+- **Superseded in part by:** [ADR-0040](0040-nan-results.md): a result of `sqrt` or `ln` that is a NaN is compared as a NaN, and not by its bits. Every other result is compared bit for bit, as this record has it
 
 ## Context
 

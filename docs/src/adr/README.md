@@ -72,3 +72,4 @@ New ADRs start from the [template](template.md).
 | [0037](0037-evaluator-checks-and-isolation.md) | Checks on a caller's evaluator, and isolated evaluation | Accepted | Owner |
 | [0038](0038-residual-risk-ledger.md) | A ledger of residual risks | Accepted | Owner |
 | [0039](0039-reports-with-review.md) | The reports come with the release that brings review | Accepted | Owner |
+| [0040](0040-nan-results.md) | A NaN result of a math function is compared as a NaN | Accepted | Owner |

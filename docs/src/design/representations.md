@@ -69,7 +69,7 @@ Decided in [ADR-0009](../adr/0009-numerics.md).
 | Sums over rows | A loop in row order | The order is fixed, and never split across threads |
 | Random values | `gefe-core` | Integer arithmetic, and the functions above |
 
-`gefe-math` contains only the functions that gefe uses. Their accuracy is that of the libraries they come from: close to the exact value, not always the nearest float. The crate's tests compare each function, bit for bit, with a pinned reference.
+`gefe-math` contains only the functions that gefe uses. Their accuracy is that of the libraries they come from: close to the exact value, not always the nearest float. The crate's tests compare each function, bit for bit, with a pinned reference. A result that is a NaN is compared as a NaN, because nothing fixes the bits of one: whether a result is a NaN is the same on every platform, and which NaN it is, is not promised ([ADR-0040](../adr/0040-nan-results.md)).
 
 ## The expression language
 

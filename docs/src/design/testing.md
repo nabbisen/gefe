@@ -96,7 +96,7 @@ Each command, end to end, with the smallest settings that still do real work (VE
 |---|---|---|
 | The generator | The reference crate for ChaCha, pinned to an exact version, as a dependency of tests | Word for word, over long streams and many keys |
 | SHA-256 | The values published with the standard; the reference crate, pinned | On the published messages and on generated ones |
-| Math functions | The reference crate from which the code is carried, pinned | Bit for bit, on tables and on generated arguments |
+| Math functions | The reference crate from which the code is carried, pinned | Bit for bit, on tables and on generated arguments. A result that is a NaN is compared as a NaN ([ADR-0040](../adr/0040-nan-results.md)) |
 | Metrics, gate rules, the non-dominated set | A second, slow implementation written from the definition, in the test | On generated inputs |
 | Formats | The sample files | Byte for byte for writing; value for value for reading |
 | Digests of fixed runs | Produced by gefe, with a fixed text in the place of the gefe version, reviewed once, and pinned | Compared in every run of the tests. They guard against change, not against a first mistake |

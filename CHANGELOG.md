@@ -102,7 +102,11 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - The gates: the checks have tests of their own, with input that each has to refuse, and these run on all three platforms; a gate that runs a named set fails when a member is missing; the stress gate fails above its allowance; the weekly workflow gets its schedule when the program of the stress runs exists, so that it does not fail every week before.
   - The tests: the flag of the weekly pass with fresh seeds has a name; the configuration of the property tests is one file with the same text in every package, and a check holds that; a pinned file is part of the compiled test, because the interpreter reads no file.
   - In the design pages with it: `gefe-engine` does not export the tie rule a second time, and a search that met a failed check asks for nothing from then on. In the RFC alone: a tournament draws each rank with one bounded draw.
-  - Proposed, and the owner's to confirm: a result of a math function that is a NaN is compared as a NaN, and every other result bit for bit, because neither Rust nor the processors promise the bits of a NaN. This narrows the wording of the first acceptance criterion of the milestone.
+  - Put to the owner: a result of a math function that is a NaN can only be compared as a NaN, because neither Rust nor the processors promise the bits of one. This narrows the wording of the first acceptance criterion of the milestone.
 - The generator of the documentation reads the trace lines of the tests.
   - A new column of the traceability matrix counts the tests that name a requirement, and a new page, Traced Tests, lists them by requirement, threat, invariant and limit.
   - A trace line that is wrong is an error of the generator: a name that does not exist, a line above a helper, or above a test that does not run with every change. The reader has 40 tests of its own.
+- By the owner's decision of 2026-12-15, a NaN result of `sqrt` and `ln` is compared as a NaN, and every other result bit for bit (ADR-0040, which changes one sentence of ADR-0009). No code yet.
+  - The first acceptance criterion of the first milestone carries the exception in its text. No tolerance enters any test.
+  - Whether a result is a NaN is part of the reproducibility promise. Which NaN it is, by sign and payload, is not, and the documentation of the functions will say so.
+  - The rule is decided for the first two functions. For a function that is added later, the question comes back with the criterion of its milestone.

@@ -28,6 +28,7 @@ The owner decided on 2026-12-15:
 |---|---|---|
 | The plan itself (D-13) | Authorized, with [ADR-0032](../adr/0032-measurement-and-allowances.md) and [ADR-0034](../adr/0034-releases-and-distribution.md). The owner added: "it might be a good idea to break it down into phases a little more and define the phases more specifically", and confirmed the cut into eight phases | [ADR-0031](../adr/0031-milestones.md), and the phases of this page |
 | The reports with review, on a question that the architect put after reading the plan against the owner's staged tasks (TASKS) | The views of a result come in the release that brings review. The reports are built in phase 5, before review. The phases are seven, and phase 5 holds four milestones | [ADR-0039](../adr/0039-reports-with-review.md). Phase 5, M10 and M11 |
+| A NaN result of a math function, on a question that the architect put when the first handoff was written | A NaN result of `sqrt` and `ln` is compared as a NaN, and every other result bit for bit | [ADR-0040](../adr/0040-nan-results.md). Criterion 1 of M1 |
 | The names, with [ADR-0002](../adr/0002-workspace-layout.md) (D-07) | `gefe` and `gefe-*`, fifteen crates | The first manifest |
 | Platforms and minimum Rust version (D-09) | Linux first. Through the 0.x versions, macOS and Windows get support that is equivalent, or as close to it as is possible. The minimum Rust version is not set for good: it is determined flexibly, and looked at again as things change. The owner confirmed how this is carried out: three platforms with the same gates, and Rust 1.89 as the minimum at the start | [ADR-0036](../adr/0036-platforms-and-rust-version.md). Every milestone, from M1 on |
 | Public policies (D-11) | A policy for reporting vulnerabilities before the first release. A contribution policy when the first crate exists | M1 for the contribution policy, and the release of phase 1 |
@@ -221,7 +222,7 @@ The part on which reproducibility and every invariant rest: random streams, the 
 
 **Accepted when.**
 
-1. Each function of `gefe-math` returns the bits of its pinned reference, on a table of special values and on generated arguments whose number the test states.
+1. Each function of `gefe-math` returns the bits of its pinned reference, on a table of special values and on generated arguments whose number the test states. A result that is a NaN is compared as a NaN: the reference returns a NaN for the same argument ([ADR-0040](../adr/0040-nan-results.md)).
 2. The check of the floating-point environment passes on every platform of CI, in a debug and in a release build. Its decision is tested with given values, because gefe's tests do not change the environment ([ADR-0028](../adr/0028-testing-strategy.md)).
 3. The generator returns the words of its pinned reference, for many keys and over long streams. Each sampling routine is tested against its definition, with bounds above 32 bits and with bounds that force a draw to be repeated.
 4. Each of the twelve invariants of the [Core Model](../design/core-model.md#invariants) has a property test that names it. Invariant 8 is tested here by evaluating a batch in a changed order, and in M2 on threads.
@@ -1006,3 +1007,12 @@ On 2026-12-15 the architect read the plan and the roadmap against the four later
 - **Content.** No milestone lost or gained a criterion. The guide for the reviewer now leads through the report beside the review sheet.
 
 **This change was made and read by the architect alone.** The checks of the pages passed on it: the plan, the roadmap and the matrix name the same milestones and releases.
+
+### After the owner's decision on a NaN result
+
+When the handoff of M1 was written, the architect found that criterion 1 of M1 could not be held for one kind of result. Neither Rust nor the processors fix the bits of a NaN that an operation makes, so a test that compares them can fail where the function is right. A criterion is narrowed only by the owner's decision, so the architect put the question, with a recommendation. On 2026-12-15 the owner decided as recommended ([ADR-0040](../adr/0040-nan-results.md)).
+
+- **Criterion 1 of M1** carries the exception in its text: a result that is a NaN is compared as a NaN, and every other result bit for bit.
+- **Nothing else changed.** No tolerance enters any test. Criterion 1 of M5, on the functions that are added there, stands as it is written: the same facts hold for those functions, and the question comes back to the owner with the RFC of that milestone, with the same recommendation.
+
+**This change was made and read by the architect alone.** The checks of the pages passed on it.

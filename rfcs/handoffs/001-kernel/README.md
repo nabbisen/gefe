@@ -98,7 +98,6 @@ A unit that is reviewed before the main branch names, in its review request, a c
 ## What the architect does beside the units
 
 - Keeps the generator of the documentation, which reads the trace lines and fills the test column of the matrix and the page of traced tests. Where it misreads a test that is written as the RFC has it, that is the architect's to correct: report it, and do not bend the test.
-- Puts the open question of the RFC on a NaN result to the owner, before unit 03 is reviewed.
 - Drafts the contribution policy of the repository for the owner's approval (decision D-11). It is no unit.
 - Reviews each unit, runs the gates for it, and records the outcome in the table above.
 - Writes the outcome of the milestone into the RFC when every unit is approved.

@@ -10,14 +10,14 @@ The square root and the natural logarithm in software, and the check of the floa
 
 This is the first unit with tests. It sets up the configuration of the property tests that every later unit copies, and it is the first to run the generator of the documentation for its trace lines.
 
-**The review of this unit waits for the owner's answer to one open question of the RFC:** whether a result that is a NaN is compared as a NaN. The RFC proposes it, and this unit is written to the proposal. Work on the unit does not wait.
+**One rule of this unit is a decision of the owner:** a result that is a NaN is compared as a NaN, and every other result bit for bit ([ADR-0040](../../../docs/src/adr/0040-nan-results.md)). Criterion 1 carries it.
 
 ## RFC and requirements
 
 - RFC 001, sections "`gefe-math`", "The workspace" for the dependencies, and "Tests, and how they are traced".
 - Acceptance criteria 1 and 2 of M1. Rule E4.
 - Requirement rows: REP-14, REP-15, SAF-22, QLT-08, VER-20, VER-22.
-- Records: ADR-0009, ADR-0018, ADR-0028, ADR-0029, ADR-0030.
+- Records: ADR-0009, ADR-0018, ADR-0028, ADR-0029, ADR-0030, ADR-0040.
 - Threats: TH-43, TH-48.
 
 ## What changes
@@ -56,7 +56,7 @@ The API documentation of the three items: for each function, what it returns for
 
 | Criterion | Shown by |
 |---|---|
-| 1. Each function of `gefe-math` returns the bits of its pinned reference, on a table of special values and on generated arguments whose number the test states. A NaN is compared as a NaN, as the RFC reads this criterion | `python3 tools/gate.py test` |
+| 1. Each function of `gefe-math` returns the bits of its pinned reference, on a table of special values and on generated arguments whose number the test states. A result that is a NaN is compared as a NaN | `python3 tools/gate.py test` |
 | 2. The check of the floating-point environment passes, in a debug and in a release build. Its decision is tested with given values | `python3 tools/gate.py test`. On the three platforms once unit 02 is approved |
 | The crate still builds without the standard library and without a dependency at run time | `python3 tools/gate.py nostd`, `rules` |
 
