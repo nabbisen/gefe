@@ -59,7 +59,7 @@ The design pages leave the names of builders and helper methods to this RFC. It 
 
 1. **A population in rank order is a type, `Ranking`.** Only its one sort puts individuals in. A selection is asked through it, sees a view that carries a mark, and returns a rank of that view. This takes the place of a view that "only the engine can make": the engine is in another crate, and with a public constructor the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) would not hold. A `Rank` has no ordering of the standard kind, so that `max` of two ranks does not compile.
 2. **A chance is a type, `Probability`.** `Rng::chance`, the standard variation and every mutation take it.
-3. **A key makes one stream.** `Key` and `Rng` are neither `Clone` nor `Copy`, and `stream` takes its key.
+3. **A key makes one stream.** `RootKey`, `Key` and `Rng` are neither `Clone` nor `Copy`, and `stream` takes its key.
 4. **`Ties` is a type of `gefe-core`**, because the order is defined there. `gefe-engine` does not export it a second time: an item has one path among the crates of the core layer, and the facade of M2 is where everything is found under one name.
 5. **The name of an objective is restricted where it enters, and the number of objectives has a ceiling.** The helpers `minimize` and `maximize` name their objective `fitness`.
 6. **A generation report is built by two functions that check what they are given, and is read through methods.** It carries the whole fitness of the champion, and the size of the batch that the search asks next.
@@ -80,7 +80,7 @@ Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None h
 | Crate | Depends on | Modules |
 |---|---|---|
 | `gefe-math` | — | `sqrt`, `ln`, `float_environment` |
-| `gefe-core` | `gefe-math` | `rng`, `probability`, `objective`, `fitness`, `fault`, `error`, `parts`, `individual`, `ranking`, `search`, `report`, `stop` |
+| `gefe-core` | `gefe-math` | `rng`, `purpose`, `probability`, `objective`, `fitness`, `fault`, `error`, `parts`, `individual`, `ranking`, `search`, `report`, `stop` |
 | `gefe-engine` | `gefe-core` | `engine`, `scheme`, `tournament`, `variation`, `limits` |
 | `gefe-ga` | `gefe-core` | `real`, `bits`, `crossover` |
 
@@ -89,7 +89,7 @@ Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None h
 **What holds for every public type and function:**
 
 - Every public type implements `Debug`. A lint holds it.
-- `Copy`: `Seed`, `Id`, `Probability`, `Direction`, `Ties`, `Fault`, `StopReason`, `Status`, `Rank`. `Clone` and not `Copy`: objectives, a fitness, an individual, the reports, `Limits`, `Config`, `Scheme`, the spaces and the parts. Neither: `Key`, `Rng`, the view of a ranking, the engine.
+- `Copy`: `Seed`, `Purpose`, `Id`, `Probability`, `Direction`, `Ties`, `Fault`, `StopReason`, `Status`, `Rank`. `Clone` and not `Copy`: objectives, a fitness, an individual, the reports, `Limits`, `Config`, `Scheme`, the spaces and the parts. Neither: `RootKey`, `Key`, `Rng`, the view of a ranking, the engine.
 - A function that returns a value and does nothing else is marked `#[must_use]`, and so is every type that is built in a chain. A lint holds it. A limit that is set and then dropped is then a warning, and CI treats a warning as an error.
 - An enumeration that takes its identifiers into a file or a summary has `as_str()`, which gives the identifier in lower case with underscores: `Direction`, `Ties`, `Fault`, `StopReason`, `Status`.
 - Every public type of the four crates is `Send` and `Sync` where its type parameters are: none holds a shared pointer or a cell. One test in each crate holds that for each of its public types, so that the drivers of M2 can share them between threads, and each unit adds its types to that test.
@@ -147,12 +147,12 @@ impl Rng {
 }
 ```
 
-- **A key makes one stream.** `stream` takes its key, and a key cannot be copied. Two streams with the same numbers come only from writing the same derivation twice, from the same seed or digest, which is written out in the code that does it. That is also how a run is repeated.
+- **A key makes one stream.** `stream` takes its key, and a key cannot be copied. Two streams with the same numbers come only from running the same derivation twice, from the same seed or digest. In another run, that is how a run is repeated. In the same run it gives the same numbers a second time: a key that is kept gives each of its children again, as often as it is asked, so code that draws in a loop derives by a label that differs in each pass.
 - **A root key has no stream, and its children have names** ([ADR-0043](../../docs/src/adr/0043-root-keys-and-purposes.md)). The review of this part found that a caller who wrote `root.derive(1)` for a stream of their own got the key from which the engine creates its first individuals, and that a seed and a digest could give one key. A root key is therefore a type of its own, made in a domain of its own, one for a seed and one for a digest; and what it gives is the key of a `Purpose`, written by its name.
 - **`Rng` keeps one block.** It cannot be copied or cloned, so a stream is not used twice by accident.
 - **`Probability` is checked once**, where it is made. A NaN cannot reach `chance`: the result of a division by zero is refused where it is made into a probability, and does not turn into "never". `chance(p)` is `unit() < p`, as before: never for 0, always for 1, and one draw in every case.
 - The block function is private. The four domain values are constants with names, and a test writes each as a number of its own, so that a changed constant fails it.
-- The purposes are the variants of the enumeration `Purpose`, and each has one label: `Initialization` = 1, `Variation` = 2, `DataSplit` = 3, `Caller` = 4, `DomainPoints` = 5, `TestVectors` = 6. The labels are part of the reproducibility promise. The enumeration is not exhaustive, so that a later purpose breaks no caller. M1 uses the first two, and defines all six so that no later milestone can take a label twice.
+- The purposes are the variants of the enumeration `Purpose`, and each has one label: `Initialization` = 1, `Variation` = 2, `DataSplit` = 3, `Caller` = 4, `DomainPoints` = 5, `TestVectors` = 6. The labels are part of the reproducibility promise. The label is the number of its variant, so `Purpose::Caller as u64` is 4, and not the place of the variant in the list; no number converts to a purpose. The enumeration is not exhaustive, so that a later purpose breaks no caller. M1 uses the first two, and defines all six so that no later milestone can take a label twice.
 
 ### Objectives, fitness and the order
 
@@ -783,7 +783,7 @@ Setting CI up is the first use of a service outside the project. It needs the ow
 - **A test names what it shows.** The line above a test, or above a group of them, is a comment of the form `// trace: ENG-09 INV-05 TH-24 LIM-population`. It lists requirement rows, threats, invariants and limits. `INV-01` to `INV-12` are the twelve invariants of the Core Model, in its order. The names of the limits are those of the table above. A fail-closed row is named by its requirement row. A line counts where it stands directly above a test that runs with every change, or above a group of such tests: a module. A property test is an ordinary test, and the block form of the test library is not used. Only attributes and comments stand between, each attribute on one line. Above a helper, or above a test that is ignored or left out by a flag, it is an error, and so are a line of another spelling, a name twice in one line, and two lines above one item. A test that only the interpreter leaves out runs with every change, and counts. The self-tests of the scripts under `tools/` name what they show in the same way, with `# trace:` above a test function or a class of them: this is how the answers to the threats that a gate holds, such as TH-32 and TH-49, get the test that names them. This is how the traceability matrix takes the names of tests, which [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) left to this RFC: the generator of the documentation reads these lines, fills the test column of the matrix, writes the page of traced tests, and fails on a line that is wrong. It reads the sources as formatted text. The generator was extended with this RFC, with tests of its own. The two generated pages change with the tests: a unit that adds, renames or removes a traced test runs the generator and commits what it wrote, and `gate.py docs` fails where the pages are not up to date.
 - **Each generator has a test** that counts what it produces, as the Testing Strategy lists for numbers, for seeds, labels and bounds, and for populations.
 - **Invariant 10, bounded state,** is tested with a genotype type that counts how many of its values exist. After every generation the count is at most what the configuration allows: the population, one batch and the champion.
-- **What must not compile** is shown by an example in the documentation that is marked so, beside a twin that differs in one line and compiles. Without the twin, the example would also pass for a name that was misspelled. M1 has two: a selection that keeps a rank for a later call, and a selection that takes `max` of two ranks.
+- **What must not compile** is shown by an example in the documentation that is marked so, beside a twin that differs in one line and compiles. Without the twin, the example would also pass for a name that was misspelled. M1 has these: a key that is used after its stream was made; a match on `Purpose` or on `ConfigError` without a last arm; a variant of `ConfigError` that is written out; a selection that keeps a rank for a later call; and a selection that takes `max` of two ranks. That a type is neither `Clone` nor `Copy` is shown without a failing build, by a test that asks the compiler whether the type has the trait.
 - **A refused call changes nothing.** For each refusal of the protocol, a test compares what can be observed before and after: the population, the champion, the number of the generation, the next batch, and what the collector was offered.
 
 ### Benchmarks
@@ -900,7 +900,7 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 | 01 | The workspace: manifests, lints, `clippy.toml`, `deny.toml`, `.gitattributes`, `tools/` with every gate, the checks, the guard and the hook, the four crates as empty libraries, `joint-tests` with the one test of the fresh pass, and `benches` as an empty package. The page for contributors | — | 10; E2 |
 | 02 | CI: the two workflows. In the reference: the minimum Rust version with its reason, and the table of platform differences | 01. It does not start before the owner has authorized the service | E1 |
 | 03 | `gefe-math` | 01 | 1, 2 |
-| 04 | Random streams: `Seed`, `Key`, `Rng`, sampling, with `Probability` and the error type of settings | 03 | 3 |
+| 04 | Random streams: `Seed`, `RootKey`, `Purpose`, `Key`, `Rng`, sampling, with `Probability` and the error type of settings | 03 | 3 |
 | 05 | Objectives, fitness, the order, faults, errors, the traits and helpers, individuals, the ranking with its view | 04 | 4 and 7, in part |
 | 06 | The protocol: `Search`, `step`, the generation report, stop reasons | 05 | 6; 4 and 7, in part |
 | 07 | `gefe-engine` | 06 | 4, 6, 7 |

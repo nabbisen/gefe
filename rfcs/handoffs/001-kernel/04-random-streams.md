@@ -20,7 +20,7 @@ The construction is part of the reproducibility promise. Changing any line of it
 
 ## What changes
 
-`crates/gefe-core/`: the modules `rng`, `probability` and `error`, each with its tests; the test-only module with the configuration of the property tests; the manifest, with `gefe-math` as its dependency, and with `chacha20` and `proptest` as dependencies of development. `Cargo.lock`. The page for contributors: the entry of `chacha20`. `CHANGELOG.md`.
+`crates/gefe-core/`: the modules `rng`, `purpose`, `probability` and `error`, each with its tests; the test-only module with the configuration of the property tests; the manifest, with `gefe-math` as its dependency, and with `chacha20` and `proptest` as dependencies of development. `Cargo.lock`. The page for contributors: the entry of `chacha20`. `CHANGELOG.md`.
 
 **Reviewed before the main branch: yes.** The unit builds the generator.
 
@@ -36,7 +36,7 @@ Data structures first.
 2. **`RootKey`** and **`Key`**: 256 bits each. `RootKey`: `from_seed`, `from_digest`, `for_purpose(&self, purpose)`; it has no stream and no child by a number. `Key`: `derive(&self, label)`, `stream(self)`. Neither is `Clone` or `Copy`.
 3. **`Rng`**: a key, a block counter and one buffered block. Neither `Clone` nor `Copy`. The routines `next_u64`, `below`, `index`, `pick`, `unit`, `chance`, `normal` and `shuffle`, each as its row of the table "Sampling" defines it.
 4. **The block function**: ChaCha with 8 rounds, private, with the layout of its sixteen input words as the Core Model gives it. The four domain values are constants with names: of a stream, of a child, of the root key of a seed, of the root key of a digest.
-5. **`Purpose`**: an enumeration with the six purposes, not exhaustive, with the labels of the RFC behind them. No conversion between a purpose and a number is public.
+5. **`Purpose`**: an enumeration with the six purposes, not exhaustive, with the labels of the RFC as the numbers of its variants: `as u64` gives the label of a purpose, and not the place of its variant in the list. No number converts to a purpose.
 6. **`Probability`**: `ZERO`, `HALF`, `ONE`, `new`, `get`. `Copy`.
 7. **`ConfigError`**: the eight variants of the RFC. The enumeration and each variant are non-exhaustive. `Display`, with a message that says what to do, and `core::error::Error`. One function for each variant builds it, named like the variant in lower case with underscores, with the fields in their order: another crate cannot build such a variant otherwise.
 8. **The two conversions** that the RFC names under "Where a lint is silenced", in `index` and in `unit`: each with `#[expect]` and its reason, on the one expression.
@@ -55,14 +55,16 @@ What holds for every public type of the RFC holds here: `Debug` for each, and `#
   - `index`: equals `below`, computed in 64 bits.
   - `pick`: nothing for an empty slice, and then nothing is drawn.
   - `unit`: in the half-open interval, from the upper 53 bits.
-  - `chance`: never for 0, always for 1, and one draw in every case.
-  - `normal`: the polar method with the functions of `gefe-math`, one value for each call.
+  - `chance`: never for 0, always for 1, and one draw in every case; decided by "strictly below", also for a probability that lies between two values that `unit` can give, and for the smallest one above 0.
+  - `normal`: the polar method with the functions of `gefe-math`, one value for each call; a pair is taken at the largest sum of squares below 1.
   - `shuffle`: a permutation, by the stated order of swaps.
 - **Properties** (`// trace: REP-11`): a derived stream depends on its label only; two keys from different labels give different streams; deriving the same label twice gives the same stream.
 - **The generator of seeds, labels and bounds** (`// trace: VER-20`): a test counts what it produces, and fails without values above 32 bits, the largest value, and bounds for which a draw is refused and repeated. It also holds the spread of what a class gives, as the tests of `gefe-math` do: a class that is lost fails, and so does one that is narrowed to a few values or to a part of its range.
 - **`Probability`** (`// trace: ENG-15`): each row of the table of refusals that concerns it, with the variant and the field; 0 and 1 are accepted; a NaN, an infinity, a value below 0 and one above 1 are refused.
 - **`ConfigError`**: each variant has a message, and no message is empty. Each function that builds a variant gives that variant, with the fields as they were passed.
 - **`Send` and `Sync`**: the one test of the crate, with the public types of this unit.
+- **What the types refuse:** a test that asks the compiler shows that `RootKey`, `Key` and `Rng` are neither `Clone` nor `Copy`. Examples that must not compile, each beside a twin that compiles: a key that is used after its stream was made; a match on `Purpose` and one on `ConfigError` without a last arm; a variant of `ConfigError` that is written out.
+- **From another crate:** each purpose as a number is its label.
 - **Under the interpreter**, the numbers of keys and of words are lower, and the test states them.
 
 ## Required documentation

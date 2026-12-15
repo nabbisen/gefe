@@ -6,6 +6,7 @@
 - **Answers:** Q-03. Settles conflict X-08
 - **Requirements:** REP-01, REP-02, REP-03, REP-04, REP-08, REP-10, REP-11, REP-13
 - **Related:** D-03; [ADR-0004](0004-core-abstraction.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0024](0024-validation-gates.md), [ADR-0027](0027-handoff.md); [Core Model](../design/core-model.md#random-streams)
+- **Superseded in part by:** [ADR-0043](0043-root-keys-and-purposes.md): a root key is a type of its own, with no child by a number and no stream
 
 ## Context
 

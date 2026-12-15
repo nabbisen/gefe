@@ -10,7 +10,7 @@ Both crates build without the standard library and without `unsafe`, and have no
 
 | Concept | Type or trait | Crate |
 |---|---|---|
-| Seed, key, random stream | `Seed`, `Key`, `Rng` | `gefe-core` |
+| Seed, root key, purpose, key, random stream | `Seed`, `RootKey`, `Purpose`, `Key`, `Rng` | `gefe-core` |
 | A chance | `Probability` | `gefe-core` |
 | What is optimized | `Direction`, `Objective`, `Objectives` | `gefe-core` |
 | How a tie in rank is broken | `Ties` | `gefe-core` |
@@ -80,7 +80,7 @@ impl Rng {
 }
 ```
 
-A key makes one stream: `stream` takes its key, and neither a `RootKey`, a `Key` nor an `Rng` can be copied or cloned. Two streams with the same numbers come only from writing the same derivation twice, from the same seed or digest: that is how a run is repeated. A root key has no stream and no child by a number, so that every stream has a purpose, and the purpose has a name in the code that makes the stream. A chance is a type of its own, so that it cannot be swapped with another number, and so that a NaN is refused where it is made and does not come to mean "never". Both were settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md).
+A key makes one stream: `stream` takes its key, and neither a `RootKey`, a `Key` nor an `Rng` can be copied or cloned. Two streams with the same numbers come only from running the same derivation twice, from the same seed or digest. In another run, that is how a run is repeated. In the same run it gives the same numbers a second time: a key that is kept gives each of its children again, as often as it is asked, so code that draws in a loop derives by a label that differs in each pass. A root key has no stream and no child by a number, so that every stream has a purpose, and the purpose has a name in the code that makes the stream. A chance is a type of its own, so that it cannot be swapped with another number, and so that a NaN is refused where it is made and does not come to mean "never". Both were settled by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md).
 
 ### The generator
 

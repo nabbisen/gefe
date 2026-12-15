@@ -4,6 +4,7 @@
 - **Date:** 2026-12-15
 - **Decision owner:** Architect
 - **Requirements:** REP-03, REP-10, REP-11
+- **Supersedes in part:** [ADR-0006](0006-random-numbers.md): points 3 and 4 of "Seed, keys and streams", as far as they hold for a root key. A root key has no child by a number and no stream
 - **Related:** [ADR-0006](0006-random-numbers.md), [ADR-0041](0041-architect-builds-the-foundation.md); [Core Model](../design/core-model.md#random-streams); [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)
 
 ## Context
@@ -27,7 +28,7 @@ Inside gefe none of this does harm today: gefe makes digests with a hash, and na
 ## Decision
 
 1. **A root key is a type of its own, `RootKey`.** It is made from a seed or from a digest. It has no stream, and no child by a number. It gives one thing: the key of a purpose.
-2. **A purpose is an enumeration, `Purpose`**, with the six purposes of the Core Model. `root.for_purpose(Purpose::Variation)` is the key of that purpose. The labels behind the six stay 1 to 6, and are part of the reproducibility promise. The public module of six numbers is not built.
+2. **A purpose is an enumeration, `Purpose`**, with the six purposes of the Core Model. `root.for_purpose(Purpose::Variation)` is the key of that purpose. The labels behind the six stay 1 to 6, and are part of the reproducibility promise. Each label is the number of its variant, so that a purpose which is converted to a number gives its label. The public module of six numbers is not built.
 3. **A root key is made in a domain of its own**: one domain for a seed and another for a digest, beside the domain of a stream and the domain of a child. No seed and no digest give the same key by construction, and no child of any key is a root key by construction.
 4. **`Key` stays what it was below the root**: `derive(label)` for a child, with a 64-bit label, and `stream()` for its one stream.
 
