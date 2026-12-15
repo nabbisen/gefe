@@ -22,9 +22,9 @@ This is the first unit with tests. It sets up the configuration of the property 
 
 ## What changes
 
-`crates/gefe-math/`: the modules `sqrt`, `ln` and `float_environment`, each with its tests; `CARRIED.md`; the manifest, with `libm` and `proptest` as dependencies of development. `Cargo.lock`. `NOTICE`. The page for contributors: the entry of each of the two dependencies. `CHANGELOG.md`.
+`crates/gefe-math/`: the modules `sqrt`, `ln` and `float_environment`, each with its tests; the test-only modules `property_config` and `reference`, each with its tests; `CARRIED.md`; the manifest, with `libm` and `proptest` as dependencies of development. `Cargo.lock`. `NOTICE`. The page for contributors: the entry of each of the two dependencies, and how a property test is written. `CHANGELOG.md`. The check of the configuration of the property tests, and the reader of the trace lines, each with its self-tests.
 
-Reviewed before the main branch: no.
+Reviewed before the main branch: yes. The unit changes a check and the generator of the documentation.
 
 ## What must not change
 
@@ -36,7 +36,8 @@ As in the README.
 2. **`pub fn float_environment_is_default() -> bool`**, from two private functions: one computes five results from values that pass through `core::hint::black_box`, and one decides from five results.
 3. **`CARRIED.md`**: for each carried file its origin, the version, the license and the date. Each carried file keeps its notices, and `NOTICE` names the origin.
 4. **The dependencies of development**: `libm` at an exact version, and `proptest`, each without its default features and with the features that are used named one by one. Propose the newest version of each that builds with the minimum Rust version.
-5. **The configuration of the property tests**: one test-only module, `property_config` in `src/property_config.rs`, that sets every value itself, with a fixed seed for each test, the fresh seed under the flag `gefe_fresh_seeds`, a stated number of cases, a lower stated number under the interpreter, and no file of earlier failures. Under the flag, the seed is the library's own random one, and nothing of gefe reads a clock for it. Every package that has property tests holds this file as the same text, and the check of unit 01 compares the copies.
+5. **The configuration of the property tests**: one test-only module, `property_config` in `src/property_config.rs`, that sets every value itself, with a fixed seed for each test, the fresh seed under the flag `gefe_fresh_seeds`, a stated number of cases, a lower stated number under the interpreter, and no file of earlier failures. Under the flag, the seed is drawn from the library's own random source, and nothing of gefe reads a clock for it. A failure prints the case and the seed of the run. A property test is an ordinary test that calls the function `check` of the module, and the macro `proptest!` is not used: the RFC gives the reason under "Tests, and how they are traced". The module has its tests in `src/property_config/tests.rs`. Every package that has property tests holds both files as the same text, and the check of unit 01, extended by this unit, compares the copies and refuses a test that goes around the module.
+6. **The reference and the arguments**: one test-only module, `reference`, with the rule of comparison (a NaN as a NaN, every other result bit for bit), the table of special values, and the generator of arguments.
 
 ## Required tests
 
@@ -45,6 +46,8 @@ As in the README.
 - **The generator of numbers** (`// trace: VER-20`): a test counts what it produces, and fails without zero of both signs, the smallest and the largest magnitudes, values next to a boundary of the domain, the infinities and a NaN.
 - **The decision of the environment check, with given values** (`// trace: REP-15 TH-48`): the five results of the default environment give `true`; each set of five in which one result is another gives `false`.
 - **The check itself** returns `true`, in a debug and in a release build.
+- **Without the reference:** the square root of a generated number is proved to be the nearest `f64`, with whole numbers. A defect that the carried code shared with its origin would pass every comparison with it.
+- **The configuration module:** a run has the stated number of cases; a seed gives the same values at every run, and another seed other values; under the flag, two runs differ; a failure names the smallest case and the seed.
 
 Each expected value names `libm` as its reference. A result that is a NaN is compared as a NaN: the reference returns a NaN too. Every other result is compared bit for bit. The RFC gives the reason under "`gefe-math`".
 
@@ -78,7 +81,7 @@ Threats TH-43 and TH-48.
 
 ## Known risks
 
-- Whether `proptest` can be kept from reading the environment was not tried. In the copy of version 1.12.0 that the architect read, a configuration takes its defaults from variables named `PROPTEST_…`, it has a setting `rng_seed` that is random or a fixed number, and the crate states the minimum Rust version 1.88. Confirm each for the version that is proposed, and report it: the gates pass a fixed list of variables on in any case.
+- `proptest` 1.12.0 reads the environment through its macro and through its default configuration, and not through a runner whose configuration is written out. This was tried in this unit and is in the RFC. The crate states the minimum Rust version 1.88.
 - In the copy of `libm` 0.2.16 that the architect read, the default feature `arch` lets the crate use routines of the processor. The reference is taken without default features for that reason.
 - A comparison of NaN results by their bits would fail on some platform or in some build, and would then tempt a tolerance elsewhere. The rule above is the whole exception: it holds for a NaN, and for nothing else.
 - A fused multiply-add would change a result. The port has none, and the lint that recommends one stays off.
