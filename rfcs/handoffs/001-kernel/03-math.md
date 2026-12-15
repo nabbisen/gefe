@@ -42,18 +42,19 @@ As in the README.
 ## Required tests
 
 - **Regression, against `libm`, bit for bit** (`// trace: REP-14 TH-43`): each function on a fixed table of special values. For both: zero of both signs, the infinities, a NaN, the smallest and the largest subnormal, the smallest and the largest normal number, 1, and the neighbors of 1. For `sqrt`: negative numbers, perfect squares, and values whose root is rounded up and down. For `ln`: negative numbers, powers of two, and values next to 1 on both sides.
-- **Property, against `libm`, bit for bit:** each function on generated arguments, whose number the test states.
-- **The generator of numbers** (`// trace: VER-20`): a test counts what it produces, and fails without zero of both signs, the smallest and the largest magnitudes, values next to a boundary of the domain, the infinities and a NaN.
+- **Property, against `libm`, bit for bit:** each function on generated arguments, whose number the test states. `ln` also on numbers from one half up to 2 and on numbers next to the change of its method, and each of its constants against the decimal value of the origin: the RFC says why.
+- **The generators of numbers** (`// trace: VER-20`): a test counts what each produces. Each arm of a generator has a kind of number that almost only it gives, with a least share, so that an arm that is lost or narrowed fails the test; and each value of the table of special values comes out.
 - **The decision of the environment check, with given values** (`// trace: REP-15 TH-48`): the five results of the default environment give `true`; each set of five in which one result is another gives `false`.
+- **The probes of the environment check, with whole numbers:** the default results are those of rounding to nearest with subnormal numbers; every other rounding, and each replacement of subnormal numbers by zero, changes a result; each probe shows what it is there for.
 - **The check itself** returns `true`, in a debug and in a release build.
-- **Without the reference:** the square root of a generated number is proved to be the nearest `f64`, with whole numbers. A defect that the carried code shared with its origin would pass every comparison with it.
-- **The configuration module:** a run has the stated number of cases; a seed gives the same values at every run, and another seed other values; under the flag, two runs differ; a failure names the smallest case and the seed.
+- **Without the reference:** the square root of a generated number is proved to be the nearest `f64`, with whole numbers: for numbers from 1 up to 4, and for numbers of every size above zero, the subnormal ones among them. A defect that the carried code shared with its origin would pass every comparison with it.
+- **The configuration module:** a run has the stated number of cases; a seed gives the same values at every run, and another seed other values; the values of one seed are written out; the fields of the configuration that would read a file or a clock are off; under the flag, two runs differ; a failure names the smallest case and the seed.
 
 Each expected value names `libm` as its reference. A result that is a NaN is compared as a NaN: the reference returns a NaN too. Every other result is compared bit for bit. The RFC gives the reason under "`gefe-math`".
 
 ## Required documentation
 
-The API documentation of the three items: for each function, what it returns for each kind of argument, in a table: for `sqrt`, a zero of either sign gives itself, a number below zero a NaN, positive infinity itself; for `ln`, a zero of either sign gives negative infinity, a number below zero a NaN, positive infinity itself; and a NaN gives a NaN for both. A result that is a number is the same bits on every platform. The sign and the payload of a NaN are not promised. For the check: what it can show, and what it cannot.
+The API documentation of the three items: for each function, what it returns for each kind of argument, in a table: for `sqrt`, a zero of either sign gives itself, a number below zero a NaN, positive infinity itself; for `ln`, a zero of either sign gives negative infinity, a number below zero a NaN, positive infinity itself; and a NaN gives a NaN for both. A result that is a number is the same bits on every supported platform: the promise is made where tests show it ([ADR-0009](../../../docs/src/adr/0009-numerics.md)). The sign and the payload of a NaN are not promised. For the check: what it can show, and what it cannot.
 
 ## Acceptance criteria
 
