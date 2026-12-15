@@ -155,7 +155,6 @@ const KINDS_OF_BOUNDS: [Kind; 8] = [
         3000,
         Some((|n| n >> 61, 4)),
     ),
-    // The range has 2^62 values, and its last one is alone in a fifth quarter.
     (
         "above 2^63, up to one and a half times 2^63",
         |n| n > TWO_POW_63 && n <= THREE_HALVES_OF_2_POW_63,
@@ -274,6 +273,30 @@ fn the_generated_bounds_of_a_kind_spread_over_its_range() {
     assert_every_kind_spreads_over_its_range(&drawn(0x9e04_0006, &bounds()), &KINDS_OF_BOUNDS);
 }
 
+/// A range that is whole can still be thinned: every second number of it, or
+/// numbers whose lower half is always the same. So in each wide kind of
+/// bounds, every bit below the ones that the range fixes has to vary.
+// trace: VER-20
+#[test]
+#[cfg_attr(miri, ignore)]
+fn every_bit_of_the_wide_bounds_varies() {
+    // Two batches, so that the smallest of these kinds has its 2000 values.
+    let mut all = drawn(0x9e04_0007, &bounds());
+    all.extend(drawn(0x9e04_0008, &bounds()));
+    // (the kind, how many of its lowest bits are drawn alike)
+    let wide = [
+        ("above 64 and below 2^32, no power of two", 32),
+        ("above 2^32 and below 2^63, no power of two", 63),
+        ("above 2^63, up to one and a half times 2^63", 62),
+        ("above one and a half times 2^63, below the largest", 62),
+    ];
+    for (name, bits) in wide {
+        let (_, holds, _, _) = KINDS_OF_BOUNDS.iter().find(|kind| kind.0 == name).unwrap();
+        let of_the_kind: std::vec::Vec<u64> = all.iter().copied().filter(|n| holds(*n)).collect();
+        assert_every_bit_varies(name, &of_the_kind, bits);
+    }
+}
+
 /// The kinds are decided by small functions of this file, and the places by
 /// others. They are tried on the ends of each range.
 #[test]
@@ -289,7 +312,7 @@ fn the_places_of_a_kind_are_those_of_its_range() {
         (128, TWO_POW_63),
         (65, TWO_POW_32 - 1),
         (TWO_POW_32 + 1, TWO_POW_63 - 1),
-        (TWO_POW_63 + 1, THREE_HALVES_OF_2_POW_63 - 1),
+        (TWO_POW_63 + 1, THREE_HALVES_OF_2_POW_63),
         (THREE_HALVES_OF_2_POW_63 + 1, u64::MAX - 1),
     ];
     for (kinds, ends) in [
@@ -345,4 +368,14 @@ fn the_generated_keys_differ_in_every_word() {
         let wide: std::vec::Vec<u64> = keys.iter().map(|key| u64::from(key[word])).collect();
         assert_every_bit_varies("a word of a key", &wide, 32);
     }
+    // Each word is drawn for itself: a key with two words that are equal is
+    // one in some hundred million.
+    let with_equal_words = keys
+        .iter()
+        .filter(|key| key.iter().collect::<BTreeSet<_>>().len() < 8)
+        .count();
+    assert!(
+        with_equal_words <= 2,
+        "{with_equal_words} of {COUNTED} keys have two words that are equal"
+    );
 }

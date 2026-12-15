@@ -25,9 +25,9 @@ mod tests;
 /// takes one of them gets the numbers that gefe draws for it.
 ///
 /// The label is the number that the derivation uses. It is part of the
-/// reproducibility promise, and no label is used twice. A later purpose gets
-/// a new variant with a new label, which is why code outside gefe cannot
-/// match on this enumeration without a last arm.
+/// reproducibility promise, and no label is used twice. It is also the
+/// number of the variant: `Purpose::Caller as u64` is 4. No number converts
+/// to a purpose.
 ///
 /// # Examples
 ///
@@ -38,34 +38,63 @@ mod tests;
 /// let mut mine = root.for_purpose(Purpose::Caller).derive(0).stream();
 /// let _ = mine.next_u64();
 /// ```
+///
+/// # A later purpose
+///
+/// A later version of gefe can add a purpose, with a new label. Code outside
+/// gefe therefore cannot match on this enumeration without a last arm. This
+/// does not compile:
+///
+/// ```compile_fail
+/// use gefe_core::Purpose;
+///
+/// fn is_of_the_caller(purpose: Purpose) -> bool {
+///     match purpose {
+///         Purpose::Caller => true,
+///         Purpose::Initialization | Purpose::Variation | Purpose::DataSplit => false,
+///         Purpose::DomainPoints | Purpose::TestVectors => false,
+///     }
+/// }
+/// ```
+///
+/// With a last arm it does:
+///
+/// ```
+/// use gefe_core::Purpose;
+///
+/// fn is_of_the_caller(purpose: Purpose) -> bool {
+///     match purpose {
+///         Purpose::Caller => true,
+///         Purpose::Initialization | Purpose::Variation | Purpose::DataSplit => false,
+///         Purpose::DomainPoints | Purpose::TestVectors => false,
+///         _ => false,
+///     }
+/// }
+/// assert!(is_of_the_caller(Purpose::Caller));
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
+#[repr(u64)]
 pub enum Purpose {
     /// Creating the individuals of a generation.
-    Initialization,
+    Initialization = 1,
     /// Choosing the parents of a child and making it.
-    Variation,
+    Variation = 2,
     /// Assigning the rows of a data set to its sets.
-    DataSplit,
+    DataSplit = 3,
     /// Anything that a caller's own code needs.
-    Caller,
+    Caller = 4,
     /// The points at which a declared domain is checked.
-    DomainPoints,
+    DomainPoints = 5,
     /// The inputs of the test vectors of a candidate.
-    TestVectors,
+    TestVectors = 6,
 }
 
 impl Purpose {
     /// The label of the purpose: the number of the block from which its key
-    /// is taken.
+    /// is taken. It is the number of the variant, so two purposes cannot have
+    /// one label: the compiler refuses two variants with one number.
     pub(crate) fn label(self) -> u64 {
-        match self {
-            Purpose::Initialization => 1,
-            Purpose::Variation => 2,
-            Purpose::DataSplit => 3,
-            Purpose::Caller => 4,
-            Purpose::DomainPoints => 5,
-            Purpose::TestVectors => 6,
-        }
+        self as u64
     }
 }

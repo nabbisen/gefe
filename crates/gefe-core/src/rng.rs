@@ -60,7 +60,8 @@ pub struct Seed(pub u64);
 ///
 /// **A seed and a digest give different root keys**, also where the bytes of
 /// the digest are those of the seed: each kind is made in a domain of its
-/// own. And no [`Key`] that is derived anywhere is a root key.
+/// own. And no [`Key`] that is derived anywhere is a root key by
+/// construction: a derived key comes from another domain.
 ///
 /// Like a [`Key`], a root key can be neither copied nor cloned.
 ///
@@ -136,18 +137,23 @@ impl RootKey {
 ///
 /// **A key makes one stream.** [`Key::stream`] takes its key, and a key can be
 /// neither copied nor cloned, so that one stream is not used in two places by
-/// accident. Two streams with the same numbers come only from writing the
-/// same derivation twice, from the same seed or digest: the code that does
-/// it says so.
-///
-/// **That is also how a run is repeated:** from the same seed, the same
-/// purpose and labels give the same keys, and each key gives the same
-/// stream, on every supported platform and with any number of threads.
+/// accident.
 ///
 /// **A key has children.** [`Key::derive`] gives the child key for a label.
 /// Children of different labels are outputs of the generator for different
 /// inputs: gefe treats them as independent of each other and of the stream
 /// of their parent, and that rests on the generator.
+///
+/// **The same derivation gives the same numbers.** That is how a run is
+/// repeated: from the same seed, the same purpose and labels give the same
+/// keys, and each key gives the same stream, on every supported platform and
+/// with any number of threads.
+///
+/// It also holds within one run, and there it is to be kept in mind. A key
+/// that is kept gives each of its children again, as often as it is asked:
+/// code that derives in a loop, or in a function that is called more than
+/// once, gets the same stream each time, unless the label differs. Derive by
+/// something that differs, such as the number of the pass.
 ///
 /// # Examples
 ///
@@ -162,6 +168,24 @@ impl RootKey {
 /// let mut first = generation.derive(0).stream();
 /// let mut second = generation.derive(1).stream();
 /// assert_ne!(first.next_u64(), second.next_u64());
+/// ```
+///
+/// In a loop, the label is the number of the pass. With one label for every
+/// pass, each pass would draw the same numbers:
+///
+/// ```
+/// use gefe_core::{Purpose, RootKey, Seed};
+///
+/// let mine = RootKey::from_seed(Seed(42)).for_purpose(Purpose::Caller);
+/// let mut drawn = Vec::new();
+/// for pass in 0..3 {
+///     let mut rng = mine.derive(pass).stream();
+///     drawn.push(rng.next_u64());
+/// }
+/// assert!(drawn[0] != drawn[1] && drawn[1] != drawn[2] && drawn[0] != drawn[2]);
+///
+/// let same = |_pass: u64| mine.derive(0).stream().next_u64();
+/// assert_eq!(same(0), same(1));
 /// ```
 #[derive(Debug)]
 pub struct Key {
@@ -185,6 +209,28 @@ impl Key {
     ///
     /// The stream is the words of the blocks of the key with the numbers 0, 1,
     /// 2 and so on, in the domain of a stream, in their order.
+    ///
+    /// # The key is gone
+    ///
+    /// A key that made its stream cannot be used again. This does not compile:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::{Purpose, RootKey, Seed};
+    ///
+    /// let key = RootKey::from_seed(Seed(42)).for_purpose(Purpose::Caller);
+    /// let first = key.stream();
+    /// let again = key.stream();
+    /// ```
+    ///
+    /// A child for the first stream leaves the key for the second:
+    ///
+    /// ```
+    /// use gefe_core::{Purpose, RootKey, Seed};
+    ///
+    /// let key = RootKey::from_seed(Seed(42)).for_purpose(Purpose::Caller);
+    /// let first = key.derive(0).stream();
+    /// let again = key.stream();
+    /// ```
     #[must_use]
     pub fn stream(self) -> Rng {
         Rng {
@@ -269,8 +315,8 @@ impl Rng {
     ///
     /// One draw in most cases. A draw is repeated with a chance below one in
     /// two, and for a bound below 2^32 with a chance below one in 2^32. No
-    /// value is more likely than another: there is no remainder of a
-    /// division in this routine.
+    /// value is more likely than another: the draws that would make some
+    /// values more likely are the ones that are drawn again.
     ///
     /// A bound of zero cannot be written: its type excludes it.
     pub fn below(&mut self, bound: NonZeroU64) -> u64 {

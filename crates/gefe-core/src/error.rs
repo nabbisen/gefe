@@ -32,6 +32,27 @@ mod tests;
 /// }
 /// ```
 ///
+/// Without the arm for the other variants, this does not compile:
+///
+/// ```compile_fail
+/// use gefe_core::{ConfigError, Probability};
+///
+/// let refused = Probability::new(2.0);
+/// match refused {
+///     Err(ConfigError::OutOfRange { field, .. }) => assert_eq!(field, "value"),
+///     Err(
+///         ConfigError::Zero { .. }
+///         | ConfigError::Empty { .. }
+///         | ConfigError::AboveCeiling { .. }
+///         | ConfigError::NotFinite { .. }
+///         | ConfigError::Conflict { .. }
+///         | ConfigError::InvalidName { .. }
+///         | ConfigError::DuplicateName { .. },
+///     ) => panic!("another error"),
+///     Ok(_) => panic!("2 is no chance"),
+/// }
+/// ```
+///
 /// # Making an error
 ///
 /// Each variant has a function that makes it, named like the variant in lower
@@ -44,6 +65,15 @@ mod tests;
 /// use gefe_core::ConfigError;
 ///
 /// let error = ConfigError::above_ceiling("population", 1_000_000);
+/// assert!(matches!(error, ConfigError::AboveCeiling { ceiling: 1_000_000, .. }));
+/// ```
+///
+/// The variant's own syntax does not compile:
+///
+/// ```compile_fail
+/// use gefe_core::ConfigError;
+///
+/// let error = ConfigError::AboveCeiling { field: "population", ceiling: 1_000_000 };
 /// assert!(matches!(error, ConfigError::AboveCeiling { ceiling: 1_000_000, .. }));
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]

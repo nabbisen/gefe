@@ -170,7 +170,7 @@ fn a_new_stream_holds_no_word_before_its_first_block() {
 // ---------------------------------------------------------------------------
 // Keys
 
-// trace: REP-10 REP-03
+// trace: REP-10
 #[test]
 fn the_root_key_of_a_seed_is_the_first_eight_words_of_a_block_in_the_domain_of_seeds() {
     check(0x57e4_0002, CASES, &numbers(), |seed| {
@@ -281,7 +281,8 @@ fn the_key_of_a_purpose_is_the_first_eight_words_of_the_block_of_its_label() {
 // crate nor the reference of its tests, from the definition in the design:
 // the block function with 8 rounds, the four domains, and the labels. That
 // implementation gave the published block of a key of zeros, which a test of
-// the block function holds.
+// the block function holds. It is not in the repository. A reviewer computed
+// every number below once more, with an implementation of their own.
 //
 // They are the reproducibility promise in numbers. The tests above compare
 // gefe with the reference, through the interface of the reference. These do
@@ -745,7 +746,7 @@ fn a_unit_number_reaches_zero_and_never_one() {
     }
 }
 
-// trace: REP-10 ENG-15
+// trace: REP-10
 #[test]
 fn a_chance_is_a_unit_number_below_the_probability() {
     let cases = (keys(), 0.0..=1.0_f64);
@@ -760,7 +761,7 @@ fn a_chance_is_a_unit_number_below_the_probability() {
     });
 }
 
-// trace: REP-10 ENG-15
+// trace: REP-10
 #[test]
 fn never_for_zero_and_always_for_one_with_one_draw_in_every_case() {
     // The two draws at the ends of the unit interval, and one in the middle.
@@ -809,6 +810,34 @@ fn a_chance_is_decided_by_strictly_below_at_every_probability() {
     });
 }
 
+/// A probability need not be a value that `unit` can give. Between two of
+/// them, the lower one is below it and the upper one is not; and for the
+/// smallest probability above 0, the unit number 0 alone is below it. A
+/// comparison in whole numbers, or one that is not strict, decides one of
+/// these otherwise.
+// trace: REP-10
+#[test]
+fn a_chance_between_two_unit_numbers_is_decided_at_the_lower_one() {
+    // 0.3 lies between k and k + 1 times 2^-53.
+    let k = 2_702_159_776_422_297;
+    assert!(unit_by_bits(k) < 0.3 && 0.3 < unit_by_bits(k + 1));
+    let probability = Probability::new(0.3).unwrap();
+    let mut rng = stream_that_begins_with(&[draw_for(k), draw_for(k + 1)], [8; 8]);
+    assert_eq!(
+        (rng.chance(probability), rng.chance(probability)),
+        (true, false)
+    );
+
+    let smallest = f64::from_bits(1);
+    assert!(smallest > 0.0);
+    let probability = Probability::new(smallest).unwrap();
+    let mut rng = stream_that_begins_with(&[draw_for(0), draw_for(1)], [8; 8]);
+    assert_eq!(
+        (rng.chance(probability), rng.chance(probability)),
+        (true, false)
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Every routine
 
@@ -831,10 +860,9 @@ fn one_of_each(rng: &mut Rng) -> (Vec<u64>, u128) {
     (results, words_handed_out(rng))
 }
 
-/// No routine has a source beside its stream, and none keeps anything
-/// between two calls but the place in its stream: the same key gives the
-/// same results and the same place, whatever other streams did before and
-/// meanwhile, and whichever thread asks.
+/// No routine has a source beside its stream: the same key gives the same
+/// results and the same place, whatever other streams did before and
+/// meanwhile.
 // trace: REP-03 REP-04
 #[test]
 fn every_routine_takes_its_numbers_from_its_stream_and_from_nothing_else() {
@@ -866,13 +894,85 @@ fn every_routine_takes_its_numbers_from_its_stream_and_from_nothing_else() {
     });
 }
 
+/// A routine by its name, as a test calls it for what it does to its stream.
+type Routine = (&'static str, fn(&mut Rng));
+
+/// No routine keeps anything between two calls but the place in its stream:
+/// what the routines give from a place does not depend on which routine
+/// brought the stream there. A routine that kept a value for its next call,
+/// as the polar method can keep the second of its pair, would show here.
+// trace: REP-03
+#[test]
+fn what_a_routine_gives_depends_on_the_place_in_its_stream_alone() {
+    let before: [Routine; 8] = [
+        ("unit", |rng| {
+            rng.unit();
+        }),
+        ("chance", |rng| {
+            rng.chance(Probability::HALF);
+        }),
+        ("below", |rng| {
+            rng.below(bound(1000));
+        }),
+        ("below, with a draw that is repeated often", |rng| {
+            rng.below(bound(TWO_POW_63 + 1));
+        }),
+        ("index", |rng| {
+            rng.index(length(77));
+        }),
+        ("pick", |rng| {
+            rng.pick(&[10_u64, 20, 30]);
+        }),
+        ("normal", |rng| {
+            rng.normal();
+        }),
+        ("shuffle", |rng| rng.shuffle(&mut [1_u64, 2, 3, 4, 5])),
+    ];
+    check(0x57e4_0019, 2_000, &keys(), |words| {
+        for (name, routine) in before {
+            let mut by_the_routine = key_of(words).stream();
+            routine(&mut by_the_routine);
+            // The same place, reached by plain draws.
+            let mut by_draws = key_of(words).stream();
+            for _ in 0..draws_between(0, &by_the_routine) {
+                by_draws.next_u64();
+            }
+            proptest::prop_assert_eq!(
+                one_of_each(&mut by_the_routine),
+                one_of_each(&mut by_draws),
+                "after {}",
+                name
+            );
+        }
+        Ok(())
+    });
+}
+
+/// The stack of the thread of the test below. A thread of gefe is started
+/// with a size that is written out, and never with the one of the platform.
+const STACK_OF_THE_OTHER_THREAD: usize = 1 << 20;
+
+/// No routine keeps anything for its thread. This thread has drawn from
+/// other streams before, and the other thread draws from another number of
+/// them: a routine with a store of its thread would give other numbers in
+/// the two places.
 // trace: REP-04
 #[test]
 fn a_stream_gives_the_same_numbers_on_another_thread() {
     let words = [0x0f1e_2d3c; 8];
+    let mut noise = key_of([7; 8]).stream();
+    for _ in 0..3 {
+        one_of_each(&mut noise);
+    }
     let here = one_of_each(&mut key_of(words).stream());
     let there = std::thread::Builder::new()
-        .spawn(move || one_of_each(&mut key_of(words).stream()))
+        .stack_size(STACK_OF_THE_OTHER_THREAD)
+        .spawn(move || {
+            let mut noise = key_of([9; 8]).stream();
+            one_of_each(&mut noise);
+            noise.normal();
+            one_of_each(&mut key_of(words).stream())
+        })
         .unwrap()
         .join()
         .unwrap();
@@ -954,8 +1054,8 @@ fn a_pair_outside_the_circle_or_at_its_centre_is_drawn_again() {
 // trace: REP-10
 #[test]
 fn a_pair_just_inside_the_circle_is_taken() {
-    // u is the coordinate just below 1, and v is 0: s is the largest value
-    // below 1 that the method can meet, and the pair is taken with two draws.
+    // u is the coordinate just below 1, and v is 0: s is 1 - 2^-51, and the
+    // pair is taken with two draws.
     let corner = draw_for((1 << 53) - 1);
     let centre = draw_for(HALF);
     let u = 2.0 * unit_by_bits((1 << 53) - 1) - 1.0;
@@ -972,6 +1072,26 @@ fn a_pair_just_inside_the_circle_is_taken() {
     assert!(drawn > 2.9e-8 && drawn < 3.0e-8, "{drawn}");
     // On the other side, the coordinate -1 gives s = 1, which is not taken:
     // the table above holds that.
+}
+
+/// The limit itself: the largest sum of squares that a pair can have and
+/// still be taken is the largest number below 1. A comparison with a number
+/// just below 1 in the place of 1 would refuse this pair.
+// trace: REP-10
+#[test]
+fn a_pair_with_the_largest_sum_of_squares_below_one_is_taken() {
+    // u just below 1, and v about 1.5 * 10^-8.
+    let corner = draw_for((1 << 53) - 1);
+    let small = draw_for(4_503_599_709_561_733);
+    let u = 2.0 * unit_by_bits((1 << 53) - 1) - 1.0;
+    let v = 2.0 * unit_by_bits(4_503_599_709_561_733) - 1.0;
+    let s = u * u + v * v;
+    assert_eq!(s.to_bits(), 1.0_f64.to_bits() - 1);
+    let mut rng = stream_that_begins_with(&[corner, small], [1; 8]);
+    let before = words_handed_out(&rng);
+    let drawn = rng.normal();
+    assert_eq!(drawn.to_bits(), (u * sqrt(-2.0 * ln(s) / s)).to_bits());
+    assert_eq!(draws_between(before, &rng), 2);
 }
 
 #[test]
