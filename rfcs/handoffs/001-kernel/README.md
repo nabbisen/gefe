@@ -6,7 +6,7 @@
 
 - **The review.** The one who builds does not review. A second reviewer who did not build the unit reads it, with the unit, the RFC and the code, and not the builder's account. The owner gets the review request of each unit and can review any of them. The outcome below names who built a unit, who read it, and the number of findings.
 - **A question on the design.** The builder does not ask the architect in writing. The RFC is changed first, in a commit of its own that says why, and then the code. A point that is the owner's goes to the owner.
-- **Hosted CI.** Unit 02 still waits for the owner's authorization of the service.
+- **Hosted CI.** The owner authorized the use of the service on 2026-12-15. Unit 02 is built after unit 01.
 
 A handoff says how to build and verify what the RFC decided. It decides nothing. Where it disagrees with the RFC, the RFC holds.
 
@@ -81,12 +81,12 @@ Go on with what does not depend on the answer.
 
 ## Units
 
-In their order, one at a time. One unit may be passed: unit 02 waits for the owner's authorization of the service, and unit 03 may be worked on and reviewed meanwhile. No unit after 03 is approved before unit 02 is. M1 builds no format and no crate of the run or review layer, so it has no check that comes first. The architect fills in the outcome at once after the review of each unit, with any condition.
+In their order, one at a time. One unit may be passed: unit 02 waited for the owner's authorization of the service, which was given on 2026-12-15, and unit 03 may be worked on and reviewed before unit 02 is done. No unit after 03 is approved before unit 02 is. M1 builds no format and no crate of the run or review layer, so it has no check that comes first. The architect fills in the outcome at once after the review of each unit, with any condition.
 
 | Unit | File | Depends on | Reviewed before the main branch | Outcome of the review |
 |---|---|---|---|---|
-| 001/01 The workspace and the gates | [01-workspace.md](01-workspace.md) | — | Yes | In work, by the architect |
-| 001/02 CI | [02-ci.md](02-ci.md) | 01, and the owner's authorization of the service | Yes | — |
+| 001/01 The workspace and the gates | [01-workspace.md](01-workspace.md) | — | Yes | **On the main branch since 2026-12-16.** Built by the architect. Read by second reviewers who did not build it, in eight rounds, each of the later ones on what the round before had changed. Findings: 14, 13 and 11 in the first three rounds. The later rounds are counted by their corrections, 25, 28, 21, 12 and 8, each of which was undone in turn and failed a self-test. Every finding was taken up or answered in the review request, and the reader of the last round confirmed its corrections. **Conditions:** nothing was run on macOS or Windows, which unit 02 does; the lists of the check of the workflows are provisional until unit 02 cuts them. The owner has the review request and can reopen the unit |
+| 001/02 CI | [02-ci.md](02-ci.md) | 01, and the owner's authorization of the service (given 2026-12-15) | Yes | — |
 | 001/03 `gefe-math` | [03-math.md](03-math.md) | 01 | No | — |
 | 001/04 Random streams | [04-random-streams.md](04-random-streams.md) | 03 | Yes | — |
 | 001/05 The vocabulary of a search | [05-vocabulary.md](05-vocabulary.md) | 04 | No | — |
