@@ -19,7 +19,7 @@
 //! # What it holds
 //!
 //! - **A fixed seed.** A commit gives the same result on every run and on
-//!   every platform. Each test has its own seed.
+//!   every platform. A test states its seed.
 //! - **A fresh seed, where the build asks for it.** In a build with the flag
 //!   `gefe_fresh_seeds`, each call draws a new seed from the test library's
 //!   own source, which is the system's. Nothing here reads a clock.
@@ -31,7 +31,8 @@
 //!   used anywhere in gefe: it replaces values of a configuration by
 //!   variables of the environment, such as `PROPTEST_CASES`, and without a
 //!   configuration it takes a new seed at every run and writes a file of
-//!   failures next to the sources. A check refuses it.
+//!   failures next to the sources. A check refuses the names through which
+//!   a test could go around this module.
 //! - **A strategy states its sizes.** A collection whose size is not stated
 //!   takes the library's default range, which the library reads from the
 //!   environment.
@@ -53,8 +54,7 @@ pub(crate) const CASES_UNDER_INTERPRETER: u32 = 32;
 /// Runs `property` on `cases` values of `strategy`, and panics when one of
 /// them fails.
 ///
-/// `seed` is the fixed seed of the calling test. Each test states another
-/// one.
+/// `seed` is the fixed seed of the calling test.
 pub(crate) fn check<S: Strategy>(
     seed: u64,
     cases: u32,
@@ -133,7 +133,8 @@ fn config(seed: u64, cases: u32) -> Config {
         source_file: None,
         test_name: None,
         // How long the library looks for a smaller failing case: a number of
-        // steps, and no span of time, which would need a clock.
+        // steps. The limit by a span of time is switched off: with it, the
+        // case that a failure names would depend on the speed of the machine.
         max_shrink_iters: 4096,
         max_shrink_time: 0,
         // How often a strategy may refuse a value before the test gives up.

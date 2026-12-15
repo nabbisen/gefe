@@ -1,6 +1,6 @@
 [package]
 name = "gefe-math"
-description = "Math functions computed in software, with the same bits on every platform. Part of gefe."
+description = "Math functions computed in software, with the same bits on every supported platform. Part of gefe."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

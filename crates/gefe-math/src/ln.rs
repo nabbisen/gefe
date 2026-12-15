@@ -89,8 +89,8 @@ const LG7: f64 = f64::from_bits(0x3fc2_f112_df3e_5244); /* 1.479819860511658591e
 /// | A number below zero, negative infinity among them | A NaN |
 /// | A NaN | A NaN |
 ///
-/// A result that is a number is the same bits on every platform. Of a NaN,
-/// neither the sign nor the payload is promised: test it with
+/// A result that is a number is the same bits on every supported platform.
+/// Of a NaN, neither the sign nor the payload is promised: test it with
 /// [`f64::is_nan`].
 ///
 /// The result is not always the nearest `f64` to the exact logarithm: it can

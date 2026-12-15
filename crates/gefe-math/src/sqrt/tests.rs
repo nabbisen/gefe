@@ -1,8 +1,13 @@
-use proptest::prelude::{Strategy, prop_assert};
+use std::collections::BTreeSet;
+
+use proptest::prelude::{Strategy, prop_assert, prop_oneof};
 
 use super::sqrt;
 use crate::property_config::check;
-use crate::reference::{SPECIAL, agrees, arguments, difference, power_of_two};
+use crate::reference::{
+    BELOW_ONE, SMALLEST_SUBNORMAL, SPECIAL, agrees, arguments, difference, drawn, power_of_two,
+    stored_exponent,
+};
 
 /// Fails unless `sqrt(x)` is what the reference `libm` returns.
 fn assert_is_the_reference(x: f64) {
@@ -14,49 +19,78 @@ fn assert_is_the_reference(x: f64) {
     );
 }
 
-/// How the root of a number from 1 up to 4 lies to the `f64` that is
-/// returned for it. Decided with whole numbers, without a rounding.
+/// How the root of a number lies to the `f64` that is returned for it.
+/// Decided with whole numbers, without a rounding.
 #[derive(Debug, PartialEq, Eq)]
 enum Root {
     /// The returned number is the root itself.
     Exact,
-    /// The root lies above the returned number, by less than half a step.
+    /// The root lies above the returned number, and nearer to it than to the
+    /// next number.
     RoundedDown,
-    /// The root lies below the returned number, by less than half a step.
+    /// The root lies below the returned number, and nearer to it than to the
+    /// number before.
     RoundedUp,
-    /// The root is half a step or more away: the returned number is wrong.
+    /// Another number is as near to the root or nearer: the returned number
+    /// is wrong.
     NotTheNearest,
 }
 
-/// Where the root of `x` lies to `root`, for both from 1 up to 4.
-///
-/// With `r` and `v` as the two numbers in steps of 2^-52, the root is nearest
-/// to `r` when `(2r - 1)^2 < 4 * 2^52 * v < (2r + 1)^2`. Each side is below
-/// 2^110, and is computed exactly in 128 bits. The root of a number with 53
-/// bits never lies in the middle of two neighbors, so no tie has to be
-/// decided.
-fn where_the_root_lies(x: f64, root: f64) -> Root {
+/// A finite number above zero as `significand * 2^exponent`, in whole
+/// numbers.
+fn parts(x: f64) -> (u128, i32) {
     assert!(
-        (1.0..4.0).contains(&x) && (1.0..4.0).contains(&root),
-        "not from 1 up to 4: {x}, {root}"
+        x > 0.0 && x.is_finite(),
+        "not a finite number above zero: {x}"
     );
-    let steps = |value: f64| {
-        let bits = value.to_bits();
-        let significand = (bits & ((1 << 52) - 1)) | (1 << 52);
-        // The stored exponent is that of 1, or that of 2.
-        u128::from(if bits >> 52 == 1023 {
-            significand
-        } else {
-            significand << 1
-        })
+    let bits = x.to_bits();
+    let fraction = bits & ((1 << 52) - 1);
+    let stored = i32::try_from(bits >> 52).expect("eleven bits, and the sign is clear");
+    if stored == 0 {
+        (u128::from(fraction), -1074)
+    } else {
+        (u128::from(fraction | (1 << 52)), stored - 1075)
+    }
+}
+
+/// Where the root of `x` lies to `root`, for any two finite numbers above
+/// zero.
+///
+/// Let `x = m * 2^e` and `root = r * 2^f`, with `r` of 53 bits. A step of
+/// `root` is `2^f`. Counted in quarters of that step, `root` is `4r`, and the
+/// root of `x` is the root of `t = m * 2^(e - 2f + 4)`.
+///
+/// `root` is the nearest `f64` when the root of `x` lies between the two
+/// middles to its neighbors. The middle above is `4r + 2` quarters. The
+/// middle below is `4r - 2`, or `4r - 1` where `root` is a power of two: its
+/// neighbor below is half a step away. So `root` is the nearest when
+/// `(4r - 2)^2 < t < (4r + 2)^2`. Each square is below 2^112 and is computed
+/// exactly in 128 bits. The root of a number with 53 bits never lies in the
+/// middle of two neighbors, so no tie has to be decided.
+fn where_the_root_lies(x: f64, root: f64) -> Root {
+    let (m, e) = parts(x);
+    let (r, f) = parts(root);
+    // A root is never subnormal: that of the smallest number is 2^-537.
+    if r < 1 << 52 {
+        return Root::NotTheNearest;
+    }
+    // `t` is a whole number of fewer than 128 bits wherever `root` is near
+    // the root. Where it is not, `root` is far too large, or far too small.
+    let Ok(shift) = u32::try_from(e - 2 * f + 4) else {
+        return Root::NotTheNearest;
     };
-    let (r, v) = (steps(root), steps(x));
-    let target = v << 54;
-    if (2 * r) * (2 * r) == target {
+    if shift >= m.leading_zeros() {
+        return Root::NotTheNearest;
+    }
+    let t = m << shift;
+    let at = 4 * r;
+    let middle_below = if r == 1 << 52 { at - 1 } else { at - 2 };
+    let middle_above = at + 2;
+    if at * at == t {
         Root::Exact
-    } else if (2 * r - 1) * (2 * r - 1) < target && target < (2 * r) * (2 * r) {
+    } else if middle_below * middle_below < t && t < at * at {
         Root::RoundedUp
-    } else if (2 * r) * (2 * r) < target && target < (2 * r + 1) * (2 * r + 1) {
+    } else if at * at < t && t < middle_above * middle_above {
         Root::RoundedDown
     } else {
         Root::NotTheNearest
@@ -184,6 +218,53 @@ fn the_decision_with_whole_numbers_refuses_a_neighbor() {
     );
 }
 
+/// The decision holds for every finite number above zero, and not only from
+/// 1 up to 4.
+#[test]
+fn the_decision_with_whole_numbers_holds_at_every_size() {
+    // Exact roots: of powers of four, of the smallest number, of a large square.
+    assert_eq!(where_the_root_lies(4.0, 2.0), Root::Exact);
+    assert_eq!(where_the_root_lies(0.25, 0.5), Root::Exact);
+    assert_eq!(
+        where_the_root_lies(power_of_two(-1074), power_of_two(-537)),
+        Root::Exact
+    );
+    assert_eq!(
+        where_the_root_lies(power_of_two(1022), power_of_two(511)),
+        Root::Exact
+    );
+    assert_eq!(where_the_root_lies(1e20, 1e10), Root::Exact);
+    // The sides do not depend on a power of four.
+    assert_eq!(where_the_root_lies(2.0, sqrt(2.0)), Root::RoundedUp);
+    assert_eq!(where_the_root_lies(8.0, 2.0 * sqrt(2.0)), Root::RoundedUp);
+    assert_eq!(where_the_root_lies(0.5, 0.5 * sqrt(2.0)), Root::RoundedUp);
+    assert_eq!(
+        where_the_root_lies(power_of_two(-1073), power_of_two(-537) * sqrt(2.0)),
+        Root::RoundedUp
+    );
+    // A root that is far off, on either side, and one that is subnormal.
+    assert_eq!(where_the_root_lies(2.0, 1e-200), Root::NotTheNearest);
+    assert_eq!(where_the_root_lies(2.0, 1e200), Root::NotTheNearest);
+    assert_eq!(where_the_root_lies(2.0, 3.0), Root::NotTheNearest);
+    assert_eq!(
+        where_the_root_lies(SMALLEST_SUBNORMAL, SMALLEST_SUBNORMAL),
+        Root::NotTheNearest
+    );
+    // Below a power of two the numbers lie twice as close. The root of the
+    // number before 1 is nearer to that number than to 1, by very little: a
+    // decision that took the neighbor below 1 as a whole step away would
+    // call 1 right.
+    assert_eq!(where_the_root_lies(BELOW_ONE, 1.0), Root::NotTheNearest);
+    assert_eq!(where_the_root_lies(BELOW_ONE, BELOW_ONE), Root::RoundedDown);
+    let before_four = f64::from_bits(4.0_f64.to_bits() - 1);
+    let before_two = f64::from_bits(2.0_f64.to_bits() - 1);
+    assert_eq!(where_the_root_lies(before_four, 2.0), Root::NotTheNearest);
+    assert_eq!(
+        where_the_root_lies(before_four, before_two),
+        Root::RoundedDown
+    );
+}
+
 /// The number of generated arguments that `sqrt` is compared with the
 /// reference on.
 const COMPARED: u32 = 200_000;
@@ -206,15 +287,39 @@ fn generated_arguments_give_the_bits_of_the_reference() {
 /// number.
 const PROVED: u32 = 100_000;
 
+/// Every number from 1 up to 4: the stored exponent of 1 or of 2, and any
+/// significand. The root of every other number is that of one of these,
+/// times a power of two.
+fn from_one_up_to_four() -> impl Strategy<Value = f64> {
+    (1023_u64..=1024, 0_u64..(1 << 52))
+        .prop_map(|(exponent, significand)| f64::from_bits((exponent << 52) | significand))
+}
+
+/// Every finite number above zero: the normal numbers of every exponent,
+/// and the subnormal numbers, with a significand of every length.
+fn numbers_above_zero() -> impl Strategy<Value = f64> {
+    prop_oneof![
+        3 => (1_u64..=2046, 0_u64..(1 << 52))
+            .prop_map(|(exponent, significand)| f64::from_bits((exponent << 52) | significand)),
+        // A significand of 52 bits whose highest bit is set, moved down by
+        // up to 51 places: every length from 52 bits down to one.
+        1 => (0_u32..52, (1_u64 << 51)..(1 << 52))
+            .prop_map(|(places, significand)| f64::from_bits(significand >> places)),
+    ]
+}
+
+/// The normal numbers above zero whose fourfold is finite.
+fn numbers_with_a_finite_fourfold() -> impl Strategy<Value = f64> {
+    (1_u64..=2044, 0_u64..(1 << 52))
+        .prop_map(|(exponent, significand)| f64::from_bits((exponent << 52) | significand))
+}
+
 /// This test does not use the reference: a defect that the carried code
 /// shares with its origin would pass every comparison with it.
 // trace: REP-14 TH-43
 #[test]
-fn the_root_of_a_generated_number_is_the_nearest_number() {
-    // Every number from 1 up to 4: the stored exponent of 1 or of 2, and any significand.
-    let from_one_up_to_four = (1023_u64..=1024, 0_u64..(1 << 52))
-        .prop_map(|(exponent, significand)| f64::from_bits((exponent << 52) | significand));
-    check(0x5c17_0002, PROVED, &from_one_up_to_four, |x| {
+fn the_root_of_a_generated_number_from_one_up_to_four_is_the_nearest_number() {
+    check(0x5c17_0002, PROVED, &from_one_up_to_four(), |x| {
         let root = sqrt(x);
         prop_assert!(
             (1.0..2.0).contains(&root),
@@ -229,19 +334,111 @@ fn the_root_of_a_generated_number_is_the_nearest_number() {
     });
 }
 
-/// Outside 1 to 4, a root is that of a number from 1 up to 4, times a power
-/// of two: multiplying a number by 4 doubles its root, exactly.
+/// The same for every finite number above zero, the subnormal ones among
+/// them. Without the reference as well.
 // trace: REP-14 TH-43
 #[test]
-fn four_times_a_generated_number_has_twice_the_root() {
-    let normal = (1_u64..=2044, 0_u64..(1 << 52))
-        .prop_map(|(exponent, significand)| f64::from_bits((exponent << 52) | significand));
-    check(0x5c17_0003, PROVED, &normal, |x| {
-        let (small, large) = (sqrt(x), sqrt(4.0 * x));
+fn the_root_of_a_generated_number_above_zero_is_the_nearest_number() {
+    check(0x5c17_0004, PROVED, &numbers_above_zero(), |x| {
+        let root = sqrt(x);
         prop_assert!(
-            (2.0 * small).to_bits() == large.to_bits(),
-            "sqrt(4 * {x:e}) is not 2 * sqrt({x:e})"
+            root > 0.0 && root.is_finite(),
+            "sqrt({x:e}) = {root:e} is no finite number above zero"
+        );
+        let side = where_the_root_lies(x, root);
+        prop_assert!(
+            side != Root::NotTheNearest,
+            "sqrt({x:e}) = {root:e} is not the nearest number"
         );
         Ok(())
     });
+}
+
+/// Multiplying a number by 4 doubles its root, exactly.
+// trace: REP-14 TH-43
+#[test]
+fn four_times_a_generated_number_has_twice_the_root() {
+    check(
+        0x5c17_0003,
+        PROVED,
+        &numbers_with_a_finite_fourfold(),
+        |x| {
+            let (small, large) = (sqrt(x), sqrt(4.0 * x));
+            prop_assert!(
+                (2.0 * small).to_bits() == large.to_bits(),
+                "sqrt(4 * {x:e}) is not 2 * sqrt({x:e})"
+            );
+            Ok(())
+        },
+    );
+}
+
+/// The number of generated arguments that the counts below are taken of.
+const COUNTED: u32 = 20_000;
+
+// trace: VER-20
+#[cfg_attr(miri, ignore)]
+#[test]
+fn the_numbers_from_one_up_to_four_are_of_both_exponents() {
+    let values = drawn(0x5c17_0005, COUNTED, &from_one_up_to_four());
+    assert!(values.iter().all(|x| (1.0..4.0).contains(x)));
+    // The two exponents are the two cases of the method: an even and an odd one.
+    let below_two = values.iter().filter(|x| **x < 2.0).count();
+    assert!(
+        (8000..=12_000).contains(&below_two),
+        "{below_two} of {COUNTED} numbers are below 2"
+    );
+}
+
+// trace: VER-20
+#[cfg_attr(miri, ignore)]
+#[test]
+fn the_numbers_above_zero_are_of_every_size() {
+    let values = drawn(0x5c17_0006, COUNTED, &numbers_above_zero());
+    assert!(values.iter().all(|x| *x > 0.0 && x.is_finite()));
+    // About a quarter are subnormal, with a significand of every length.
+    let subnormal: std::vec::Vec<f64> = values
+        .iter()
+        .copied()
+        .filter(|x| x.is_subnormal())
+        .collect();
+    assert!(
+        (4000..=6000).contains(&subnormal.len()),
+        "{} of {COUNTED} numbers are subnormal",
+        subnormal.len()
+    );
+    let lengths: BTreeSet<u32> = subnormal
+        .iter()
+        .map(|x| u64::BITS - x.to_bits().leading_zeros())
+        .collect();
+    assert_eq!(lengths, (1..=52).collect::<BTreeSet<u32>>());
+    // The rest are of the 2046 exponents of the normal numbers.
+    let exponents: BTreeSet<u64> = values
+        .iter()
+        .filter(|x| x.is_normal())
+        .map(|x| stored_exponent(*x))
+        .collect();
+    assert!(
+        exponents.len() >= 1900,
+        "only {} of 2046 exponents came out",
+        exponents.len()
+    );
+}
+
+// trace: VER-20
+#[cfg_attr(miri, ignore)]
+#[test]
+fn the_numbers_with_a_finite_fourfold_are_of_every_exponent() {
+    let values = drawn(0x5c17_0007, COUNTED, &numbers_with_a_finite_fourfold());
+    assert!(
+        values
+            .iter()
+            .all(|x| x.is_normal() && (4.0 * x).is_finite())
+    );
+    let exponents: BTreeSet<u64> = values.iter().map(|x| stored_exponent(*x)).collect();
+    assert!(
+        exponents.len() >= 1900,
+        "only {} of 2044 exponents came out",
+        exponents.len()
+    );
 }

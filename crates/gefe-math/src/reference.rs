@@ -14,12 +14,22 @@ use proptest::sample::select;
 mod tests;
 
 /// The values that both functions are tried on, one by one.
-pub(crate) const SPECIAL: [f64; 17] = [
+pub(crate) const SPECIAL: [f64; 23] = [
     0.0,
     -0.0,
     f64::INFINITY,
     f64::NEG_INFINITY,
     f64::NAN,
+    // The NaN next to an infinity, whose payload lies in the lower half of
+    // the bits only; the last signaling one; and the last of all. Of both
+    // signs. Code that looks at one half of the bits could take the first
+    // for an infinity.
+    f64::from_bits(0x7ff0_0000_0000_0001),
+    f64::from_bits(0xfff0_0000_0000_0001),
+    f64::from_bits(0x7ff7_ffff_ffff_ffff),
+    f64::from_bits(0xfff7_ffff_ffff_ffff),
+    f64::from_bits(0x7fff_ffff_ffff_ffff),
+    f64::from_bits(0xffff_ffff_ffff_ffff),
     SMALLEST_SUBNORMAL,
     -SMALLEST_SUBNORMAL,
     LARGEST_SUBNORMAL,
@@ -101,6 +111,22 @@ pub(crate) fn arguments() -> impl Strategy<Value = f64> {
         // The largest numbers.
         1 => (0_u64..=4096).prop_map(|steps| f64::from_bits(f64::MAX.to_bits() - steps)),
     ]
+}
+
+/// The values that a strategy gives in a run, for a test that counts what
+/// comes out of it.
+pub(crate) fn drawn<S: Strategy<Value = f64>>(seed: u64, cases: u32, strategy: &S) -> Vec<f64> {
+    let values = core::cell::RefCell::new(Vec::new());
+    crate::property_config::check(seed, cases, strategy, |x| {
+        values.borrow_mut().push(x);
+        Ok(())
+    });
+    values.into_inner()
+}
+
+/// The stored exponent of a number: eleven bits.
+pub(crate) fn stored_exponent(x: f64) -> u64 {
+    (x.to_bits() >> 52) & 0x7ff
 }
 
 /// `x`, with the sign that is asked for.

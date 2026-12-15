@@ -54,6 +54,30 @@ class BuiltTree(unittest.TestCase):
             fixtures.lock(root)
             self.assertEqual(built_tree.problems(root), [])
 
+    def test_a_reference_that_is_built_with_a_feature_is_refused(self):
+        def tree(switched_on):
+            return {"packages": [{"id": "registry#libm@0.2.16", "name": "libm", "version": "0.2.16"},
+                                 {"id": "registry#other@1.0.0", "name": "other", "version": "1.0.0"}],
+                    "resolve": {"nodes": [{"id": "registry#libm@0.2.16", "features": switched_on},
+                                          {"id": "registry#other@1.0.0", "features": ["default", "std"]}]}}
+        self.assertEqual(built_tree.with_features(tree([])), [])
+        problems = built_tree.with_features(tree(["default", "arch"]))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("libm 0.2.16 is built with the features arch, default", problems[0])
+        problems = built_tree.with_features(tree(["arch"]))
+        self.assertIn("libm 0.2.16 is built with the feature arch.", problems[0])
+
+    def test_a_tree_without_the_reference_is_accepted(self):
+        self.assertEqual(built_tree.with_features({"packages": [], "resolve": {"nodes": []}}), [])
+
+    def test_two_versions_of_a_reference_are_each_looked_at(self):
+        tree = {"packages": [{"id": "a", "name": "libm", "version": "0.2.16"},
+                             {"id": "b", "name": "libm", "version": "0.3.0"}],
+                "resolve": {"nodes": [{"id": "a", "features": []}, {"id": "b", "features": ["arch"]}]}}
+        problems = built_tree.with_features(tree)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("libm 0.3.0", problems[0])
+
     def test_a_workspace_without_its_lock_file_cannot_be_checked(self):
         import workspace
         with tempfile.TemporaryDirectory() as folder:

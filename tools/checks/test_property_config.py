@@ -131,6 +131,87 @@ class NothingGoesAround(unittest.TestCase):
         files["target/debug/build/out.rs"] = "proptest! {}\n"
         self.assertEqual(found({"gefe-core": files}), [])
 
+    def test_a_module_with_the_name_of_the_built_folder_is_read(self):
+        files = dict(BOTH)
+        files["src/target/tests.rs"] = "proptest! {}\n"
+        files["tests/target/mod.rs"] = "proptest! {}\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("gefe-core/src/target/tests.rs:1: the macro `proptest!`", problems[0])
+
+    def test_the_macro_under_another_name_is_refused(self):
+        for line in ("use proptest::proptest as renamed;", "use proptest::{prop_assert, proptest as renamed};",
+                     "use proptest::prelude::{proptest  as  renamed};", "extern crate proptest as library;",
+                     "use ::proptest as library;"):
+            files = dict(BOTH)
+            files["src/sum/tests.rs"] = line + "\n\nrenamed! {\n    #[test]\n    fn a_sum(a in 0u8..9) {}\n}\n"
+            problems = found({"gefe-core": files})
+            self.assertEqual(len(problems), 1, (line, problems))
+            self.assertIn("gefe-core/src/sum/tests.rs:1: the library or its macro under another name", problems[0])
+
+    def test_a_runner_whose_type_is_never_written_is_refused_where_it_is_used(self):
+        files = dict(BOTH)
+        files["src/sum/tests.rs"] = ("use proptest::strategy::{Strategy, ValueTree};\n\n#[test]\nfn a_sum() {\n"
+                                     "    let mut runner = Default::default();\n"
+                                     "    let tree = proptest::num::u8::ANY.new_tree(&mut runner);\n}\n")
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("gefe-core/src/sum/tests.rs:6: a value drawn without `check`, by `new_tree`", problems[0])
+
+    def test_the_function_that_builds_a_runner_inside_is_refused(self):
+        files = dict(BOTH)
+        files["src/sum/tests.rs"] = "fn sane() {\n    proptest::strategy::check_strategy_sanity(0u8..9, None);\n}\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("gefe-core/src/sum/tests.rs:2: a runner of the library's defaults", problems[0])
+
+    def test_the_configuration_by_its_own_name_is_refused(self):
+        files = dict(BOTH)
+        files["src/sum/tests.rs"] = "fn configured() -> proptest::test_runner::Config {\n    todo!()\n}\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("gefe-core/src/sum/tests.rs:1: a configuration of its own, `test_runner::Config`", problems[0])
+
+    def test_the_parts_of_a_configuration_that_the_tests_of_the_module_read_are_accepted(self):
+        files = dict(BOTH)
+        files[TESTS] = TESTS_TEXT + "use proptest::test_runner::{RngAlgorithm, RngSeed};\n"
+        self.assertEqual(found({"gefe-core": files}), [])
+
+
+class NoFileOfFailures(unittest.TestCase):
+    def test_a_file_of_failures_beside_a_source_is_refused(self):
+        files = dict(BOTH)
+        files["src/sum/tests.proptest-regressions"] = "cc 2cf9 # shrinks to 1000\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("gefe-core/src/sum/tests.proptest-regressions: a file of failures", problems[0])
+
+    def test_a_file_of_failures_with_a_suffix_of_its_own_is_refused(self):
+        files = dict(BOTH)
+        files["src/property_config.review-regressions"] = "cc 2cf9\n"
+        self.assertEqual(len(found({"gefe-core": files})), 1)
+
+    def test_the_folder_of_failures_is_refused(self):
+        files = dict(BOTH)
+        files["proptest-regressions/sum/tests.txt"] = "cc 2cf9\n"
+        problems = found({"gefe-core": files})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("gefe-core/proptest-regressions: a file of failures", problems[0])
+
+    def test_it_is_refused_in_a_package_without_the_module(self):
+        self.assertEqual(len(found({"gefe-ga": {"tests/a.proptest-regressions": "cc 2cf9\n"}})), 1)
+
+    def test_a_source_that_tests_regressions_is_accepted(self):
+        files = dict(BOTH)
+        files["tests/regressions.rs"] = "#[test]\nfn a() {}\n"
+        files["src/regressions/tests.rs"] = "#[test]\nfn a() {}\n"
+        self.assertEqual(found({"gefe-core": files}), [])
+
+    def test_a_built_folder_is_not_read(self):
+        files = dict(BOTH)
+        files["target/debug/a.proptest-regressions"] = "cc 2cf9\n"
+        self.assertEqual(found({"gefe-core": files}), [])
+
 
 if __name__ == "__main__":
     unittest.main()

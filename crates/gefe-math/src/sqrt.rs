@@ -87,8 +87,8 @@ const FINAL_ROUNDS: u32 = 2;
 /// | A number below zero, negative infinity among them | A NaN |
 /// | A NaN | A NaN |
 ///
-/// A result that is a number is the same bits on every platform. Of a NaN,
-/// neither the sign nor the payload is promised: test it with
+/// A result that is a number is the same bits on every supported platform.
+/// Of a NaN, neither the sign nor the payload is promised: test it with
 /// [`f64::is_nan`].
 ///
 /// The function never panics, and allocates nothing.

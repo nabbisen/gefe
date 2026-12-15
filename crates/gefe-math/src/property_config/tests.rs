@@ -4,9 +4,9 @@ use std::string::String;
 use std::vec::Vec;
 
 use proptest::num::u64::ANY;
-use proptest::test_runner::TestCaseError;
+use proptest::test_runner::{RngAlgorithm, RngSeed, TestCaseError};
 
-use super::{CASES_UNDER_INTERPRETER, cases_of_this_run, check};
+use super::{CASES_UNDER_INTERPRETER, cases_of_this_run, check, config};
 
 /// The values that a run of `cases` cases draws.
 fn values(seed: u64, cases: u32) -> Vec<u64> {
@@ -45,6 +45,39 @@ fn a_seed_gives_the_same_values_at_every_run() {
 #[test]
 fn another_seed_gives_other_values() {
     assert_ne!(values(7, 20), values(8, 20));
+}
+
+/// The values of one seed, written out: the same in every run, on every
+/// platform, and from one build to the next. A generator of another kind, or
+/// a version of the test library that draws in another way, fails here, and
+/// is then a decision and no surprise.
+#[cfg(not(gefe_fresh_seeds))]
+#[test]
+fn a_seed_gives_the_values_that_are_written_here() {
+    assert_eq!(
+        values(7, 3),
+        [
+            12_433_080_904_462_569_883,
+            3_926_653_364_023_873_928,
+            16_324_354_214_047_223_649,
+        ]
+    );
+}
+
+#[test]
+fn the_configuration_takes_nothing_from_the_surroundings() {
+    let config = config(7, 300);
+    assert_eq!(config.cases, 300);
+    assert!(matches!(config.rng_seed, RngSeed::Fixed(7)));
+    assert!(matches!(config.rng_algorithm, RngAlgorithm::ChaCha));
+    // No file of earlier failures is read or written.
+    assert!(config.failure_persistence.is_none());
+    assert!(config.source_file.is_none());
+    assert!(config.test_name.is_none());
+    // A number of steps bounds the search for a smaller case, and no span of time.
+    assert_eq!(config.max_shrink_iters, 4096);
+    assert_eq!(config.max_shrink_time, 0);
+    assert_eq!(config.verbose, 0);
 }
 
 /// The fresh pass: the stated seed is not used. Two runs agree by chance once

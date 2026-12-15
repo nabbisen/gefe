@@ -13,10 +13,15 @@
 //!
 //! # What is promised
 //!
-//! A result that is a number is the same bits on every platform: a finite
-//! number, a zero of either sign, an infinity. A result that is a NaN is a NaN
-//! on every platform. Its sign and its payload are not promised: compare it
-//! with [`f64::is_nan`], never by its bits.
+//! A result that is a number is the same bits on every supported platform: a
+//! finite number, a zero of either sign, an infinity. A result that is a NaN
+//! is a NaN on each of them. Its sign and its payload are not promised:
+//! compare it with [`f64::is_nan`], never by its bits.
+//!
+//! The supported platforms are those that gefe's tests run on. The functions
+//! use nothing but the arithmetic of `f64`, so they give the same bits
+//! wherever that arithmetic is the one of IEEE 754 in double precision; where
+//! gefe does not test, it does not promise.
 //!
 //! The promise holds in the default floating-point environment: rounding to
 //! nearest, with subnormal numbers. Rust itself assumes that environment.
