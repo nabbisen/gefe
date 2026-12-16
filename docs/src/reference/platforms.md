@@ -57,11 +57,11 @@ The self-tests of the tools run on each platform as the first step of the gate `
 
 | Self-tests that are skipped | Where | Why |
 |---|---|---|
-| That a run is bound to at most half the cores | macOS, Windows | The third row above |
+| That a run is bound to at most half the cores | macOS, Windows | The row above on the processors: a run is bound there on Linux only |
 | That a file whose name differs from a committed one in case only is a new file | macOS, Windows | The file system of the runner takes the two names for one, so the two files cannot lie side by side there |
-| That a run is paused above the threshold, and with it what it started in another group; that a run has the lowest priority | Windows | The first two rows above. The priority is set there, and is read in another way than the test reads it |
-| That a child in another group is ended with its parent, and that a request to end a script ends its child | Windows | The fourth row above |
-| That a file is compared with its mode, also where git was told not to look at it | Windows | The fifth row above |
+| That a run is paused above the threshold, and with it what it started in another group; that a run has the lowest priority | Windows | The rows above on the temperature and on the pause. The priority is set there, and is read in another way than the test reads it |
+| That a child in another group is ended with its parent, and that a request to end a script ends its child | Windows | The row above on `taskkill`: there is no group to send a signal to |
+| That a file is compared with its mode, also where git was told not to look at it | Windows | The row above on the mode of a file |
 | That a link in the place of a file or of a folder of the commit is seen, and that a file of settings which is a link to nothing is refused | Windows | A test can make a link there only with a right of its own. The code that looks for a link also knows the junctions of Windows, and a self-test with a stand-in holds that on each platform |
 | That a file with a colon or a line break in its name is handled | Windows | Such a name cannot exist there |
 | That a file which cannot be read is named by the gate before a push, and is taken by the check of the pinned files as one that it cannot vouch for | Windows | The test closes a file to its owner by its mode |

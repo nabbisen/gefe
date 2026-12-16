@@ -1,6 +1,7 @@
 """Self-tests of the check of the workflows."""
 import contextlib
 import io
+import itertools
 import pathlib
 import re
 import sys
@@ -565,6 +566,43 @@ class OnlyWhatIsNamed(unittest.TestCase):
             with self.subTest(line):
                 self.some(changed(LAST, "      - run: %s\n" % line), "A workflow contains no check of its own")
 
+    def test_an_option_of_a_gate_is_given_once_and_a_gate_takes_no_version(self):
+        self.one(changed(LAST, "      - run: python3 tools/gate.py test --fresh --fresh --ci\n"), "an option twice")
+        self.one(changed(LAST, "      - run: python3 tools/gate.py test --ci --ci\n"), "an option twice")
+        self.one(changed(LAST, '      - run: python3 tools/gate.py test --ci "$(python3 tools/gate.py versions rust)"\n'),
+                 "a call of a gate takes no version")
+
+    def test_a_toolchain_is_installed_in_its_smallest_form(self):
+        for profile in ("default", "complete", "minimal,default"):
+            with self.subTest(profile):
+                self.one(changed("versions msrv)\" --profile minimal", "versions msrv)\" --profile %s" % profile),
+                         "the option `--profile` takes minimal")
+        self.assertEqual(workflows.TOOLCHAIN_OPTIONS["--profile"], ("minimal",))
+
+    def test_a_value_of_a_matrix_and_the_name_of_a_job_are_plain_words(self):
+        dashes = "        gate:\n          - lint\n          - %s\n"
+        self.assertEqual(found(changed("        gate: [lint, test, msrv, rules]\n", dashes % "test")), [])
+        for value in ("a b", "a/b", "'a b'", "-a", ".a"):
+            with self.subTest(value):
+                self.some(changed("        gate: [lint, test, msrv, rules]\n", dashes % value))
+        # Also where the value reaches no command and no runner, and only the name of a job shows it.
+        head = "  platform:\n    strategy:\n      fail-fast: false\n      matrix:\n"
+        named = "  platform:\n    name: ${{ matrix.note }}\n    strategy:\n      fail-fast: false\n      matrix:\n        note:\n          - %s\n"
+        self.assertEqual(found(changed(head, named % "first")), [])
+        for value in ("a b", "a/b"):
+            with self.subTest(note=value):
+                self.one(changed(head, named % value), "`matrix.note` is no list of plain values")
+        for job in ("_once", "o_n-c-e1"):
+            with self.subTest(job):
+                problems = found(changed("  once:\n", "  %s:\n" % job))
+                self.assertEqual(any("its name is no plain word" in p for p in problems), job.startswith("_"), problems)
+
+    def test_a_runner_for_another_processor_is_no_name_of_the_form(self):
+        for runner in ("ubuntu-24.04-arm", "windows-11-arm", "macos-15-intel", "ubuntu-slim"):
+            with self.subTest(runner):
+                self.one(changed("    runs-on: ubuntu-24.04\n", "    runs-on: %s\n" % runner),
+                         "the runner `%s` is not named by its version" % runner)
+
     def test_an_option_of_a_gate_belongs_to_that_gate(self):
         for gate in ("miri", "lint", "stress"):
             with self.subTest(gate):
@@ -816,7 +854,7 @@ class WhatIsAcceptedIsYaml(unittest.TestCase):
         self.assertEqual(workflows.BLOCKS, ("run",))
 
     def test_a_truth_value_or_a_number_in_quotes_is_refused(self):
-        # In quotes it is a text. The service takes a text for true where it wants a truth value.
+        # In quotes it is a text, and what the service makes of that was not tried: it is refused.
         for old, new in (("          persist-credentials: false\n", "          persist-credentials: 'false'\n"),
                          ("          persist-credentials: false\n", '          persist-credentials: "false"\n'),
                          ("      fail-fast: false\n", "      fail-fast: 'false'\n"),
@@ -876,56 +914,72 @@ class WhatNeverStarts(unittest.TestCase):
 
 
 def used_by(tree):
-    """What one workflow uses, and which gates it calls on which runner: read from its tree, as the check reads it.
+    """What one workflow uses, and the jobs that the service makes of it: read from its tree, as the check reads it.
 
     A comment is no use, and neither is a value of a matrix that no command
-    takes: a line counts as the shell will see it, once for every value.
+    takes. A job of the file is one job of the service for every combination
+    of the values of its matrix, whether a line names the list or not, and a
+    line counts as the shell will see it in that job.
+
+    Returns the uses, and for every job of the service: (the job of the file,
+    its name as the service shows it, its runner, the gates that it calls with
+    their options, one entry for every call).
     """
     used = {"events": set(tree["on"]), "keys of a workflow": set(tree), "keys of a job": set(),
             "keys of a strategy": set(), "keys of a step with an action": set(), "keys of a step with commands": set(),
             "settings": set(), "runners": set(), "commits": set(), "gates": set(), "options of a gate": set(),
-            "toolchains": set(), "options of a toolchain": set(), "components": set(), "targets": set(),
-            "tools": set()}
-    calls = []      # (runner, the gate with its options), once for every job that makes the call
-    for job in tree["jobs"].values():
+            "toolchains": set(), "options of a toolchain": set(), "values of an option": set(), "components": set(),
+            "targets": set(), "tools": set()}
+    made = []
+    for identifier, job in tree["jobs"].items():
         used["keys of a job"] |= set(job)
         strategy = job.get("strategy", {})
         used["keys of a strategy"] |= set(strategy)
         matrix = strategy.get("matrix", {})
-        named = workflows.MATRIX.match(job["runs-on"])
-        runners = matrix[named.group(1)] if named else [job["runs-on"]]
-        used["runners"] |= set(runners)
-        gates = set()
         for step in job["steps"]:
             if "uses" in step:
                 used["keys of a step with an action"] |= set(step)
                 action, _, commit = step["uses"].partition("@")
                 used["commits"].add((action, commit))
                 used["settings"] |= {(action, key) for key in step.get("with", {})}
-                continue
-            used["keys of a step with commands"] |= set(step)
-            for line in step["run"].splitlines():
-                for one, _ in workflows.expanded(line, matrix):
-                    words = workflows.words_of(one)
+            else:
+                used["keys of a step with commands"] |= set(step)
+        for values in itertools.product(*matrix.values()):
+            one = dict(zip(matrix, values))
+
+            def pasted(text):
+                for key, value in one.items():
+                    text = text.replace("${{ matrix.%s }}" % key, value)
+                return text
+
+            runner = pasted(job["runs-on"])
+            used["runners"].add(runner)
+            calls = []
+            for step in job["steps"]:
+                for line in pasted(step.get("run", "")).splitlines():
+                    words = workflows.words_of(line)
                     if words[:2] == ["python3", "tools/gate.py"]:
                         options = tuple(sorted(word for word in words[3:] if word != "--ci"))
                         used["gates"].add(words[2])
                         used["options of a gate"] |= {(option, words[2]) for option in options}
-                        gates.add((words[2],) + options)
+                        calls.append((words[2],) + options)
                     elif words[:3] == ["rustup", "toolchain", "install"]:
                         used["toolchains"].add(words[3].lstrip(workflows.MARK))
                         rest = words[4:]
                         for at, word in enumerate(rest):
-                            if word in workflows.TOOLCHAIN_OPTIONS:
-                                used["options of a toolchain"].add(word)
+                            if word not in workflows.TOOLCHAIN_OPTIONS:
+                                continue
+                            used["options of a toolchain"].add(word)
                             if word == "--component":
                                 used["components"] |= set(rest[at + 1].split(","))
-                            if word == "--target":
+                            elif word == "--target":
                                 used["targets"] |= set(rest[at + 1].split(","))
+                            elif workflows.TOOLCHAIN_OPTIONS[word]:
+                                used["values of an option"].add((word, rest[at + 1]))
                     elif words[:2] == ["cargo", "install"]:
                         used["tools"].add(words[3])
-        calls += [(runner, gate) for runner in runners for gate in sorted(gates)]
-    return used, calls
+            made.append((identifier, pasted(job.get("name", identifier)), runner, calls))
+    return used, made
 
 
 # trace: TH-49
@@ -940,9 +994,7 @@ class TheListsHoldWhatTheWorkflowsUse(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = pathlib.Path(__file__).resolve().parent.parent.parent / workflows.FOLDER
         cls.texts = {path.name: path.read_text(encoding="utf-8") for path in sorted(cls.folder.iterdir())}
-        cls.used, cls.calls = {}, {}
-        for name, text in cls.texts.items():
-            cls.used[name], cls.calls[name] = used_by(workflows.read(text))
+        cls.used = {name: used_by(workflows.read(text))[0] for name, text in cls.texts.items()}
 
     def together(self, what):
         return set().union(*(used[what] for used in self.used.values()))
@@ -958,6 +1010,9 @@ class TheListsHoldWhatTheWorkflowsUse(unittest.TestCase):
     def test_every_toolchain_and_every_tool_is_installed(self):
         self.assertEqual(self.together("toolchains"), set(workflows.TOOLCHAINS))
         self.assertEqual(self.together("options of a toolchain"), set(workflows.TOOLCHAIN_OPTIONS))
+        self.assertEqual(self.together("values of an option"),
+                         {(option, value) for option, values in workflows.TOOLCHAIN_OPTIONS.items()
+                          for value in values or ()})
         self.assertEqual(self.together("components"), set(workflows.COMPONENTS))
         self.assertEqual(self.together("targets"), set(workflows.TARGETS))
         self.assertEqual(self.together("tools"), set(workflows.TOOLS))
@@ -1028,14 +1083,37 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
                 self.assertEqual(set(self.trees[name]["on"]), row["events"])
                 self.assertEqual(self.trees[name]["name"] + ".yml", name)
 
+    def test_a_job_is_one_gate_on_one_runner(self):
+        # The result of each gate on each platform stands for itself: a gate that fails does not
+        # keep the gates after it from running.
+        for name, tree in self.trees.items():
+            for identifier, shown, runner, calls in used_by(tree)[1]:
+                with self.subTest(workflow=name, job=shown):
+                    self.assertEqual(len(calls), 1, calls)
+
     def test_each_gate_runs_where_the_table_says_and_once_there(self):
         for name, row in self.TABLE.items():
-            _, calls = used_by(self.trees[name])
+            made = used_by(self.trees[name])[1]
             for runner in (self.LINUX, self.MACOS, self.WINDOWS):
                 with self.subTest(workflow=name, runner=runner):
-                    here = [gate for where, gate in calls if where == runner]
+                    here = [call for _, _, where, calls in made if where == runner for call in calls]
                     expected = row["on each platform"] | (row["once, on Linux"] if runner == self.LINUX else set())
+                    # As lists: a gate that runs twice on a runner is not the table.
                     self.assertEqual(sorted(here), sorted(expected))
+
+    def test_the_name_of_a_job_says_its_gate_and_where_it_runs(self):
+        # A run is read by the names of its jobs. A job that runs once, on Linux, has the name of
+        # its gate. A job of a platform is `GATE on RUNNER`, with words between for an option.
+        for name, row in self.TABLE.items():
+            for identifier, shown, runner, calls in used_by(self.trees[name])[1]:
+                with self.subTest(workflow=name, job=shown):
+                    gate = calls[0][0]
+                    if calls[0] in row["once, on Linux"]:
+                        self.assertEqual((shown, runner), (gate, self.LINUX))
+                    elif calls[0][1:]:
+                        self.assertRegex(shown, "^%s [a-z ]+ on %s$" % (gate, re.escape(runner)))
+                    else:
+                        self.assertEqual(shown, "%s on %s" % (gate, runner))
 
     def test_only_the_job_of_the_notice_may_fail(self):
         for name, tree in self.trees.items():

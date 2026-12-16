@@ -103,8 +103,8 @@ WORD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 # What YAML reads as a truth value, a number or nothing where it stands
-# without quotes. In quotes it is a text, and a text is not what a setting of
-# that kind takes: the service and this check would read different values.
+# without quotes. In quotes it is a text. What the service makes of a text in
+# the place of a truth value was not tried, and need not be: it is refused.
 NOT_A_TEXT = re.compile(r"^(true|false|yes|no|on|off|null|~|[-+]?[0-9][0-9_.]*)?$", re.I)
 
 
@@ -115,7 +115,7 @@ def scalar(text, number):
             raise Unreadable(number, "a quoted text that holds its own quote: %s" % text)
         if NOT_A_TEXT.match(text[1:-1]):
             raise Unreadable(number, "a truth value, a number or nothing in quotes: %s. In quotes it is a text, "
-                                     "and the service reads a text as true where this check reads a word" % text)
+                                     "and such a value stands without quotes" % text)
         return text[1:-1]
     if text[:1] in ("|", ">"):
         raise Unreadable(number, "a block of lines in a form that this check does not read: %s. It reads `|` "
