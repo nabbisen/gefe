@@ -344,7 +344,9 @@ pub trait Select {
 
 `Search` and `step` are as the Core Model has them. `step` compares the objectives first, asks, evaluates in order, and tells. It makes no check evaluation, and its documentation says that the checks of the library's drivers are then the caller's.
 
-**The end of the range.** The number of a generation has 32 bits. When the generation with the number 4,294,967,295 is completed, a search has no further one: `ask` returns an empty batch, and `tell` and `step` are refused with `NoFurtherGeneration` and change nothing. No counter wraps, in any build.
+**The last generation.** The number of a generation has 32 bits. When the generation with the number 4,294,967,295 is completed, a search has no further one: `ask` returns an empty batch, and `tell` and `step` are refused with `NoFurtherGeneration` and change nothing. No counter wraps, in any build. A search of a caller's own can also end by its own plan, earlier: it gives a next batch of 0 in the report of its last generation, and behaves in the same way from then on. So **a report with a next batch of 0 is the last of its search**, for either reason, and that is the one sign of it: there is no second question to ask a report, and the first form of one, `is_last`, read as the end of a run.
+
+**The order of the refusals of `tell`:** a broken search first, then a search without a further generation, then a `tell` for which nothing was asked, then the batch. After the last generation nothing is pending either, and a search that looked at that first would answer `NothingAsked` where the rule says `NoFurtherGeneration`.
 
 **A check inside a search that fails** gives `BrokenInvariant`, with the name of the check. It never gives a value that looks right. `tell` returns it. `ask` has no error, so a search that meets it there returns an empty batch, and its next `tell` returns the error. From then on the search is broken: `ask` returns an empty batch, and every `tell` returns the same error. The standard engine cannot meet one unless gefe has a defect, and that is the case it is for ([ADR-0008](../../docs/src/adr/0008-faults-and-errors.md)).
 
@@ -353,9 +355,9 @@ pub trait Select {
 ```rust
 impl BatchCounts {
     /// The counts of a batch whose size and widths are right.
-    pub fn check(
+    pub fn check<G>(
         objectives: &Objectives,
-        expected: usize,
+        batch: &[G],
         evaluations: &[Evaluation],
     ) -> Result<BatchCounts, ProtocolError>;
     pub fn evaluated(&self) -> u64;
@@ -364,7 +366,7 @@ impl BatchCounts {
 }
 ```
 
-A report needs these counts, so a `tell` that builds a report cannot leave the check of sizes and widths out.
+A report needs these counts, so a `tell` that builds a report cannot leave the call out. The check takes the pending batch itself, and not its size as a number: the first form took a number, and `check(objectives, evaluations.len(), evaluations)` compiled, read well, and checked no size. A batch of no candidates is refused with `NothingAsked`: nothing was asked, and a search does not have to look for that case by itself. So the counts of a batch are of at least one candidate.
 
 **The report** is built by two functions, and read through methods:
 
@@ -372,7 +374,6 @@ A report needs these counts, so a `tell` that builds a report cannot leave the c
 impl GenerationReport {
     /// The report of generation 0.
     pub fn first<G>(
-        objectives: &Objectives,
         batch: BatchCounts,
         population: &Ranking<G>,
         champion: Option<&Individual<G>>,
@@ -382,16 +383,14 @@ impl GenerationReport {
     /// The report of the generation after this one.
     pub fn next<G>(
         &self,
-        objectives: &Objectives,
         batch: BatchCounts,
         population: &Ranking<G>,
         champion: Option<&Individual<G>>,
         next_batch: usize,
     ) -> Result<GenerationReport, ProtocolError>;
 
-    /// Whether this is the report of the generation with the largest number.
-    pub fn is_last(&self) -> bool;
-
+    /// The direction of the first objective, of which the numbers of the report are.
+    pub fn direction(&self) -> Direction;
     pub fn generation(&self) -> u32;
     pub fn evaluations(&self) -> u64;
     pub fn batch(&self) -> &BatchCounts;
@@ -422,25 +421,27 @@ impl ChampionSummary {
 
 - The fields are those of the table of the Core Model, with two more: the whole fitness of the champion, and `next_batch`.
 - **A report computes everything that it can**, so that it cannot disagree with itself or with the report before it:
-  - The number of the generation is one more than that of the report before. After the largest number, `next` is refused with `NoFurtherGeneration`.
+  - The number of the generation is one more than that of the report before. After a report with a next batch of 0, `next` is refused with `NoFurtherGeneration`: a search that forgot to look gives the error that the rule asks for.
   - `evaluations` is that of the report before plus the batch. The sum stays at the largest 64-bit number where it would pass it. Under the ceilings of this RFC it stays below 2^53.
   - `improved` holds if there is a champion, and the report before had none or its champion had a worse fitness. The report before holds that fitness, so no search passes it.
   - `stagnant` is 0 when `improved`, and otherwise one more than in the report before; in a generation 0 without a champion it is 1. It stays at 4,294,967,295 where it would pass it.
-  - The summary of the population is taken from the ranking. A ranking holds the order of the objectives that sorted it, and the builder checks that these are the objectives that it was given. So the first valid individual is the best one, and equal fitness values stand side by side.
+  - The summary of the population is taken from the ranking, under the directions that the ranking remembers. So the first valid individual is the best one, and equal fitness values stand side by side, by the type.
+  - **The builders take no objectives.** The first form took them a second time, and guarded against others. An argument that cannot be given wrongly is better than one that is checked: the ranking knows what it was sorted under, and the report takes it from there.
 - **It checks what it is given**, and refuses with `BrokenInvariant` what cannot be true:
-  - of the objectives, in `next`: another number, or another direction, than the report before had. A report remembers the number and the directions of its objectives for this, and nothing else of them;
-  - of the population: a fitness whose width is not the number of the objectives; individuals that are not in the order of the objectives;
-  - of the champion: one without a fitness, or with a fitness of another width; none where the report before had one, or where the population has a valid individual; one whose fitness is worse than that of the champion before, or than that of the first individual of the population.
+  - of the population: in `next`, a ranking under another number of objectives, or another direction, than the report before had, for which a report remembers them; a fitness whose width is not the number of the objectives; more individuals than the search has evaluated;
+  - of the batch: counts that were checked under another number of objectives than the population is ranked under; in `next`, another size than the report before gave as the next batch;
+  - of the champion: one without a fitness, or with a fitness of another width; none where the report before had one, or where the population or the batch has a valid individual; one whose fitness is worse than that of the champion before, or than that of the first individual of the population; one that improved, or a first one, beside a batch without a valid candidate.
 
-  The first four cases were found when the builders were written. `Individual::new` and `Ranking::sort` are public, so a search of a caller's own can hand over a fitness of any width and a ranking that was sorted under other objectives. Without the checks the summary would have given numbers that look right, or would have had no first value to read. The check of the order costs one pass over the population, which the summary makes anyway.
-- **`next_batch`** is the size of the batch that the search asks next, and 0 when it has no further generation. The report of the generation with the largest number has 0, whatever the builder is given: the builder knows that there is no further one. The limits read it from the report.
+  The RFC as it was accepted had four of these, all of the champion. The others were found when the builders were written, and by a second reviewer who gave the builders what cannot be true and got reports whose numbers looked right. `Individual::new` and `Ranking::sort` are public, so a search of a caller's own can hand over a fitness of any width, and the batch, the population and the size of the next batch are three things that it states apart. The size of the next batch matters outside the report: the evaluation limit reads it, so a search that announced too small a batch would pass its limit, and now its next `tell` is refused. The reviewer drove a search that keeps the rules, under each scheme and both rules for ties, with populations of invalid individuals and champions that had left the population: none of 179,406 reports would have been refused.
+- **What the builders do not compare,** said so that it is not taken for checked: that the identifiers of a run differ; that a champion with the identifier of the champion before has its fitness; that one report is continued once. Identifiers are the search's own.
+- **`next_batch`** is the size of the batch that the search asks next, and 0 when it has no further generation. The report of the generation with the largest number has 0, whatever the builder is given: the builder knows that there is no further one. The limits read it from the report, and the builder of the next report holds the search to it.
 - `distinct` counts fitness values that differ in any objective.
 - The median of an even count is the numerically smaller of the two middle values, whatever the direction of the first objective.
-- A mean that would be a negative zero is given as zero, as a fitness holds it. A mean of values of a tiny size can round to one.
-- Two reports can be compared for equality, and so can the counts of a batch. The tests of the invariants on replay need it.
+- A mean that would be a negative zero is given as zero, as a fitness holds it. A mean of values of a tiny size can round to one. A mean is a sum that is divided, and can lie one rounding outside the range from the worst to the best: three individuals of 0.1 have a mean just above 0.1.
+- Two reports can be compared for equality, and so can the counts of a batch. The tests of the invariants on replay need it. Two reports are equal where every method gives the same and their objectives have the same number and directions.
 - A report can be copied. It cannot be changed, so the counts that add up when it is built add up for good.
 
-**Stop reasons.** `StopReason` and `Status` as the Core Model has them.
+**Stop reasons.** `StopReason` and `Status` as the Core Model has them. `StopReason::status()` gives the status of a reason, by the table of the Core Model, so that no driver pairs the two by hand.
 
 ### `gefe-engine`
 
@@ -485,13 +486,13 @@ impl Limits {
     pub fn check_first_batch<S: Search + ?Sized>(&self, search: &mut S) -> Result<(), ConfigError>;
 
     /// The stop reason that holds after the report of the last completed generation, if any.
-    pub fn check(&self, objectives: &Objectives, last: &GenerationReport) -> Option<StopReason>;
+    pub fn check(&self, last: &GenerationReport) -> Option<StopReason>;
 }
 ```
 
 - **`through_generation(12)`** reads as what it is: the run may complete generation 12. The name `generations(12)` would read as a count, which is the misreading that [ADR-0005](../../docs/src/adr/0005-engine-control.md) names.
 - **The three optional limits are set alike:** a plain number, and a result. A zero is refused, like a population of zero, and no caller has to build a non-zero type by hand.
-- **`check` is a function of one report.** The size of the next batch is in the report, so no caller states it, and the loop of a driver can be written as the design has it: check, then ask.
+- **`check` is a function of one report,** and takes nothing else. The size of the next batch is in the report, and so is the direction in which the target is compared, so no caller states either, and the loop of a driver can be written as the design has it: check, then ask. The first form took the objectives beside the report, and a driver that passed others would have compared the target in the wrong direction.
 - **`check_first_batch`** asks the search for its first batch, which changes nothing, because `ask` returns the same batch again. The loop of the tests calls it, and so will the drivers of M2. A search that is driven by hand with `step` and no limits has no such check, and the documentation of `step` says so.
 - **`Config`** keeps its public fields, and is built by `Config::new`, so that a later setting does not break a caller. `Cross::new` has no error left, because its chance is checked where it is made.
 - The engine holds its population as a `Ranking`. In `tell` it builds everything of the new generation first, and puts it in place last, so that a refused `tell` leaves it unchanged.
