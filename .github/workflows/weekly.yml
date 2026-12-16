@@ -21,7 +21,8 @@ jobs:
       matrix:
         system: [ubuntu-26.04, macos-26, windows-2025]
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 120
+    # The gate gives each of its five runs half an hour, after the build.
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +85,6 @@ jobs:
         with:
           persist-credentials: false
       - name: The newest toolchain
-        run: rustup toolchain install "$(python3 tools/gate.py versions latest)" --profile minimal --component clippy --no-self-update
+        run: rustup toolchain install "$(python3 tools/gate.py versions latest)" --profile minimal --no-self-update
       - name: The gate
         run: python3 tools/gate.py latest --ci

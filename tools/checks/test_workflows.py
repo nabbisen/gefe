@@ -49,10 +49,6 @@ jobs:
         run: |
           rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --component clippy,rustfmt --no-self-update
           rustup toolchain install "$(python3 tools/gate.py versions msrv)" --profile minimal --no-self-update
-      - uses: actions/cache@COMMIT
-        with:
-          path: target
-          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock', 'tools/versions') }}
       - name: The gate
         run: python3 tools/gate.py ${{ matrix.gate }} --ci
   once:
@@ -75,8 +71,8 @@ jobs:
 # of its own below.
 REAL_COMMITS = {action: dict(commits) for action, commits in workflows.COMMITS.items()}
 workflows.COMMITS["actions/checkout"] = {COMMIT: "v9.9.9"}
-workflows.COMMITS["actions/cache"] = {COMMIT: "v9.9.9"}
-# The table of the runners is empty too until a workflow uses one.
+# The runners of the fixtures are other names than the real ones, so that a
+# test cannot pass by a name of the real table.
 REAL_RUNNERS = tuple(workflows.RUNNERS)
 workflows.RUNNERS = ("ubuntu-24.04", "macos-15", "windows-2025")
 
@@ -108,16 +104,16 @@ class Workflows(unittest.TestCase):
                  "pinned to a commit")
 
     def test_an_action_that_is_named_by_a_branch_is_refused(self):
-        self.one(changed("actions/cache@" + COMMIT, "actions/cache@main"), "actions/cache@main")
+        self.one(changed("actions/checkout@" + COMMIT, "actions/checkout@main"), "actions/checkout@main")
 
     def test_an_action_that_is_named_by_a_short_commit_is_refused(self):
-        self.one(changed("actions/cache@" + COMMIT, "actions/cache@" + COMMIT[:12]), "pinned to a commit")
+        self.one(changed("actions/checkout@" + COMMIT, "actions/checkout@" + COMMIT[:12]), "pinned to a commit")
 
     def test_an_action_of_somebody_else_is_refused_also_when_it_is_pinned(self):
-        self.one(changed("actions/cache@" + COMMIT, "someone/cache@" + COMMIT), "someone/cache", "of the host")
+        self.one(changed("actions/checkout@" + COMMIT, "someone/checkout@" + COMMIT), "someone/checkout", "of the host")
 
     def test_a_step_that_runs_a_container_is_refused(self):
-        self.one(changed("actions/cache@" + COMMIT, "docker://alpine"), "docker://alpine")
+        self.one(changed("actions/checkout@" + COMMIT, "docker://alpine"), "docker://alpine")
 
     # 2. The token, and secrets.
 
@@ -151,16 +147,15 @@ class Workflows(unittest.TestCase):
                  "the key `max-parallel`")
 
     def test_a_secret_is_refused(self):
-        problems = found(changed("          key: ${{ runner.os }}-", "          key: ${{ secrets.TOKEN }}-${{ runner.os }}-"))
-        self.assertEqual(len(problems), 3, problems)
+        problems = found(changed("name: push\n", "name: push with ${{ secrets.TOKEN }}\n"))
+        self.assertEqual(len(problems), 2, problems)
         self.assertIn("a secret is used", problems[0])
         self.assertIn("the expression `${{ secrets.TOKEN }}` reads something else", problems[1])
-        self.assertIn("the setting `key` has to be parts joined by `-`", problems[2])
 
     def test_a_secret_is_refused_however_it_is_written(self):
         # The host reads the names of an expression without regard to their case.
         for written in ("SECRETS.TOKEN", "Secrets.Token", "secrets['TOKEN']"):
-            problems = found(changed("          key: ${{ runner.os }}-", "          key: ${{ %s }}-" % written))
+            problems = found(changed("name: push\n", "name: push with ${{ %s }}\n" % written))
             self.assertTrue(any("a secret is used" in p for p in problems), (written, problems))
 
     def test_the_token_of_the_run_is_refused_in_an_expression(self):
@@ -217,9 +212,9 @@ class Workflows(unittest.TestCase):
                             for p in problems), problems)
 
     def test_a_version_in_the_input_of_an_action_is_refused(self):
-        problems = found(changed("          path: target\n", "          path: target\n          toolchain: 1.100.1\n"))
+        problems = found(changed("          fetch-depth: 0\n", "          fetch-depth: 0\n          toolchain: 1.100.1\n"))
         self.assertEqual(len(problems), 2, problems)
-        self.assertIn("`toolchain` is no setting of `actions/cache`", problems[0])
+        self.assertIn("`toolchain` is no setting of `actions/checkout`", problems[0])
         self.assertIn("states a version", problems[1])
 
     def test_a_version_in_a_name_is_refused(self):
@@ -322,8 +317,6 @@ class Workflows(unittest.TestCase):
 
 GATE = "      - name: The gate\n        run: python3 tools/gate.py ${{ matrix.gate }} --ci\n"
 LAST = "      - run: python3 tools/gate.py test --fresh --ci\n"
-CACHE = "          path: target\n"
-KEY = "          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock', 'tools/versions') }}\n"
 ONCE = "  once:\n    runs-on: ubuntu-24.04\n"
 
 # A job as the weekly run has it: the notice of the newest compiler, which may fail.
@@ -423,8 +416,10 @@ class OnlyWhatIsNamed(unittest.TestCase):
                  "the key `services`")
 
     def test_an_action_of_the_host_that_is_not_in_the_table_is_refused(self):
-        self.one(changed("      - uses: actions/cache@" + COMMIT, "      - uses: actions/github-script@" + COMMIT),
-                 "`actions/github-script` is not an action that a workflow of gefe may use")
+        for other in ("github-script", "cache", "setup-python", "upload-artifact"):
+            with self.subTest(other):
+                self.one(changed("      - uses: actions/checkout@" + COMMIT, "      - uses: actions/%s@%s" % (other, COMMIT)),
+                         "`actions/%s` is not an action that a workflow of gefe may use" % other)
 
     def test_a_copy_of_another_repository_is_refused(self):
         for setting in ("repository: someone/else", "ref: refs/pull/1/head", "token: abc", "path: elsewhere"):
@@ -437,47 +432,11 @@ class OnlyWhatIsNamed(unittest.TestCase):
         self.one(changed("          persist-credentials: false\n", "          persist-credentials: true\n"),
                  "the setting `persist-credentials` has to be `false`")
 
-    def test_a_cache_of_anything_but_what_a_build_writes_is_refused(self):
-        # A cache is put back after the copy of the repository. One that holds files of the
-        # repository would replace the commit of the run by the files of an older run.
-        for path in ("../elsewhere", ".", "tools", "crates", ".git", ".github", "Cargo.lock", "/", "/usr/bin",
-                     "~/.rustup", "~/.cargo/config.toml", "~/.cargo", "target/../tools", "target/"):
-            # As one of several lines, where the reader takes every line as it stands.
-            self.one(changed(CACHE, "          path: |\n            %s\n" % path),
-                     "the setting `path` has to be one of target")
-            # And on the line of its key, where the reader refuses some of them before the rule does.
-            self.assertEqual(len(found(changed(CACHE, "          path: %s\n" % path))), 1, path)
-
-    def test_the_folders_that_a_cache_may_hold_are_accepted(self):
-        for path in workflows.CACHED:
-            self.assertEqual(found(changed(CACHE, "          path: %s\n" % path)), [], path)
-        several = "          path: |\n            target\n            ~/.cargo/registry\n            ~/.cargo/git\n"
-        self.assertEqual(found(changed(CACHE, several)), [])
-        self.one(changed(CACHE, several + "            tools\n"), "the setting `path`")
-        self.one(changed(CACHE, several + "            target\n"), "the setting `path`")
-
-    def test_a_cache_that_is_not_keyed_by_the_lock_file_and_the_versions_is_refused(self):
-        for other in ("x", "${{ runner.os }}", "${{ runner.os }}-${{ hashFiles('Cargo.lock') }}",
-                      "${{ runner.os }}-${{ hashFiles('tools/versions', 'Cargo.lock') }}",
-                      "tools-${{ hashFiles('Cargo.lock', 'tools/versions') }}",
-                      "${{ hashFiles('Cargo.lock', 'tools/versions') }}-${{ runner.os }}",
-                      "${{ runner.os }}-${{ hashFiles('Cargo.lock', 'tools/versions') }}-x",
-                      "${{ runner.os }}-${{ hashFiles('**') }}",
-                      "${{ runner.os }}--${{ hashFiles('Cargo.lock', 'tools/versions') }}",
-                      "${{ runner.os }}-A b-${{ hashFiles('Cargo.lock', 'tools/versions') }}"):
-            self.some(changed(KEY, "          key: %s\n" % other), "the setting `key` has to be parts joined by `-`")
-        for good in ("tools-${{ runner.os }}", "${{ runner.os }}-${{ matrix.gate }}", "a1-${{ runner.os }}-b2"):
-            text = changed(KEY, "          key: %s-${{ hashFiles('Cargo.lock', 'tools/versions') }}\n" % good)
-            self.assertEqual(found(text), [], good)
-
-    def test_a_cache_that_takes_an_older_one_where_its_key_is_not_found_is_refused(self):
-        self.one(changed(KEY, KEY + "          restore-keys: ${{ runner.os }}-\n"), "`restore-keys`")
-
     def test_a_commit_that_the_table_does_not_name_for_the_action_is_refused(self):
         # Forty digits alone do not show that a commit is one of the action.
         other = "f" * 40
-        self.one(changed("      - uses: actions/cache@" + COMMIT, "      - uses: actions/cache@" + other),
-                 "the commit of `actions/cache@%s` is not one that the table of this check names" % other)
+        self.one(changed("      - uses: actions/checkout@" + COMMIT, "      - uses: actions/checkout@" + other),
+                 "the commit of `actions/checkout@%s` is not one that the table of this check names" % other)
 
     def test_the_table_of_commits_names_only_actions_of_the_table_of_actions(self):
         self.assertEqual(set(REAL_COMMITS), set(workflows.ACTIONS))
@@ -565,8 +524,81 @@ class OnlyWhatIsNamed(unittest.TestCase):
                          "cargo install --locked cargo-mutants --version \"$(python3 tools/gate.py versions cargo-mutants)\""),
                  "`cargo-mutants` is no tool")
 
-    def test_a_cache_of_installed_programs_is_refused(self):
-        self.one(changed(CACHE, "          path: ~/.cargo/bin\n"), "the setting `path` has to be one of target")
+    def test_no_step_keeps_a_cache(self):
+        # A cache of built files can make a job report the build of another commit (RFC 001).
+        cache = ("      - uses: actions/cache@%s\n        with:\n          path: target\n"
+                 "          key: build\n" % COMMIT)
+        self.one(changed(LAST, cache + LAST), "`actions/cache` is not an action that a workflow of gefe may use")
+        self.assertEqual(list(workflows.ACTIONS), ["actions/checkout"])
+
+    def test_an_expression_reads_a_value_of_the_matrix_and_nothing_else(self):
+        for inner in ("runner.os", "hashFiles('Cargo.lock', 'tools/versions')", "github.sha", "matrix", "matrix.os || 1"):
+            with self.subTest(inner):
+                self.some(changed("name: push\n", "name: push ${{ %s }}\n" % inner),
+                          "the expression `${{ %s }}` reads something else than a value of the matrix" % inner)
+
+    def test_the_whole_history_or_the_last_commit_and_nothing_between(self):
+        for depth in ("1", "2", "00", "all"):
+            with self.subTest(depth):
+                self.one(changed("          fetch-depth: 0\n", "          fetch-depth: %s\n" % depth),
+                         "the setting `fetch-depth` has to be 0")
+
+    def test_a_component_or_a_target_that_no_list_names_is_refused(self):
+        for old, new in (("--component clippy,rustfmt", "--component clippy,llvm-tools"),
+                         ("--component clippy,rustfmt", "--component clippy,clippy"),
+                         ("--component clippy,rustfmt", "--component rust.docs"),
+                         ("--component clippy,rustfmt", "--component clippy:x"),
+                         ("--component clippy,rustfmt", "--component"),
+                         ("--target thumbv7em-none-eabihf", "--target wasm32-unknown-unknown"),
+                         ("--target thumbv7em-none-eabihf", "--target thumbv7em-none-eabihf,x86_64-pc-windows-msvc")):
+            with self.subTest(new):
+                self.one(changed(old, new), "takes one of")
+        self.assertEqual(set(workflows.SEVERAL), {o for o, v in workflows.TOOLCHAIN_OPTIONS.items() if v is None})
+
+    def test_rustup_installs_a_toolchain_and_does_nothing_else(self):
+        for other in ("uninstall", "link", "list"):
+            with self.subTest(other):
+                self.one(changed('rustup toolchain install "$(python3 tools/gate.py versions msrv)"',
+                                 'rustup toolchain %s "$(python3 tools/gate.py versions msrv)"' % other),
+                         "A workflow contains no check of its own")
+        for line in ("rustup default stable", "rustup update", "rustup self update"):
+            with self.subTest(line):
+                self.some(changed(LAST, "      - run: %s\n" % line), "A workflow contains no check of its own")
+
+    def test_an_option_of_a_gate_belongs_to_that_gate(self):
+        for gate in ("miri", "lint", "stress"):
+            with self.subTest(gate):
+                self.one(changed(LAST, "      - run: python3 tools/gate.py %s --fresh --ci\n" % gate),
+                         "`--fresh` is no option of the gate `%s`" % gate)
+        self.assertEqual(workflows.GATE_OPTIONS, {"--fresh": ("test",)})
+
+    def test_a_word_of_a_line_holds_nothing_of_the_shell(self):
+        for word in ("A=b", "x=1", "$HOME", "a;b", "a&&b", "`x`", "a|b", ">out", "*"):
+            with self.subTest(word):
+                self.some(changed(LAST, "      - run: python3 tools/gate.py test --ci %s\n" % word))
+
+    def test_a_step_holds_the_keys_of_its_kind_and_no_other(self):
+        for key in ("id: gate", "timeout-minutes: 5", "continue-on-error: true", "if: always()", "env: x",
+                    "working-directory: crates", "shell: sh"):
+            with self.subTest(key):
+                self.some(changed(LAST, LAST + "        %s\n" % key), "the key `%s`" % key.split(":")[0])
+        self.assertEqual(workflows.USES_KEYS, ("uses", "with"))
+        self.one(changed("      - uses: actions/checkout@" + COMMIT + "\n", "      - name: The copy\n        uses: actions/checkout@" + COMMIT + "\n"),
+                 "the key `name`")
+        self.assertEqual(workflows.RUN_KEYS, ("name", "run"))
+
+    def test_every_job_of_a_matrix_runs_to_its_end(self):
+        self.one(changed("      fail-fast: false\n", "      fail-fast: true\n"), "a strategy holds `fail-fast: false`")
+        self.one(changed("      fail-fast: false\n", ""), "a strategy holds `fail-fast: false`")
+        self.one(changed("      fail-fast: false\n", "      fail-fast: never\n"), "a strategy holds `fail-fast: false`")
+
+    def test_a_time_limit_is_a_number_of_minutes_from_one_on(self):
+        for minutes in ("0", "00", "1000", "1.5", "-1", "sixty"):
+            with self.subTest(minutes):
+                self.some(changed("    timeout-minutes: 60\n", "    timeout-minutes: %s\n" % minutes))
+        for minutes in ("1", "60", "360", "999"):
+            with self.subTest(minutes):
+                self.assertEqual(found(changed("    timeout-minutes: 60\n", "    timeout-minutes: %s\n" % minutes)), [])
 
     # What starts a workflow.
 
@@ -579,9 +611,17 @@ class OnlyWhatIsNamed(unittest.TestCase):
         self.one(changed("  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n      gate:\n        type: string\n"),
                  "`workflow_dispatch` takes no input")
 
-    def test_a_schedule_is_accepted(self):
+    def test_a_schedule_is_no_event_of_the_list_yet(self):
+        # The unit that brings the program of the stress runs adds it (RFC 001).
         text = changed("  push:\n", "  push:\n  schedule:\n    - cron: '17 3 * * 1'\n")
-        self.assertEqual(found(text), [])
+        self.one(text, "the event `schedule` is not one that a workflow of gefe may start with")
+        self.assertEqual(workflows.TRIGGERS, ("push", "pull_request", "workflow_dispatch"))
+
+    def test_the_events_are_keys_and_no_text_and_no_list(self):
+        events = "on:\n  push:\n  pull_request:\n  workflow_dispatch:\n"
+        for other in ("on: push\n", "on: [push, pull_request]\n", "on:\n  - push\n"):
+            with self.subTest(other):
+                self.some(changed(events, other), "`on` names no event")
 
     def test_a_workflow_that_starts_for_some_branches_only_is_refused(self):
         # A filter can leave out every branch, and a workflow that never starts fails nothing.
@@ -624,7 +664,7 @@ class OnlyWhatIsNamed(unittest.TestCase):
                   "states a version (`1.89`)")
 
     def test_a_quote_that_is_escaped_does_not_hide_the_rest_of_a_line(self):
-        self.one(changed("          key: ${{ runner.os }}-", '          key: "\\" # ${{ secrets.X }}"\n          spare: ${{ runner.os }}-'),
+        self.one(changed("          fetch-depth: 0\n", '          fetch-depth: "\\" # ${{ secrets.X }}"\n'),
                  "cannot be read", "a backslash inside double quotes")
 
     def test_a_mark_of_this_check_in_a_line_is_refused(self):
@@ -767,16 +807,31 @@ class WhatIsAcceptedIsYaml(unittest.TestCase):
                          ("    runs-on: ubuntu-24.04\n", "    runs-on: |\n      ubuntu-24.04\n"),
                          ("name: push\n", "name: |\n  push\n"),
                          ("          persist-credentials: false\n", "          persist-credentials: |\n            false\n"),
-                         ("      - uses: actions/cache@" + COMMIT + "\n", "      - uses: |\n          actions/cache@" + COMMIT + "\n"),
-                         (KEY, "          key: |\n  " + KEY),
+                         ("      - uses: actions/checkout@" + COMMIT + "\n", "      - uses: |\n          actions/checkout@" + COMMIT + "\n"),
                          ("          fetch-depth: 0\n", "          fetch-depth: |\n            0\n"),
                          ("    timeout-minutes: 60\n", "    timeout-minutes: |\n      60\n")):
             with self.subTest(new):
                 self.unreadable(changed(old, new), "a block of lines, `|`, for")
-        self.unreadable(changed("  push:\n", "  push:\n  schedule:\n    - cron: |\n        17 3 * * 1\n"),
-                        "a block of lines, `|`, for `cron`")
         # And the table itself: a key that is added to it is a decision, with its own test.
-        self.assertEqual(workflows.BLOCKS, ("run", "path"))
+        self.assertEqual(workflows.BLOCKS, ("run",))
+
+    def test_a_truth_value_or_a_number_in_quotes_is_refused(self):
+        # In quotes it is a text. The service takes a text for true where it wants a truth value.
+        for old, new in (("          persist-credentials: false\n", "          persist-credentials: 'false'\n"),
+                         ("          persist-credentials: false\n", '          persist-credentials: "false"\n'),
+                         ("      fail-fast: false\n", "      fail-fast: 'false'\n"),
+                         ("      fail-fast: false\n", "      fail-fast: 'False'\n"),
+                         ("    timeout-minutes: 60\n", "    timeout-minutes: '60'\n"),
+                         ("          fetch-depth: 0\n", '          fetch-depth: "0"\n'),
+                         ("name: push\n", "name: 'true'\n"),
+                         ("name: push\n", "name: 'no'\n"),
+                         ("name: push\n", "name: ''\n"),
+                         ("name: push\n", "name: '~'\n"),
+                         ("name: push\n", "name: '1.5'\n")):
+            with self.subTest(new):
+                self.unreadable(changed(old, new), "in quotes")
+        # A text in quotes stays a text.
+        self.assertEqual(found(changed("name: push\n", "name: 'push it'\n")), [])
 
     def test_a_block_of_lines_in_another_form_is_named_as_one(self):
         # A maintainer who wrote a block is told about blocks, and not about quotes.
@@ -807,24 +862,8 @@ class WhatNeverStarts(unittest.TestCase):
         for word in words:
             self.assertIn(word, problems[0])
 
-    def scheduled(self, cron):
-        return changed("  push:\n", "  push:\n  schedule:\n    - cron: '%s'\n" % cron)
-
-    def test_a_schedule_on_a_day_of_the_week_is_accepted(self):
-        for cron in ("0 0 * * 0", "17 3 * * 1", "59 23 * * 6"):
-            with self.subTest(cron):
-                self.assertEqual(found(self.scheduled(cron)), [])
-
-    def test_a_schedule_of_another_form_is_refused(self):
-        # The 31st of February never comes, and a 31st that is also a Monday comes seldom.
-        for cron in ("0 0 31 2 *", "17 3 31 * 1", "17 3 1 * 1", "0 0 * * *", "*/5 * * * *", "60 3 * * 1", "17 24 * * 1", "17 3 * * 7",
-                     "17 3 * 2 1", "17 3 * * 1-5", "17 3 * * 1,3", "17 3 * * MON", "17 3 * * 1 ", " 17 3 * * 1",
-                     "17  3 * * 1", "017 3 * * 1", "@weekly", ""):
-            with self.subTest(cron):
-                self.one(self.scheduled(cron), "`MINUTE HOUR * * DAY`")
-
     def test_a_runner_that_the_table_does_not_name_is_refused(self):
-        for runner in ("ubuntu-99", "ubuntu-22.04", "macos-15-arm", "windows-2022"):
+        for runner in ("ubuntu-99", "ubuntu-22.04", "macos-14", "windows-2022"):
             with self.subTest(runner):
                 self.one(changed("    runs-on: ubuntu-24.04\n", "    runs-on: %s\n" % runner),
                          "the runner `%s` is not one that the table of this check names" % runner)
@@ -836,80 +875,178 @@ class WhatNeverStarts(unittest.TestCase):
         self.assertEqual(len(set(REAL_RUNNERS)), len(REAL_RUNNERS))
 
 
+def used_by(tree):
+    """What one workflow uses, and which gates it calls on which runner: read from its tree, as the check reads it.
+
+    A comment is no use, and neither is a value of a matrix that no command
+    takes: a line counts as the shell will see it, once for every value.
+    """
+    used = {"events": set(tree["on"]), "keys of a workflow": set(tree), "keys of a job": set(),
+            "keys of a strategy": set(), "keys of a step with an action": set(), "keys of a step with commands": set(),
+            "settings": set(), "runners": set(), "commits": set(), "gates": set(), "options of a gate": set(),
+            "toolchains": set(), "options of a toolchain": set(), "components": set(), "targets": set(),
+            "tools": set()}
+    calls = []      # (runner, the gate with its options), once for every job that makes the call
+    for job in tree["jobs"].values():
+        used["keys of a job"] |= set(job)
+        strategy = job.get("strategy", {})
+        used["keys of a strategy"] |= set(strategy)
+        matrix = strategy.get("matrix", {})
+        named = workflows.MATRIX.match(job["runs-on"])
+        runners = matrix[named.group(1)] if named else [job["runs-on"]]
+        used["runners"] |= set(runners)
+        gates = set()
+        for step in job["steps"]:
+            if "uses" in step:
+                used["keys of a step with an action"] |= set(step)
+                action, _, commit = step["uses"].partition("@")
+                used["commits"].add((action, commit))
+                used["settings"] |= {(action, key) for key in step.get("with", {})}
+                continue
+            used["keys of a step with commands"] |= set(step)
+            for line in step["run"].splitlines():
+                for one, _ in workflows.expanded(line, matrix):
+                    words = workflows.words_of(one)
+                    if words[:2] == ["python3", "tools/gate.py"]:
+                        options = tuple(sorted(word for word in words[3:] if word != "--ci"))
+                        used["gates"].add(words[2])
+                        used["options of a gate"] |= {(option, words[2]) for option in options}
+                        gates.add((words[2],) + options)
+                    elif words[:3] == ["rustup", "toolchain", "install"]:
+                        used["toolchains"].add(words[3].lstrip(workflows.MARK))
+                        rest = words[4:]
+                        for at, word in enumerate(rest):
+                            if word in workflows.TOOLCHAIN_OPTIONS:
+                                used["options of a toolchain"].add(word)
+                            if word == "--component":
+                                used["components"] |= set(rest[at + 1].split(","))
+                            if word == "--target":
+                                used["targets"] |= set(rest[at + 1].split(","))
+                    elif words[:2] == ["cargo", "install"]:
+                        used["tools"].add(words[3])
+        calls += [(runner, gate) for runner in runners for gate in sorted(gates)]
+    return used, calls
+
+
 # trace: TH-49
 class TheListsHoldWhatTheWorkflowsUse(unittest.TestCase):
-    """An entry that no workflow uses is a way that nobody watches. Each list is cut to the two files."""
+    """An entry that no workflow uses is a way that nobody watches. Each list is cut to the two files.
 
-    # The one entry that waits for its workflow: the schedule of the weekly runs, which comes with
-    # the program of the stress runs.
-    WAITS = ("schedule",)
+    The files are read as the check reads them, each by itself, and the lists
+    are compared with what the two use together: nothing more, nothing less.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = pathlib.Path(__file__).resolve().parent.parent.parent / workflows.FOLDER
+        cls.texts = {path.name: path.read_text(encoding="utf-8") for path in sorted(cls.folder.iterdir())}
+        cls.used, cls.calls = {}, {}
+        for name, text in cls.texts.items():
+            cls.used[name], cls.calls[name] = used_by(workflows.read(text))
+
+    def together(self, what):
+        return set().union(*(used[what] for used in self.used.values()))
+
+    def test_the_folder_holds_the_two_workflows_of_the_design_and_nothing_else(self):
+        self.assertEqual(sorted(self.texts), ["push.yml", "weekly.yml"])
+
+    def test_every_gate_is_called_with_every_option_that_it_may_take(self):
+        self.assertEqual(self.together("gates"), set(workflows.GATES))
+        self.assertEqual(self.together("options of a gate"),
+                         {(option, gate) for option, gates in workflows.GATE_OPTIONS.items() for gate in gates})
+
+    def test_every_toolchain_and_every_tool_is_installed(self):
+        self.assertEqual(self.together("toolchains"), set(workflows.TOOLCHAINS))
+        self.assertEqual(self.together("options of a toolchain"), set(workflows.TOOLCHAIN_OPTIONS))
+        self.assertEqual(self.together("components"), set(workflows.COMPONENTS))
+        self.assertEqual(self.together("targets"), set(workflows.TARGETS))
+        self.assertEqual(self.together("tools"), set(workflows.TOOLS))
+
+    def test_every_runner_and_every_commit_is_used(self):
+        self.assertEqual(self.together("runners"), set(REAL_RUNNERS))
+        self.assertEqual(self.together("commits"),
+                         {(action, commit) for action, commits in REAL_COMMITS.items() for commit in commits})
+        self.assertEqual(self.together("settings"),
+                         {(action, key) for action, (needed, allowed) in workflows.ACTIONS.items()
+                          for key in tuple(needed) + tuple(allowed)})
+
+    def test_the_version_of_an_action_stands_beside_its_commit(self):
+        # A comment is nothing to the service. It tells a reader which version the forty digits are.
+        lines = [line.strip() for text in self.texts.values() for line in text.splitlines() if "uses:" in line]
+        self.assertTrue(lines)
+        for line in lines:
+            action, _, rest = line.partition("uses: ")[2].partition("@")
+            commit, _, version = rest.partition(" # ")
+            self.assertEqual(REAL_COMMITS[action].get(commit), version, line)
+
+    def test_every_event_starts_a_workflow(self):
+        self.assertEqual(self.together("events"), set(workflows.TRIGGERS))
+
+    def test_every_key_is_used(self):
+        self.assertEqual(self.together("keys of a workflow"), set(workflows.WORKFLOW_KEYS))
+        self.assertEqual(self.together("keys of a job"), set(workflows.JOB_KEYS))
+        self.assertEqual(self.together("keys of a strategy"), set(workflows.STRATEGY_KEYS))
+        self.assertEqual(self.together("keys of a step with an action"), set(workflows.USES_KEYS))
+        self.assertEqual(self.together("keys of a step with commands"), set(workflows.RUN_KEYS))
+
+
+# trace: TH-49 VER-15
+class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
+    """The table "Workflows" of RFC 001: what starts each file, and which gate runs where.
+
+    The check holds what a workflow may contain. It cannot know what the
+    workflows are for: a file without its jobs, or one that no push starts,
+    passes it. This holds each file to the table.
+    """
+
+    LINUX, MACOS, WINDOWS = "ubuntu-26.04", "macos-26", "windows-2025"
+    TABLE = {
+        "push.yml": {
+            "events": {"push", "pull_request", "workflow_dispatch"},
+            "on each platform": {("lint",), ("test",), ("msrv",), ("rules",)},
+            "once, on Linux": {("fmt",), ("nostd",), ("deny",), ("docs",)},
+        },
+        "weekly.yml": {
+            # Without a schedule until the program of the stress runs exists.
+            "events": {"workflow_dispatch"},
+            "on each platform": {("stress",), ("test", "--fresh")},
+            "once, on Linux": {("miri",), ("deny",), ("latest",)},
+        },
+    }
 
     @classmethod
     def setUpClass(cls):
         folder = pathlib.Path(__file__).resolve().parent.parent.parent / workflows.FOLDER
-        cls.files = {path.name: path.read_text(encoding="utf-8") for path in sorted(folder.glob("*.yml"))}
-        cls.text = "\n".join(cls.files.values())
-        cls.lines = [line.strip() for line in cls.text.splitlines()]
+        cls.trees = {name: workflows.read((folder / name).read_text(encoding="utf-8")) for name in cls.TABLE}
 
-    def used(self, pattern):
-        return re.search(pattern, self.text, re.MULTILINE) is not None
+    def test_the_platforms_are_the_runners_of_the_table_of_the_check(self):
+        self.assertEqual({self.LINUX, self.MACOS, self.WINDOWS}, set(REAL_RUNNERS))
 
-    def test_the_workflows_are_the_two_of_the_design(self):
-        self.assertEqual(sorted(self.files), ["push.yml", "weekly.yml"])
-
-    def test_every_gate_is_called(self):
-        for name in workflows.GATES:
+    def test_each_workflow_starts_with_the_events_of_the_table(self):
+        for name, row in self.TABLE.items():
             with self.subTest(name):
-                self.assertTrue(self.used(r"tools/gate\.py %s --" % name) or self.used(r"gate: \[[^\]]*\b%s\b" % name))
-        for option in workflows.GATE_OPTIONS:
-            self.assertTrue(self.used(r"tools/gate\.py [a-z]+ %s\b" % option), option)
+                self.assertEqual(set(self.trees[name]["on"]), row["events"])
+                self.assertEqual(self.trees[name]["name"] + ".yml", name)
 
-    def test_every_toolchain_and_every_tool_is_installed(self):
-        for name in workflows.TOOLCHAINS:
-            with self.subTest(name):
-                self.assertTrue(self.used(r'^ *(run: )?rustup toolchain install "\$\(python3 tools/gate\.py versions %s\)"' % name))
-        for option in workflows.TOOLCHAIN_OPTIONS:
-            with self.subTest(option):
-                self.assertTrue(self.used(r"rustup toolchain install .* %s\b" % option))
-        for name in workflows.TOOLS:
-            with self.subTest(name):
-                self.assertTrue(self.used(r"cargo install --locked %s --version" % name))
+    def test_each_gate_runs_where_the_table_says_and_once_there(self):
+        for name, row in self.TABLE.items():
+            _, calls = used_by(self.trees[name])
+            for runner in (self.LINUX, self.MACOS, self.WINDOWS):
+                with self.subTest(workflow=name, runner=runner):
+                    here = [gate for where, gate in calls if where == runner]
+                    expected = row["on each platform"] | (row["once, on Linux"] if runner == self.LINUX else set())
+                    self.assertEqual(sorted(here), sorted(expected))
 
-    def test_every_folder_of_a_cache_is_kept(self):
-        for path in workflows.CACHED:
-            with self.subTest(path):
-                self.assertIn(path, self.lines)
+    def test_only_the_job_of_the_notice_may_fail(self):
+        for name, tree in self.trees.items():
+            may_fail = [job for job, below in tree["jobs"].items() if "continue-on-error" in below]
+            self.assertEqual(may_fail, ["latest"] if name == "weekly.yml" else [], name)
 
-    def test_every_runner_and_every_commit_is_used(self):
-        self.assertTrue(REAL_RUNNERS)
-        for runner in REAL_RUNNERS:
-            with self.subTest(runner):
-                self.assertTrue(self.used(r"[\[ ]%s[,\]\n]" % re.escape(runner)))
-        for action, commits in REAL_COMMITS.items():
-            self.assertTrue(commits, action)
-            for commit, version in commits.items():
-                with self.subTest(action):
-                    self.assertIn("uses: %s@%s # %s" % (action, commit, version), self.text)
-
-    def test_every_event_starts_a_workflow_but_the_one_that_waits(self):
-        for event in workflows.TRIGGERS:
-            with self.subTest(event):
-                self.assertEqual(self.used(r"^  %s:$" % event), event not in self.WAITS)
-
-    def test_every_key_is_used(self):
-        for key in workflows.WORKFLOW_KEYS:
-            with self.subTest(key):
-                self.assertTrue(self.used(r"^%s:" % key))
-        for key in workflows.JOB_KEYS:
-            with self.subTest(key):
-                self.assertTrue(self.used(r"^    %s:" % key))
-        for key in workflows.STRATEGY_KEYS:
-            with self.subTest(key):
-                self.assertTrue(self.used(r"^      %s:" % key))
-        for action, (needed, allowed) in workflows.ACTIONS.items():
-            for key in tuple(needed) + tuple(allowed):
-                with self.subTest(key):
-                    self.assertTrue(self.used(r"^          %s:" % key))
+    def test_every_job_has_a_time_limit(self):
+        # Without one a job that hangs holds a runner for the six hours of the service.
+        for name, tree in self.trees.items():
+            for job, below in tree["jobs"].items():
+                self.assertIn("timeout-minutes", below, "%s: %s" % (name, job))
 
 
 class TheFolder(unittest.TestCase):
@@ -937,6 +1074,14 @@ class TheFolder(unittest.TestCase):
         problems = self.problems("push.yml", None)
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("push.yml: cannot be read as a file of text", problems[0])
+
+    def test_a_workflow_with_the_other_ending_is_refused(self):
+        # The service runs `NAME.yaml` too. gefe has one ending, so that every file which the
+        # service runs is one that the self-tests of the design read.
+        self.assertEqual(self.problems("third.yml", GOOD.encode("ascii")), [])
+        problems = self.problems("third.yaml", GOOD.encode("ascii"))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("third.yaml: a file in the folder of the workflows that is no workflow of gefe", problems[0])
 
     def test_a_file_of_another_kind_is_refused(self):
         problems = self.problems("notes.txt", b"notes\n")

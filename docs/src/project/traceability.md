@@ -430,7 +430,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-12 | Known limits | A1§2 | S3 | [0028](../adr/0028-testing-strategy.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-31 | — | DOC | — |
 | VER-13 | Proofs for the remainder | A1§3, A1§4 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | L | INS | — |
 | VER-14 | Pass or fail | B10 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
-| VER-15 | CI matrix | B2, B10, C1.4 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-06, D-09, Q-36 | M1 | STA | — |
+| VER-15 | CI matrix | B2, B10, C1.4 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md) | D-06, D-09, Q-36 | M1 | STA | 5 |
 | VER-16 | Benchmarks | C1.4, C2.4 (NFR-PERF-01, NFR-PERF-02), C2.5 | S4 | — | Q-35 | L | BEN | — |
 | VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
