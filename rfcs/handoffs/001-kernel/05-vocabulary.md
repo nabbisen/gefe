@@ -38,7 +38,7 @@ Data structures first.
 4. **`Id`**: `Id::new(u64)`, `get()`, ordered.
 5. **`Ties`**, **`rank_order`** and **`better`**: one function holds the order, and everything that ranks calls it. Each comparison of two values carries the comment that says why it is exact.
 6. **`ProtocolError`**: the seven variants of the RFC, non-exhaustive as `ConfigError` is, and with one function for each variant that builds it, in the same way.
-7. **The traits** `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate`, `Select` and `Collect`; the helpers `minimize`, `maximize` and `Mapped`; `()` as a collector; and the implementation of each trait for a reference to an implementor.
+7. **The traits** `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate`, `Select` and `Collect`; the helpers `minimize` and `maximize` with their type `OneObjective`, and `Mapped`; `()` as a collector; and the implementation of each trait for a reference to an implementor.
 8. **`Individual`**, built by `Individual::new(id, born, parents, genotype, evaluation)`, and read through its five methods.
 9. **`Ranking`**, **`RankingView`** and **`Rank`**, as the RFC has them: `new` and `Default` give a ranking of no individuals; only `sort` puts individuals in; only `choose` makes a view; the view and its ranks are invariant in the lifetime that marks them; a rank has no ordering of the standard kind.
 10. **`as_str()`** for `Direction`, `Ties` and `Fault`.
@@ -47,8 +47,9 @@ Data structures first.
 
 - **Invariant 1, total order** (`// trace: INV-01 ENG-11 TH-24`): for generated evaluations and identifiers, every two different individuals compare; the relation is antisymmetric and transitive; a valid one ranks before an invalid one; under each rule for ties.
 - **Invariant 2, no value that is not finite** (`// trace: INV-02 ENG-11`): no `Fitness` holds a NaN, an infinity or a negative zero, for generated values with the special ones among them.
-- **`better` and `rank_order` by hand with a fitness of another width:** both compare as far as both have a value, and neither panics.
-- **Two entries with the same identifier** compare as equal, whatever their evaluations.
+- **The order is total for whatever it is given** (`// trace: INV-01 SAF-22`): the property of invariant 1 also holds for generated entries that share identifiers and whose values have mixed widths, and `Ranking::sort` of such entries does not panic and ends in the order.
+- **`better` and `rank_order` by hand with a fitness of another width:** both compare the values that both have and that have an objective, the fitness with fewer of them ranks first, and neither panics.
+- **Two entries with the same identifier** compare as equal where neither evaluation ranks before the other, and by their evaluations otherwise. An entry and itself compare as equal.
 - **`Fitness::new` of no values** gives a fitness of no values, and no set of objectives accepts it: `BatchCounts::check` of unit 06 refuses it by its width, and the test of that is owed there.
 - **`ProtocolError`**: each variant has a message, and each function that builds a variant gives that variant.
 - **The generator of populations** (`// trace: VER-20`): a test counts what it produces, and fails without size one, all equal, and all invalid.
@@ -58,7 +59,7 @@ Data structures first.
 - **What must not compile**, each as an example in the documentation beside a twin that differs in one line and compiles: a selection that keeps a rank for a later call; a selection that takes `max` of two ranks.
 - **`Select` as `dyn`**: a boxed selection is used through `choose`.
 - **The helpers:** `minimize` and `maximize` name their objective `fitness`, and give the fault `undefined` for a result that is not finite; `Mapped` gives the fault of a failed mapping, and does not call the evaluator then.
-- **`Send` and `Sync`**: the one test of the crate, with the public types of this unit: for a type with a parameter, with a parameter that is both.
+- **`Send` and `Sync`**: the one test of the crate, with the public types of this unit: for a type with a parameter, with a parameter that is both. The view of a ranking is neither, and the test holds that too.
 
 ## Required documentation
 

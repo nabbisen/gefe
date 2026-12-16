@@ -92,7 +92,7 @@ Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None h
 - `Copy`: `Seed`, `Purpose`, `Id`, `Probability`, `Direction`, `Ties`, `Fault`, `StopReason`, `Status`, `Rank`. `Clone` and not `Copy`: objectives, a fitness, an individual, the reports, `Limits`, `Config`, `Scheme`, the spaces and the parts. Neither: `RootKey`, `Key`, `Rng`, the view of a ranking, the engine.
 - A function that returns a value and does nothing else is marked `#[must_use]`, and so is every type that is built in a chain. A lint holds it. A limit that is set and then dropped is then a warning, and CI treats a warning as an error.
 - An enumeration that takes its identifiers into a file or a summary has `as_str()`, which gives the identifier in lower case with underscores: `Direction`, `Ties`, `Fault`, `StopReason`, `Status`.
-- Every public type of the four crates is `Send` and `Sync` where its type parameters are: none holds a shared pointer or a cell. One test in each crate holds that for each of its public types, so that the drivers of M2 can share them between threads, and each unit adds its types to that test.
+- Every public type of the four crates is `Send` and `Sync` where its type parameters are: none holds a shared pointer or a cell. The view of a ranking is the one exception, and is neither. It lives inside one call of `choose`, and it reads a ranking without knowing the type of its genotypes, so it cannot promise what that type has not. A rank is both. One test in each crate holds that for each of its public types, so that the drivers of M2 can share them between threads, and each unit adds its types to that test.
 
 ### `gefe-math`
 
@@ -191,8 +191,9 @@ pub fn better(objectives: &Objectives, a: &Fitness, b: &Fitness) -> bool;
 - **The helpers `minimize(f)` and `maximize(f)`** name their one objective `fitness`. A search is built from the objectives that its evaluator states, `evaluator.objectives()`, so that the two cannot differ by a name that was typed twice. The example and the documentation of the engine show that form.
 - **The number of objectives** has a ceiling, because every size has a limit ([ADR-0022](../../docs/src/adr/0022-limits.md)).
 - **`Fitness`** holds one value in place, and more than one in a boxed slice. A fitness of one objective needs no allocation ([ADR-0007](../../docs/src/adr/0007-fitness-and-ordering.md)). The form is private. `Fitness::new` of no values gives a fitness of no values, which no set of objectives accepts.
-- **One function holds the order**, and everything that ranks calls it. Values are compared with `<` and `>`, each use with the comment that says why it is exact: a fitness holds no NaN and no negative zero. Two entries with the same identifier compare as equal.
-- **A fitness of another width than the objectives** does not reach either function inside a search: the check of a batch refuses it first. Called by hand with one, both functions compare as far as both have a value, and neither panics.
+- **One function holds the order**, and everything that ranks calls it. Values are compared with `<` and `>`, each use with the comment that says why it is exact: a fitness holds no NaN and no negative zero.
+- **The order is total for whatever it is given**, and not only for the individuals of one run. Two entries compare as equal only where they have the same identifier and neither evaluation ranks before the other, as an entry and itself do. `Ranking::sort` is public, and the sort of the standard library may panic on an order that is not total. The first form of this rule took one identifier for equal whatever the evaluations: tried with the compiler of the gates, 84 of 2,000 sorts of 200 entries that shared identifiers panicked, and 1,449 ended out of order.
+- **A fitness of another width than the objectives** does not reach either function inside a search: the check of a batch refuses it first. Called by hand with one, both functions compare the values that both have and that have an objective, and neither panics. Where those are equal, `better` is false both ways, and `rank_order` ranks the fitness with fewer of them first, before the identifiers decide. Without that step the order is not total: 1,973 of 2,000 sorts of entries of mixed widths panicked.
 - **`Id`** has `Id::new(u64)` and `get()`. It is ordered.
 - **`FaultCounts`** holds one 64-bit count for each kind of `Fault`, with `get(Fault) -> u64`, `total() -> u64`, and an iteration in the order in which the kinds are declared.
 
@@ -270,7 +271,7 @@ Which refusal gives which variant:
 
 ### The parts of a search, and the ranking
 
-The traits `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate` and `Collect`, the helpers, and the implementations for references are as the Core Model has them.
+The traits `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate` and `Collect`, the helpers, and the implementations for references are as the Core Model has them. `minimize` and `maximize` return a `OneObjective<F>`: a type with a name, so that an evaluator can stand in a field of a caller's own type, and one that can be printed and sent whatever kind of function `F` is. `Mapped` has its two parts as public fields, because it has nothing to check. A collector is shared as `&mut`, since `offer` changes it.
 
 **Individuals.** As the Core Model has them, built by `Individual::new(id, born, parents: &[Id], genotype, evaluation)`.
 

@@ -166,6 +166,8 @@ For two individuals `a` and `b` of one run:
 
 Identifiers are unique, so two different individuals never rank equal.
 
+The function that holds the order is total for whatever it is given, also for entries that no run produces: two entries that share an identifier, or a fitness whose number of values is not that of the objectives. It then compares the values that both have and that have an objective; the fitness with fewer of them ranks first; and the identifiers decide last. Two entries are equal only with the same identifier and with evaluations of which neither ranks first. A sort by an order that is not total may panic, and the sort of a ranking is public ([RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)).
+
 ```rust
 pub enum Ties { Older, Newer }
 ```
@@ -307,7 +309,7 @@ Helpers in `gefe-core`:
 
 | Helper | What it is |
 |---|---|
-| `minimize(f)`, `maximize(f)` | An evaluator with one objective, from a function that returns a number. A result that is not finite is the fault `undefined` |
+| `minimize(f)`, `maximize(f)` | An evaluator with one objective, from a function that returns a number: a `OneObjective<F>`. A result that is not finite is the fault `undefined` |
 | `Mapped { mapping, evaluator }` | An evaluator of genotypes, from a mapping and an evaluator of its phenotype. A failed mapping is the candidate's fault |
 | `()` as a collector | Keeps nothing |
 | Implementations for references | Each trait is implemented for a reference to an implementor, so parts can be shared without being moved |
