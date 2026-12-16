@@ -20,7 +20,7 @@ The four crates and the joint tests are complete. The ceilings of sizes are cons
 
 New: the harness and the workloads of `benches/`; the program `stress` of `joint-tests`; `docs/src/reference/limits.md`; `docs/src/project/measurements.md`.
 
-Changed: the values of the five public constants of the ceilings in `gefe-core`, `gefe-engine` and `gefe-ga`, where a provisional value did not hold; `.github/workflows/weekly.yml`, by its schedule and nothing else; `tools/checks/workflows.py` and `tools/checks/test_workflows.py`, by the event of a schedule and nothing else; `docs/src/project/development.md`, by its sentences on the schedule; `docs/src/SUMMARY.md`; `CHANGELOG.md`.
+Changed: the values of the five public constants of the ceilings in `gefe-core`, `gefe-engine` and `gefe-ga`, where a provisional value did not hold; `.github/workflows/weekly.yml`, by its schedule with the comment at its head, and nothing else; `tools/checks/workflows.py` and `tools/checks/test_workflows.py`, by the event of a schedule and nothing else; `docs/src/project/development.md`, by its sentences on the schedule; `docs/src/SUMMARY.md`; `CHANGELOG.md`.
 
 **Reviewed before the main branch: the schedule of the weekly workflow, with the event of a schedule in the check of the workflows.** It is a commit of its own, and the request names it.
 
