@@ -80,7 +80,7 @@ Each gate is a subcommand of `tools/gate.py`.
 | `deny` | Advisories, licenses, sources and bans, with `cargo-deny` and `deny.toml` | With every push; weekly; before a push, when a manifest or the lock file changed |
 | `docs` | The tests of the tools of the documentation; the generated pages are up to date; the checks of the documentation; the book builds; the API documentation builds without a warning | With every push; before a push |
 | `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance | Weekly, on each platform |
-| `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target | Weekly |
+| `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target, each test in a process of its own | Weekly |
 | `latest` | The tests with the newest stable compiler that is installed. A notice, and no gate | Weekly |
 | `mutants` | Mutation testing of the four crates. It passes only where no mutant was missed | At the end of a milestone |
 | `bench` | The benchmark programs | When measurements are taken |
@@ -264,7 +264,7 @@ fn the_root_of_a_square_is_the_number() {
 - **A strategy states the size of a collection.** Where none is stated, the library takes a default range, which it reads from the environment, whatever the configuration of the module says. The check refuses the name of that range. A strategy that takes it without naming it, such as `any::<Vec<u8>>()`, is found by a review.
 - **A package that gets its first property test** copies `src/property_config.rs` and `src/property_config/tests.rs` from a package that has them, as they are. The check compares the copies.
 - **A test that counts what a generator makes** states the least number of each kind that it expects. That number is five standard deviations of a count of that size below the mean, rounded down to tens. Where the ranges of the generator give the chance of a kind, the mean is that chance times the cases. Otherwise it is the mean of the counts of eight seeds: `least_count`, beside `count` in the module of each crate that counts, measures it and gives the number, which is then written into the test. One count is one draw: taken from a single seed, a least number can lie three standard deviations below what the generator makes, and the pass with fresh seeds then fails now and then without a fault. A kind whose least number would be below 10 is made more often by its generator, or counted over more cases. A count that a property test makes of its own cases has the seed of that test alone: its least number keeps a wider distance, and a comment beside it says from what count it was set.
-- **Under the interpreter**, a test runs at most 32 cases. A test that needs more to show anything is marked `#[cfg_attr(miri, ignore)]`.
+- **Under the interpreter**, a test runs at most 32 cases. A test that needs more to show anything is marked `#[cfg_attr(miri, ignore)]`, and the gate names each test that is marked so. Each test runs in a process of its own there. The interpreter gives a process of a 32-bit target 4 GiB of addresses and gives none back, so a test has them for itself. One that needs more fails the gate, and is made smaller.
 
 ## Dependencies of development
 
