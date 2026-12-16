@@ -166,7 +166,7 @@ For two individuals `a` and `b` of one run:
 
 Identifiers are unique, so two different individuals never rank equal.
 
-The function that holds the order is total for whatever it is given, also for entries that no run produces: two entries that share an identifier, or a fitness whose number of values is not that of the objectives. It then compares the values that both have and that have an objective; the fitness with fewer of them ranks first; and the identifiers decide last. Two entries are equal only with the same identifier and with evaluations of which neither ranks first. A sort by an order that is not total may panic, and the sort of a ranking is public ([RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)).
+The function that holds the order is total for whatever it is given, also for entries that no run produces: two entries that share an identifier, or a fitness whose number of values is not that of the objectives. It then compares the values that both have and that have an objective; the fitness with more of them ranks first, so that a fitness of no values ranks after every other fitness; and the identifiers decide last. Two entries are equal only with the same identifier and with evaluations of which neither ranks first. A sort by an order that is not total may panic, and the sort of a ranking is public ([RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)).
 
 ```rust
 pub enum Ties { Older, Newer }
@@ -244,14 +244,15 @@ pub trait Collect<G> {
 }
 ```
 
-A population in rank order is a type. Nothing but its one sort puts individuals in, so the order holds by the type, and no search has to remember it. A selection is asked through the ranking, sees a view of it, and returns a rank of that view:
+A population in rank order is a type. Nothing but its one sort puts individuals in, so the order holds by the type, and no search has to remember it. The ranking remembers the directions of the objectives that it was sorted under, so no later call states them a second time. A selection is asked through the ranking, sees a view of it, and returns a rank of that view:
 
 ```rust
 /// Individuals in rank order, best first.
 pub struct Ranking<G> { /* ... */ }
 
 impl<G> Ranking<G> {
-    pub fn new() -> Ranking<G>;
+    /// A ranking of no individuals, under `objectives`.
+    pub fn empty(objectives: &Objectives) -> Ranking<G>;
     /// The individuals, ranked by the one order.
     pub fn sort(objectives: &Objectives, ties: Ties, individuals: Vec<Individual<G>>) -> Ranking<G>;
     pub fn as_slice(&self) -> &[Individual<G>];
@@ -259,8 +260,7 @@ impl<G> Ranking<G> {
     pub fn truncate(&mut self, len: usize);
     pub fn into_vec(self) -> Vec<Individual<G>>;
     /// Asks the selection for one parent. Nothing for an empty ranking.
-    pub fn choose<S: Select + ?Sized>(&self, objectives: &Objectives, select: &S, rng: &mut Rng)
-        -> Option<&Individual<G>>;
+    pub fn choose<S: Select + ?Sized>(&self, select: &S, rng: &mut Rng) -> Option<&Individual<G>>;
 }
 
 /// What a selection sees of a ranking: its evaluations in rank order. Never empty.
@@ -268,7 +268,8 @@ pub struct RankingView<'v> { /* ... */ }
 
 impl<'v> RankingView<'v> {
     pub fn len(&self) -> NonZeroUsize;
-    pub fn objectives(&self) -> &Objectives;
+    /// The directions of the objectives that the ranking was sorted under, in their order.
+    pub fn directions(&self) -> impl Iterator<Item = Direction>;
     /// The first rank.
     pub fn best(&self) -> Rank<'v>;
     /// The rank at a position, counted from the best at 0. Nothing beyond the last.
@@ -289,7 +290,7 @@ impl<'v> Rank<'v> {
 }
 ```
 
-The lifetime `'v` is the mark of one view. The view and its ranks are invariant in it, and each call of `choose` makes a view with a mark of its own. A `Rank<'v>` therefore exists only for a position of the view that the selection was given: a selection cannot return the rank of another view, or one kept from an earlier call, because such code does not compile. So a selection cannot return a rank outside the population, and the engine needs no error for one.
+The lifetime `'v` is the mark of one view. A selection is written for every mark, and a rank is had from a view and cannot be made in another way. A `Rank<'v>` therefore exists only for a position of the view that the selection was given: a selection cannot return the rank of another view, or one kept from an earlier call, because such code does not compile. So a selection cannot return a rank outside the population, and the engine needs no error for one. The view and its ranks are also invariant in the mark, as a second lock: the ranks of two views cannot be compared. The promise is as strong as the compiler's check of lifetimes ([RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)).
 
 Only `choose` makes a view, and it finds the individual of the rank itself. No search writes that step, and none can look a rank up in another list. A rank has no ordering of the standard kind: the better rank has the smaller position, and `max` of two ranks would be the worse one. `ranks_before` and `better_of` say what they return.
 
@@ -299,10 +300,10 @@ Contracts that the types do not express, and that property tests check for every
 
 | Trait | Contract |
 |---|---|
-| `Init`, `Crossover`, `Mutate`, `Vary` | The result satisfies the invariants of its type, and the limits and the search space of its representation. The result depends only on the arguments and on what is drawn from `rng` |
+| `Init`, `Crossover`, `Mutate`, `Vary` | The result satisfies the invariants of its type, and the limits and the search space of its representation. The result depends only on the part itself, which does not change, on the arguments, and on what is drawn from `rng` |
 | `Mapping` | Deterministic. Does not panic for any genotype that satisfies its invariants |
 | `Evaluate` | Deterministic: the same candidate gives the same evaluation, on every call, on every thread and in every process. `objectives()` returns the same list every time. An evaluator that needs randomness derives it from the candidate. The two drivers of the library check a part of this contract in every run, by evaluating a sample of candidates twice ([Execution](execution.md#the-loop)) |
-| `Select` | The result depends only on the arguments and on what is drawn from `rng` |
+| `Select` | The result depends only on the part itself, which does not change, on the arguments, and on what is drawn from `rng` |
 | `Collect` | What it keeps is bounded by a rule that it states, and depends only on the individuals it was offered and their order |
 
 Helpers in `gefe-core`:
@@ -313,6 +314,7 @@ Helpers in `gefe-core`:
 | `Mapped { mapping, evaluator }` | An evaluator of genotypes, from a mapping and an evaluator of its phenotype. A failed mapping is the candidate's fault |
 | `()` as a collector | Keeps nothing |
 | Implementations for references | Each trait is implemented for a reference to an implementor, so parts can be shared without being moved |
+| Implementations for boxes | Each trait is implemented for a `Box` of an implementor, so a part that is chosen at run time, such as a `Box<dyn Select>`, is a part |
 
 Standard parts in `gefe-engine`. Each is built by a constructor that checks its settings; none has a public field.
 

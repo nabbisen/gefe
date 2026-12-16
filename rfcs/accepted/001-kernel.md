@@ -57,7 +57,7 @@ The contribution policy of the repository (decision D-11) is due with this miles
 
 The design pages leave the names of builders and helper methods to this RFC. It settles more than names at the points below. Each changes a design page and no record, and the page is brought into line in the same change. Most of them close a way in which a call that compiles could give a wrong result without an error.
 
-1. **A population in rank order is a type, `Ranking`.** Only its one sort puts individuals in. A selection is asked through it, sees a view that carries a mark, and returns a rank of that view. This takes the place of a view that "only the engine can make": the engine is in another crate, and with a public constructor the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) would not hold. A `Rank` has no ordering of the standard kind, so that `max` of two ranks does not compile.
+1. **A population in rank order is a type, `Ranking`.** Only its one sort puts individuals in, and the ranking remembers the directions of the objectives that it was sorted under, so that no later call states them a second time. A selection is asked through it, sees a view that carries a mark, and returns a rank of that view. This takes the place of a view that "only the engine can make": the engine is in another crate, and with a public constructor the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) would not hold. A `Rank` has no ordering of the standard kind, so that `max` of two ranks does not compile.
 2. **A chance is a type, `Probability`.** `Rng::chance`, the standard variation and every mutation take it.
 3. **A key makes one stream.** `RootKey`, `Key` and `Rng` are neither `Clone` nor `Copy`, and `stream` takes its key.
 4. **`Ties` is a type of `gefe-core`**, because the order is defined there. `gefe-engine` does not export it a second time: an item has one path among the crates of the core layer, and the facade of M2 is where everything is found under one name.
@@ -89,7 +89,7 @@ Each crate begins with `#![no_std]`, and names `alloc` where it needs it. None h
 **What holds for every public type and function:**
 
 - Every public type implements `Debug`. A lint holds it.
-- `Copy`: `Seed`, `Purpose`, `Id`, `Probability`, `Direction`, `Ties`, `Fault`, `StopReason`, `Status`, `Rank`. `Clone` and not `Copy`: objectives, a fitness, an individual, the reports, `Limits`, `Config`, `Scheme`, the spaces and the parts. Neither: `RootKey`, `Key`, `Rng`, the view of a ranking, the engine.
+- `Copy`: `Seed`, `Purpose`, `Id`, `Probability`, `Direction`, `Ties`, `Fault`, `StopReason`, `Status`, `Rank`. `Clone` and not `Copy`: objectives, a fitness, an individual, a ranking, the counts of faults, the two errors, the reports, `Limits`, `Config`, `Scheme`, the spaces and the parts. Neither: `RootKey`, `Key`, `Rng`, the view of a ranking, the engine.
 - A function that returns a value and does nothing else is marked `#[must_use]`, and so is every type that is built in a chain. A lint holds it. A limit that is set and then dropped is then a warning, and CI treats a warning as an error.
 - An enumeration that takes its identifiers into a file or a summary has `as_str()`, which gives the identifier in lower case with underscores: `Direction`, `Ties`, `Fault`, `StopReason`, `Status`.
 - Every public type of the four crates is `Send` and `Sync` where its type parameters are: none holds a shared pointer or a cell. The view of a ranking is the one exception, and is neither. It lives inside one call of `choose`, and it reads a ranking without knowing the type of its genotypes, so it cannot promise what that type has not. A rank is both. One test in each crate holds that for each of its public types, so that the drivers of M2 can share them between threads, and each unit adds its types to that test.
@@ -193,7 +193,7 @@ pub fn better(objectives: &Objectives, a: &Fitness, b: &Fitness) -> bool;
 - **`Fitness`** holds one value in place, and more than one in a boxed slice. A fitness of one objective needs no allocation ([ADR-0007](../../docs/src/adr/0007-fitness-and-ordering.md)). The form is private. `Fitness::new` of no values gives a fitness of no values, which no set of objectives accepts.
 - **One function holds the order**, and everything that ranks calls it. Values are compared with `<` and `>`, each use with the comment that says why it is exact: a fitness holds no NaN and no negative zero.
 - **The order is total for whatever it is given**, and not only for the individuals of one run. Two entries compare as equal only where they have the same identifier and neither evaluation ranks before the other, as an entry and itself do. `Ranking::sort` is public, and the sort of the standard library may panic on an order that is not total. The first form of this rule took one identifier for equal whatever the evaluations: tried with the compiler of the gates, 84 of 2,000 sorts of 200 entries that shared identifiers panicked, and 1,449 ended out of order.
-- **A fitness of another width than the objectives** does not reach either function inside a search: the check of a batch refuses it first. Called by hand with one, both functions compare the values that both have and that have an objective, and neither panics. Where those are equal, `better` is false both ways, and `rank_order` ranks the fitness with fewer of them first, before the identifiers decide. Without that step the order is not total: 1,973 of 2,000 sorts of entries of mixed widths panicked.
+- **A fitness of another width than the objectives** does not reach either function inside a search: the check of a batch refuses it first. Called by hand with one, both functions compare the values that both have and that have an objective, and neither panics. Where those are equal, `better` is false both ways, and `rank_order` ranks the fitness with more of them first, before the identifiers decide. So a fitness that lacks a value loses its ties, and a fitness of no values ranks after every other fitness and before every fault. Without that step the order is not total: 1,973 of 2,000 sorts of entries of mixed widths panicked. The first form of the step ranked the fitness with fewer values first. It was as total, and it made a fitness of no values the first of every ranking, ahead of a candidate with an error of 0: a second reviewer showed it, and showed by a search over 21.8 million triples that the order with the step turned round is total too.
 - **`Id`** has `Id::new(u64)` and `get()`. It is ordered.
 - **`FaultCounts`** holds one 64-bit count for each kind of `Fault`, with `get(Fault) -> u64`, `total() -> u64`, and an iteration in the order in which the kinds are declared.
 
@@ -271,19 +271,19 @@ Which refusal gives which variant:
 
 ### The parts of a search, and the ranking
 
-The traits `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate` and `Collect`, the helpers, and the implementations for references are as the Core Model has them. `minimize` and `maximize` return a `OneObjective<F>`: a type with a name, so that an evaluator can stand in a field of a caller's own type, and one that can be printed and sent whatever kind of function `F` is. `Mapped` has its two parts as public fields, because it has nothing to check. A collector is shared as `&mut`, since `offer` changes it.
+The traits `Init`, `Crossover`, `Mutate`, `Vary`, `Mapping`, `Evaluate` and `Collect`, the helpers, and the implementations for references and for boxes are as the Core Model has them. `minimize` and `maximize` return a `OneObjective<F>`: a type with a name, so that an evaluator can stand in a field of a caller's own type, and one that can be printed whatever kind of function `F` is, and sent where `F` can be. `Mapped` has its two parts as public fields, because it has nothing to check. A collector is shared as `&mut`, since `offer` changes it.
 
 **Individuals.** As the Core Model has them, built by `Individual::new(id, born, parents: &[Id], genotype, evaluation)`.
 
-**A population in rank order** is a type. Nothing but its sort puts individuals in, so the order always holds, and no search has to remember it.
+**A population in rank order** is a type. Nothing but its sort puts individuals in, so the order always holds, and no search has to remember it. The ranking remembers the directions of the objectives that it was sorted under.
 
 ```rust
 /// Individuals in rank order, best first.
 pub struct Ranking<G> { /* ... */ }
 
 impl<G> Ranking<G> {
-    /// A ranking of no individuals. `Default` gives the same.
-    pub fn new() -> Ranking<G>;
+    /// A ranking of no individuals, under `objectives`.
+    pub fn empty(objectives: &Objectives) -> Ranking<G>;
     /// The individuals, ranked by the one order.
     pub fn sort(objectives: &Objectives, ties: Ties, individuals: Vec<Individual<G>>) -> Ranking<G>;
     pub fn len(&self) -> usize;
@@ -294,12 +294,7 @@ impl<G> Ranking<G> {
     pub fn truncate(&mut self, len: usize);
     pub fn into_vec(self) -> Vec<Individual<G>>;
     /// Asks the selection for one parent. Nothing for an empty ranking.
-    pub fn choose<S: Select + ?Sized>(
-        &self,
-        objectives: &Objectives,
-        select: &S,
-        rng: &mut Rng,
-    ) -> Option<&Individual<G>>;
+    pub fn choose<S: Select + ?Sized>(&self, select: &S, rng: &mut Rng) -> Option<&Individual<G>>;
 }
 
 /// What a selection sees of a ranking: its evaluations in rank order. Never empty.
@@ -307,7 +302,8 @@ pub struct RankingView<'v> { /* ... */ }
 
 impl<'v> RankingView<'v> {
     pub fn len(&self) -> NonZeroUsize;
-    pub fn objectives(&self) -> &Objectives;
+    /// The directions of the objectives that the ranking was sorted under, in their order.
+    pub fn directions(&self) -> impl Iterator<Item = Direction>;
     /// The first rank.
     pub fn best(&self) -> Rank<'v>;
     /// The rank at a position, counted from the best at 0. Nothing beyond the last.
@@ -334,7 +330,10 @@ pub trait Select {
 }
 ```
 
-- **The lifetime `'v` is the mark of one view.** The view and its ranks are invariant in it, and each call of `choose` makes a view with a mark of its own. A `Rank<'v>` can therefore come only from the view that the selection was given. A selection cannot return the rank of another view, or one that it kept from an earlier call: such code does not compile. This is how the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) is held without a check at run time and without `unsafe`.
+- **The lifetime `'v` is the mark of one view.** Two things hold it. A selection is written for every mark: `select` has the lifetime as a parameter of its own, so it knows nothing about the mark of the call. And a rank has no public constructor: it is had from a view. So the only rank that a selection can return is one that it got from the view that it was given, in that call. It cannot return the rank of another view, or one that it kept from an earlier call: such code does not compile. This is how the promise of [ADR-0005](../../docs/src/adr/0005-engine-control.md) is held without a check at run time and without `unsafe`.
+- **The view and its ranks are also invariant in the mark.** That is a second lock, and it is not what holds the promise above: a second reviewer made the mark covariant, and every attack on the promise still failed to compile. What invariance adds is that a rank cannot be passed off as one of a shorter mark, and that the ranks of two views cannot be compared.
+- **The promise is as strong as the compiler's check of lifetimes.** That check has a known defect of long standing, through which code that is written for the purpose changes a lifetime without `unsafe`. It is not a defect of this design, and it defeats every guarantee by lifetimes. A selection that goes around the check in that way gets nothing from `choose`, or the individual at that position of the ranking that is asked: never an individual of another population, and no panic. `choose` is written so, and stays so.
+- **A ranking remembers the directions of the objectives that it was sorted under,** and `choose` reads them from it. The first form took the objectives a second time in `choose`. A call with other objectives compiled, and the view then told the selection a direction that its ranks did not have. Names are not remembered: nothing that is computed from a ranking depends on one. A ranking of no individuals is made by `Ranking::empty(objectives)`, and there is no `Default`: a ranking without objectives would have nothing to remember.
 - **Only `choose` makes a view.** It asks the selection and finds the individual of the rank itself, so no search writes that step, and none can look a rank up in another list.
 - **`draw` is one bounded draw:** the rank at `index` of the length of the view. `Tournament` calls it once for each rank that it draws, so the number and the order of its draws are fixed.
 - **A rank has no `Ord`.** A better rank has the smaller position, and with the standard ordering `a.max(b)` would be the worse of the two. `ranks_before` and `better_of` say what they return.
@@ -784,7 +783,7 @@ Setting CI up is the first use of a service outside the project. It needs the ow
 - **A test names what it shows.** The line above a test, or above a group of them, is a comment of the form `// trace: ENG-09 INV-05 TH-24 LIM-population`. It lists requirement rows, threats, invariants and limits. `INV-01` to `INV-12` are the twelve invariants of the Core Model, in its order. The names of the limits are those of the table above. A fail-closed row is named by its requirement row. A line counts where it stands directly above a test that runs with every change, or above a group of such tests: a module. A property test is an ordinary test, and the block form of the test library is not used. Only attributes and comments stand between, each attribute on one line. Above a helper, or above a test that is ignored or left out by a flag, it is an error, and so are a line of another spelling, a name twice in one line, and two lines above one item. A test that only the interpreter leaves out runs with every change, and counts. The self-tests of the scripts under `tools/` name what they show in the same way, with `# trace:` above a test function or a class of them: this is how the answers to the threats that a gate holds, such as TH-32 and TH-49, get the test that names them. This is how the traceability matrix takes the names of tests, which [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) left to this RFC: the generator of the documentation reads these lines, fills the test column of the matrix, writes the page of traced tests, and fails on a line that is wrong. It reads the sources as formatted text. The generator was extended with this RFC, with tests of its own. The two generated pages change with the tests: a unit that adds, renames or removes a traced test runs the generator and commits what it wrote, and `gate.py docs` fails where the pages are not up to date.
 - **Each generator has a test** that counts what it produces, as the Testing Strategy lists for numbers, for seeds, labels and bounds, and for populations.
 - **Invariant 10, bounded state,** is tested with a genotype type that counts how many of its values exist. After every generation the count is at most what the configuration allows: the population, one batch and the champion.
-- **What must not compile** is shown by an example in the documentation that is marked so, beside a twin that differs in one line and compiles. Without the twin, the example would also pass for a name that was misspelled. M1 has these: a key that is used after its stream was made; a match on `Purpose` or on `ConfigError` without a last arm; a variant of `ConfigError` that is written out; a selection that keeps a rank for a later call; and a selection that takes `max` of two ranks. That a type is neither `Clone` nor `Copy` is shown without a failing build, by a test that asks the compiler whether the type has the trait.
+- **What must not compile** is shown by an example in the documentation that is marked so, beside a twin that differs in one line and compiles. Without the twin, the example would also pass for a name that was misspelled. M1 has these: a key that is used after its stream was made; a match on `Purpose` or on `ConfigError` without a last arm; a variant of `ConfigError` that is written out; a selection that keeps a rank for a later call; a selection that takes `max` of two ranks; a rank and a view that are passed off as ones of a shorter mark; a ranking that is made from a list without the sort; and a rank that is written out. That a type is neither `Clone` nor `Copy`, and that a fitness and a rank have no ordering of the standard kind, is shown without a failing build, by a test that asks the compiler whether the type has the trait.
 - **A refused call changes nothing.** For each refusal of the protocol, a test compares what can be observed before and after: the population, the champion, the number of the generation, the next batch, and what the collector was offered.
 
 ### Benchmarks
