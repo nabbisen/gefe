@@ -1,18 +1,25 @@
 //! What holds for every public type of the crate.
 
+use core::cell::Cell;
 use core::marker::PhantomData;
 use std::collections::{BTreeMap, HashSet};
+use std::rc::Rc;
 
 use gefe_core::{ConfigError, Key, Probability, Purpose, Rng, RootKey, Seed};
+use gefe_core::{Direction, Evaluation, Fault, FaultCounts, Fitness, Id, Individual, Mapped};
+use gefe_core::{Objective, Objectives, OneObjective, ProtocolError, Rank, Ranking, RankingView};
+use gefe_core::{Select, Ties, minimize};
 
-/// Asks the compiler whether a type can be cloned or copied, without a build
-/// that fails: the constants of the type itself are found first where the
+/// Asks the compiler whether a type can be cloned, copied, sent or shared,
+/// without a build that fails: the constants of the type itself are found first where the
 /// type has the trait, and those of `Otherwise` where it has not.
 struct Asked<T>(PhantomData<T>);
 
 trait Otherwise {
     const CLONE: bool = false;
     const COPY: bool = false;
+    const SEND: bool = false;
+    const SYNC: bool = false;
 }
 
 impl<T> Otherwise for Asked<T> {}
@@ -23,6 +30,14 @@ impl<T: Clone> Asked<T> {
 
 impl<T: Copy> Asked<T> {
     const COPY: bool = true;
+}
+
+impl<T: Send> Asked<T> {
+    const SEND: bool = true;
+}
+
+impl<T: Sync> Asked<T> {
+    const SYNC: bool = true;
 }
 
 /// A root key, a key and a stream can be neither cloned nor copied: one that
@@ -70,6 +85,146 @@ fn every_public_type_is_send_and_sync() {
     is_send_and_sync::<Rng>();
     is_send_and_sync::<Probability>();
     is_send_and_sync::<ConfigError>();
+    is_send_and_sync::<ProtocolError>();
+    is_send_and_sync::<Direction>();
+    is_send_and_sync::<Objective>();
+    is_send_and_sync::<Objectives>();
+    is_send_and_sync::<Fitness>();
+    is_send_and_sync::<Evaluation>();
+    is_send_and_sync::<Ties>();
+    is_send_and_sync::<Fault>();
+    is_send_and_sync::<FaultCounts>();
+    is_send_and_sync::<Id>();
+    is_send_and_sync::<Rank<'_>>();
+    // A type with a parameter, with a parameter that is both.
+    is_send_and_sync::<Individual<Vec<f64>>>();
+    is_send_and_sync::<Ranking<Vec<f64>>>();
+    is_send_and_sync::<OneObjective<fn(&f64) -> f64>>();
+    is_send_and_sync::<Mapped<u8, OneObjective<fn(&f64) -> f64>>>();
+}
+
+/// The one exception: a view of a ranking is neither sent nor shared. It
+/// lives inside one call, and reads a ranking of genotypes whose type it
+/// does not know, so it cannot promise what that type has not.
+#[test]
+fn a_view_of_a_ranking_is_neither_sent_nor_shared_and_a_rank_is_both() {
+    // (the type, whether it can be sent, whether it can be shared)
+    let asked = [
+        (
+            "RankingView",
+            Asked::<RankingView<'_>>::SEND,
+            Asked::<RankingView<'_>>::SYNC,
+        ),
+        ("Rank", Asked::<Rank<'_>>::SEND, Asked::<Rank<'_>>::SYNC),
+        // The question sees what it should see: a type with a parameter is
+        // what its parameter is.
+        (
+            "Individual<Rc<u8>>",
+            Asked::<Individual<Rc<u8>>>::SEND,
+            Asked::<Individual<Rc<u8>>>::SYNC,
+        ),
+        (
+            "Ranking<Cell<u8>>",
+            Asked::<Ranking<Cell<u8>>>::SEND,
+            Asked::<Ranking<Cell<u8>>>::SYNC,
+        ),
+        (
+            "Ranking<u8>",
+            Asked::<Ranking<u8>>::SEND,
+            Asked::<Ranking<u8>>::SYNC,
+        ),
+    ];
+    let expected = [
+        ("RankingView", false, false),
+        ("Rank", true, true),
+        ("Individual<Rc<u8>>", false, false),
+        ("Ranking<Cell<u8>>", true, false),
+        ("Ranking<u8>", true, true),
+    ];
+    assert_eq!(asked, expected);
+}
+
+/// Which types of the vocabulary are copied, which are cloned, and which
+/// are neither.
+#[test]
+fn the_types_of_the_vocabulary_are_copied_or_cloned_as_the_design_says() {
+    type Function = fn(&f64) -> f64;
+    // (the type, whether it can be cloned, whether it can be copied)
+    let asked = [
+        ("Id", Asked::<Id>::CLONE, Asked::<Id>::COPY),
+        (
+            "Direction",
+            Asked::<Direction>::CLONE,
+            Asked::<Direction>::COPY,
+        ),
+        ("Ties", Asked::<Ties>::CLONE, Asked::<Ties>::COPY),
+        ("Fault", Asked::<Fault>::CLONE, Asked::<Fault>::COPY),
+        ("Rank", Asked::<Rank<'_>>::CLONE, Asked::<Rank<'_>>::COPY),
+        (
+            "Objective",
+            Asked::<Objective>::CLONE,
+            Asked::<Objective>::COPY,
+        ),
+        (
+            "Objectives",
+            Asked::<Objectives>::CLONE,
+            Asked::<Objectives>::COPY,
+        ),
+        ("Fitness", Asked::<Fitness>::CLONE, Asked::<Fitness>::COPY),
+        (
+            "FaultCounts",
+            Asked::<FaultCounts>::CLONE,
+            Asked::<FaultCounts>::COPY,
+        ),
+        (
+            "ProtocolError",
+            Asked::<ProtocolError>::CLONE,
+            Asked::<ProtocolError>::COPY,
+        ),
+        (
+            "Individual<u8>",
+            Asked::<Individual<u8>>::CLONE,
+            Asked::<Individual<u8>>::COPY,
+        ),
+        (
+            "Ranking<u8>",
+            Asked::<Ranking<u8>>::CLONE,
+            Asked::<Ranking<u8>>::COPY,
+        ),
+        (
+            "OneObjective",
+            Asked::<OneObjective<Function>>::CLONE,
+            Asked::<OneObjective<Function>>::COPY,
+        ),
+        (
+            "Mapped",
+            Asked::<Mapped<u8, u8>>::CLONE,
+            Asked::<Mapped<u8, u8>>::COPY,
+        ),
+        (
+            "RankingView",
+            Asked::<RankingView<'_>>::CLONE,
+            Asked::<RankingView<'_>>::COPY,
+        ),
+    ];
+    let expected = [
+        ("Id", true, true),
+        ("Direction", true, true),
+        ("Ties", true, true),
+        ("Fault", true, true),
+        ("Rank", true, true),
+        ("Objective", true, false),
+        ("Objectives", true, false),
+        ("Fitness", true, false),
+        ("FaultCounts", true, false),
+        ("ProtocolError", true, false),
+        ("Individual<u8>", true, false),
+        ("Ranking<u8>", true, false),
+        ("OneObjective", true, false),
+        ("Mapped", true, false),
+        ("RankingView", false, false),
+    ];
+    assert_eq!(asked, expected);
 }
 
 #[test]
@@ -81,6 +236,23 @@ fn every_public_type_can_be_printed_in_a_message() {
     can_be_printed::<Rng>();
     can_be_printed::<Probability>();
     can_be_printed::<ConfigError>();
+    can_be_printed::<ProtocolError>();
+    can_be_printed::<Direction>();
+    can_be_printed::<Objective>();
+    can_be_printed::<Objectives>();
+    can_be_printed::<Fitness>();
+    can_be_printed::<Ties>();
+    can_be_printed::<Fault>();
+    can_be_printed::<FaultCounts>();
+    can_be_printed::<Id>();
+    can_be_printed::<Rank<'_>>();
+    can_be_printed::<RankingView<'_>>();
+    can_be_printed::<Individual<Vec<f64>>>();
+    can_be_printed::<Ranking<Vec<f64>>>();
+    can_be_printed::<Mapped<u8, u8>>();
+    // Whatever its function is: a closure cannot be printed itself.
+    fn printed<T: core::fmt::Debug>(_: &T) {}
+    printed(&minimize(|x: &f64| *x));
 }
 
 /// What another crate can do: a root key from a seed, the key of a purpose,
@@ -146,4 +318,62 @@ fn a_purpose_as_a_number_is_its_label() {
     assert_eq!(Purpose::Caller as u64, 4);
     assert_eq!(Purpose::DomainPoints as u64, 5);
     assert_eq!(Purpose::TestVectors as u64, 6);
+}
+
+/// What a search of a caller's own does with the vocabulary, from another
+/// crate: objectives, individuals with identifiers of its own, a ranking, a
+/// selection of its own, and the errors that it raises.
+// trace: ARC-05 API-06
+#[test]
+fn a_search_of_a_callers_own_can_be_written_with_the_public_items() {
+    /// The worse of two drawn ranks.
+    struct WorseOfTwo;
+
+    impl Select for WorseOfTwo {
+        fn select<'v>(&self, view: &RankingView<'v>, rng: &mut Rng) -> Rank<'v> {
+            let (a, b) = (view.draw(rng), view.draw(rng));
+            if a.ranks_before(&b) { b } else { a }
+        }
+    }
+
+    let evaluator = minimize(|genotype: &Vec<f64>| genotype.iter().map(|x| x * x).sum());
+    let objectives = gefe_core::Evaluate::objectives(&evaluator);
+    let genotypes = [vec![3.0, 4.0], vec![0.0, 1.0], vec![f64::MAX, f64::MAX]];
+    let individuals: Vec<Individual<Vec<f64>>> = genotypes
+        .into_iter()
+        .zip(0..)
+        .map(|(genotype, number)| {
+            let evaluation = gefe_core::Evaluate::evaluate(&evaluator, &genotype);
+            Individual::new(Id::new(number), 0, &[], genotype, evaluation)
+        })
+        .collect();
+    let ranking = Ranking::sort(&objectives, Ties::Older, individuals);
+    let order: Vec<u64> = ranking
+        .as_slice()
+        .iter()
+        .map(|individual| individual.id().get())
+        .collect();
+    assert_eq!(order, [1, 0, 2]);
+    assert_eq!(ranking.as_slice()[2].evaluation(), &Err(Fault::Undefined));
+
+    let mut rng = RootKey::from_seed(Seed(4))
+        .for_purpose(Purpose::Caller)
+        .stream();
+    let parent = ranking.choose(&objectives, &WorseOfTwo, &mut rng);
+    assert!(parent.is_some());
+
+    // The errors that such a search raises, and how they are read.
+    let error = ProtocolError::batch_size(3, 2);
+    assert!(matches!(
+        error,
+        ProtocolError::BatchSize {
+            expected: 3,
+            got: 2,
+            ..
+        }
+    ));
+    assert!(matches!(
+        ProtocolError::nothing_asked(),
+        ProtocolError::NothingAsked { .. }
+    ));
 }

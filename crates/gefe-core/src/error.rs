@@ -1,4 +1,4 @@
-//! The error of a setting.
+//! The error of a setting, and the error of the protocol.
 
 use core::fmt;
 
@@ -362,3 +362,332 @@ impl fmt::Display for ConfigError {
 }
 
 impl core::error::Error for ConfigError {}
+
+/// A call that breaks the protocol between a search and the code that drives
+/// it, or a search that found itself broken.
+///
+/// A search is driven in turns: it is asked for a batch of candidates, and
+/// told their evaluations. This error is returned where a turn does not fit:
+/// by `tell`, by `step`, and by the functions that build a report.
+///
+/// It is no fault of a candidate. A candidate that cannot be evaluated has a
+/// [`Fault`](crate::Fault), and the search goes on. This error says that the
+/// calling code, the evaluator or the search itself has a defect.
+///
+/// # Reading an error
+///
+/// A later version of gefe can add a variant, and a field to a variant. Code
+/// that reads an error therefore matches a variant with `..`, also one
+/// without a field, and has an arm for the variants that it does not know:
+///
+/// ```
+/// use gefe_core::ProtocolError;
+///
+/// fn is_a_defect_of_the_search(error: &ProtocolError) -> bool {
+///     match error {
+///         ProtocolError::BrokenInvariant { .. } => true,
+///         ProtocolError::NothingAsked { .. } | ProtocolError::BatchSize { .. } => false,
+///         ProtocolError::FitnessWidth { .. } | ProtocolError::ObjectiveCount { .. } => false,
+///         ProtocolError::ObjectiveMismatch { .. } | ProtocolError::NoFurtherGeneration { .. } => false,
+///         _ => false,
+///     }
+/// }
+/// assert!(is_a_defect_of_the_search(&ProtocolError::broken_invariant("counts add up")));
+/// ```
+///
+/// Without that last arm, this does not compile:
+///
+/// ```compile_fail
+/// use gefe_core::ProtocolError;
+///
+/// fn is_a_defect_of_the_search(error: &ProtocolError) -> bool {
+///     match error {
+///         ProtocolError::BrokenInvariant { .. } => true,
+///         ProtocolError::NothingAsked { .. } | ProtocolError::BatchSize { .. } => false,
+///         ProtocolError::FitnessWidth { .. } | ProtocolError::ObjectiveCount { .. } => false,
+///         ProtocolError::ObjectiveMismatch { .. } | ProtocolError::NoFurtherGeneration { .. } => false,
+///     }
+/// }
+/// assert!(is_a_defect_of_the_search(&ProtocolError::broken_invariant("counts add up")));
+/// ```
+///
+/// # Making an error
+///
+/// Each variant has a function that makes it, named like the variant in lower
+/// case with underscores, with the fields in their order. A search of a
+/// caller's own calls these functions: another crate cannot write a variant
+/// in the variant's own syntax, because a field may be added.
+///
+/// ```
+/// use gefe_core::ProtocolError;
+///
+/// let error = ProtocolError::batch_size(100, 99);
+/// assert!(matches!(error, ProtocolError::BatchSize { expected: 100, got: 99, .. }));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ProtocolError {
+    /// `tell` was called, and no batch had been asked for.
+    #[non_exhaustive]
+    NothingAsked,
+    /// The number of evaluations is not the size of the batch.
+    #[non_exhaustive]
+    BatchSize {
+        /// The number of candidates in the batch.
+        expected: u64,
+        /// The number of evaluations that were given.
+        got: u64,
+    },
+    /// The evaluation at `index` has another number of values than there are
+    /// objectives.
+    #[non_exhaustive]
+    FitnessWidth {
+        /// The position of the evaluation in the batch, counted from 0.
+        index: u64,
+        /// The number of objectives.
+        expected: u64,
+        /// The number of values of the fitness.
+        got: u64,
+    },
+    /// The evaluator has another number of objectives than the search.
+    #[non_exhaustive]
+    ObjectiveCount {
+        /// The number of objectives of the search.
+        search: u64,
+        /// The number of objectives that the evaluator states.
+        evaluator: u64,
+    },
+    /// The objective at `index` has another name or another direction in the
+    /// evaluator than in the search.
+    #[non_exhaustive]
+    ObjectiveMismatch {
+        /// The position of the objective, counted from 0.
+        index: u64,
+    },
+    /// The generation with the largest number is completed. The search has no
+    /// further one.
+    #[non_exhaustive]
+    NoFurtherGeneration,
+    /// A check inside the search failed. This is a defect of the search, and
+    /// not of the call.
+    #[non_exhaustive]
+    BrokenInvariant {
+        /// The name of the check that failed.
+        check: &'static str,
+    },
+}
+
+impl ProtocolError {
+    /// `tell` was called, and no batch had been asked for.
+    ///
+    /// ```
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::nothing_asked();
+    /// assert!(matches!(error, ProtocolError::NothingAsked { .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::NothingAsked;
+    /// assert!(matches!(error, ProtocolError::NothingAsked { .. }));
+    /// ```
+    #[must_use]
+    pub fn nothing_asked() -> ProtocolError {
+        ProtocolError::NothingAsked
+    }
+
+    /// A batch of `expected` candidates was told `got` evaluations.
+    ///
+    /// ```
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::batch_size(100, 99);
+    /// assert!(matches!(error, ProtocolError::BatchSize { expected: 100, got: 99, .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::BatchSize { expected: 100, got: 99 };
+    /// assert!(matches!(error, ProtocolError::BatchSize { expected: 100, got: 99, .. }));
+    /// ```
+    #[must_use]
+    pub fn batch_size(expected: u64, got: u64) -> ProtocolError {
+        ProtocolError::BatchSize { expected, got }
+    }
+
+    /// The evaluation at `index` has `got` values, and there are `expected`
+    /// objectives.
+    ///
+    /// ```
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::fitness_width(7, 1, 2);
+    /// assert!(matches!(error, ProtocolError::FitnessWidth { index: 7, expected: 1, got: 2, .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::FitnessWidth { index: 7, expected: 1, got: 2 };
+    /// assert!(matches!(error, ProtocolError::FitnessWidth { index: 7, expected: 1, got: 2, .. }));
+    /// ```
+    #[must_use]
+    pub fn fitness_width(index: u64, expected: u64, got: u64) -> ProtocolError {
+        ProtocolError::FitnessWidth {
+            index,
+            expected,
+            got,
+        }
+    }
+
+    /// The search has `search` objectives, and the evaluator states
+    /// `evaluator`.
+    ///
+    /// ```
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::objective_count(1, 2);
+    /// assert!(matches!(error, ProtocolError::ObjectiveCount { search: 1, evaluator: 2, .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::ObjectiveCount { search: 1, evaluator: 2 };
+    /// assert!(matches!(error, ProtocolError::ObjectiveCount { search: 1, evaluator: 2, .. }));
+    /// ```
+    #[must_use]
+    pub fn objective_count(search: u64, evaluator: u64) -> ProtocolError {
+        ProtocolError::ObjectiveCount { search, evaluator }
+    }
+
+    /// The objective at `index` has another name or another direction in the
+    /// evaluator than in the search.
+    ///
+    /// ```
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::objective_mismatch(1);
+    /// assert!(matches!(error, ProtocolError::ObjectiveMismatch { index: 1, .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::ObjectiveMismatch { index: 1 };
+    /// assert!(matches!(error, ProtocolError::ObjectiveMismatch { index: 1, .. }));
+    /// ```
+    #[must_use]
+    pub fn objective_mismatch(index: u64) -> ProtocolError {
+        ProtocolError::ObjectiveMismatch { index }
+    }
+
+    /// The generation with the largest number is completed. The search has no
+    /// further one.
+    ///
+    /// ```
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::no_further_generation();
+    /// assert!(matches!(error, ProtocolError::NoFurtherGeneration { .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::NoFurtherGeneration;
+    /// assert!(matches!(error, ProtocolError::NoFurtherGeneration { .. }));
+    /// ```
+    #[must_use]
+    pub fn no_further_generation() -> ProtocolError {
+        ProtocolError::NoFurtherGeneration
+    }
+
+    /// The check `check` inside a search failed.
+    ///
+    /// ```
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::broken_invariant("counts add up");
+    /// assert!(matches!(error, ProtocolError::BrokenInvariant { check: "counts add up", .. }));
+    /// ```
+    ///
+    /// The variant written out does not compile in another crate:
+    ///
+    /// ```compile_fail
+    /// use gefe_core::ProtocolError;
+    ///
+    /// let error = ProtocolError::BrokenInvariant { check: "counts add up" };
+    /// assert!(matches!(error, ProtocolError::BrokenInvariant { check: "counts add up", .. }));
+    /// ```
+    #[must_use]
+    pub fn broken_invariant(check: &'static str) -> ProtocolError {
+        ProtocolError::BrokenInvariant { check }
+    }
+}
+
+impl fmt::Display for ProtocolError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ProtocolError::NothingAsked => write!(
+                f,
+                "`tell` was called, and no batch had been asked for. Call `ask` first, and \
+                 give `tell` one evaluation for each candidate of that batch."
+            ),
+            ProtocolError::BatchSize { expected, got } => write!(
+                f,
+                "The batch has {expected} candidates, and {got} evaluations were given. Give \
+                 one evaluation for each candidate, in the order of the batch."
+            ),
+            ProtocolError::FitnessWidth {
+                index,
+                expected,
+                got,
+            } => write!(
+                f,
+                "The evaluation at index {index} of the batch has {got} values, and the search \
+                 has {expected} objectives. Return one value for each objective from the \
+                 evaluator."
+            ),
+            ProtocolError::ObjectiveCount { search, evaluator } => write!(
+                f,
+                "The search has {search} objectives, and the evaluator states {evaluator}. \
+                 Build the search from the objectives that the evaluator states."
+            ),
+            ProtocolError::ObjectiveMismatch { index } => write!(
+                f,
+                "The objective at index {index} has another name or another direction in the \
+                 evaluator than in the search. Build the search from the objectives that the \
+                 evaluator states."
+            ),
+            ProtocolError::NoFurtherGeneration => write!(
+                f,
+                "The generation with the largest number that gefe supports is completed, and \
+                 the search has no further one. End the run here."
+            ),
+            ProtocolError::BrokenInvariant { check } => write!(
+                f,
+                "A check inside the search failed: {check}. This is a defect of the search, \
+                 and not of the call. The search is broken from here on. End the run, and \
+                 report the defect with the name of the check."
+            ),
+        }
+    }
+}
+
+impl core::error::Error for ProtocolError {}

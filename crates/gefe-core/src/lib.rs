@@ -19,6 +19,16 @@
 //! | [`Rng`] | A stream of random numbers, with the routines that draw a value from it |
 //! | [`Probability`] | A chance: a finite number from 0 to 1 |
 //! | [`ConfigError`] | A setting that is refused, with its name and the reason |
+//! | [`Objective`], [`Objectives`], [`Direction`] | What a search optimizes, and in which direction |
+//! | [`Fitness`], [`Evaluation`] | One finite number for each objective, or the fault of a candidate |
+//! | [`Fault`], [`FaultCounts`] | Why a candidate has no fitness, and how many had each kind |
+//! | [`rank_order`], [`better`], [`Ties`] | The one order by which everything ranks |
+//! | [`Id`], [`Individual`] | An evaluated candidate, and its identifier |
+//! | [`Ranking`], [`RankingView`], [`Rank`] | A population in rank order, and what a selection sees of it |
+//! | [`Init`], [`Crossover`], [`Mutate`], [`Vary`], [`Mapping`], [`Evaluate`], [`Select`], [`Collect`] | The traits of the parts of a search |
+//! | [`minimize`], [`maximize`], [`OneObjective`], [`Mapped`] | Evaluators made from a function, and from a mapping |
+//! | [`ProtocolError`] | A call that breaks the protocol of a search |
+//! | [`MAX_OBJECTIVES`] | The largest number of objectives |
 //!
 //! # Random numbers
 //!
@@ -45,17 +55,35 @@
 
 #![no_std]
 
+extern crate alloc;
 #[cfg(test)]
 extern crate std;
 
 mod error;
+mod fault;
+mod fitness;
+#[cfg(test)]
+mod generators;
+mod individual;
+mod objective;
+mod parts;
 mod probability;
 #[cfg(test)]
 mod property_config;
 mod purpose;
+mod ranking;
 mod rng;
 
-pub use error::ConfigError;
+pub use error::{ConfigError, ProtocolError};
+pub use fault::{Fault, FaultCounts};
+pub use fitness::{Evaluation, Fitness, Ties, better, rank_order};
+pub use individual::{Id, Individual};
+pub use objective::{Direction, MAX_OBJECTIVES, Objective, Objectives};
+pub use parts::{
+    Collect, Crossover, Evaluate, Init, Mapped, Mapping, Mutate, OneObjective, Select, Vary,
+};
+pub use parts::{maximize, minimize};
 pub use probability::Probability;
 pub use purpose::Purpose;
+pub use ranking::{Rank, Ranking, RankingView};
 pub use rng::{Key, Rng, RootKey, Seed};

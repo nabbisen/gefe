@@ -1,6 +1,6 @@
 use std::string::ToString;
 
-use super::ConfigError;
+use super::{ConfigError, ProtocolError};
 
 /// One error of each variant, made by its function.
 fn one_of_each() -> [ConfigError; 8] {
@@ -160,5 +160,153 @@ fn two_errors_are_equal_when_their_variant_and_fields_are() {
         ConfigError::above_ceiling("a", 2)
     );
     let error = ConfigError::duplicate_name("objectives", 3);
+    assert_eq!(error.clone(), error);
+}
+
+// ---------------------------------------------------------------------------
+// The error of the protocol
+
+/// One error of each variant, made by its function.
+fn one_of_each_of_the_protocol() -> [ProtocolError; 7] {
+    [
+        ProtocolError::nothing_asked(),
+        ProtocolError::batch_size(100, 99),
+        ProtocolError::fitness_width(7, 1, 2),
+        ProtocolError::objective_count(1, 2),
+        ProtocolError::objective_mismatch(3),
+        ProtocolError::no_further_generation(),
+        ProtocolError::broken_invariant("counts add up"),
+    ]
+}
+
+// trace: ENG-14
+#[test]
+fn each_function_of_the_protocol_makes_its_variant_with_the_fields_as_they_were_passed() {
+    let [nothing, size, width, count, mismatch, further, broken] = one_of_each_of_the_protocol();
+    assert!(matches!(nothing, ProtocolError::NothingAsked));
+    assert!(matches!(
+        size,
+        ProtocolError::BatchSize {
+            expected: 100,
+            got: 99
+        }
+    ));
+    assert!(matches!(
+        width,
+        ProtocolError::FitnessWidth {
+            index: 7,
+            expected: 1,
+            got: 2
+        }
+    ));
+    assert!(matches!(
+        count,
+        ProtocolError::ObjectiveCount {
+            search: 1,
+            evaluator: 2
+        }
+    ));
+    assert!(matches!(
+        mismatch,
+        ProtocolError::ObjectiveMismatch { index: 3 }
+    ));
+    assert!(matches!(further, ProtocolError::NoFurtherGeneration));
+    assert!(matches!(
+        broken,
+        ProtocolError::BrokenInvariant {
+            check: "counts add up"
+        }
+    ));
+}
+
+/// The messages, word for word: one that names the two numbers of a batch
+/// in the other order would pass a test that looks at its form only.
+// trace: ENG-14
+#[test]
+fn each_message_of_the_protocol_is_the_one_that_is_written_here() {
+    let messages = [
+        "`tell` was called, and no batch had been asked for. Call `ask` first, and give `tell` \
+         one evaluation for each candidate of that batch.",
+        "The batch has 100 candidates, and 99 evaluations were given. Give one evaluation for \
+         each candidate, in the order of the batch.",
+        "The evaluation at index 7 of the batch has 2 values, and the search has 1 objectives. \
+         Return one value for each objective from the evaluator.",
+        "The search has 1 objectives, and the evaluator states 2. Build the search from the \
+         objectives that the evaluator states.",
+        "The objective at index 3 has another name or another direction in the evaluator than \
+         in the search. Build the search from the objectives that the evaluator states.",
+        "The generation with the largest number that gefe supports is completed, and the \
+         search has no further one. End the run here.",
+        "A check inside the search failed: counts add up. This is a defect of the search, and \
+         not of the call. The search is broken from here on. End the run, and report the \
+         defect with the name of the check.",
+    ];
+    for (error, message) in one_of_each_of_the_protocol().iter().zip(messages) {
+        assert_eq!(error.to_string(), message);
+    }
+}
+
+#[test]
+fn each_variant_of_the_protocol_has_a_message_that_says_what_to_do() {
+    let messages: std::vec::Vec<_> = one_of_each_of_the_protocol()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    for (i, message) in messages.iter().enumerate() {
+        // A statement of what is wrong, and at least one more sentence on what to do.
+        let sentences = message.matches(". ").count() + usize::from(message.ends_with('.'));
+        assert!(sentences >= 2, "{message}");
+        assert!(message.is_ascii(), "{message}");
+        assert!(!message.contains('\n'), "{message}");
+        for other in &messages[i + 1..] {
+            assert_ne!(message, other);
+        }
+    }
+}
+
+#[test]
+fn a_message_of_the_protocol_names_the_largest_numbers_whole() {
+    let size = ProtocolError::batch_size(u64::MAX, 0).to_string();
+    assert!(
+        size.contains("18446744073709551615 candidates, and 0 evaluations"),
+        "{size}"
+    );
+    let width = ProtocolError::fitness_width(u64::MAX, 16, 0).to_string();
+    assert!(width.contains("index 18446744073709551615"), "{width}");
+}
+
+#[test]
+fn an_error_of_the_protocol_is_an_error_of_the_core_library() {
+    fn takes_an_error(error: &dyn core::error::Error) -> std::string::String {
+        error.to_string()
+    }
+    let error = ProtocolError::nothing_asked();
+    assert_eq!(takes_an_error(&error), error.to_string());
+    assert!(core::error::Error::source(&error).is_none());
+}
+
+#[test]
+fn two_errors_of_the_protocol_are_equal_when_their_variant_and_fields_are() {
+    assert_eq!(
+        ProtocolError::batch_size(1, 2),
+        ProtocolError::batch_size(1, 2)
+    );
+    assert_ne!(
+        ProtocolError::batch_size(1, 2),
+        ProtocolError::batch_size(2, 1)
+    );
+    assert_ne!(
+        ProtocolError::nothing_asked(),
+        ProtocolError::no_further_generation()
+    );
+    assert_ne!(
+        ProtocolError::objective_mismatch(1),
+        ProtocolError::objective_mismatch(2)
+    );
+    assert_ne!(
+        ProtocolError::broken_invariant("a"),
+        ProtocolError::broken_invariant("b")
+    );
+    let error = ProtocolError::fitness_width(7, 1, 2);
     assert_eq!(error.clone(), error);
 }

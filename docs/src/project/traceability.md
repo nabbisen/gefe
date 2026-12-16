@@ -89,7 +89,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ARC-02 | Core definitions | T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02, Q-07 | — | INS | — |
 | ARC-03 | Pure core | A2§1, A7§1, A8§2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS | — |
 | ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1+ | STA | 13 |
-| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1+ | DET, INS | — |
+| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1+ | DET, INS | 2 |
 | ARC-06 | Not too fine | B2, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
 | ARC-07 | Opt-in weight | A4§2, B2 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
 | ARC-08 | Additive features | C1.2, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
@@ -110,12 +110,12 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET, PBT | — |
 | ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET | — |
 | ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
-| ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT | — |
-| ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
-| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | — |
+| ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT | 5 |
+| ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 14 |
+| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | 6 |
 | ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | M5 | PBT, DET | — |
-| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 2 |
-| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 5 |
+| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 4 |
+| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 12 |
 | ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | M2 | PBT, STR | — |
 | ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET, STR | — |
 | ENG-18 | Checkpoint and resume | A2§3, B13, C2.3, C4.5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | L | DET | — |
@@ -145,7 +145,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | GP-02 | Order | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
 | GP-03 | Closure | A1§1, B2, C2.2 (FR-GP-02, FR-GP-03) | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5+ | PBT | — |
 | GP-04 | Bloat control | A3§3, B4, C2.2 (FR-GP-03), C1.5 (RSK-04) | S2 | [0011](../adr/0011-tree-gp.md), [0014](../adr/0014-symbolic-regression.md), [0022](../adr/0022-limits.md) | Q-08, Q-25 | M5 | PBT | — |
-| GP-05 | Safe mapping | A1§1 | S2 | [0004](../adr/0004-core-abstraction.md), [0008](../adr/0008-faults-and-errors.md) | Q-02 | M1+ | PBT | — |
+| GP-05 | Safe mapping | A1§1 | S2 | [0004](../adr/0004-core-abstraction.md), [0008](../adr/0008-faults-and-errors.md) | Q-02 | M1+ | PBT | 2 |
 | GP-06 | Round trip | A1§1 | S2 | [0010](../adr/0010-expression-language.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | M4+ | PBT | — |
 | GP-07 | Checkable invariants | B2 | S2 | [0011](../adr/0011-tree-gp.md) | Q-02 | M1+ | PBT | — |
 | GP-08 | Tree GP | A2§2, B4, B11 | S2 | [0011](../adr/0011-tree-gp.md) | Q-08 | M5 | PBT, REG | — |
@@ -173,7 +173,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS | — |
 | EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT | — |
 | EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M12 | — | — |
-| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET | — |
+| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET | 3 |
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET | — |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
 | EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET | — |
@@ -237,7 +237,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
 | REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md) | D-03 | M1+ | DOC, DET | — |
-| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03 | M1+ | DET | 34 |
+| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03 | M1+ | DET | 35 |
 | REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03, Q-16 | M1 | DET | 9 |
 | REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
 | REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md), [0029](../adr/0029-code-policies.md) | Q-03 | M1+ | DET, INS | 1 |
@@ -304,7 +304,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | API-03 | Promotion path | A4§3 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M8+ | INS | — |
 | API-04 | Limits in every configuration | A4§3, A5§2 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21, Q-25 | M2 | PBT | — |
 | API-05 | Examples | B2, B8, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M2+ | SMK | — |
-| API-06 | Composable traits | B4 | S2 | [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | INS | — |
+| API-06 | Composable traits | B4 | S2 | [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | INS | 4 |
 
 ### VIS: Visualization and viewer
 
@@ -400,10 +400,10 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA | 2 |
 | SAF-17 | Documented boundaries | A3§1, B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | DOC | — |
 | SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS | — |
-| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | — |
+| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 6 |
 | SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
 | SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | — |
-| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 2 |
+| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 12 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
 | SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |
@@ -435,7 +435,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
 | VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | — |
-| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 17 |
+| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 24 |
 | VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
 | VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md), [0040](../adr/0040-nan-results.md) | Q-31 | M1+ | INS | — |
 
