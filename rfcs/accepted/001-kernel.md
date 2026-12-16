@@ -426,11 +426,18 @@ impl ChampionSummary {
   - `evaluations` is that of the report before plus the batch. The sum stays at the largest 64-bit number where it would pass it. Under the ceilings of this RFC it stays below 2^53.
   - `improved` holds if there is a champion, and the report before had none or its champion had a worse fitness. The report before holds that fitness, so no search passes it.
   - `stagnant` is 0 when `improved`, and otherwise one more than in the report before; in a generation 0 without a champion it is 1. It stays at 4,294,967,295 where it would pass it.
-  - The summary of the population is taken from the ranking, whose order holds by its type.
-- **It checks what it is given**, and refuses with `BrokenInvariant` what cannot be true: a champion without a fitness; no champion where the report before had one; a champion whose fitness is worse than that of the champion before; a champion whose fitness is worse than that of the first individual of the population.
-- **`next_batch`** is the size of the batch that the search asks next, and 0 when it has no further generation. The limits read it from the report.
+  - The summary of the population is taken from the ranking. A ranking holds the order of the objectives that sorted it, and the builder checks that these are the objectives that it was given. So the first valid individual is the best one, and equal fitness values stand side by side.
+- **It checks what it is given**, and refuses with `BrokenInvariant` what cannot be true:
+  - of the objectives, in `next`: another number, or another direction, than the report before had. A report remembers the number and the directions of its objectives for this, and nothing else of them;
+  - of the population: a fitness whose width is not the number of the objectives; individuals that are not in the order of the objectives;
+  - of the champion: one without a fitness, or with a fitness of another width; none where the report before had one, or where the population has a valid individual; one whose fitness is worse than that of the champion before, or than that of the first individual of the population.
+
+  The first four cases were found when the builders were written. `Individual::new` and `Ranking::sort` are public, so a search of a caller's own can hand over a fitness of any width and a ranking that was sorted under other objectives. Without the checks the summary would have given numbers that look right, or would have had no first value to read. The check of the order costs one pass over the population, which the summary makes anyway.
+- **`next_batch`** is the size of the batch that the search asks next, and 0 when it has no further generation. The report of the generation with the largest number has 0, whatever the builder is given: the builder knows that there is no further one. The limits read it from the report.
 - `distinct` counts fitness values that differ in any objective.
 - The median of an even count is the numerically smaller of the two middle values, whatever the direction of the first objective.
+- A mean that would be a negative zero is given as zero, as a fitness holds it. A mean of values of a tiny size can round to one.
+- Two reports can be compared for equality, and so can the counts of a batch. The tests of the invariants on replay need it.
 - A report can be copied. It cannot be changed, so the counts that add up when it is built add up for good.
 
 **Stop reasons.** `StopReason` and `Status` as the Core Model has them.

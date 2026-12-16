@@ -24,7 +24,7 @@ Reviewed before the main branch: no.
 
 ## What must not change
 
-As in the README. The modules of units 04 and 05 are not changed.
+As in the README. The modules of units 04 and 05 are not changed, with one exception: `fault` gets the way to count a fault, which only this crate can call. Unit 05 left it out because nothing counted yet.
 
 ## Required implementation
 
@@ -32,9 +32,9 @@ Data structures first.
 
 1. **`BatchCounts`**, made only by `BatchCounts::check(objectives, expected, evaluations)`, which refuses a batch of the wrong size with `BatchSize` and a fitness of the wrong width with `FitnessWidth`, with the index.
 2. **`GenerationReport`**, **`PopulationSummary`** and **`ChampionSummary`**, read through methods under the names of the table of the Core Model. A report has no public field and no way to change it.
-3. **`GenerationReport::first`** and **`next`**: they compute the number of the generation, the evaluations, `improved` and `stagnant`, and the summary of the population from the ranking. They refuse with `BrokenInvariant` what cannot be true, in the four cases of the RFC. After the largest number of a generation, `next` is refused with `NoFurtherGeneration`.
+3. **`GenerationReport::first`** and **`next`**: they compute the number of the generation, the evaluations, `improved` and `stagnant`, and the summary of the population from the ranking. They refuse with `BrokenInvariant` what cannot be true, in the cases of the RFC. In the report of the last generation `next_batch` is 0, whatever was given. After the largest number of a generation, `next` is refused with `NoFurtherGeneration`.
 4. **The sums that stay at their largest value**: `evaluations` at the largest 64-bit number, `stagnant` at the largest 32-bit number. No counter wraps, in any build.
-5. **The summary of a population**: `valid`, `distinct`, `best`, `median`, `worst`, `mean`. The mean is the sum in rank order divided by the count, and absent when the sum is not finite. The median of an even count is the numerically smaller of the two middle values.
+5. **The summary of a population**: `valid`, `distinct`, `best`, `median`, `worst`, `mean`. The mean is the sum in rank order divided by the count, absent when the sum is not finite, and zero where it would be a negative zero. The median of an even count is the numerically smaller of the two middle values.
 6. **`Search`**, with the seven rules of the protocol in its documentation.
 7. **`step`**: it compares the objectives of the search and of the evaluator first, asks, evaluates in order, and tells. A difference is `ObjectiveCount`, or `ObjectiveMismatch` with the index. It makes no check evaluation. A panic of the evaluator passes through.
 8. **`StopReason`** and **`Status`**, each with `as_str()`.
@@ -46,7 +46,7 @@ Data structures first.
 - **`BatchCounts::check`** (`// trace: ENG-14`): a batch that is too short and one that is too long; a fitness that is too narrow and one that is too wide, with the index of the first; a fitness of no values.
 - **The builders against a slow statement of each rule**, written in the test: `improved`, `stagnant`, `evaluations`, and each field of the summary. Among the cases: a generation 0 without a champion, where `stagnant` is 1; a first champion, which counts as an improvement; an even and an odd count for the median, in both directions; one valid individual; none.
 - **The end of the range** (`// trace: LIM-generations LIM-stagnation LIM-evaluations TH-31`): a report whose counters are set near the end by the tests beside the code. `is_last`; `next` refused with `NoFurtherGeneration`; `stagnant` and `evaluations` stay at their largest value. No search of that length is run, and the test says so.
-- **`BrokenInvariant`** (`// trace: ENG-14`): one test for each of the four cases: a champion without a fitness; no champion where the report before had one; a champion that is worse than the champion before; a champion that is worse than the first individual of the population.
+- **`BrokenInvariant`** (`// trace: ENG-14`): one test for each case of the RFC. Of the objectives, in `next`: another number; another direction. Of the population: a fitness of another width; individuals that are not in the order of the objectives. Of the champion: one without a fitness; one with a fitness of another width; none where the report before had one; none where the population has a valid individual; one that is worse than the champion before; one that is worse than the first individual of the population. Each case alone, so that the check that refuses is the one that the test names.
 - **`step`**, with a small search of the tests:
   - another number of objectives, another name, and another direction are each refused before anything is evaluated, and the search is afterwards as it was;
   - the evaluator is called once for each candidate, in the order of the batch;
