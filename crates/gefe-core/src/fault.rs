@@ -62,6 +62,26 @@ impl Fault {
 /// A report of a generation holds these counts, so that failing candidates
 /// are seen: a search in which most candidates are undefined shows it in its
 /// first report.
+///
+/// The counts are made by the check of a batch,
+/// [`BatchCounts::check`](crate::BatchCounts::check), and by nothing else.
+///
+/// # Examples
+///
+/// ```
+/// use gefe_core::{BatchCounts, Fault, Fitness, Objective, Objectives};
+///
+/// let objectives = Objectives::single(Objective::minimize("error")?);
+/// let evaluations = [Fitness::new(&[1.0]), Err(Fault::Budget), Fitness::new(&[f64::NAN])];
+/// let counts = BatchCounts::check(&objectives, 3, &evaluations)?;
+///
+/// let faults = counts.faults();
+/// assert_eq!(faults.get(Fault::Budget), 1);
+/// assert_eq!(faults.get(Fault::Undefined), 1);
+/// assert_eq!(faults.get(Fault::Mapping), 0);
+/// assert_eq!(faults.total(), 2);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FaultCounts {
     // One count for each kind, by name: a kind that is added does not build
@@ -78,6 +98,31 @@ pub struct FaultCounts {
 }
 
 impl FaultCounts {
+    /// The counts of a batch in which no candidate has a fault yet.
+    pub(crate) fn none() -> FaultCounts {
+        FaultCounts {
+            mapping: 0,
+            undefined: 0,
+            budget: 0,
+            limit: 0,
+            infeasible: 0,
+        }
+    }
+
+    /// One more candidate with the fault `fault`.
+    ///
+    /// The caller counts each candidate of one batch once. A batch is a
+    /// slice, so no count passes the largest length of one.
+    pub(crate) fn count(&mut self, fault: Fault) {
+        match fault {
+            Fault::Mapping => self.mapping += 1,
+            Fault::Undefined => self.undefined += 1,
+            Fault::Budget => self.budget += 1,
+            Fault::Limit => self.limit += 1,
+            Fault::Infeasible => self.infeasible += 1,
+        }
+    }
+
     /// The number of candidates with the fault `fault`.
     #[must_use]
     pub fn get(&self, fault: Fault) -> u64 {

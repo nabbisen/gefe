@@ -1,0 +1,631 @@
+use std::cell::RefCell;
+use std::format;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::string::String;
+use std::vec;
+use std::vec::Vec;
+
+use proptest::prelude::{Just, Strategy, prop_assert, prop_assert_eq};
+
+use super::{Search, step};
+use crate::generators::{evaluation, objectives, ties};
+use crate::property_config::check;
+use crate::{
+    BatchCounts, Direction, Evaluate, Evaluation, Fault, Fitness, GenerationReport, Id, Individual,
+    MAX_OBJECTIVES, Objective, Objectives, ProtocolError, Ranking, Ties,
+};
+
+// ---------------------------------------------------------------------------
+// A small search, and evaluators, for these tests
+
+/// A small search. Its candidates are the numbers 0, 1, 2 and so on, a
+/// batch of them in each generation, and each is its own identifier. It
+/// keeps the best `keep` of all that it has seen.
+#[derive(Debug, Clone)]
+struct Small {
+    objectives: Objectives,
+    ties: Ties,
+    keep: usize,
+    batch: usize,
+    population: Ranking<u64>,
+    pending: Vec<u64>,
+    last: Option<GenerationReport>,
+    broken: Option<ProtocolError>,
+    made: u64,
+    /// A defect, switched on by a test: the search forgets its champion
+    /// when it builds a report.
+    forgets_its_champion: bool,
+}
+
+impl Small {
+    fn new(objectives: Objectives, ties: Ties, keep: usize, batch: usize) -> Small {
+        assert!(keep > 0 && batch > 0);
+        Small {
+            ties,
+            keep,
+            batch,
+            population: Ranking::empty(&objectives),
+            pending: Vec::new(),
+            last: None,
+            broken: None,
+            made: 0,
+            forgets_its_champion: false,
+            objectives,
+        }
+    }
+
+    fn at_the_end(&self) -> bool {
+        self.last.as_ref().is_some_and(GenerationReport::is_last)
+    }
+}
+
+impl Search for Small {
+    type Genotype = u64;
+
+    fn objectives(&self) -> &Objectives {
+        &self.objectives
+    }
+
+    fn ask(&mut self) -> &[u64] {
+        if self.pending.is_empty() && self.broken.is_none() && !self.at_the_end() {
+            self.pending = (self.made..).take(self.batch).collect();
+        }
+        &self.pending
+    }
+
+    fn tell(&mut self, evaluations: Vec<Evaluation>) -> Result<GenerationReport, ProtocolError> {
+        if let Some(error) = &self.broken {
+            return Err(error.clone());
+        }
+        if self.at_the_end() {
+            return Err(ProtocolError::no_further_generation());
+        }
+        if self.pending.is_empty() {
+            return Err(ProtocolError::nothing_asked());
+        }
+        let counts = BatchCounts::check(&self.objectives, self.pending.len(), &evaluations)?;
+
+        let born = self.last.as_ref().map_or(0, |last| last.generation() + 1);
+        let mut individuals = self.population.as_slice().to_vec();
+        for (candidate, evaluation) in self.pending.iter().zip(evaluations) {
+            let id = Id::new(*candidate);
+            individuals.push(Individual::new(id, born, &[], *candidate, evaluation));
+        }
+        let mut population = Ranking::sort(&self.objectives, self.ties, individuals);
+        population.truncate(self.keep);
+
+        // It keeps its best, so its best is its champion once it is valid.
+        let champion = population.first().filter(|best| best.evaluation().is_ok());
+        let champion = if self.forgets_its_champion {
+            None
+        } else {
+            champion
+        };
+        let report = match &self.last {
+            None => {
+                GenerationReport::first(&self.objectives, counts, &population, champion, self.batch)
+            }
+            Some(last) => last.next(&self.objectives, counts, &population, champion, self.batch),
+        };
+        match report {
+            Ok(report) => {
+                self.made += self.pending.len() as u64;
+                self.pending.clear();
+                self.population = population;
+                self.last = Some(report.clone());
+                Ok(report)
+            }
+            Err(error) => {
+                self.pending.clear();
+                self.broken = Some(error.clone());
+                Err(error)
+            }
+        }
+    }
+
+    fn population(&self) -> &[Individual<u64>] {
+        self.population.as_slice()
+    }
+
+    fn champion(&self) -> Option<&Individual<u64>> {
+        self.population
+            .first()
+            .filter(|best| best.evaluation().is_ok())
+    }
+
+    fn generation(&self) -> Option<u32> {
+        self.last.as_ref().map(GenerationReport::generation)
+    }
+}
+
+/// What can be observed of a search: its population, its champion, the
+/// number of its last generation, and the batch that it asks for.
+type Observed = (
+    Vec<Individual<u64>>,
+    Option<Individual<u64>>,
+    Option<u32>,
+    Vec<u64>,
+);
+
+fn observed(search: &mut Small) -> Observed {
+    (
+        search.population().to_vec(),
+        search.champion().cloned(),
+        search.generation(),
+        search.ask().to_vec(),
+    )
+}
+
+/// An evaluator that gives each candidate the evaluation at its place in a
+/// list, from the start again after the last, and records its calls.
+struct Listed {
+    objectives: Objectives,
+    evaluations: Vec<Evaluation>,
+    seen: RefCell<Vec<u64>>,
+}
+
+impl Listed {
+    fn new(objectives: &Objectives, evaluations: &[Evaluation]) -> Listed {
+        Listed {
+            objectives: objectives.clone(),
+            evaluations: evaluations.to_vec(),
+            seen: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// The evaluation of a candidate, without a record of a call.
+    fn of(&self, candidate: u64) -> Evaluation {
+        let at = usize::try_from(candidate).unwrap() % self.evaluations.len();
+        self.evaluations[at].clone()
+    }
+
+    fn seen(&self) -> Vec<u64> {
+        self.seen.borrow().clone()
+    }
+}
+
+impl Evaluate<u64> for Listed {
+    fn objectives(&self) -> Objectives {
+        self.objectives.clone()
+    }
+
+    fn evaluate(&self, candidate: &u64) -> Evaluation {
+        self.seen.borrow_mut().push(*candidate);
+        self.of(*candidate)
+    }
+}
+
+/// The objectives with the given names and directions.
+fn objectives_of(named: &[(&str, Direction)]) -> Objectives {
+    let objectives = named.iter().map(|(name, direction)| match direction {
+        Direction::Minimize => Objective::minimize(name).unwrap(),
+        Direction::Maximize => Objective::maximize(name).unwrap(),
+    });
+    Objectives::new(objectives.collect()).unwrap()
+}
+
+const MIN: Direction = Direction::Minimize;
+const MAX: Direction = Direction::Maximize;
+
+fn fit(values: &[f64]) -> Evaluation {
+    Ok(Fitness::new(values).unwrap())
+}
+
+/// A search of one minimized objective with batches of three, and an
+/// evaluator of the same objective.
+fn one_objective() -> (Small, Listed) {
+    let objectives = objectives_of(&[("error", MIN)]);
+    let evaluations = [
+        fit(&[5.0]),
+        Err(Fault::Budget),
+        fit(&[3.0]),
+        fit(&[4.0]),
+        fit(&[1.0]),
+        fit(&[9.0]),
+        fit(&[2.0]),
+    ];
+    let search = Small::new(objectives.clone(), Ties::Older, 2, 3);
+    (search, Listed::new(&objectives, &evaluations))
+}
+
+// ---------------------------------------------------------------------------
+// `step`
+
+#[test]
+fn step_asks_evaluates_each_candidate_once_in_order_and_tells() {
+    let (mut search, evaluator) = one_objective();
+    assert_eq!(search.generation(), None);
+
+    let first = step(&mut search, &evaluator).unwrap();
+    assert_eq!(first.generation(), 0);
+    assert_eq!(first.evaluations(), 3);
+    assert_eq!((first.batch().evaluated(), first.batch().valid()), (3, 2));
+    assert_eq!(first.batch().faults().get(Fault::Budget), 1);
+    assert_eq!(
+        first.champion().map(|c| (c.id(), c.value())),
+        Some((Id::new(2), 3.0))
+    );
+    // Each candidate of the batch once, in the order of the batch.
+    assert_eq!(evaluator.seen(), [0, 1, 2]);
+    assert_eq!(search.generation(), Some(0));
+
+    let second = step(&mut search, &evaluator).unwrap();
+    assert_eq!(second.generation(), 1);
+    assert_eq!(second.evaluations(), 6);
+    assert_eq!(
+        second.champion().map(|c| (c.id(), c.value())),
+        Some((Id::new(4), 1.0))
+    );
+    assert!(second.improved());
+    assert_eq!(evaluator.seen(), [0, 1, 2, 3, 4, 5]);
+
+    let third = step(&mut search, &evaluator).unwrap();
+    assert_eq!(third.generation(), 2);
+    assert!(!third.improved());
+    assert_eq!(third.stagnant(), 1);
+    assert_eq!(evaluator.seen(), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    // The report is the one that the search made.
+    assert_eq!(Some(third), search.last);
+
+    let kept: Vec<u64> = search.population().iter().map(|i| *i.genotype()).collect();
+    assert_eq!(kept, [4, 6]);
+}
+
+#[test]
+fn step_evaluates_the_batch_that_was_asked_for_before() {
+    // A batch that is pending is the one that `step` evaluates.
+    let (mut search, evaluator) = one_objective();
+    let asked = search.ask().to_vec();
+    assert_eq!(search.ask(), asked);
+    step(&mut search, &evaluator).unwrap();
+    assert_eq!(evaluator.seen(), asked);
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn step_refuses_another_number_of_objectives_before_anything_is_evaluated() {
+    let (mut search, _) = one_objective();
+    let two = objectives_of(&[("error", MIN), ("size", MIN)]);
+    let evaluator = Listed::new(&two, &[fit(&[1.0, 2.0])]);
+    let untouched = search.clone();
+
+    let refused = step(&mut search, &evaluator);
+    assert_eq!(refused, Err(ProtocolError::objective_count(1, 2)));
+    assert_eq!(evaluator.seen(), []);
+    assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
+
+    // The other way round, with the numbers the other way round.
+    let mut wide = Small::new(two, Ties::Older, 2, 3);
+    let one = objectives_of(&[("error", MIN)]);
+    let evaluator = Listed::new(&one, &[fit(&[1.0])]);
+    let refused = step(&mut wide, &evaluator);
+    assert_eq!(refused, Err(ProtocolError::objective_count(2, 1)));
+    assert_eq!(evaluator.seen(), []);
+    assert_eq!(wide.generation(), None);
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn step_refuses_another_name_or_direction_with_the_index_of_the_first() {
+    let ours = [("error", MIN), ("size", MIN), ("depth", MAX)];
+    let cases: &[(&[(&str, Direction)], u64)] = &[
+        // Another name.
+        (&[("loss", MIN), ("size", MIN), ("depth", MAX)], 0),
+        (&[("error", MIN), ("length", MIN), ("depth", MAX)], 1),
+        (&[("error", MIN), ("size", MIN), ("height", MAX)], 2),
+        // Another direction.
+        (&[("error", MAX), ("size", MIN), ("depth", MAX)], 0),
+        (&[("error", MIN), ("size", MAX), ("depth", MAX)], 1),
+        (&[("error", MIN), ("size", MIN), ("depth", MIN)], 2),
+        // Two differences: the first is named.
+        (&[("error", MIN), ("length", MIN), ("depth", MIN)], 1),
+        // The same objectives in another order.
+        (&[("size", MIN), ("error", MIN), ("depth", MAX)], 0),
+    ];
+    for (theirs, index) in cases {
+        let mut search = Small::new(objectives_of(&ours), Ties::Older, 2, 3);
+        let untouched = search.clone();
+        let evaluator = Listed::new(&objectives_of(theirs), &[fit(&[1.0, 2.0, 3.0])]);
+        let refused = step(&mut search, &evaluator);
+        assert_eq!(
+            refused,
+            Err(ProtocolError::objective_mismatch(*index)),
+            "{theirs:?}"
+        );
+        assert_eq!(evaluator.seen(), [], "{theirs:?}");
+        assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
+    }
+    // The same objectives are accepted.
+    let mut search = Small::new(objectives_of(&ours), Ties::Older, 2, 3);
+    let evaluator = Listed::new(&objectives_of(&ours), &[fit(&[1.0, 2.0, 3.0])]);
+    assert!(step(&mut search, &evaluator).is_ok());
+}
+
+/// An evaluator that panics at one candidate.
+struct PanicsAt(u64);
+
+impl Evaluate<u64> for PanicsAt {
+    fn objectives(&self) -> Objectives {
+        objectives_of(&[("error", MIN)])
+    }
+
+    fn evaluate(&self, candidate: &u64) -> Evaluation {
+        assert!(*candidate != self.0, "the evaluator of this test panics");
+        fit(&[1.0])
+    }
+}
+
+// trace: TH-29
+#[test]
+fn a_panic_of_the_evaluator_passes_through_step() {
+    let (mut search, good) = one_objective();
+    step(&mut search, &good).unwrap();
+    let untouched = search.clone();
+
+    // The second batch is 3, 4, 5.
+    let caught = catch_unwind(AssertUnwindSafe(|| step(&mut search, &PanicsAt(4))));
+    let payload = caught.expect_err("the panic is not caught by `step`");
+    let message = payload.downcast_ref::<&str>().copied();
+    assert_eq!(message, Some("the evaluator of this test panics"));
+
+    // The search was asked, and not told: it is as it was.
+    assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
+    assert_eq!(search.generation(), Some(0));
+}
+
+#[test]
+fn step_drives_a_search_and_an_evaluator_whose_types_are_not_known() {
+    let (mut search, evaluator) = one_objective();
+    let search: &mut dyn Search<Genotype = u64> = &mut search;
+    let evaluator: &dyn Evaluate<u64> = &evaluator;
+    let report = step(search, evaluator).unwrap();
+    assert_eq!(report.generation(), 0);
+    let report = step(search, evaluator).unwrap();
+    assert_eq!(report.generation(), 1);
+    assert_eq!(search.generation(), Some(1));
+}
+
+// trace: LIM-generations TH-31
+#[test]
+fn step_and_tell_are_refused_after_the_generation_with_the_largest_number() {
+    // No search of that length is run: the last report of a search is
+    // moved to the end.
+    let (mut search, evaluator) = one_objective();
+    let report = step(&mut search, &evaluator).unwrap();
+    search.last = Some(report.moved(u32::MAX - 1, 1_000, 0));
+    let seen = evaluator.seen();
+
+    // The last generation.
+    let last = step(&mut search, &evaluator).unwrap();
+    assert!(last.is_last());
+    assert_eq!(last.next_batch(), 0);
+    assert_eq!(search.generation(), Some(u32::MAX));
+    let seen: Vec<u64> = seen.into_iter().chain([3, 4, 5]).collect();
+    assert_eq!(evaluator.seen(), seen);
+
+    // After it the search asks for nothing, and is told nothing.
+    let untouched = search.clone();
+    assert_eq!(search.ask(), []);
+    assert_eq!(
+        step(&mut search, &evaluator),
+        Err(ProtocolError::no_further_generation())
+    );
+    assert_eq!(evaluator.seen(), seen);
+    assert_eq!(
+        search.tell(vec![]),
+        Err(ProtocolError::no_further_generation())
+    );
+    assert_eq!(
+        search.tell(vec![fit(&[1.0]); 3]),
+        Err(ProtocolError::no_further_generation())
+    );
+    assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
+    assert_eq!(search.generation(), Some(u32::MAX));
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn a_search_with_a_failed_check_is_broken_and_step_returns_its_error() {
+    let (mut search, evaluator) = one_objective();
+    step(&mut search, &evaluator).unwrap();
+    search.forgets_its_champion = true;
+
+    let error = step(&mut search, &evaluator).unwrap_err();
+    assert!(
+        matches!(error, ProtocolError::BrokenInvariant { .. }),
+        "{error:?}"
+    );
+    let seen = evaluator.seen();
+    assert_eq!(seen, [0, 1, 2, 3, 4, 5]);
+
+    // From then on it asks for nothing, nothing is evaluated, and every
+    // `tell` returns the same error.
+    assert_eq!(search.ask(), []);
+    assert_eq!(step(&mut search, &evaluator), Err(error.clone()));
+    assert_eq!(search.tell(vec![]), Err(error.clone()));
+    assert_eq!(step(&mut search, &evaluator), Err(error));
+    assert_eq!(evaluator.seen(), seen);
+    // What it had before the failed check, it still has.
+    assert_eq!(search.generation(), Some(0));
+}
+
+// ---------------------------------------------------------------------------
+// Generated runs
+
+/// A run of the small search: its objectives and settings, the evaluations
+/// that its evaluator hands out, and how many generations it is driven.
+type Run = (Objectives, Ties, usize, usize, Vec<Evaluation>, usize);
+
+fn runs() -> impl Strategy<Value = Run> {
+    (objectives(), ties(), 1..=4_usize, 1..=4_usize, 0..=4_usize).prop_flat_map(
+        |(objectives, ties, keep, batch, generations)| {
+            let width = objectives.len().get();
+            let evaluations = proptest::collection::vec(evaluation(width), 1..=12);
+            (
+                Just(objectives),
+                Just(ties),
+                Just(keep),
+                Just(batch),
+                evaluations,
+                Just(generations),
+            )
+        },
+    )
+}
+
+// trace: INV-03 TEL-01
+#[test]
+fn in_every_report_of_a_run_the_counts_add_up() {
+    check(0x0601_0101, 2_000, &runs(), |run| {
+        let (objectives, ties, keep, batch, evaluations, generations) = run;
+        let mut search = Small::new(objectives.clone(), ties, keep, batch);
+        let evaluator = Listed::new(&objectives, &evaluations);
+        let mut evaluated = 0_u64;
+        for number in 0..=generations {
+            let asked = search.ask().to_vec();
+            let report = step(&mut search, &evaluator).unwrap();
+            prop_assert_eq!(report.generation() as usize, number);
+
+            // The batch: what was asked for was evaluated, each candidate
+            // is valid or has one fault, and the kinds are counted right.
+            let counts = report.batch();
+            prop_assert_eq!(counts.evaluated(), asked.len() as u64);
+            prop_assert_eq!(counts.valid() + counts.faults().total(), counts.evaluated());
+            let answers: Vec<Evaluation> = asked.iter().map(|c| evaluator.of(*c)).collect();
+            let valid = answers.iter().filter(|answer| answer.is_ok()).count();
+            prop_assert_eq!(counts.valid(), valid as u64);
+            for (fault, count) in counts.faults().iter() {
+                let slow = answers.iter().filter(|a| **a == Err(fault)).count();
+                prop_assert_eq!(count, slow as u64);
+            }
+
+            // The run: the evaluations are the sum over the generations.
+            evaluated += counts.evaluated();
+            prop_assert_eq!(report.evaluations(), evaluated);
+            prop_assert_eq!(report.next_batch(), batch as u64);
+        }
+        prop_assert_eq!(evaluator.seen().len() as u64, evaluated);
+        Ok(())
+    });
+}
+
+/// The search and a twin of it are driven one more generation, and have to
+/// agree in the report and in everything that can be observed.
+fn go_on_alike(
+    search: &mut Small,
+    twin: &mut Small,
+    evaluator: &Listed,
+) -> Result<(), proptest::test_runner::TestCaseError> {
+    prop_assert_eq!(observed(search), observed(twin));
+    let report = step(search, evaluator);
+    prop_assert!(report.is_ok(), "{:?}", report);
+    prop_assert_eq!(report, step(twin, evaluator));
+    prop_assert_eq!(observed(search), observed(twin));
+    Ok(())
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn a_refused_call_changes_nothing() {
+    let cases = (runs(), 0..100_usize, proptest::bool::ANY);
+    check(0x0601_0102, 1_500, &cases, |(run, pick, narrower)| {
+        let (objectives, ties, keep, batch, evaluations, generations) = run;
+        let width = objectives.len().get();
+        let evaluator = Listed::new(&objectives, &evaluations);
+        let mut search = Small::new(objectives.clone(), ties, keep, batch);
+        for _ in 0..generations {
+            step(&mut search, &evaluator).unwrap();
+        }
+        // The search as it is now. Each refusal starts from a copy of it,
+        // and is compared with another copy that saw no refused call.
+        let start = search;
+
+        // `tell` before anything was asked for.
+        let (mut search, mut twin) = (start.clone(), start.clone());
+        let answers: Vec<Evaluation> = (0..batch as u64).map(|c| evaluator.of(c)).collect();
+        prop_assert_eq!(search.tell(answers), Err(ProtocolError::nothing_asked()));
+        prop_assert_eq!(search.tell(vec![]), Err(ProtocolError::nothing_asked()));
+        go_on_alike(&mut search, &mut twin, &evaluator)?;
+
+        // A batch that is too short, and one that is too long.
+        let (mut search, mut twin) = (start.clone(), start.clone());
+        let asked = search.ask().to_vec();
+        let answers: Vec<Evaluation> = asked.iter().map(|c| evaluator.of(*c)).collect();
+        let short = answers[1..].to_vec();
+        let long: Vec<Evaluation> = answers.iter().chain(&answers[..1]).cloned().collect();
+        let size = batch as u64;
+        prop_assert_eq!(
+            search.tell(short),
+            Err(ProtocolError::batch_size(size, size - 1))
+        );
+        prop_assert_eq!(
+            search.tell(long),
+            Err(ProtocolError::batch_size(size, size + 1))
+        );
+        prop_assert_eq!(search.tell(vec![]), Err(ProtocolError::batch_size(size, 0)));
+        go_on_alike(&mut search, &mut twin, &evaluator)?;
+
+        // A fitness that is too narrow or too wide, at one place of the
+        // batch. The evaluations before it are valid or not, as they come.
+        let (mut search, mut twin) = (start.clone(), start.clone());
+        let at = pick % batch;
+        let other = if narrower { width - 1 } else { width + 1 };
+        let mut answers = answers;
+        for answer in &mut answers[..at] {
+            if answer.is_err() {
+                *answer = Err(Fault::Limit);
+            }
+        }
+        answers[at] = fit(&vec![1.0; other]);
+        search.ask();
+        let expected = ProtocolError::fitness_width(at as u64, width as u64, other as u64);
+        prop_assert_eq!(search.tell(answers), Err(expected));
+        go_on_alike(&mut search, &mut twin, &evaluator)?;
+
+        // An evaluator with one objective more, or with one fewer where
+        // the search has as many as the ceiling allows, and one with another
+        // direction at one place.
+        let (mut search, mut twin) = (start.clone(), start.clone());
+        let turned_at = pick % width;
+        let other_count = if width < MAX_OBJECTIVES {
+            width + 1
+        } else {
+            width - 1
+        };
+        let names: Vec<String> = (0..=width).map(|at| format!("objective_{at}")).collect();
+        let named: Vec<(&str, Direction)> = names
+            .iter()
+            .map(String::as_str)
+            .zip(objectives.iter().map(Objective::direction).chain([MIN]))
+            .collect();
+        let another = Listed::new(&objectives_of(&named[..other_count]), &evaluations);
+        let count = ProtocolError::objective_count(width as u64, other_count as u64);
+        prop_assert_eq!(step(&mut search, &another), Err(count));
+        let mut turned = named[..width].to_vec();
+        turned[turned_at].1 = match turned[turned_at].1 {
+            Direction::Minimize => MAX,
+            Direction::Maximize => MIN,
+        };
+        let turned = Listed::new(&objectives_of(&turned), &evaluations);
+        let mismatch = ProtocolError::objective_mismatch(turned_at as u64);
+        prop_assert_eq!(step(&mut search, &turned), Err(mismatch));
+        prop_assert_eq!(another.seen(), []);
+        prop_assert_eq!(turned.seen(), []);
+        go_on_alike(&mut search, &mut twin, &evaluator)?;
+
+        // After the generation with the largest number. A twin cannot go
+        // on there: what is observed before and after is compared.
+        if let Some(last) = &start.last {
+            let mut search = start.clone();
+            search.last = Some(last.moved(u32::MAX, last.evaluations(), last.stagnant()));
+            let before = observed(&mut search);
+            let seen = evaluator.seen();
+            let refused = Err(ProtocolError::no_further_generation());
+            prop_assert_eq!(search.tell(vec![]), refused.clone());
+            prop_assert_eq!(step(&mut search, &evaluator), refused);
+            prop_assert_eq!(evaluator.seen(), seen);
+            prop_assert_eq!(observed(&mut search), before);
+        }
+        Ok(())
+    });
+}

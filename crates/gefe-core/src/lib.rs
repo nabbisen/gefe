@@ -28,6 +28,10 @@
 //! | [`Init`], [`Crossover`], [`Mutate`], [`Vary`], [`Mapping`], [`Evaluate`], [`Select`], [`Collect`] | The traits of the parts of a search |
 //! | [`minimize`], [`maximize`], [`OneObjective`], [`Mapped`] | Evaluators made from a function, and from a mapping |
 //! | [`ProtocolError`] | A call that breaks the protocol of a search |
+//! | [`Search`], [`step`] | A search that is asked and told, and one generation of it |
+//! | [`BatchCounts`] | The check of a batch of evaluations, and its counts |
+//! | [`GenerationReport`], [`PopulationSummary`], [`ChampionSummary`] | What one generation did, and where the search stands after it |
+//! | [`StopReason`], [`Status`] | Why and how a run ended |
 //! | [`MAX_OBJECTIVES`] | The largest number of objectives |
 //!
 //! # Random numbers
@@ -72,7 +76,10 @@ mod probability;
 mod property_config;
 mod purpose;
 mod ranking;
+mod report;
 mod rng;
+mod search;
+mod stop;
 
 pub use error::{ConfigError, ProtocolError};
 pub use fault::{Fault, FaultCounts};
@@ -86,4 +93,7 @@ pub use parts::{maximize, minimize};
 pub use probability::Probability;
 pub use purpose::Purpose;
 pub use ranking::{Rank, Ranking, RankingView};
+pub use report::{BatchCounts, ChampionSummary, GenerationReport, PopulationSummary};
 pub use rng::{Key, Rng, RootKey, Seed};
+pub use search::{Search, step};
+pub use stop::{Status, StopReason};

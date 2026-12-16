@@ -114,7 +114,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 16 |
 | ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | 6 |
 | ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | M5 | PBT, DET | — |
-| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 4 |
+| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 21 |
 | ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 12 |
 | ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | M2 | PBT, STR | — |
 | ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET, STR | — |
@@ -249,7 +249,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
 |---|---|---|---|---|---|---|---|---|
-| TEL-01 | Generation statistics | T7, A2§1, A8§1, B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M1 | DET | — |
+| TEL-01 | Generation statistics | T7, A2§1, A8§1, B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M1 | DET | 3 |
 | TEL-02 | Run metrics | B7 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M2 | DET | — |
 | TEL-03 | Hooks | A2§2, C2.3, C3.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M2 | DET | — |
 | TEL-04 | Silent libraries | C1.3 | S2 | [0016](../adr/0016-observation-and-telemetry.md) | Q-17 | M1+ | INS | 1 |
@@ -400,10 +400,10 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA | 2 |
 | SAF-17 | Documented boundaries | A3§1, B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | DOC | — |
 | SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS | — |
-| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 6 |
+| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 22 |
 | SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
 | SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | — |
-| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 16 |
+| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 18 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
 | SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |

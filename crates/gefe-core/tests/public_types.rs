@@ -5,10 +5,11 @@ use core::marker::PhantomData;
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 
+use gefe_core::{BatchCounts, ChampionSummary, GenerationReport, PopulationSummary};
 use gefe_core::{ConfigError, Key, Probability, Purpose, Rng, RootKey, Seed};
 use gefe_core::{Direction, Evaluation, Fault, FaultCounts, Fitness, Id, Individual, Mapped};
 use gefe_core::{Objective, Objectives, OneObjective, ProtocolError, Rank, Ranking, RankingView};
-use gefe_core::{Select, Ties, minimize};
+use gefe_core::{Select, Status, StopReason, Ties, minimize};
 
 /// Asks the compiler whether a type can be cloned, copied, sent or shared,
 /// without a build that fails: the constants of the type itself are found first where the
@@ -106,6 +107,12 @@ fn every_public_type_is_send_and_sync() {
     is_send_and_sync::<FaultCounts>();
     is_send_and_sync::<Id>();
     is_send_and_sync::<Rank<'_>>();
+    is_send_and_sync::<BatchCounts>();
+    is_send_and_sync::<GenerationReport>();
+    is_send_and_sync::<PopulationSummary>();
+    is_send_and_sync::<ChampionSummary>();
+    is_send_and_sync::<StopReason>();
+    is_send_and_sync::<Status>();
     // A type with a parameter, with a parameter that is both.
     is_send_and_sync::<Individual<Vec<f64>>>();
     is_send_and_sync::<Ranking<Vec<f64>>>();
@@ -281,8 +288,58 @@ fn the_types_of_the_vocabulary_are_copied_or_cloned_as_the_design_says() {
     assert_eq!(asked, expected);
 }
 
+/// The types of the protocol: a stop reason and a status are copied, and the
+/// counts of a batch and the reports are cloned.
+#[test]
+fn the_types_of_the_protocol_are_copied_or_cloned_as_the_design_says() {
+    // (the type, whether it can be cloned, whether it can be copied)
+    let asked = [
+        (
+            "StopReason",
+            Asked::<StopReason>::CLONE,
+            Asked::<StopReason>::COPY,
+        ),
+        ("Status", Asked::<Status>::CLONE, Asked::<Status>::COPY),
+        (
+            "BatchCounts",
+            Asked::<BatchCounts>::CLONE,
+            Asked::<BatchCounts>::COPY,
+        ),
+        (
+            "GenerationReport",
+            Asked::<GenerationReport>::CLONE,
+            Asked::<GenerationReport>::COPY,
+        ),
+        (
+            "PopulationSummary",
+            Asked::<PopulationSummary>::CLONE,
+            Asked::<PopulationSummary>::COPY,
+        ),
+        (
+            "ChampionSummary",
+            Asked::<ChampionSummary>::CLONE,
+            Asked::<ChampionSummary>::COPY,
+        ),
+    ];
+    let expected = [
+        ("StopReason", true, true),
+        ("Status", true, true),
+        ("BatchCounts", true, false),
+        ("GenerationReport", true, false),
+        ("PopulationSummary", true, false),
+        ("ChampionSummary", true, false),
+    ];
+    assert_eq!(asked, expected);
+}
+
 #[test]
 fn every_public_type_can_be_printed_in_a_message() {
+    can_be_printed::<BatchCounts>();
+    can_be_printed::<GenerationReport>();
+    can_be_printed::<PopulationSummary>();
+    can_be_printed::<ChampionSummary>();
+    can_be_printed::<StopReason>();
+    can_be_printed::<Status>();
     can_be_printed::<Seed>();
     can_be_printed::<RootKey>();
     can_be_printed::<Purpose>();
