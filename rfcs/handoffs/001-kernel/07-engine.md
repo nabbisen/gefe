@@ -24,7 +24,7 @@ Reviewed before the main branch: no.
 
 ## What must not change
 
-As in the README. `gefe-core` is not changed. Where the engine needs something of it that is missing, stop and ask.
+As in the README. `gefe-core` is not changed, but for the trait `Vary`, whose `vary` takes the first parent by itself, as RFC 001 has it. Where the engine needs something else of it that is missing, stop and ask.
 
 ## Required implementation
 
@@ -56,7 +56,7 @@ One property test for each invariant, each with its trace line. The genotype of 
 - **Invariant 6, state changes in `tell` only** (`// trace: INV-06`): any number of calls of `ask` returns the same batch and changes nothing that can be observed.
 - **Invariant 7, replay** (`// trace: INV-07 REP-02`): two engines with the same definition are identical generation by generation. A run that is stopped after generation `n` equals a run with the generation limit `n`.
 - **Invariant 8, independence of the driver** (`// trace: INV-08 REP-11`): the reports are the same when the batch is evaluated in a changed order and the evaluations are told in the order of the batch.
-- **Invariant 10, bounded state** (`// trace: INV-10 ENG-20`): with a genotype type that counts how many of its values exist, the count after every generation is at most what the configuration allows: the population, one batch and the champion.
+- **Invariant 10, bounded state** (`// trace: INV-10 ENG-20`): with a genotype type that counts how many of its values exist, the count after every generation is at most what the configuration allows: the population, one batch and the champion. The largest count at any moment is held too: `tell` copies no genotype.
 - **Invariant 11, identifiers** (`// trace: INV-11`): unique within a run, and increasing in the order of creation.
 - **Invariant 12, collector** (`// trace: INV-12`): a collector is offered every evaluated individual exactly once, in the order of identifiers, and never one of a batch that was refused.
 
@@ -68,10 +68,12 @@ And:
 - **Every wrong call of the protocol** (`// trace: ENG-14`), each with the comparison of what can be observed before and after: the population, the champion, the number of the generation, the next batch, and what the collector was offered. `tell` when nothing was asked; a batch that is too short and one that is too long; a fitness of the wrong width; `step` with an evaluator of another number of objectives, of another name, and of another direction; `tell` and `step` after the last generation.
 - **The end of the range** (`// trace: LIM-generations`): the tests beside the code set the counter of an engine to the last generation. `ask` then returns an empty batch, and `tell` and `step` are refused with `NoFurtherGeneration`. The test says that it ran no search of that length.
 - **A broken engine:** a refusal of a builder of the report, brought about by the tests beside the code, is returned by `tell`, and by every `tell` after it, and `ask` returns an empty batch from then on.
+- **The checks of the engine**, each brought about by the tests beside the code, with what a broken engine does from then on: identifiers that run out; a batch whose parents are not those of its candidates; a population from which no parent can be chosen; a report with another number than the engine counted.
+- **Parts that panic:** a collector that panics leaves an engine that is broken, and that offers nothing a second time. An initializer that panics while a batch is made leaves no half of a batch.
 - **`Limits::check`** (`// trace: ENG-07 LIM-generations LIM-evaluations LIM-stagnation`): each row of the table "Holds when"; among them `search_ended` for a report with a next batch of 0, which the tests beside the code make with a search of their own that ends by its plan; the order when several hold; that it is the same for the same report, whatever was called before; and, through the private function, the comparison of each limit with numbers near its ceiling.
 - **`Send` and `Sync`**: the one test of the crate, with its public types: for a type with parameters, with parameters that are both.
 - **`Tournament`**: it draws its ranks with `draw`, one after the other, and returns the best of them. The number of draws is its size.
-- **`Cross` and `MutateOnly`**: with a chance of 0 the child is a mutated copy of the first parent, and with 1 a mutated crossover. One draw decides, in every case.
+- **`Cross` and `MutateOnly`**: with a chance of 0 the child is a mutated copy of the first parent, and with 1 a mutated crossover. One draw decides, in every case. Given no second parent, `Cross` returns a mutated copy of the first and makes its draw; neither of the two panics for any number of others.
 
 ## Required documentation
 

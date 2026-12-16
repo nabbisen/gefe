@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-14
 - **Decision owner:** Architect
+- **Superseded in part by:** [ADR-0045](0045-first-parent-of-a-variation.md): `Vary::vary` takes the first parent by itself, and the others as a list
 - **Answers:** Q-02. Settles conflicts X-04 and X-05
 - **Requirements:** PRN-04, PRN-05, ARC-02, ARC-05, ENG-03, ENG-04, GA-04, GP-05, EVL-07, API-06
 - **Related:** [ADR-0002](0002-workspace-layout.md), [ADR-0005](0005-engine-control.md), [ADR-0006](0006-random-numbers.md), [ADR-0007](0007-fitness-and-ordering.md), [ADR-0008](0008-faults-and-errors.md); [Core Model](../design/core-model.md)

@@ -40,8 +40,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
 |---|---|---|---|---|---|---|---|---|
-| PRN-01 | Design quality | RULES-G | — | — | — | — | INS | — |
-| PRN-02 | No confusion | RULES-G | — | [0003](../adr/0003-vocabulary.md), [0044](../adr/0044-a-search-that-ends.md) | D-05 | — | INS | — |
+| PRN-01 | Design quality | RULES-G | — | [0045](../adr/0045-first-parent-of-a-variation.md) | — | — | INS | — |
+| PRN-02 | No confusion | RULES-G | — | [0003](../adr/0003-vocabulary.md), [0044](../adr/0044-a-search-that-ends.md), [0045](../adr/0045-first-parent-of-a-variation.md) | D-05 | — | INS | — |
 | PRN-03 | Design first | RULES-G, T0, TP | — | — | — | — | INS | — |
 | PRN-04 | Data structures first | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS | — |
 | PRN-05 | Balance | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS | — |
@@ -103,8 +103,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 |---|---|---|---|---|---|---|---|---|
 | ENG-01 | Shared engine | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-02 | M1+ | INS | — |
 | ENG-02 | Several strategies | T0 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | INS | — |
-| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET, PBT | — |
-| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | STA, INS | — |
+| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-06 | M1 | DET, PBT | — |
+| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-02 | M1 | STA, INS | — |
 | ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 2 |
 | ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | — |
 | ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET, PBT | — |
@@ -403,7 +403,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 34 |
 | SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
 | SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | — |
-| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 18 |
+| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-32 | M1+ | PBT, FUZ | 18 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
 | SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |

@@ -77,3 +77,4 @@ New ADRs start from the [template](template.md).
 | [0042](0042-reference-of-the-generator.md) | The reference of the generator is the `chacha20` crate | Accepted | Architect |
 | [0043](0043-root-keys-and-purposes.md) | A root key and a purpose are types of their own | Accepted | Architect |
 | [0044](0044-a-search-that-ends.md) | A search that has no further generation ends its run with a reason | Accepted | Architect |
+| [0045](0045-first-parent-of-a-variation.md) | A variation is given its first parent by itself | Accepted | Architect |

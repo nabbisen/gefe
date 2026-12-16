@@ -68,6 +68,7 @@
   - [ADR-0042: The reference of the generator is the `chacha20` crate](adr/0042-reference-of-the-generator.md)
   - [ADR-0043: A root key and a purpose are types of their own](adr/0043-root-keys-and-purposes.md)
   - [ADR-0044: A search that has no further generation ends its run with a reason](adr/0044-a-search-that-ends.md)
+  - [ADR-0045: A variation is given its first parent by itself](adr/0045-first-parent-of-a-variation.md)
   - [Template](adr/template.md)
 
 # Project

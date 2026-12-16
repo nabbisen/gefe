@@ -220,7 +220,8 @@ pub trait Mutate<G: ?Sized> {
 pub trait Vary<G> {
     /// How many parents one child needs. At least one.
     fn parents(&self) -> usize;
-    fn vary(&self, parents: &[&G], rng: &mut Rng) -> G;
+    /// One child of its parents: the first, and the others.
+    fn vary(&self, first: &G, others: &[&G], rng: &mut Rng) -> G;
 }
 
 pub trait Mapping<G: ?Sized> {
@@ -323,6 +324,8 @@ Standard parts in `gefe-engine`. Each is built by a constructor that checks its 
 | `Tournament::new(size)` | Draws `size` ranks, and returns the best of them | A size of zero, or one above its ceiling |
 | `Cross::new(crossover, chance, mutate)` | Needs two parents. With the chance `chance`, a `Probability`, the child is the crossover of both; otherwise a copy of the first. The child is then mutated | — |
 | `MutateOnly::new(mutate)` | Needs one parent. The child is a mutated copy | — |
+
+A variation is given its first parent by itself, and the others as a list ([ADR-0045](../adr/0045-first-parent-of-a-variation.md)), so it has a parent whatever it is given: it returns a child for every number of others, and does not panic. A search gives a variation as many parents as it asks for. Given no second parent, `Cross` returns a mutated copy of the first, as when the parents are not crossed, and makes its one draw all the same. `MutateOnly` looks at the first parent alone.
 
 ## Individuals
 
@@ -511,9 +514,9 @@ Generation `n`, from 1 on:
 
 3. The champion is updated: if the first individual of the new ranking is valid, and either there is no champion yet or it ranks before the champion, it becomes the champion.
 
-`tell` checks the whole batch before it changes anything, so a collector is never offered an individual of a batch that was refused or abandoned.
+`tell` checks the whole batch before it changes anything, so a collector is never offered an individual of a batch that was refused or abandoned. It offers the individuals of an accepted batch before it builds the report. A check inside the engine that fails after that leaves the engine broken, with the population, the champion and the number of the generation of its last completed generation, and the collector has then been offered the batch that could not be completed.
 
-Everything the engine holds is bounded: the population, one batch, the champion, its counters, and what the collector keeps by its own rule.
+Everything the engine holds is bounded: the population, one batch, the champion, its counters, and what the collector keeps by its own rule. `tell` copies no genotype: the champion is one of the population, or is kept apart when it leaves it.
 
 ### Limits
 
