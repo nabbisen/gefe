@@ -44,9 +44,12 @@ These rows concern someone who works on gefe, and not someone who uses it. A sel
 |---|---|---|---|---|
 | The guard of heavy runs reads no temperature, and so pauses nothing for heat. It says so, and applies its other rules | macOS, Windows | The reading comes from the sensors that Linux shows under `/sys/class` | 0.1.0 | A property of the platform |
 | The guard of heavy runs cannot pause a run at all | Windows | A pause is a signal of POSIX to the run and to everything that it started | 0.1.0 | A property of the platform |
+| The guard of heavy runs reads no load of the machine, and so does not wait for the machine to come to rest. It says so | Windows | The system has no load average | 0.1.0 | A property of the platform |
+| The guard lowers the priority of a run for reading and writing too only where the program `ionice` exists | macOS, Windows | That program belongs to Linux | 0.1.0 | A property of the platform |
 | A heavy run is not bound to half of the processors. Cargo and the test harness are told the number of jobs all the same | macOS, Windows | Only Linux binds a process to processors | 0.1.0 | A property of the platform |
 | A run and what it started are ended by `taskkill` for the tree of processes, and not by a signal to the group | Windows | Windows has no groups and sessions of processes of that kind | 0.1.0 | A property of the platform |
 | The gate before a push does not compare the mode of a file with the commit | Windows | The system keeps no mode that says whether a file may be run | 0.1.0 | A property of the platform |
+| The gate before a push compares a link of the commit as a file that holds the place it points to | Windows | That is how git writes a link there where the copy has no right to make links. The commit of gefe holds no link | 0.1.0 | A property of the platform |
 | The peak of memory of a stress run is read from another counter on each platform. On Linux a reading is never below the peak of the script that started the program | Linux, macOS, Windows | Each system counts the memory of a process in its own way | 0.1.0 | A property of the platform |
 | A gate passes other variables on to what it runs. The table `PASSED_ON` in `tools/gate.py` names them for each platform, each with its reason | Linux, macOS, Windows | Each system finds its programs, its folders and its linker through variables of its own | 0.1.0 | A property of the platform |
 
@@ -59,9 +62,9 @@ The self-tests of the tools run on each platform as the first step of the gate `
 | That a run is paused above the threshold, and with it what it started in another group; that a run has the lowest priority | Windows | The first two rows above. The priority is set there, and is read in another way than the test reads it |
 | That a child in another group is ended with its parent, and that a request to end a script ends its child | Windows | The fourth row above |
 | That a file is compared with its mode, also where git was told not to look at it | Windows | The fifth row above |
-| That a link in the place of a file or of a folder of the commit is seen | Windows | A test can make a link there only with a right of its own. The code that looks for a link also knows the junctions of Windows, and a self-test with a stand-in holds that on each platform |
+| That a link in the place of a file or of a folder of the commit is seen, and that a file of settings which is a link to nothing is refused | Windows | A test can make a link there only with a right of its own. The code that looks for a link also knows the junctions of Windows, and a self-test with a stand-in holds that on each platform |
 | That a file with a colon or a line break in its name is handled | Windows | Such a name cannot exist there |
-| That a file which cannot be read is named | Windows | The test closes a file to its owner by its mode |
+| That a file which cannot be read is named by the gate before a push, and is taken by the check of the pinned files as one that it cannot vouch for | Windows | The test closes a file to its owner by its mode |
 | That a change which a program that watches the files for git does not report is seen | Windows | The stand-in of that program in the test is a script of a POSIX shell. The gate switches such a program off in the same way on each platform |
 
-A skipped self-test is no difference in what gefe does. It is listed because a claim that is tested on two platforms is not shown on the third.
+On the runners of CI that is two self-tests on macOS and twenty on Windows. A machine on which a test cannot make a link skips one more. A skipped self-test is no difference in what gefe does. It is listed because a claim that is tested on two platforms is not shown on the third.

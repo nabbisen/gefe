@@ -1,7 +1,8 @@
 """The workflows of CI: what ADR-0033 and RFC 001 ask of each file.
 
 1. Every action is one of the host's own, is pinned to a commit, and is one of
-   the table below, with the settings that the table names.
+   the table below, with the settings that the table names. No action keeps a
+   cache: a job builds from nothing (RFC 001 has the reason).
 2. The token only reads, and no secret is used.
 3. A runner is named by its version.
 4. No workflow states the version of a toolchain or of a tool.
@@ -15,8 +16,10 @@
 a workflow may hold: the keys at each level, the settings of each action, the
 gates and their options, the tools that are installed. A key, a setting or a
 word that a list does not name is a problem, also where it would be harmless.
-Each list holds what the workflows of the repository use, and a self-test
-compares the lists with those files: an entry that nothing uses fails it.
+Each list holds what the workflows of the repository use. A self-test reads
+those files as this check reads them and compares: an entry of a list that
+neither file uses fails it, and so does a file that is not what the table of
+the workflows in RFC 001 says.
 A list of what is forbidden would pass whatever its author did not think of,
 and the host has many ways to run code or to hide a failure: a shell of
 another kind, a container, an expression, a variable that a tool reads, a
@@ -30,8 +33,9 @@ The standard library has no reader for YAML. This file reads the small part of
 the language that a workflow of gefe needs, and refuses everything else: a
 construct that it does not know is a problem, and never a pass. What it
 accepts has to be YAML to every other reader too. The service refuses a file
-that is none and creates no job, and a workflow that a schedule starts then
-never runs and fails nothing. So a value has a form that is named here, with
+that is none and creates no job, and a workflow that nothing but a schedule
+starts then never runs and fails nothing. So a value has a form that is named
+here, with
 quotes and without, and so has an item of a list and a block of lines.
 
 Standard library only.
@@ -98,11 +102,20 @@ PLAIN_START = re.compile(r"^[A-Za-z0-9$~]")
 WORD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
+# What YAML reads as a truth value, a number or nothing where it stands
+# without quotes. In quotes it is a text, and a text is not what a setting of
+# that kind takes: the service and this check would read different values.
+NOT_A_TEXT = re.compile(r"^(true|false|yes|no|on|off|null|~|[-+]?[0-9][0-9_.]*)?$", re.I)
+
+
 def scalar(text, number):
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
         if text[0] in text[1:-1]:
             raise Unreadable(number, "a quoted text that holds its own quote: %s" % text)
+        if NOT_A_TEXT.match(text[1:-1]):
+            raise Unreadable(number, "a truth value, a number or nothing in quotes: %s. In quotes it is a text, "
+                                     "and the service reads a text as true where this check reads a word" % text)
         return text[1:-1]
     if text[:1] in ("|", ">"):
         raise Unreadable(number, "a block of lines in a form that this check does not read: %s. It reads `|` "
@@ -131,10 +144,10 @@ def value(text, number):
 
 
 KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
-# The keys that may hold a block of lines, `key: |`: the commands of a step,
-# and the folders of a cache. YAML ends such a block with a line break, which
-# this check drops, so that for another key the two would read different texts.
-BLOCKS = ("run", "path")
+# The key that may hold a block of lines, `key: |`: the commands of a step.
+# YAML ends such a block with a line break, which this check drops, so that
+# for another key the two would read different texts.
+BLOCKS = ("run",)
 
 
 class Reader:
@@ -277,7 +290,7 @@ def read(text):
 READ_ONLY = {"contents": "read"}
 BASH = {"run": {"shell": "bash"}}
 # How a runner is named: by its version, and never as `latest`.
-RUNNER = re.compile(r"^(ubuntu|macos|windows)-\d+(\.\d+)?(-arm)?$")
+RUNNER = re.compile(r"^(ubuntu|macos|windows)-\d+(\.\d+)?$")
 # The runners that a workflow may use. A name that the service does not know
 # starts no job and fails nothing, so the form above is not enough. A name is
 # entered here by the change that first uses it, after it was looked up in the
@@ -290,10 +303,6 @@ RUNNERS = (
     "macos-26",
     "windows-2025",
 )
-# A line of a schedule: a minute, an hour, and a day of the week. A day of a
-# month can be one that never comes, and a workflow that never starts fails
-# nothing.
-CRON = re.compile(r"^([0-9]|[1-5][0-9]) ([0-9]|1[0-9]|2[0-3]) \* \* [0-6]$")
 PINNED = re.compile(r"^(actions/[A-Za-z0-9_.-]+)@[0-9a-f]{40}$")
 MATRIX = re.compile(r"^\$\{\{ matrix\.([A-Za-z_][A-Za-z0-9_-]*) \}\}$")
 MATRIX_IN_LINE = re.compile(r"\$\{\{ matrix\.([A-Za-z_][A-Za-z0-9_-]*) \}\}")
@@ -312,57 +321,42 @@ NOTICE = "latest"
 TOOLCHAINS = ("rust", "nightly", "msrv", "latest")
 TOOLS = ("cargo-deny", "mdbook")
 # The options with which a toolchain is installed: option -> its values, None
-# for any plain word, () for none.
+# for names of the list `SEVERAL`, () for none.
 TOOLCHAIN_OPTIONS = {"--profile": ("minimal",), "--component": None, "--target": None, "--no-self-update": ()}
+# The parts of a toolchain beside its compiler, and the targets beside its own:
+# the linter, the formatter, the interpreter with the sources that it needs,
+# and the target without the standard library. Several are joined by commas.
+COMPONENTS = ("clippy", "rustfmt", "miri", "rust-src")
+TARGETS = ("thumbv7em-none-eabihf",)
+SEVERAL = {"--component": COMPONENTS, "--target": TARGETS}
 
 # The keys of each level.
 WORKFLOW_KEYS = ("name", "on", "permissions", "defaults", "jobs")
-TRIGGERS = ("push", "pull_request", "workflow_dispatch", "schedule")
+# No schedule: the unit that brings the program of the stress runs adds it,
+# with the form of its line (RFC 001).
+TRIGGERS = ("push", "pull_request", "workflow_dispatch")
 # No job waits for another: the service skips a job whose need failed, and a
 # job that is skipped is not a job that failed.
 JOB_KEYS = ("name", "runs-on", "strategy", "timeout-minutes", "continue-on-error", "steps")
 STRATEGY_KEYS = ("fail-fast", "matrix")
+# A step is one of two kinds, each with its keys.
+USES_KEYS = ("uses", "with")
+RUN_KEYS = ("name", "run")
 
 PLAIN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
-NUMBER = re.compile(r"^[0-9]{1,6}$")
-# What a cache is keyed by: the lock file and the file of the versions, so that
-# a change to a dependency, a toolchain or a tool starts from nothing.
-HASH = "${{ hashFiles('Cargo.lock', 'tools/versions') }}"
-# What an expression may read: a value of the matrix, the system of the runner, and that hash.
-READABLE = re.compile(r"^ (matrix\.[A-Za-z_][A-Za-z0-9_-]*|runner\.os|"
-                      r"hashFiles\('Cargo\.lock', 'tools/versions'\)) $")
-# What a cache may hold: what a build writes, and what Cargo fetched or
-# installed. Never a folder of the repository's own files: a cache that is
-# put back after the copy would replace the commit of the run by older files.
-CACHED = ("target", "~/.cargo/registry", "~/.cargo/git")
-KEY_PART = re.compile(r"^([a-z0-9]+|\$\{\{ runner\.os \}\}|\$\{\{ matrix\.[A-Za-z_][A-Za-z0-9_-]* \}\})$")
+# The minutes after which the service ends a job: at least one. Nought has no
+# meaning that the service states.
+MINUTES = re.compile(r"^[1-9][0-9]{0,2}$")
+# What an expression may read: a value of the matrix.
+READABLE = re.compile(r"^ matrix\.[A-Za-z_][A-Za-z0-9_-]* $")
 
 
 def _false(value):
     return None if value == "false" else "has to be `false`"
 
 
-def _number(value):
-    return None if isinstance(value, str) and NUMBER.match(value) else "has to be a number"
-
-
-def _paths(value):
-    lines = value.splitlines() if isinstance(value, str) else []
-    if not lines or len(set(lines)) != len(lines) or not all(line in CACHED for line in lines):
-        return "has to be one of %s, or several of them, one to a line" % ", ".join(CACHED)
-    return None
-
-
-def _key(value):
-    """Parts joined by `-`: words, the system of the runner, values of the matrix. The hash is the last."""
-    wrong = ("has to be parts joined by `-`, with `${{ runner.os }}` among them and `%s` as the last. "
-             "A part is a word of small letters and digits, or a value of the matrix" % HASH)
-    if not isinstance(value, str) or not value.endswith("-" + HASH):
-        return wrong
-    parts = value[:-len("-" + HASH)].split("-")
-    if "${{ runner.os }}" not in parts or not all(KEY_PART.match(part) for part in parts):
-        return wrong
-    return None
+def _whole(value):
+    return None if value == "0" else "has to be 0, the whole history, or absent"
 
 
 # The actions that a workflow may use, each with its settings: name -> (the
@@ -370,8 +364,8 @@ def _key(value):
 # function that says what is wrong with a value, or None.
 ACTIONS = {
     # The token of the run is not left behind in the copy, where a later step could read it.
-    "actions/checkout": ({"persist-credentials": _false}, {"fetch-depth": _number}),
-    "actions/cache": ({"path": _paths, "key": _key}, {}),
+    # The whole history is for the check of the pinned files, which reads it.
+    "actions/checkout": ({"persist-credentials": _false}, {"fetch-depth": _whole}),
 }
 
 # The commits at which an action may be used: commit -> the version that it
@@ -381,10 +375,9 @@ ACTIONS = {
 # commit is entered here by the change that first uses it, after it was looked
 # up in the action's repository, and that change is reviewed.
 COMMITS = {
-    # Each looked up on 2026-12-16 in the list of tags of the action's own
+    # Looked up on 2026-12-16 in the list of tags of the action's own
     # repository: the commit that the tag of its newest release names.
     "actions/checkout": {"3d3c42e5aac5ba805825da76410c181273ba90b1": "v7.0.1"},
-    "actions/cache": {"55cc8345863c7cc4c66a329aec7e433d2d1c52a9": "v6.1.0"},
 }
 
 
@@ -393,8 +386,7 @@ def expressions(text):
     found = []
     for inner in EXPRESSION.findall(text):
         if not READABLE.match(inner):
-            found.append("the expression `${{%s}}` reads something else than a value of the matrix, the "
-                         "system of the runner, or the hash of the lock file and of `tools/versions`" % inner)
+            found.append("the expression `${{%s}}` reads something else than a value of the matrix" % inner)
     if "${{" in EXPRESSION.sub("", text) or "}}" in EXPRESSION.sub("", text):
         found.append("an expression that does not end on its line: `%s`" % text.splitlines()[0])
     return found
@@ -421,17 +413,11 @@ def run_line(line):
     """What is wrong with one line of a `run:` step, as the shell will see it, or None."""
     if "${{" in line:
         return "an expression that is no value of the matrix"
-    words = words_of(line)
-    # First what the command asks for, so that the report names it. Then every
-    # word: a command that is right in its form still holds nothing of the shell.
-    wrong = command_line(words)
-    if wrong:
-        return wrong
-    for word in words:
-        if MARK in word[1:] or (not word.startswith(MARK) and not re.match(r"^(--)?[A-Za-z][A-Za-z0-9_,./-]*$", word)):
-            return "`%s` is no plain word and no option: one command to a line, and nothing of the shell" \
-                   % word.replace(MARK, "")
-    return None
+    # Each form of a command names every word that it takes: a gate and its
+    # options, a toolchain and its options with their values, a tool and its
+    # version. So a word of the shell is a word that no form names, and there
+    # is no second rule for words that could pass what the first did not.
+    return command_line(words_of(line))
 
 
 def command_line(words):
@@ -475,8 +461,8 @@ def command_line(words):
 
 
 def _options(words, allowed):
-    """What is wrong with the options of a line. `allowed`: option -> its values, None for any plain
-    word, () for none."""
+    """What is wrong with the options of a line. `allowed`: option -> its values, None for names
+    of the list `SEVERAL`, () for none."""
     at = 0
     seen = set()
     while at < len(words):
@@ -494,8 +480,10 @@ def _options(words, allowed):
             return "the option `%s` has no value" % option
         value = words[at]
         if values is None:
-            if not re.match(r"^[A-Za-z][A-Za-z0-9_,-]*$", value):
-                return "`%s` is no plain word" % value.replace(MARK, "")
+            parts = value.split(",")
+            if len(set(parts)) != len(parts) or not all(part in SEVERAL[option] for part in parts):
+                return "the option `%s` takes one of %s, or several of them joined by commas" % (
+                    option, ", ".join(SEVERAL[option]))
         elif value not in values:
             return "the option `%s` takes %s" % (option, " or ".join(values))
         at += 1
@@ -548,13 +536,8 @@ def unknown(mapping, allowed, where):
 def triggers(value):
     """What is wrong with `on:`."""
     found = []
-    if isinstance(value, str):
-        value = [value]
-    if isinstance(value, list):
-        value = {name: None for name in value if isinstance(name, str)} if all(
-            isinstance(name, str) for name in value) else None
     if not isinstance(value, dict) or not value:
-        return ["`on` names no event that starts the workflow"]
+        return ["`on` names no event that starts the workflow, each as a key of its own"]
     for name, below in value.items():
         if name not in TRIGGERS:
             found.append("`on`: the event `%s` is not one that a workflow of gefe may start with. Allowed: %s"
@@ -562,13 +545,6 @@ def triggers(value):
         elif name == "workflow_dispatch":
             if below is not None:
                 found.append("`on`: `workflow_dispatch` takes no input")
-        elif name == "schedule":
-            good = isinstance(below, list) and below and all(
-                isinstance(one, dict) and list(one) == ["cron"] and isinstance(one["cron"], str)
-                and CRON.match(one["cron"]) for one in below)
-            if not good:
-                found.append("`on`: `schedule` is a list of `cron:` lines of the form `MINUTE HOUR * * DAY`, "
-                             "with a day of the week from 0 to 6")
         elif below is not None:
             # No list of branches: a filter can leave out every branch, and the workflow then never starts.
             found.append("`on`: `%s` holds nothing. The workflow starts for every branch" % name)
@@ -637,8 +613,9 @@ def problems_of(text):
         found += unknown(job, JOB_KEYS, "job %s" % name)
         if "name" in job and not isinstance(job["name"], str):
             found.append("job %s: `name` has to be a text" % name)
-        if "timeout-minutes" in job and _number(job["timeout-minutes"]):
-            found.append("job %s: `timeout-minutes` has to be a number" % name)
+        if "timeout-minutes" in job and not (isinstance(job["timeout-minutes"], str)
+                                             and MINUTES.match(job["timeout-minutes"])):
+            found.append("job %s: `timeout-minutes` has to be a number of minutes, from 1 to 999" % name)
 
         # The matrix: lists of plain values, and nothing that adds a combination by itself.
         strategy = job.get("strategy", {})
@@ -647,8 +624,10 @@ def problems_of(text):
             found.append("job %s: `strategy` is no mapping" % name)
         else:
             found += unknown(strategy, STRATEGY_KEYS, "job %s, strategy" % name)
-            if "fail-fast" in strategy and strategy["fail-fast"] not in ("true", "false"):
-                found.append("job %s: `fail-fast` has to be `true` or `false`" % name)
+            # Every job of a matrix runs to its end: the result of one gate on one
+            # platform is not cut off by the failure of another.
+            if "strategy" in job and strategy.get("fail-fast") != "false":
+                found.append("job %s: a strategy holds `fail-fast: false`" % name)
             matrix = strategy.get("matrix", {})
             if not isinstance(matrix, dict):
                 found.append("job %s: the matrix is no mapping" % name)
@@ -682,7 +661,7 @@ def problems_of(text):
             found.append("job %s: names no runner as one name" % name)
         for one in runners:
             if not isinstance(one, str) or not RUNNER.match(one):
-                found.append("job %s: the runner `%s` is not named by its version, as `ubuntu-24.04` is" % (name, one))
+                found.append("job %s: the runner `%s` is not named by its version, as `ubuntu-26.04` is" % (name, one))
             elif one not in RUNNERS:
                 found.append("job %s: the runner `%s` is not one that the table of this check names. A runner "
                              "is entered there after it was looked up in the service's list of runners"
@@ -713,7 +692,7 @@ def problems_of(text):
             for text_value in scalars(step):
                 used.update(MATRIX_IN_LINE.findall(text_value))
             if "uses" in step:
-                found += unknown(step, ("name", "uses", "with"), where)
+                found += unknown(step, USES_KEYS, where)
                 pinned = PINNED.match(step["uses"]) if isinstance(step["uses"], str) else None
                 if not pinned:
                     found.append("%s: `%s` is not an action of the host that is pinned to a commit: "
@@ -745,7 +724,7 @@ def problems_of(text):
                     elif rule(value):
                         found.append("%s: the setting `%s` %s" % (where, key, rule(value)))
                 continue
-            found += unknown(step, ("name", "run"), where)
+            found += unknown(step, RUN_KEYS, where)
             if not isinstance(step["run"], str) or not step["run"].strip():
                 found.append("%s: `run` holds no command" % where)
                 continue
@@ -790,8 +769,11 @@ def problems(root):
         return []
     found = []
     for path in sorted(folder.iterdir()):
-        if path.suffix not in (".yml", ".yaml"):
-            found.append("%s: a file in the folder of the workflows that is no workflow" % path.name)
+        # The service also reads `.yaml`. A workflow of gefe has one ending, so
+        # that nothing which the service runs lies beside the files that are read here.
+        if path.suffix != ".yml":
+            found.append("%s: a file in the folder of the workflows that is no workflow of gefe: a "
+                         "workflow is a file `NAME.yml`" % path.name)
             continue
         try:
             text = path.read_text(encoding="utf-8")
