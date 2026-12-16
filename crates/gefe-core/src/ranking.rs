@@ -389,7 +389,11 @@ impl fmt::Debug for RankingView<'_> {
 /// use gefe_core::{Rank, RankingView};
 ///
 /// fn the_first<'v>(view: &RankingView<'v>) -> Rank<'v> {
-///     Rank { position: 0, evaluation: view.best().evaluation() }
+///     Rank {
+///         position: 0,
+///         evaluation: view.best().evaluation(),
+///         mark: core::marker::PhantomData,
+///     }
 /// }
 /// ```
 ///

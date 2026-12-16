@@ -147,7 +147,10 @@ fn a_fitness_is_printed_as_its_values_and_not_as_its_form() {
 
 /// The order by its definition, written another way than the code: a key
 /// for each entry, and the keys compared part by part. A value that is
-/// maximized is negated, which the code does not do.
+/// maximized is negated, which the code does not do. It is the definition
+/// for a fitness with one value for each objective, and for no other: a
+/// list that is the beginning of another comes first here, which is not
+/// the rule for a fitness of another width.
 fn by_definition(
     objectives: &Objectives,
     ties: Ties,
@@ -600,7 +603,8 @@ fn each_of_as_many_objectives_as_the_ceiling_allows_decides_where_all_before_it_
     for decides in 0..MAX_OBJECTIVES {
         for direction in [MIN, MAX] {
             // The objectives before the one that decides are in both
-            // directions, and those after it would decide the other way.
+            // directions, and those after it would decide the other way,
+            // whichever of the two fitnesses the deciding one prefers.
             let mut directions = [MIN; MAX_OBJECTIVES];
             for (at, place) in directions.iter_mut().enumerate() {
                 *place = if at % 2 == 0 { MAX } else { MIN };
@@ -613,14 +617,18 @@ fn each_of_as_many_objectives_as_the_ceiling_allows_decides_where_all_before_it_
             let mut larger = [7.0; MAX_OBJECTIVES];
             larger[decides] = 8.0;
             for at in decides + 1..MAX_OBJECTIVES {
-                // After the one that decides, each value favours the other
-                // fitness in the direction of its objective.
-                let (for_smaller, for_larger) = match directions[at] {
-                    Direction::Minimize => (9.0, 1.0),
-                    Direction::Maximize => (1.0, 9.0),
+                // After the one that decides, each value favours the loser
+                // of that one, in the direction of its own objective. The
+                // loser has the larger value where the deciding objective
+                // is minimized, and the smaller where it is maximized.
+                let (for_loser, for_winner) = match directions[at] {
+                    Direction::Minimize => (1.0, 9.0),
+                    Direction::Maximize => (9.0, 1.0),
                 };
-                smaller[at] = for_smaller;
-                larger[at] = for_larger;
+                (smaller[at], larger[at]) = match direction {
+                    Direction::Minimize => (for_winner, for_loser),
+                    Direction::Maximize => (for_loser, for_winner),
+                };
             }
             let expected = match direction {
                 Direction::Minimize => Ordering::Less,

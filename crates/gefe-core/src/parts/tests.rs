@@ -106,6 +106,15 @@ impl<G> Collect<G> for Seen {
     }
 }
 
+/// A collector that writes into a list that the test still holds.
+struct Into<'a>(&'a mut Vec<Id>);
+
+impl<G> Collect<G> for Into<'_> {
+    fn offer(&mut self, individual: &Individual<G>) {
+        self.0.push(individual.id());
+    }
+}
+
 fn three_ranked() -> Ranking<char> {
     let objectives = Objectives::single(Objective::minimize("error").unwrap());
     let individuals = [(0, 'a', 3.0), (1, 'b', 1.0), (2, 'c', 2.0)]
@@ -459,5 +468,12 @@ fn a_box_of_a_part_is_a_part_and_does_the_same() {
     let boxed: Box<Seen> = Box::new(Seen(Vec::new()));
     let seen = offered(boxed, &three_ranked());
     let numbers: Vec<u64> = seen.0.iter().map(|id| id.get()).collect();
+    assert_eq!(numbers, [1, 2, 0]);
+    // A box of a collector whose type is not known, which is the case that
+    // the boxes are for.
+    let mut ids = Vec::new();
+    let boxed: Box<dyn Collect<char> + '_> = Box::new(Into(&mut ids));
+    drop(offered(boxed, &three_ranked()));
+    let numbers: Vec<u64> = ids.iter().map(|id| id.get()).collect();
     assert_eq!(numbers, [1, 2, 0]);
 }

@@ -87,6 +87,15 @@ fn the_generator_of_evaluations_makes_each_kind_of_outcome() {
         200,
         "undefined",
     );
+    // Of the generator of faults, and not of a value that is not finite:
+    // an evaluation of no values has none.
+    at_least(
+        count(0x0500_0018, &evaluation(0), |evaluation| {
+            *evaluation == Err(Fault::Undefined)
+        }),
+        EDGE,
+        Fault::Undefined.as_str(),
+    );
     // Each kind of fault by itself.
     let kinds = [
         (0x0500_0013, Fault::Budget),
