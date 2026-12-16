@@ -89,7 +89,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ARC-02 | Core definitions | T2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02, Q-07 | — | INS | — |
 | ARC-03 | Pure core | A2§1, A7§1, A8§2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS | — |
 | ARC-04 | One-way dependencies | A8§4, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1+ | STA | 13 |
-| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1+ | DET, INS | 2 |
+| ARC-05 | One engine, many representations | A2§2, B1, B2, B4, C3.2 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1+ | DET, INS | 3 |
 | ARC-06 | Not too fine | B2, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
 | ARC-07 | Opt-in weight | A4§2, B2 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
 | ARC-08 | Additive features | C1.2, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
@@ -101,26 +101,26 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
 |---|---|---|---|---|---|---|---|---|
-| ENG-01 | Shared engine | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-02 | M1+ | INS | — |
-| ENG-02 | Several strategies | T0 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | INS | — |
-| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-06 | M1 | DET, PBT | — |
-| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-02 | M1 | STA, INS | — |
-| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 2 |
-| ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | — |
-| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET, PBT | — |
-| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET | 2 |
-| ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
+| ENG-01 | Shared engine | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-02 | M1+ | INS | 1 |
+| ENG-02 | Several strategies | T0 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | INS | 6 |
+| ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-06 | M1 | DET, PBT | 8 |
+| ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-02 | M1 | STA, INS | 1 |
+| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 5 |
+| ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 1 |
+| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET, PBT | 18 |
+| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET | 5 |
+| ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 4 |
 | ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT | 7 |
 | ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 16 |
 | ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | 10 |
 | ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | M5 | PBT, DET | — |
-| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 37 |
-| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 12 |
+| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 50 |
+| ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 29 |
 | ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | M2 | PBT, STR | — |
 | ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET, STR | — |
 | ENG-18 | Checkpoint and resume | A2§3, B13, C2.3, C4.5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-19 | L | DET | — |
 | ENG-19 | Allocation discipline | C2.4 (NFR-PERF-01, NFR-PERF-02), C3.3, C4.2 | S4 | — | Q-35 | L | BEN | — |
-| ENG-20 | Bounded growth | — | S2 | [0005](../adr/0005-engine-control.md), [0016](../adr/0016-observation-and-telemetry.md), [0022](../adr/0022-limits.md) | Q-25 | M1+ | STR, INS | — |
+| ENG-20 | Bounded growth | — | S2 | [0005](../adr/0005-engine-control.md), [0016](../adr/0016-observation-and-telemetry.md), [0022](../adr/0022-limits.md) | Q-25 | M1+ | STR, INS | 1 |
 
 ### GA: Genetic algorithms
 
@@ -131,7 +131,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | GA-03 | Standard genotypes | C2.1 (FR-GA-01), C4.2 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md), [0031](../adr/0031-milestones.md) | D-13, Q-12 | M1+ | PBT | — |
 | GA-04 | Domain mapping | C2.1 (FR-GA-02), C3.2 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-02 | M2 | PBT | — |
 | GA-05 | Operator compatibility | C2.1 (FR-GA-03), C3.3 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-12 | M2 | STA | — |
-| GA-06 | Selection and survival | A2§3, C2.1 (FR-GA-04) | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-12, Q-34 | M1 | PBT, DET | — |
+| GA-06 | Selection and survival | A2§3, C2.1 (FR-GA-04) | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-12, Q-34 | M1 | PBT, DET | 7 |
 | GA-07 | Mutation modes | C2.1 (FR-GA-05) | S4 | — | Q-34 | L | PBT | — |
 | GA-08 | Other search engines | C2.1 (FR-GA-06), C4.2 | S4 | — | Q-06, Q-34 | L | REG | — |
 | GA-09 | Multi-objective engines | C2.1 (FR-GA-07) | S4 | — | Q-34 | L | REG | — |
@@ -229,7 +229,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
 |---|---|---|---|---|---|---|---|---|
 | REP-01 | Reproducibility | T0, T3, T6 | S2 | [0006](../adr/0006-random-numbers.md), [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | M1+ | DET | — |
-| REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT | — |
+| REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT | 6 |
 | REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03 | M1 | STA, INS | 4 |
 | REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA | 2 |
 | REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET | — |
@@ -238,7 +238,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
 | REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md) | D-03 | M1+ | DOC, DET | — |
 | REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03 | M1+ | DET | 35 |
-| REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03, Q-16 | M1 | DET | 9 |
+| REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03, Q-16 | M1 | DET | 11 |
 | REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
 | REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md), [0029](../adr/0029-code-policies.md) | Q-03 | M1+ | DET, INS | 1 |
 | REP-14 | Math functions in software | S0 §5 | S2 | [0009](../adr/0009-numerics.md), [0040](../adr/0040-nan-results.md) | D-03, Q-13 | M1+ | DET | 24 |
@@ -402,12 +402,12 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS | — |
 | SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 34 |
 | SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
-| SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | — |
-| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-32 | M1+ | PBT, FUZ | 18 |
+| SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | 1 |
+| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-32 | M1+ | PBT, FUZ | 20 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
 | SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |
-| SAF-26 | Checked sizes | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA, PBT | 4 |
+| SAF-26 | Checked sizes | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA, PBT | 8 |
 | SAF-27 | Evidence is a job directory | — | S3 | [0021](../adr/0021-trust-boundaries.md), [0025](../adr/0025-review-model.md) | Q-24, Q-28 | M9+ | PBT, DET | — |
 | SAF-28 | Exit status fails closed | — | S3 | [0029](../adr/0029-code-policies.md) | Q-21, Q-32 | M3+ | SMK, DET | — |
 | SAF-29 | No code in governed execution | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M8 | STA, INS | — |

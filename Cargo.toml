@@ -30,6 +30,7 @@ publish = false
 # uses, and the gates treat a warning as an error.
 [workspace.dependencies]
 gefe-math = { path = "crates/gefe-math", version = "=0.1.0-dev" }
+gefe-core = { path = "crates/gefe-core", version = "=0.1.0-dev" }
 
 # One table of lints. Every package inherits it, and a check holds that.
 # Each row of the table "The workspace" of RFC 001 is one block here.

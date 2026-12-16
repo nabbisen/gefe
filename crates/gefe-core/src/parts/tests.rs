@@ -62,9 +62,9 @@ impl Vary<Vec<u64>> for Sum {
         self.0
     }
 
-    fn vary(&self, parents: &[&Vec<u64>], _rng: &mut Rng) -> Vec<u64> {
+    fn vary(&self, first: &Vec<u64>, others: &[&Vec<u64>], _rng: &mut Rng) -> Vec<u64> {
         let mut child = std::vec![0; 3];
-        for parent in parents {
+        for parent in core::iter::once(&first).chain(others) {
             for (sum, value) in child.iter_mut().zip(parent.iter()) {
                 *sum += value;
             }
@@ -322,7 +322,7 @@ fn a_reference_to_a_part_is_a_part_and_does_the_same() {
         let parents = [std::vec![1, 2, 3], std::vec![10, 20, 30]];
         (
             vary.parents(),
-            vary.vary(&[&parents[0], &parents[1]], &mut stream_of(1)),
+            vary.vary(&parents[0], &[&parents[1]], &mut stream_of(1)),
         )
     }
     assert_eq!(varied::<&Sum>(&Sum(2)), (2, std::vec![11, 22, 33]));
@@ -438,7 +438,7 @@ fn a_box_of_a_part_is_a_part_and_does_the_same() {
 
     fn varied<V: Vary<Vec<u64>>>(vary: V) -> (usize, Vec<u64>) {
         let (a, b) = (std::vec![1, 2, 3], std::vec![10, 20, 30]);
-        (vary.parents(), vary.vary(&[&a, &b], &mut stream_of(1)))
+        (vary.parents(), vary.vary(&a, &[&b], &mut stream_of(1)))
     }
     let boxed: Box<dyn Vary<Vec<u64>>> = Box::new(Sum(2));
     assert_eq!(varied(boxed), (2, std::vec![11, 22, 33]));

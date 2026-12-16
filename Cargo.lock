@@ -62,6 +62,10 @@ dependencies = [
 [[package]]
 name = "gefe-engine"
 version = "0.1.0-dev"
+dependencies = [
+ "gefe-core",
+ "proptest",
+]
 
 [[package]]
 name = "gefe-ga"

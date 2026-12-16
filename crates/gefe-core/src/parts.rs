@@ -56,14 +56,52 @@ pub trait Mutate<G: ?Sized> {
 /// search space of its representation. It depends only on the variation
 /// itself, which does not change, on the arguments, and on what is drawn
 /// from `rng`.
+///
+/// A variation returns a child for every number of `others`, and does not
+/// panic. A search gives it as many parents as it asks for. A variation
+/// that is given fewer says in its documentation what it then returns.
+///
+/// # The first parent by itself
+///
+/// A variation needs at least one parent, so [`vary`](Vary::vary) takes the
+/// first by itself: there is no call without a parent, and a variation
+/// always has a genotype that it can work from.
+///
+/// ```
+/// use gefe_core::{Rng, Vary};
+///
+/// /// The larger number of each position, of two parents.
+/// struct Larger;
+///
+/// impl Vary<Vec<u8>> for Larger {
+///     fn parents(&self) -> usize {
+///         2
+///     }
+///
+///     fn vary(&self, first: &Vec<u8>, others: &[&Vec<u8>], _rng: &mut Rng) -> Vec<u8> {
+///         // Without a second parent, the child is a copy of the first.
+///         let Some(second) = others.first() else {
+///             return first.clone();
+///         };
+///         let pairs = first.iter().zip(second.iter());
+///         pairs.map(|(a, b)| *a.max(b)).collect()
+///     }
+/// }
+///
+/// # use gefe_core::{Purpose, RootKey, Seed};
+/// # let mut rng = RootKey::from_seed(Seed(1)).for_purpose(Purpose::Caller).stream();
+/// let (a, b) = (vec![1, 9, 3], vec![7, 2, 3]);
+/// assert_eq!(Larger.vary(&a, &[&b], &mut rng), [7, 9, 3]);
+/// assert_eq!(Larger.vary(&a, &[], &mut rng), a);
+/// ```
 pub trait Vary<G> {
-    /// How many parents one child needs. At least one: a search refuses a
-    /// variation that asks for none.
+    /// How many parents one child needs: the first and the others together.
+    /// At least one: a search refuses a variation that asks for none.
     fn parents(&self) -> usize;
 
-    /// One child of `parents`, which are as many as [`parents`](Vary::parents)
-    /// says.
-    fn vary(&self, parents: &[&G], rng: &mut Rng) -> G;
+    /// One child of its parents: of `first`, and of `others`, which are one
+    /// fewer than [`parents`](Vary::parents) says.
+    fn vary(&self, first: &G, others: &[&G], rng: &mut Rng) -> G;
 }
 
 /// Turns a genotype into what is evaluated: its phenotype.
@@ -279,8 +317,8 @@ impl<G, T: Vary<G> + ?Sized> Vary<G> for &T {
         (**self).parents()
     }
 
-    fn vary(&self, parents: &[&G], rng: &mut Rng) -> G {
-        (**self).vary(parents, rng)
+    fn vary(&self, first: &G, others: &[&G], rng: &mut Rng) -> G {
+        (**self).vary(first, others, rng)
     }
 }
 
@@ -341,8 +379,8 @@ impl<G, T: Vary<G> + ?Sized> Vary<G> for Box<T> {
         (**self).parents()
     }
 
-    fn vary(&self, parents: &[&G], rng: &mut Rng) -> G {
-        (**self).vary(parents, rng)
+    fn vary(&self, first: &G, others: &[&G], rng: &mut Rng) -> G {
+        (**self).vary(first, others, rng)
     }
 }
 
