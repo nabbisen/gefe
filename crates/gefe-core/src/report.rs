@@ -1,7 +1,6 @@
 //! The counts of a batch, and the report of a generation.
 
 use alloc::vec::Vec;
-use core::num::NonZeroUsize;
 
 use crate::fitness::better_under;
 use crate::objective::Directions;
@@ -17,20 +16,18 @@ mod tests;
 // hold.
 const SAME_OBJECTIVES: &str = "the population is ranked under the objectives of the report before";
 const BATCH_OBJECTIVES: &str =
-    "the batch was checked under as many objectives as the population is ranked under";
+    "the batch was checked under the objectives that the population is ranked under";
 const BATCH_ANNOUNCED: &str = "the batch has the size that the report before gave as the next";
 const POPULATION_WIDTH: &str = "each fitness of the population has one value for each objective";
 const POPULATION_EVALUATED: &str = "the population has no more individuals than were evaluated";
 const CHAMPION_VALID: &str = "the champion has a fitness";
 const CHAMPION_WIDTH: &str = "the fitness of the champion has one value for each objective";
-const CHAMPION_KEPT: &str = "a search that had a champion has one";
 const CHAMPION_SEEN: &str = "a search whose population has a valid individual has a champion";
-const CHAMPION_OF_BATCH: &str = "a search whose batch has a valid candidate has a champion";
-const CHAMPION_NOT_WORSE: &str = "the champion is not worse than the champion before";
+const CHAMPION_EXISTS: &str =
+    "a search has a champion where one of its candidates so far was valid, and none before";
+const CHAMPION_IS_BEST: &str = "the champion has the fitness of the best valid candidate so far";
 const CHAMPION_LEADS: &str =
     "the champion is not worse than the first individual of the population";
-const IMPROVED_BY_BATCH: &str =
-    "a champion that is new or better comes with a valid candidate in the batch";
 
 /// A length as a 64-bit number. A length has at most 64 bits on every
 /// platform that Rust supports, so nothing is lost.
@@ -51,16 +48,26 @@ fn first_value(width: usize, fitness: &Fitness) -> Option<f64> {
 
 /// The counts of one batch of evaluations: how many candidates were
 /// evaluated, how many of them are valid, and how many had each kind of
-/// fault.
+/// fault. With them, the best fitness among the valid ones.
 ///
 /// The counts are made in one place, [`check`](BatchCounts::check), which
 /// first checks the batch against its evaluations, and the width of every
-/// fitness. A [report](GenerationReport) needs these counts, so a search
-/// that builds a report cannot leave the call out. And the check takes the
-/// batch itself, and not its size as a number, so no size can be stated that
-/// is not the size of the batch. The counts add up by how they are made:
-/// [`valid`](BatchCounts::valid) plus the faults is
-/// [`evaluated`](BatchCounts::evaluated).
+/// fitness. A [report](GenerationReport) needs these counts, and nothing
+/// else makes them, so a search that builds a report has to call the check.
+/// The counts add up by how they are made: [`valid`](BatchCounts::valid)
+/// plus the faults is [`evaluated`](BatchCounts::evaluated).
+///
+/// # What the check cannot hold
+///
+/// The check takes the batch itself, and not its size as a number, so a
+/// number that is not the size of the batch cannot be passed by mistake.
+/// Two mistakes still compile. The batch is a slice of any type, so the
+/// evaluations can be passed in its place, and then no size is compared.
+/// And counts can be cloned, so the counts of an earlier batch can be
+/// handed to a later report. A report holds what it can of both: after
+/// generation 0, the size of the batch to what the report before announced,
+/// and in every generation the champion to the
+/// [best fitness](BatchCounts::best) of the counts.
 ///
 /// # Examples
 ///
@@ -76,6 +83,8 @@ fn first_value(width: usize, fitness: &Fitness) -> Option<f64> {
 /// assert_eq!(counts.evaluated(), 3);
 /// assert_eq!(counts.valid(), 2);
 /// assert_eq!(counts.faults().total(), 1);
+/// // The best of the batch, under the objectives: the smaller error.
+/// assert_eq!(counts.best(), Fitness::new(&[1.0]).ok().as_ref());
 ///
 /// // Evaluations of another number than the batch has candidates are
 /// // refused.
@@ -83,13 +92,15 @@ fn first_value(width: usize, fitness: &Fitness) -> Option<f64> {
 /// assert_eq!(refused, Err(ProtocolError::batch_size(2, 3)));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BatchCounts {
     evaluated: u64,
     valid: u64,
     faults: FaultCounts,
-    // The number of objectives that the widths were checked against.
-    width: NonZeroUsize,
+    // The best fitness among the valid candidates, under `directions`.
+    best: Option<Fitness>,
+    // The directions of the objectives that the batch was checked under.
+    directions: Directions,
 }
 
 impl BatchCounts {
@@ -127,9 +138,11 @@ impl BatchCounts {
                 wide(evaluations.len()),
             ));
         }
-        let width = objectives.len();
+        let directions = Directions::of(objectives);
+        let width = directions.count();
         let mut valid = 0_u64;
         let mut faults = FaultCounts::none();
+        let mut best: Option<&Fitness> = None;
         for (index, evaluation) in evaluations.iter().enumerate() {
             match evaluation {
                 Ok(fitness) => {
@@ -143,6 +156,10 @@ impl BatchCounts {
                     }
                     // At most one for each element of a slice.
                     valid += 1;
+                    // The first of those that no other is better than.
+                    if best.is_none_or(|so_far| better_under(&directions, fitness, so_far)) {
+                        best = Some(fitness);
+                    }
                 }
                 Err(fault) => faults.count(*fault),
             }
@@ -151,7 +168,8 @@ impl BatchCounts {
             evaluated: wide(evaluations.len()),
             valid,
             faults,
-            width,
+            best: best.cloned(),
+            directions,
         })
     }
 
@@ -171,6 +189,16 @@ impl BatchCounts {
     #[must_use]
     pub fn faults(&self) -> &FaultCounts {
         &self.faults
+    }
+
+    /// The best fitness among the valid candidates, under the objectives
+    /// that the batch was checked under. Nothing where none is valid.
+    ///
+    /// A report holds the champion to it: the fitness of the champion is
+    /// the better of this and the fitness of the champion before.
+    #[must_use]
+    pub fn best(&self) -> Option<&Fitness> {
+        self.best.as_ref()
     }
 }
 
@@ -297,10 +325,13 @@ impl PopulationSummary {
     /// values can bring about: then [`best`](PopulationSummary::best) is
     /// present and the mean is not.
     ///
-    /// A mean is a sum that was divided, and each of the two steps rounds.
-    /// So it can lie one rounding outside the range from
-    /// [`worst`](PopulationSummary::worst) to `best`: three individuals of
-    /// 0.1 have a mean just above 0.1.
+    /// A mean is a sum that was divided, and every addition of the sum
+    /// rounds. So it can lie outside the range from
+    /// [`worst`](PopulationSummary::worst) to `best`, by more the more
+    /// valid individuals there are: three individuals of 0.1 have a mean
+    /// one unit in the last place above 0.1, and a million of them a mean
+    /// that differs from 0.1 in the twelfth decimal place. Do not test that
+    /// a mean lies inside the range.
     #[must_use]
     pub fn mean(&self) -> Option<f64> {
         self.mean
@@ -333,9 +364,11 @@ impl ChampionSummary {
     /// The champion as a report holds it, with the checks that need no
     /// report before. `leader` is the fitness of the best valid individual
     /// of the population, which has passed its checks.
+    /// `best` is the fitness of the best valid candidate so far, and
+    /// `leader` that of the first valid individual of the population.
     fn of<G>(
         directions: &Directions,
-        batch: &BatchCounts,
+        best: Option<&Fitness>,
         leader: Option<&Fitness>,
         champion: Option<&Individual<G>>,
     ) -> Result<Option<ChampionSummary>, ProtocolError> {
@@ -343,8 +376,8 @@ impl ChampionSummary {
             if leader.is_some() {
                 return Err(ProtocolError::broken_invariant(CHAMPION_SEEN));
             }
-            if batch.valid > 0 {
-                return Err(ProtocolError::broken_invariant(CHAMPION_OF_BATCH));
+            if best.is_some() {
+                return Err(ProtocolError::broken_invariant(CHAMPION_EXISTS));
             }
             return Ok(None);
         };
@@ -354,6 +387,15 @@ impl ChampionSummary {
         let Some(value) = first_value(directions.count().get(), fitness) else {
             return Err(ProtocolError::broken_invariant(CHAMPION_WIDTH));
         };
+        let Some(best) = best else {
+            return Err(ProtocolError::broken_invariant(CHAMPION_EXISTS));
+        };
+        // A fitness holds no NaN and no negative zero, so two that are
+        // equal have the same values, and two that differ are not equally
+        // good in every objective.
+        if fitness != best {
+            return Err(ProtocolError::broken_invariant(CHAMPION_IS_BEST));
+        }
         if let Some(leader) = leader
             && better_under(directions, leader, fitness)
         {
@@ -430,24 +472,24 @@ impl ChampionSummary {
 /// |---|---|
 /// | `the population is ranked under the objectives of the report before` | In `next`: a population that was sorted under another number of objectives, or under another direction of one |
 /// | `the batch has the size that the report before gave as the next` | In `next`: a batch of another size than the report before gave as its [`next_batch`](GenerationReport::next_batch) |
-/// | `the batch was checked under as many objectives as the population is ranked under` | Counts of a batch that were checked under another number of objectives |
+/// | `the batch was checked under the objectives that the population is ranked under` | Counts of a batch that were checked under another number of objectives, or under another direction of one |
 /// | `each fitness of the population has one value for each objective` | A fitness in the population with fewer or more values |
 /// | `the champion has a fitness` | A champion that is an invalid individual |
 /// | `the fitness of the champion has one value for each objective` | A champion whose fitness has fewer or more values |
 /// | `a search whose population has a valid individual has a champion` | No champion, where the population has a valid individual |
-/// | `a search whose batch has a valid candidate has a champion` | No champion, where a candidate of the batch is valid |
+/// | `a search has a champion where one of its candidates so far was valid, and none before` | No champion, where a candidate of the batch is valid or the report before had a champion. A champion, where no candidate was valid so far |
+/// | `the champion has the fitness of the best valid candidate so far` | A champion whose fitness is not the better of the fitness of the champion before and the [best of the batch](BatchCounts::best): one that is worse than the champion before, one that stays where a candidate of the batch is better, and one with a fitness that no candidate had |
 /// | `the champion is not worse than the first individual of the population` | A champion whose fitness is worse than that of the best individual of the population |
-/// | `a search that had a champion has one` | In `next`: no champion, where the report before had one |
-/// | `the champion is not worse than the champion before` | In `next`: a champion whose fitness is worse than that of the champion before |
-/// | `a champion that is new or better comes with a valid candidate in the batch` | A first champion, or a champion with a better fitness than before, where no candidate of the batch is valid |
 /// | `the population has no more individuals than were evaluated` | A population with more individuals than the search has evaluated so far |
 ///
 /// Where several of them fail, the error has one of them.
 ///
-/// The functions do not compare everything. That the identifiers of a search
-/// differ, that a champion with the identifier of the champion before has
-/// its fitness, and that a report is continued once and not twice, are left
-/// to the search.
+/// The functions do not compare everything. Left to the search are: that
+/// its identifiers differ; that a champion with the identifier of the
+/// champion before has its fitness; that a report is continued once and
+/// not twice; that each individual of the population was a candidate of a
+/// batch, beyond their number; and that the counts are those of the batch
+/// of this generation, beyond its size and its best fitness.
 ///
 /// # Two reports that are equal
 ///
@@ -578,7 +620,7 @@ impl GenerationReport {
         champion: Option<&Individual<G>>,
         next_batch: usize,
     ) -> Result<GenerationReport, ProtocolError> {
-        let (summary, champion) = Self::summaries(&batch, population, champion)?;
+        let (summary, champion) = Self::summaries(&batch, None, population, champion)?;
         let improved = champion.is_some();
         let report = GenerationReport {
             generation: 0,
@@ -635,18 +677,12 @@ impl GenerationReport {
         if batch.evaluated != self.next_batch {
             return Err(ProtocolError::broken_invariant(BATCH_ANNOUNCED));
         }
-        let (summary, champion) = Self::summaries(&batch, population, champion)?;
-        let improved = match (&self.champion, &champion) {
-            (None, None) => false,
-            (None, Some(_)) => true,
-            (Some(_), None) => return Err(ProtocolError::broken_invariant(CHAMPION_KEPT)),
-            (Some(before), Some(now)) => {
-                if better_under(&self.directions, &before.fitness, &now.fitness) {
-                    return Err(ProtocolError::broken_invariant(CHAMPION_NOT_WORSE));
-                }
-                better_under(&self.directions, &now.fitness, &before.fitness)
-            }
-        };
+        let before = self.champion.as_ref().map(|champion| &champion.fitness);
+        let (summary, champion) = Self::summaries(&batch, before, population, champion)?;
+        // The champion is new, or better than the one before.
+        let improved = champion.as_ref().is_some_and(|now| {
+            before.is_none_or(|before| better_under(&self.directions, &now.fitness, before))
+        });
         let report = GenerationReport {
             generation,
             // The sum stays at the largest number where it would pass it.
@@ -672,27 +708,39 @@ impl GenerationReport {
     }
 
     /// The summary of the population and that of the champion, with the
-    /// checks that need no report before.
+    /// checks of both. `before` is the fitness of the champion of the
+    /// report before, under the objectives of the population.
     fn summaries<G>(
         batch: &BatchCounts,
+        before: Option<&Fitness>,
         population: &Ranking<G>,
         champion: Option<&Individual<G>>,
     ) -> Result<(PopulationSummary, Option<ChampionSummary>), ProtocolError> {
         let directions = population.directions();
-        if batch.width != directions.count() {
+        if batch.directions != directions {
             return Err(ProtocolError::broken_invariant(BATCH_OBJECTIVES));
         }
+        // The best valid candidate so far: the better of the champion
+        // before and the best of this batch, which was found under the
+        // same objectives. Of two that are equally good, the earlier.
+        let best = match (before, batch.best.as_ref()) {
+            (Some(before), Some(of_batch)) => {
+                if better_under(&directions, of_batch, before) {
+                    Some(of_batch)
+                } else {
+                    Some(before)
+                }
+            }
+            (before, of_batch) => before.or(of_batch),
+        };
         let (summary, leader) = PopulationSummary::of(population)?;
-        let champion = ChampionSummary::of(&directions, batch, leader, champion)?;
+        let champion = ChampionSummary::of(&directions, best, leader, champion)?;
         Ok((summary, champion))
     }
 
     /// This report, if its numbers agree with each other. `individuals` is
     /// the size of the population that it is of.
     fn agreeing(self, individuals: usize) -> Result<GenerationReport, ProtocolError> {
-        if self.improved && self.batch.valid == 0 {
-            return Err(ProtocolError::broken_invariant(IMPROVED_BY_BATCH));
-        }
         if wide(individuals) > self.evaluations {
             return Err(ProtocolError::broken_invariant(POPULATION_EVALUATED));
         }

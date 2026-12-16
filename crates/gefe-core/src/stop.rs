@@ -5,8 +5,8 @@ mod tests;
 
 /// Why a run ended.
 ///
-/// A limit of the run was met, or the code that drives the search ended it.
-/// The reason is part of every result.
+/// A limit of the run was met, the search had no further generation, or the
+/// code that drives the search ended it. The reason is part of every result.
 ///
 /// A later version of gefe can add a reason, so code that reads one has an
 /// arm for the reasons that it does not know.
@@ -23,6 +23,10 @@ mod tests;
 pub enum StopReason {
     /// The champion reached the target value of the first objective.
     TargetReached,
+    /// The search had no further generation: it ended by a plan of its
+    /// own, or completed the generation with the largest number. No larger
+    /// limit lets such a run go on.
+    SearchEnded,
     /// The last generation that the run allows was completed.
     GenerationLimit,
     /// A further generation would pass the number of evaluations that the
@@ -39,12 +43,13 @@ pub enum StopReason {
 
 impl StopReason {
     /// The identifier of the reason, as files and summaries write it:
-    /// `target_reached`, `generation_limit`, `evaluation_limit`,
-    /// `stagnation`, `cancelled` or `time_limit`.
+    /// `target_reached`, `search_ended`, `generation_limit`,
+    /// `evaluation_limit`, `stagnation`, `cancelled` or `time_limit`.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             StopReason::TargetReached => "target_reached",
+            StopReason::SearchEnded => "search_ended",
             StopReason::GenerationLimit => "generation_limit",
             StopReason::EvaluationLimit => "evaluation_limit",
             StopReason::Stagnation => "stagnation",
@@ -55,9 +60,10 @@ impl StopReason {
 
     /// The status of a run that ended for this reason.
     ///
-    /// A run that met a limit of its definition is completed: a target, a
-    /// number of generations or of evaluations, or stagnation. A run that
-    /// was cancelled, or whose time ran out, is stopped. The status follows
+    /// A run that ended by itself is completed: it met a limit of its
+    /// definition, which is a target, a number of generations or of
+    /// evaluations, or stagnation, or its search had no further generation.
+    /// A run that was cancelled, or whose time ran out, is stopped. The status follows
     /// from the reason, so take it from here and never state the two apart.
     ///
     /// # Examples
@@ -72,6 +78,7 @@ impl StopReason {
     pub fn status(self) -> Status {
         match self {
             StopReason::TargetReached
+            | StopReason::SearchEnded
             | StopReason::GenerationLimit
             | StopReason::EvaluationLimit
             | StopReason::Stagnation => Status::Completed,
@@ -95,9 +102,10 @@ impl StopReason {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Status {
-    /// The run met a limit that is part of its definition: a target, a
-    /// number of generations or of evaluations, or stagnation. A run with
-    /// the same definition ends at the same generation.
+    /// The run ended by itself: it met a limit that is part of its
+    /// definition, which is a target, a number of generations or of
+    /// evaluations, or stagnation, or its search had no further generation.
+    /// A run with the same definition ends at the same generation.
     Completed,
     /// The run was ended from outside: it was cancelled, or its time ran
     /// out. A run with the same definition can get further.

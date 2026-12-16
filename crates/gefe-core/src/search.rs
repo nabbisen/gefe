@@ -29,7 +29,7 @@ mod tests;
 /// 2. **`tell` completes one generation.** It takes the evaluations of the
 ///    pending batch, in the order of the batch, and clears the batch. A
 ///    `tell` that returns an error leaves the search as it was, with the
-///    one exception of rule 7. It looks first at whether the search is
+///    one exception of rule 8. It looks first at whether the search is
 ///    broken, then at whether it has a further generation, then at whether
 ///    anything was asked, and then at the batch.
 /// 3. **Nothing but a successful `tell` changes** what `population`,
@@ -43,7 +43,8 @@ mod tests;
 ///    generation has a [`next_batch`](GenerationReport::next_batch) of 0,
 ///    and from then on `ask` returns an empty batch, and `tell` is refused
 ///    with [`NoFurtherGeneration`](ProtocolError::NoFurtherGeneration) and
-///    changes nothing.
+///    changes nothing. A run ends at that report, with the stop reason
+///    [`SearchEnded`](crate::StopReason::SearchEnded).
 /// 5. **A search has its objectives from the start,** and they do not
 ///    change. An evaluator states its own. The safe way to build a search is
 ///    from the objectives that its evaluator states. [`step`], and every
@@ -52,7 +53,13 @@ mod tests;
 /// 6. **The evaluator is called once for each candidate** of a batch by
 ///    [`step`]. Drivers of gefe can call it more often, to check it, and
 ///    say so.
-/// 7. **A check inside the search that fails** is the error
+/// 7. **Every individual of a search is a candidate of one of its
+///    batches,** with the evaluation that the search was told for it: each
+///    individual of the population, and the champion. The champion has the
+///    fitness of the best valid candidate so far. A search that takes in
+///    individuals which were evaluated elsewhere is outside this protocol,
+///    and a report refuses it.
+/// 8. **A check inside the search that fails** is the error
 ///    [`BrokenInvariant`](ProtocolError::BrokenInvariant), and never a value
 ///    that looks right. `tell` returns it. `ask` has no error: a search that
 ///    meets a failed check there returns an empty batch, and its next `tell`
@@ -85,7 +92,9 @@ mod tests;
 ///   seen,** and a population can lose it: where a whole population is
 ///   replaced, for one. Such a search keeps its champion in a field of its
 ///   own. The search of the example keeps its best individual in its
-///   population, and needs none.
+///   population, and needs none. A report holds the champion to the
+///   batches: its fitness is the better of the fitness of the champion
+///   before and the [best of the batch](crate::BatchCounts::best).
 ///
 /// # Examples
 ///
@@ -100,8 +109,8 @@ mod tests;
 ///
 /// struct Walk {
 ///     objectives: Objectives,
-///     population: Ranking<i64>,
-///     pending: Vec<i64>,
+///     population: Ranking<i32>,
+///     pending: Vec<i32>,
 ///     last: Option<GenerationReport>,
 ///     broken: Option<ProtocolError>,
 ///     identifiers: u64,
@@ -127,13 +136,13 @@ mod tests;
 /// }
 ///
 /// impl Search for Walk {
-///     type Genotype = i64;
+///     type Genotype = i32;
 ///
 ///     fn objectives(&self) -> &Objectives {
 ///         &self.objectives
 ///     }
 ///
-///     fn ask(&mut self) -> &[i64] {
+///     fn ask(&mut self) -> &[i32] {
 ///         if self.pending.is_empty() && self.broken.is_none() && !self.at_the_end() {
 ///             self.pending = match self.population.first() {
 ///                 None => vec![7],
@@ -194,11 +203,11 @@ mod tests;
 ///         }
 ///     }
 ///
-///     fn population(&self) -> &[Individual<i64>] {
+///     fn population(&self) -> &[Individual<i32>] {
 ///         self.population.as_slice()
 ///     }
 ///
-///     fn champion(&self) -> Option<&Individual<i64>> {
+///     fn champion(&self) -> Option<&Individual<i32>> {
 ///         self.population.first().filter(|best| best.evaluation().is_ok())
 ///     }
 ///
@@ -209,7 +218,7 @@ mod tests;
 ///
 /// // The square of a number, to be minimized. The search is built from the
 /// // objectives that the evaluator states.
-/// let evaluator = minimize(|number: &i64| (number * number) as f64);
+/// let evaluator = minimize(|number: &i32| f64::from(number * number));
 /// let mut search = Walk::new(evaluator.objectives());
 ///
 /// let mut report = step(&mut search, &evaluator)?;

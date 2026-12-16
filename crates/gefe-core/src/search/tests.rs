@@ -386,6 +386,31 @@ impl Evaluate<u64> for PanicsAt {
     }
 }
 
+// trace: ENG-14 SAF-19 SAF-22
+#[test]
+fn step_returns_the_width_error_of_an_evaluator_that_states_one_objective_and_returns_two_values() {
+    let (mut search, good) = one_objective();
+    step(&mut search, &good).unwrap();
+    let untouched = search.clone();
+
+    // It states the objective of the search, so `step` does not refuse it
+    // beforehand. Its second evaluation has two values, and its third none.
+    let objectives = objectives_of(&[("error", MIN)]);
+    let evaluator = Listed::new(&objectives, &[fit(&[1.0]), fit(&[1.0, 2.0]), fit(&[])]);
+    // The second batch is 3, 4, 5, so the candidates get the evaluations
+    // at 0, 1 and 2 of the list.
+    let refused = step(&mut search, &evaluator);
+    assert_eq!(refused, Err(ProtocolError::fitness_width(1, 1, 2)));
+    // Each candidate was evaluated: the widths are checked by `tell`.
+    assert_eq!(evaluator.seen(), [3, 4, 5]);
+    // The search is as it was, and is not broken: it asks for the same
+    // batch, and goes on with an evaluator that keeps its word.
+    assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
+    assert_eq!(search.ask(), [3, 4, 5]);
+    let report = step(&mut search, &good).unwrap();
+    assert_eq!(report.generation(), 1);
+}
+
 // trace: TH-29
 #[test]
 fn a_panic_of_the_evaluator_passes_through_step() {
@@ -462,11 +487,12 @@ fn a_search_with_a_failed_check_is_broken_and_step_returns_its_error() {
     step(&mut search, &evaluator).unwrap();
     search.forgets_its_champion = true;
 
+    // The population has a valid individual, so the first of the checks
+    // of the champion fails. The sentence is that of the documentation of
+    // a report.
     let error = step(&mut search, &evaluator).unwrap_err();
-    assert!(
-        matches!(error, ProtocolError::BrokenInvariant { .. }),
-        "{error:?}"
-    );
+    let check = "a search whose population has a valid individual has a champion";
+    assert_eq!(error, ProtocolError::broken_invariant(check));
     let seen = evaluator.seen();
     assert_eq!(seen, [0, 1, 2, 3, 4, 5]);
 

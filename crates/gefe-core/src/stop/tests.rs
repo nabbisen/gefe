@@ -4,8 +4,9 @@ use std::vec::Vec;
 
 use super::{Status, StopReason};
 
-const REASONS: [StopReason; 6] = [
+const REASONS: [StopReason; 7] = [
     StopReason::TargetReached,
+    StopReason::SearchEnded,
     StopReason::GenerationLimit,
     StopReason::EvaluationLimit,
     StopReason::Stagnation,
@@ -30,6 +31,7 @@ fn each_stop_reason_has_its_identifier() {
         identifiers,
         [
             "target_reached",
+            "search_ended",
             "generation_limit",
             "evaluation_limit",
             "stagnation",
@@ -42,6 +44,7 @@ fn each_stop_reason_has_its_identifier() {
     for reason in REASONS {
         match reason {
             StopReason::TargetReached
+            | StopReason::SearchEnded
             | StopReason::GenerationLimit
             | StopReason::EvaluationLimit
             | StopReason::Stagnation
@@ -58,7 +61,9 @@ fn each_stop_reason_has_the_status_of_the_table_of_the_core_model() {
     assert_eq!(
         statuses,
         [
-            // A limit that is part of the definition of the run.
+            // A limit that is part of the definition of the run, and a
+            // search that had no further generation.
+            Status::Completed,
             Status::Completed,
             Status::Completed,
             Status::Completed,
