@@ -67,6 +67,7 @@
   - [ADR-0041: The architect builds the first foundation](adr/0041-architect-builds-the-foundation.md)
   - [ADR-0042: The reference of the generator is the `chacha20` crate](adr/0042-reference-of-the-generator.md)
   - [ADR-0043: A root key and a purpose are types of their own](adr/0043-root-keys-and-purposes.md)
+  - [ADR-0044: A search that has no further generation ends its run with a reason](adr/0044-a-search-that-ends.md)
   - [Template](adr/template.md)
 
 # Project

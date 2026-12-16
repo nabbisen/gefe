@@ -129,6 +129,7 @@ Each list is part of the persistent formats. Adding or changing an identifier is
 | Identifier | The run ended because |
 |---|---|
 | `target_reached` | The champion reached the target value |
+| `search_ended` | The search had no further generation: it ended by a plan of its own, or completed the generation with the largest number |
 | `generation_limit` | The generation limit was reached |
 | `evaluation_limit` | The next batch would exceed the evaluation limit |
 | `stagnation` | The champion did not improve for the set number of generations |
@@ -139,7 +140,7 @@ Each list is part of the persistent formats. Adding or changing an identifier is
 
 | Identifier | Meaning |
 |---|---|
-| `completed` | The run ended by a limit it counts itself: one of the first four stop reasons |
+| `completed` | The run ended by itself: by a limit that it counts, or because its search had no further generation. One of the first five stop reasons |
 | `stopped` | The run was ended from outside: `cancelled` or `time_limit`. Its result is valid as far as it goes |
 
 A run that a system fault ended has no status and no result.

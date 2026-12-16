@@ -386,20 +386,22 @@ Rules of the protocol:
 1. `ask` prepares a batch if none is pending, and returns the pending batch. Calling it again returns the same batch.
 2. `tell` takes the evaluations of the pending batch, completes one generation, and clears the batch. Its errors leave the search unchanged. It looks first at whether the search is broken, then at whether it has a further generation, then at whether anything was asked, and then at the batch.
 3. Nothing but a successful `tell` changes what `population`, `champion` and `generation` return.
-4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations. The number has 32 bits. When the generation with the largest number is completed, the search has no further one: `ask` returns an empty batch, and `tell` is refused and changes nothing. A search of a caller's own that ends earlier, by its own plan, does the same. The report of the last generation has a next batch of 0, and that is the sign of it.
+4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations. The number has 32 bits. When the generation with the largest number is completed, the search has no further one: `ask` returns an empty batch, and `tell` is refused and changes nothing. A search of a caller's own that ends earlier, by its own plan, does the same. The report of the last generation has a next batch of 0, and that is the sign of it. A run ends there with the stop reason `search_ended`.
 5. A search is given its objectives when it is built, and an evaluator declares its own. The safe way to build a search is from the objectives that its evaluator states. `step`, and every driver, compares the two before anything is evaluated, and refuses a difference.
 6. `step` calls the evaluator once for each candidate that is evaluated, and makes no check evaluation. The checks that the drivers of the library make on an evaluator are then the caller's, and the documentation of `step` says so ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
-7. A check inside a search that fails is the error `BrokenInvariant`, and never a value that looks right. `tell` returns it. `ask` has no error: a search that meets it there returns an empty batch, and its next `tell` returns the error, as does every `tell` after it ([ADR-0008](../adr/0008-faults-and-errors.md)). A search that has returned this error is broken, which is the one case in which an error of `tell` does not leave it as it was: it asks for nothing more, and `ask` returns an empty batch from then on.
+7. Every individual of the population, and the champion, is a candidate of a batch of this search, with the evaluation that it was told. The champion has the fitness of the best valid candidate so far. A search that takes in individuals which were evaluated elsewhere is outside this protocol.
+8. A check inside a search that fails is the error `BrokenInvariant`, and never a value that looks right. `tell` returns it. `ask` has no error: a search that meets it there returns an empty batch, and its next `tell` returns the error, as does every `tell` after it ([ADR-0008](../adr/0008-faults-and-errors.md)). A search that has returned this error is broken, which is the one case in which an error of `tell` does not leave it as it was: it asks for nothing more, and `ask` returns an empty batch from then on.
 
 ## The generation report
 
 | Field | Of | Meaning |
 |---|---|---|
 | `generation` | The run | The number of the generation just completed |
-| `evaluations` | The run | Evaluations since the start, this generation included |
+| `evaluations` | The run | Evaluations since the start, this generation included. It never exceeds the largest 64-bit number |
 | `batch.evaluated` | The batch | Individuals evaluated in this generation |
 | `batch.valid` | The batch | The valid ones among them |
 | `batch.faults` | The batch | The invalid ones among them, by kind |
+| `batch.best` | The batch | The best fitness among the valid ones. Absent if there is none |
 | `population.valid` | The population | Valid individuals in the population after this generation |
 | `population.distinct` | The population | Distinct fitness values among them |
 | `population.best`, `median`, `worst`, `mean` | The population | Of the first objective, over its valid individuals. Absent if there is none |
@@ -410,9 +412,9 @@ Rules of the protocol:
 | `stagnant` | The champion | How many generations have been completed since its fitness last improved: 0 in a generation that improved it. While there is no champion, it is one more than `generation`. It never exceeds the largest 32-bit number |
 | `next_batch` | The search | The size of the batch that the search asks next. 0 when it has no further generation |
 
-The mean is the sum in rank order divided by the count. It is absent when that sum is not finite, and a negative zero is given as zero. The median of an even count is the numerically smaller of the two middle values, whatever the direction of the objective, so that it is always a value that occurs.
+The mean is the sum in rank order divided by the count. It is absent when that sum is not finite, and a negative zero is given as zero. Each addition of the sum rounds, so a mean can lie outside the range from the worst to the best, by more the more valid individuals there are. The median of an even count is the numerically smaller of the two middle values, whatever the direction of the objective, so that it is always a value that occurs.
 
-A report is built by two functions of `gefe-core`, one for generation 0 and one for the generation after a given report, which a search of a caller's own uses too. They compute what follows from the report before: the number of the generation, the evaluations, `improved` and `stagnant`. They take the counts of the batch, which only the check of the batch makes, the population as a `Ranking`, the champion, and the size of the next batch. They take no objectives: the ranking remembers what it was sorted under. And they refuse with `BrokenInvariant` what cannot be true. Of the population: a ranking under another number or direction of objectives than the report before had, a fitness whose width is not the number of the objectives, or more individuals than were evaluated. Of the batch: counts that were checked under another number of objectives, or another size than the report before gave as the next batch. Of the champion: one without a fitness or with a fitness of another width, one that is lost or missing while the population or the batch has a valid individual, one whose fitness is worse than that of the champion before or of the first individual of the population, or one that improved beside a batch without a valid candidate. After a report with a next batch of 0 there is no further report: the builder refuses with `NoFurtherGeneration`. A report is read through methods under the names of this table. It cannot be changed afterwards, so its counts add up for good.
+A report is built by two functions of `gefe-core`, one for generation 0 and one for the generation after a given report, which a search of a caller's own uses too. They compute what follows from the report before: the number of the generation, the evaluations, `improved` and `stagnant`. They take the counts of the batch, which only the check of the batch makes, the population as a `Ranking`, the champion, and the size of the next batch. They take no objectives: the ranking remembers what it was sorted under. And they refuse with `BrokenInvariant` what cannot be true. Of the population: a ranking under another number or direction of objectives than the report before had, a fitness whose width is not the number of the objectives, or more individuals than were evaluated. Of the batch: counts that were checked under another number or direction of objectives, or another size than the report before gave as the next batch. Of the champion: one without a fitness or with a fitness of another width; one where no candidate was valid so far, or none where one was; one whose fitness is not that of the best valid candidate so far, which is the better of the fitness of the champion before and the best of the batch; none while the population has a valid individual; or one whose fitness is worse than that of the first individual of the population. After a report with a next batch of 0 there is no further report: the builder refuses with `NoFurtherGeneration`. A report is read through methods under the names of this table. It cannot be changed afterwards, so its counts add up for good.
 
 ## The standard engine
 
@@ -539,11 +541,14 @@ impl Limits {
 | Limit | Holds when |
 |---|---|
 | Target | `champion.value` is at the target, or better in the direction of the first objective |
+| The search ended | `next_batch` is 0 |
 | Generations | `generation` has reached the limit |
 | Evaluations | `evaluations` plus `next_batch` would exceed the limit |
 | Stagnation | `stagnant` has reached the set number |
 
 The generation limit is the number of a generation. Because generation 0 is the initial population, it is also the number of rounds of variation that the run may complete: one number, read either way.
+
+A search that has no further generation is no limit of the caller's, and `check` gives its reason all the same, from the same report ([ADR-0044](../adr/0044-a-search-that-ends.md)). So a loop that asks `check` after every generation never asks a search that has ended, and ends with a reason where the search ends before a limit holds.
 
 When several hold, the reason is the first in the order above. `check` is a pure function of one report, so a run that is repeated with the same limits stops at the same place, and no limit needs the reports of earlier generations to be kept. The report carries the size of the next batch and the direction of the first objective, so no caller states either. Before the first batch there is no report: `check_first_batch` asks the search for its first batch, which changes nothing, and refuses one that is larger than the evaluation limit.
 
@@ -553,6 +558,7 @@ When several hold, the reason is the first in the order above. `check` is a pure
 #[non_exhaustive]
 pub enum StopReason {
     TargetReached,
+    SearchEnded,
     GenerationLimit,
     EvaluationLimit,
     Stagnation,
@@ -565,7 +571,7 @@ pub enum Status { Completed, Stopped }
 
 | Identifier | Set by | Status |
 |---|---|---|
-| `target_reached`, `generation_limit`, `evaluation_limit`, `stagnation` | `Limits::check` | `completed` |
+| `target_reached`, `search_ended`, `generation_limit`, `evaluation_limit`, `stagnation` | `Limits::check` | `completed` |
 | `cancelled`, `time_limit` | The driver ([Execution](execution.md#drivers)) | `stopped` |
 
 `StopReason::status()` gives the status of a reason by this table, so no driver pairs the two by hand.

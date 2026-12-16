@@ -41,7 +41,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
 |---|---|---|---|---|---|---|---|---|
 | PRN-01 | Design quality | RULES-G | — | — | — | — | INS | — |
-| PRN-02 | No confusion | RULES-G | — | [0003](../adr/0003-vocabulary.md) | D-05 | — | INS | — |
+| PRN-02 | No confusion | RULES-G | — | [0003](../adr/0003-vocabulary.md), [0044](../adr/0044-a-search-that-ends.md) | D-05 | — | INS | — |
 | PRN-03 | Design first | RULES-G, T0, TP | — | — | — | — | INS | — |
 | PRN-04 | Data structures first | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS | — |
 | PRN-05 | Balance | RULES-G | S2 | [0004](../adr/0004-core-abstraction.md) | — | — | INS | — |
@@ -107,8 +107,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | STA, INS | — |
 | ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 2 |
 | ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | — |
-| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET, PBT | — |
-| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET | 2 |
+| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET, PBT | — |
+| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET | 2 |
 | ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
 | ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT | 7 |
 | ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 16 |
