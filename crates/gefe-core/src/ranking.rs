@@ -121,6 +121,11 @@ impl<G> Ranking<G> {
         }
     }
 
+    /// The directions that the ranking was sorted under.
+    pub(crate) fn directions(&self) -> Directions {
+        self.directions
+    }
+
     /// The number of individuals.
     #[must_use]
     pub fn len(&self) -> usize {

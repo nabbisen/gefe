@@ -105,16 +105,16 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ENG-02 | Several strategies | T0 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | INS | — |
 | ENG-03 | Generation loop | A2§1, A2§2, B4, B5 | S2 | [0004](../adr/0004-core-abstraction.md), [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET, PBT | — |
 | ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md) | Q-02 | M1 | STA, INS | — |
-| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | — |
+| ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 2 |
 | ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | — |
 | ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET, PBT | — |
-| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET | — |
+| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1+ | DET | 2 |
 | ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | — |
 | ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT | 7 |
 | ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 16 |
-| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | 6 |
+| ENG-12 | Invalid individuals | A1§1, A3§3, A5§3 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1 | PBT, DET | 9 |
 | ENG-13 | Several objectives | T7, A8§1, B4, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md), [0014](../adr/0014-symbolic-regression.md) | Q-04, Q-14 | M5 | PBT, DET | — |
-| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 21 |
+| ENG-14 | Typed errors | C4.1 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | INS, DET | 32 |
 | ENG-15 | Configuration checked first | A3§3, C4.1 | S2 | [0005](../adr/0005-engine-control.md), [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 12 |
 | ENG-16 | Cooperative cancellation | A1§1, A3§3, B5, C2.3, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0019](../adr/0019-entry-points-and-jobs.md) | Q-06 | M2 | PBT, STR | — |
 | ENG-17 | Parallel evaluation | A2§3, A4§2, B3, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET, STR | — |
@@ -400,14 +400,14 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-16 | No unsafe code | C2.4 (NFR-CONC-01) | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA | 2 |
 | SAF-17 | Documented boundaries | A3§1, B9 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-24 | — | DOC | — |
 | SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS | — |
-| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 22 |
+| SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 30 |
 | SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
 | SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md) | Q-25 | M1+ | DOC, PBT | — |
-| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 18 |
+| SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | PBT, FUZ | 17 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
 | SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |
-| SAF-26 | Checked sizes | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA, PBT | — |
+| SAF-26 | Checked sizes | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA, PBT | 4 |
 | SAF-27 | Evidence is a job directory | — | S3 | [0021](../adr/0021-trust-boundaries.md), [0025](../adr/0025-review-model.md) | Q-24, Q-28 | M9+ | PBT, DET | — |
 | SAF-28 | Exit status fails closed | — | S3 | [0029](../adr/0029-code-policies.md) | Q-21, Q-32 | M3+ | SMK, DET | — |
 | SAF-29 | No code in governed execution | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M8 | STA, INS | — |
@@ -435,7 +435,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
 | VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | — |
-| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 24 |
+| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 26 |
 | VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
 | VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md), [0040](../adr/0040-nan-results.md) | Q-31 | M1+ | INS | — |
 

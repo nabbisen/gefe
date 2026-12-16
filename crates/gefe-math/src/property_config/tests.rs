@@ -84,7 +84,10 @@ fn the_configuration_of_a_run_takes_nothing_from_the_surroundings() {
     // How often a strategy may refuse a value.
     assert_eq!(config.max_local_rejects, 65_536);
     assert_eq!(config.max_global_rejects, 1024);
-    assert_eq!(config.max_flat_map_regens, 1_000_000);
+    // As many new draws inside a `prop_flat_map` as steps, and not the
+    // library's million, which a failing test would use up before it says
+    // that it failed.
+    assert_eq!(config.max_flat_map_regens, config.max_shrink_iters);
     assert_eq!(config.max_default_size_range, 100);
     assert_eq!(config.verbose, 0);
     // No record of the values that a run has tried: what is put there is not there.

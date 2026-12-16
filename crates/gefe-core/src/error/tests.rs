@@ -236,11 +236,12 @@ fn each_message_of_the_protocol_is_the_one_that_is_written_here() {
          from the objectives that the evaluator states.",
         "The objective at index 3 has another name or another direction in the evaluator than \
          in the search. Build the search from the objectives that the evaluator states.",
-        "The generation with the largest number that gefe supports is completed, and the \
-         search has no further one. End the run here.",
-        "A check inside the search failed: counts add up. This is a defect of the search, and \
-         not of the call. The search is broken from here on. End the run, and report the \
-         defect with the name of the check.",
+        "The last generation of the search is completed: the one with the largest number \
+         that gefe supports, or the last that the search planned. The search has no further \
+         one. End the run here.",
+        "This has to hold inside a search, and did not: counts add up. This is a defect of \
+         the search, and not of the call. The search is broken from here on. End the run, \
+         and report the defect with this message.",
     ];
     for (error, message) in one_of_each_of_the_protocol().iter().zip(messages) {
         assert_eq!(error.to_string(), message);

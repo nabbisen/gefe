@@ -2,6 +2,7 @@
 
 use alloc::vec::Vec;
 
+use crate::report::wide;
 use crate::{Evaluate, Evaluation, GenerationReport, Individual, Objectives, ProtocolError};
 
 #[cfg(test)]
@@ -28,16 +29,20 @@ mod tests;
 /// 2. **`tell` completes one generation.** It takes the evaluations of the
 ///    pending batch, in the order of the batch, and clears the batch. A
 ///    `tell` that returns an error leaves the search as it was, with the
-///    one exception of rule 7.
+///    one exception of rule 7. It looks first at whether the search is
+///    broken, then at whether it has a further generation, then at whether
+///    anything was asked, and then at the batch.
 /// 3. **Nothing but a successful `tell` changes** what `population`,
 ///    `champion` and `generation` return.
 /// 4. **Generations are numbered from 0,** and generation 0 is the initial
 ///    population. How far a search has come is the number of its last
 ///    completed generation, and never a count of generations. The number has
 ///    32 bits. When the generation with the largest number, 4,294,967,295,
-///    is completed, the search has no further one: `ask` returns an empty
-///    batch, and `tell` is refused with
-///    [`NoFurtherGeneration`](ProtocolError::NoFurtherGeneration) and
+///    is completed, the search has no further one. A search can also end
+///    earlier, by a plan of its own. Either way the report of its last
+///    generation has a [`next_batch`](GenerationReport::next_batch) of 0,
+///    and from then on `ask` returns an empty batch, and `tell` is refused
+///    with [`NoFurtherGeneration`](ProtocolError::NoFurtherGeneration) and
 ///    changes nothing.
 /// 5. **A search has its objectives from the start,** and they do not
 ///    change. An evaluator states its own. The safe way to build a search is
@@ -56,6 +61,31 @@ mod tests;
 ///
 /// So an empty batch means that the search asks for nothing more: it has
 /// completed its last generation, or it is broken. Its `tell` says which.
+///
+/// # Writing a search
+///
+/// Build the reports with [`GenerationReport::first`] and
+/// [`GenerationReport::next`], and the counts of each batch with
+/// [`BatchCounts::check`](crate::BatchCounts::check). They refuse what
+/// cannot be true, so most mistakes of a new search end in an error and not
+/// in a report that looks right. Four things are worth knowing beforehand:
+///
+/// - **The order of the refusals,** as rule 2 has it. After the last
+///   generation nothing is pending either, so a `tell` that looked at the
+///   batch first would answer
+///   [`NothingAsked`](ProtocolError::NothingAsked) where rule 4 says
+///   `NoFurtherGeneration`.
+/// - **The new state beside the old one.** Build the population and the
+///   report of a generation first, and replace the state of the search when
+///   the report exists. Then a refused `tell` leaves the search as it was.
+/// - **The size of the next batch** is what the search says its next `ask`
+///   returns. The report after it is refused if the batch has another size.
+///   The limits of a run read that number, so it has to be true.
+/// - **The champion is the best valid individual that the search has
+///   seen,** and a population can lose it: where a whole population is
+///   replaced, for one. Such a search keeps its champion in a field of its
+///   own. The search of the example keeps its best individual in its
+///   population, and needs none.
 ///
 /// # Examples
 ///
@@ -89,9 +119,10 @@ mod tests;
 ///         }
 ///     }
 ///
-///     /// Whether the generation with the largest number is completed.
+///     /// Whether the last generation is completed: its report says that
+///     /// the next batch has no candidate.
 ///     fn at_the_end(&self) -> bool {
-///         self.last.as_ref().is_some_and(GenerationReport::is_last)
+///         self.last.as_ref().is_some_and(|report| report.next_batch() == 0)
 ///     }
 /// }
 ///
@@ -119,11 +150,10 @@ mod tests;
 ///         if self.at_the_end() {
 ///             return Err(ProtocolError::no_further_generation());
 ///         }
-///         if self.pending.is_empty() {
-///             return Err(ProtocolError::nothing_asked());
-///         }
-///         // The size of the batch and the width of every fitness.
-///         let batch = BatchCounts::check(&self.objectives, self.pending.len(), &evaluations)?;
+///         // Refused here: a `tell` for which nothing was asked, evaluations
+///         // of another number than the batch, and a fitness of another
+///         // width than the objectives.
+///         let batch = BatchCounts::check(&self.objectives, &self.pending, &evaluations)?;
 ///
 ///         // The new population, beside the old one: nothing of the search
 ///         // has changed yet.
@@ -141,9 +171,11 @@ mod tests;
 ///         // This search keeps its best individual, so that one is its
 ///         // champion as soon as it is valid.
 ///         let champion = population.first().filter(|best| best.evaluation().is_ok());
+///         // After every generation this search asks for two candidates.
+///         let next_batch = 2;
 ///         let report = match &self.last {
-///             None => GenerationReport::first(&self.objectives, batch, &population, champion, 2),
-///             Some(last) => last.next(&self.objectives, batch, &population, champion, 2),
+///             None => GenerationReport::first(batch, &population, champion, next_batch),
+///             Some(last) => last.next(batch, &population, champion, next_batch),
 ///         };
 ///         match report {
 ///             Ok(report) => {
@@ -213,17 +245,19 @@ pub trait Search {
     ///
     /// # Errors
     ///
-    /// Each leaves the search as it was, but for the last:
+    /// In the order in which a search looks for them. Each leaves the search
+    /// as it was, but for a check that fails in this call:
     ///
+    /// - [`ProtocolError::BrokenInvariant`] if a check inside the search
+    ///   failed, in this call or in an earlier one. The search is broken
+    ///   from then on, and every `tell` returns the same error.
+    /// - [`ProtocolError::NoFurtherGeneration`] if the last generation of
+    ///   the search is completed.
     /// - [`ProtocolError::NothingAsked`] if no batch is pending.
     /// - [`ProtocolError::BatchSize`] if the number of evaluations is not
     ///   the size of the batch.
     /// - [`ProtocolError::FitnessWidth`] if a fitness has another number of
     ///   values than the search has objectives.
-    /// - [`ProtocolError::NoFurtherGeneration`] if the generation with the
-    ///   largest number is completed.
-    /// - [`ProtocolError::BrokenInvariant`] if a check inside the search
-    ///   failed. The search is broken from then on.
     fn tell(&mut self, evaluations: Vec<Evaluation>) -> Result<GenerationReport, ProtocolError>;
 
     /// The population after the last completed generation, the best first.
@@ -268,10 +302,15 @@ pub trait Search {
 ///   [`ProtocolError::ObjectiveMismatch`] if an objective has another name
 ///   or another direction, with the index of the first such objective. Both
 ///   are found before the search is asked and before anything is evaluated.
-/// - Every error of [`tell`](Search::tell). For a search that has completed
+/// - What [`tell`](Search::tell) returns. For a search that has completed
 ///   its last generation that is
 ///   [`ProtocolError::NoFurtherGeneration`]: the search asks for nothing,
-///   nothing is evaluated, and `tell` refuses.
+///   nothing is evaluated, and `tell` refuses. For an evaluator that
+///   returns a fitness of another number of values than it states
+///   objectives, it is [`ProtocolError::FitnessWidth`]. `step` tells as
+///   many evaluations as it was given candidates, so a search that keeps
+///   the rules does not answer it with
+///   [`ProtocolError::BatchSize`] or [`ProtocolError::NothingAsked`].
 pub fn step<S, E>(search: &mut S, evaluator: &E) -> Result<GenerationReport, ProtocolError>
 where
     S: Search + ?Sized,
@@ -290,12 +329,12 @@ where
 fn same_objectives(search: &Objectives, evaluator: &Objectives) -> Result<(), ProtocolError> {
     let (ours, theirs) = (search.len().get(), evaluator.len().get());
     if ours != theirs {
-        return Err(ProtocolError::objective_count(ours as u64, theirs as u64));
+        return Err(ProtocolError::objective_count(wide(ours), wide(theirs)));
     }
     let pairs = search.iter().zip(evaluator.iter());
     for (index, (ours, theirs)) in pairs.enumerate() {
         if ours.name() != theirs.name() || ours.direction() != theirs.direction() {
-            return Err(ProtocolError::objective_mismatch(index as u64));
+            return Err(ProtocolError::objective_mismatch(wide(index)));
         }
     }
     Ok(())

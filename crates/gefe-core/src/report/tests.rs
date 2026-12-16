@@ -2,13 +2,17 @@ use std::format;
 use std::vec;
 use std::vec::Vec;
 
-use proptest::prelude::{Just, Strategy, prop_assert, prop_assert_eq};
+use proptest::prelude::{Just, Strategy, prop_assert, prop_assert_eq, prop_oneof};
+use proptest::sample::select;
+use proptest::strategy::BoxedStrategy;
 
 use super::{
-    BatchCounts, CHAMPION_KEPT, CHAMPION_LEADS, CHAMPION_NOT_WORSE, CHAMPION_SEEN, CHAMPION_VALID,
-    CHAMPION_WIDTH, GenerationReport, POPULATION_ORDER, POPULATION_WIDTH, SAME_OBJECTIVES,
+    BATCH_ANNOUNCED, BATCH_OBJECTIVES, BatchCounts, CHAMPION_KEPT, CHAMPION_LEADS,
+    CHAMPION_NOT_WORSE, CHAMPION_OF_BATCH, CHAMPION_SEEN, CHAMPION_VALID, CHAMPION_WIDTH,
+    GenerationReport, IMPROVED_BY_BATCH, POPULATION_EVALUATED, POPULATION_WIDTH, SAME_OBJECTIVES,
+    median,
 };
-use crate::generators::{evaluation, objectives, population, ties};
+use crate::generators::{at_least, count, evaluation, fault, objectives, ties};
 use crate::property_config::check;
 use crate::{
     Direction, Evaluation, Fault, Fitness, Id, Individual, MAX_OBJECTIVES, Objective, Objectives,
@@ -26,20 +30,24 @@ impl GenerationReport {
         moved.generation = generation;
         moved.evaluations = evaluations;
         moved.stagnant = stagnant;
+        // The report of the generation with the largest number gives no
+        // next batch.
+        if generation == u32::MAX {
+            moved.next_batch = 0;
+        }
         moved
     }
 }
 
 /// The objectives with the given directions, the first the most important.
 fn objectives_of(directions: &[Direction]) -> Objectives {
-    let names = ["a", "b", "c", "d"];
-    let named = directions
-        .iter()
-        .zip(names)
-        .map(|(direction, name)| match direction {
-            Direction::Minimize => Objective::minimize(name).unwrap(),
-            Direction::Maximize => Objective::maximize(name).unwrap(),
-        });
+    let named = directions.iter().enumerate().map(|(at, direction)| {
+        let name = format!("o{at}");
+        match direction {
+            Direction::Minimize => Objective::minimize(&name).unwrap(),
+            Direction::Maximize => Objective::maximize(&name).unwrap(),
+        }
+    });
     Objectives::new(named.collect()).unwrap()
 }
 
@@ -63,19 +71,43 @@ fn ranked(objectives: &Objectives, evaluations: &[Evaluation]) -> Ranking<()> {
     Ranking::sort(objectives, Ties::Older, individuals.collect())
 }
 
-/// The counts of a batch of the given evaluations, which has the size that
-/// was asked for.
+/// The counts of the given evaluations, for a batch of as many candidates.
 fn counted(objectives: &Objectives, evaluations: &[Evaluation]) -> BatchCounts {
-    BatchCounts::check(objectives, evaluations.len(), evaluations).unwrap()
+    let batch = vec![(); evaluations.len()];
+    BatchCounts::check(objectives, &batch, evaluations).unwrap()
 }
 
-/// The report of a generation 0 of one objective with the given population,
-/// whose best valid individual is the champion.
-fn first_of(objectives: &Objectives, evaluations: &[Evaluation]) -> GenerationReport {
+/// The counts of a batch of `size` candidates of which none is valid.
+fn all_invalid(objectives: &Objectives, size: usize) -> BatchCounts {
+    counted(objectives, &vec![INVALID; size])
+}
+
+/// The counts of a batch of `size` candidates of which each is valid.
+fn all_valid(objectives: &Objectives, size: usize) -> BatchCounts {
+    let values = vec![1.0; objectives.len().get()];
+    counted(objectives, &vec![fit(&values); size])
+}
+
+/// The size of the next batch that the reports of `first_of` give.
+const NEXT: usize = 3;
+
+/// The report of a generation 0 whose whole batch became its population, and
+/// whose best valid individual is the champion. It gives a next batch of
+/// `next`.
+fn first_with(
+    objectives: &Objectives,
+    evaluations: &[Evaluation],
+    next: usize,
+) -> GenerationReport {
     let population = ranked(objectives, evaluations);
     let champion = population.first().filter(|best| best.evaluation().is_ok());
     let batch = counted(objectives, evaluations);
-    GenerationReport::first(objectives, batch, &population, champion, 3).unwrap()
+    GenerationReport::first(batch, &population, champion, next).unwrap()
+}
+
+/// As `first_with`, with a next batch of `NEXT`.
+fn first_of(objectives: &Objectives, evaluations: &[Evaluation]) -> GenerationReport {
+    first_with(objectives, evaluations, NEXT)
 }
 
 fn broken(check: &'static str) -> Result<GenerationReport, ProtocolError> {
@@ -87,25 +119,48 @@ fn broken(check: &'static str) -> Result<GenerationReport, ProtocolError> {
 
 // trace: ENG-14 SAF-19
 #[test]
-fn a_batch_of_another_size_is_refused_with_both_sizes() {
+fn evaluations_of_another_number_than_the_batch_are_refused_with_both_sizes() {
     let objectives = objectives_of(&[MIN]);
     let evaluations = [fit(&[1.0]), INVALID, fit(&[2.0])];
-    // Too short, and too long.
+    // Too few, and too many.
     assert_eq!(
-        BatchCounts::check(&objectives, 4, &evaluations),
+        BatchCounts::check(&objectives, &[(); 4], &evaluations),
         Err(ProtocolError::batch_size(4, 3))
     );
     assert_eq!(
-        BatchCounts::check(&objectives, 2, &evaluations),
+        BatchCounts::check(&objectives, &[(); 2], &evaluations),
         Err(ProtocolError::batch_size(2, 3))
     );
     assert_eq!(
-        BatchCounts::check(&objectives, 1, &[]),
+        BatchCounts::check(&objectives, &[()], &[]),
         Err(ProtocolError::batch_size(1, 0))
     );
-    // The size that was asked for is accepted, an empty batch among them.
-    assert!(BatchCounts::check(&objectives, 3, &evaluations).is_ok());
-    assert!(BatchCounts::check(&objectives, 0, &[]).is_ok());
+    // As many as the batch has candidates are accepted. The candidates are
+    // of any type, and are not read.
+    assert!(BatchCounts::check(&objectives, &[(); 3], &evaluations).is_ok());
+    assert_eq!(
+        BatchCounts::check(&objectives, &["a", "b", "c"], &evaluations),
+        BatchCounts::check(&objectives, &[7_u8, 7, 7], &evaluations)
+    );
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn a_batch_of_no_candidates_is_refused_because_nothing_was_asked() {
+    let objectives = objectives_of(&[MIN]);
+    let nothing: [(); 0] = [];
+    assert_eq!(
+        BatchCounts::check(&objectives, &nothing, &[]),
+        Err(ProtocolError::nothing_asked())
+    );
+    // Before the number of the evaluations is looked at.
+    assert_eq!(
+        BatchCounts::check(&objectives, &nothing, &[fit(&[1.0]), INVALID]),
+        Err(ProtocolError::nothing_asked())
+    );
+    // So the counts of a batch are of at least one candidate.
+    let one = BatchCounts::check(&objectives, &[()], &[INVALID]).unwrap();
+    assert_eq!(one.evaluated(), 1);
 }
 
 // trace: ENG-14 SAF-19
@@ -115,19 +170,19 @@ fn a_fitness_of_another_width_is_refused_with_the_index_of_the_first() {
     // Too narrow, at the index 1. The one at 3 is not reached.
     let narrow = [fit(&[1.0, 2.0]), fit(&[1.0]), INVALID, fit(&[3.0])];
     assert_eq!(
-        BatchCounts::check(&two, 4, &narrow),
+        BatchCounts::check(&two, &[(); 4], &narrow),
         Err(ProtocolError::fitness_width(1, 2, 1))
     );
     // Too wide, at the index 2, after an invalid one, which has no width.
     let wide = [fit(&[1.0, 2.0]), INVALID, fit(&[1.0, 2.0, 3.0])];
     assert_eq!(
-        BatchCounts::check(&two, 3, &wide),
+        BatchCounts::check(&two, &[(); 3], &wide),
         Err(ProtocolError::fitness_width(2, 2, 3))
     );
     // Of one objective.
     let one = objectives_of(&[MAX]);
     assert_eq!(
-        BatchCounts::check(&one, 1, &[fit(&[1.0, 2.0])]),
+        BatchCounts::check(&one, &[()], &[fit(&[1.0, 2.0])]),
         Err(ProtocolError::fitness_width(0, 1, 2))
     );
 }
@@ -141,26 +196,27 @@ fn a_fitness_of_no_values_is_refused_by_its_width() {
         let objectives = objectives_of(directions);
         let width = directions.len() as u64;
         assert_eq!(
-            BatchCounts::check(&objectives, 2, &[INVALID, none.clone()]),
+            BatchCounts::check(&objectives, &[(); 2], &[INVALID, none.clone()]),
             Err(ProtocolError::fitness_width(1, width, 0))
         );
     }
 }
 
 #[test]
-fn the_size_of_a_batch_is_checked_before_its_widths() {
+fn the_number_of_the_evaluations_is_checked_before_their_widths() {
     let objectives = objectives_of(&[MIN]);
     let evaluations = [fit(&[1.0, 2.0]), fit(&[1.0])];
     assert_eq!(
-        BatchCounts::check(&objectives, 3, &evaluations),
+        BatchCounts::check(&objectives, &[(); 3], &evaluations),
         Err(ProtocolError::batch_size(3, 2))
     );
     assert_eq!(
-        BatchCounts::check(&objectives, 2, &evaluations),
+        BatchCounts::check(&objectives, &[(); 2], &evaluations),
         Err(ProtocolError::fitness_width(0, 1, 2))
     );
 }
 
+// trace: ENG-12
 #[test]
 fn the_counts_of_a_batch_by_hand() {
     let objectives = objectives_of(&[MIN]);
@@ -190,11 +246,6 @@ fn the_counts_of_a_batch_by_hand() {
         ]
     );
     assert_eq!(counts.faults().total(), 7);
-
-    // An empty batch counts nothing.
-    let empty = counted(&objectives, &[]);
-    assert_eq!((empty.evaluated(), empty.valid()), (0, 0));
-    assert_eq!(empty.faults().total(), 0);
 }
 
 // trace: INV-03 TEL-01
@@ -202,7 +253,7 @@ fn the_counts_of_a_batch_by_hand() {
 fn the_counts_of_a_batch_add_up_and_are_those_of_a_slow_count() {
     let batches = objectives().prop_flat_map(|objectives| {
         let width = objectives.len().get();
-        let batch = proptest::collection::vec(evaluation(width), 0..=20);
+        let batch = proptest::collection::vec(evaluation(width), 1..=20);
         (Just(objectives), batch)
     });
     check(0x0601_0001, 5_000, &batches, |(objectives, evaluations)| {
@@ -257,6 +308,21 @@ fn the_best_and_the_worst_follow_the_direction() {
 }
 
 #[test]
+fn the_direction_of_a_report_is_that_of_the_first_objective() {
+    for directions in [&[MIN][..], &[MAX], &[MAX, MIN], &[MIN, MAX, MAX]] {
+        let objectives = objectives_of(directions);
+        let values = vec![1.0; directions.len()];
+        let first = first_of(&objectives, &[fit(&values)]);
+        assert_eq!(first.direction(), directions[0]);
+        // And of every report after it.
+        let population = ranked(&objectives, &[fit(&values)]);
+        let batch = all_invalid(&objectives, NEXT);
+        let second = first.next(batch, &population, population.first(), 1);
+        assert_eq!(second.unwrap().direction(), directions[0]);
+    }
+}
+
+#[test]
 fn the_median_of_an_odd_count_is_the_middle_value() {
     let evaluations = [fit(&[9.0]), fit(&[1.0]), fit(&[4.0]), INVALID, INVALID];
     for direction in [MIN, MAX] {
@@ -298,6 +364,23 @@ fn the_median_of_an_even_count_is_the_smaller_middle_value_in_both_directions() 
 }
 
 #[test]
+fn the_median_of_every_small_count_is_that_of_a_slow_statement() {
+    assert_eq!(median(&[]), None);
+    for count in 1..=9_u32 {
+        // Different values, and then pairs of equal ones.
+        for step in [1, 2] {
+            let ascending: Vec<f64> = (0..count).map(|at| f64::from(at / step) - 3.0).collect();
+            let descending: Vec<f64> = ascending.iter().rev().copied().collect();
+            // The middle one, or the lower of the two middle ones, counted
+            // from the smallest.
+            let slow = ascending[(ascending.len() - 1) / 2];
+            assert_eq!(median(&ascending), Some(slow), "{ascending:?}");
+            assert_eq!(median(&descending), Some(slow), "{descending:?}");
+        }
+    }
+}
+
+#[test]
 fn one_valid_individual_is_the_best_the_median_the_worst_and_the_mean() {
     for direction in [MIN, MAX] {
         let report = first_of(
@@ -313,11 +396,19 @@ fn one_valid_individual_is_the_best_the_median_the_worst_and_the_mean() {
     }
 }
 
+// trace: ENG-12
 #[test]
 fn a_population_without_a_valid_individual_has_no_numbers() {
     let objectives = objectives_of(&[MIN]);
-    for evaluations in [&[][..], &[INVALID], &[INVALID, Err(Fault::Budget), INVALID]] {
-        let report = first_of(&objectives, evaluations);
+    let mut reports = vec![
+        first_of(&objectives, &[INVALID]),
+        first_of(&objectives, &[INVALID, Err(Fault::Budget), INVALID]),
+    ];
+    // A population of no individuals at all.
+    let nobody = ranked(&objectives, &[]);
+    let batch = all_invalid(&objectives, 2);
+    reports.push(GenerationReport::first(batch, &nobody, None, 1).unwrap());
+    for report in reports {
         let summary = report.population();
         assert_eq!((summary.valid(), summary.distinct()), (0, 0));
         assert_eq!(summary.best(), None);
@@ -411,6 +502,22 @@ fn a_mean_is_never_a_negative_zero() {
     assert_eq!(report.population().mean(), Some(tiny));
 }
 
+#[test]
+fn a_mean_can_lie_one_rounding_outside_the_range_from_the_worst_to_the_best() {
+    // The documentation of `mean` says so, with these numbers.
+    let report = first_of(
+        &objectives_of(&[MIN]),
+        &[fit(&[0.1]), fit(&[0.1]), fit(&[0.1])],
+    );
+    let summary = report.population();
+    assert_eq!(summary.best(), Some(0.1));
+    assert_eq!(summary.worst(), Some(0.1));
+    let mean = summary.mean().unwrap();
+    assert!(mean > 0.1, "{mean}");
+    assert_eq!(mean, (0.1 + 0.1 + 0.1) / 3.0);
+    assert!(mean - 0.1 < 1e-16, "{mean}");
+}
+
 // ---------------------------------------------------------------------------
 // The champion, and what follows from the report before
 
@@ -422,19 +529,15 @@ fn a_generation_0_without_a_champion_is_stagnant_for_one_generation() {
     assert!(first.champion().is_none());
     assert!(!first.improved());
     assert_eq!(first.stagnant(), 1);
-    assert!(!first.is_last());
 
     // While there is no champion, it is one more than the generation.
     let population = ranked(&objectives, &[INVALID]);
-    let batch = || counted(&objectives, &[INVALID]);
-    let second = first
-        .next(&objectives, batch(), &population, None, 1)
-        .unwrap();
+    let batch = all_invalid(&objectives, NEXT);
+    let second = first.next(batch, &population, None, 1).unwrap();
     assert_eq!((second.generation(), second.stagnant()), (1, 2));
     assert!(!second.improved());
-    let third = second
-        .next(&objectives, batch(), &population, None, 1)
-        .unwrap();
+    let batch = all_invalid(&objectives, 1);
+    let third = second.next(batch, &population, None, 1).unwrap();
     assert_eq!((third.generation(), third.stagnant()), (2, 3));
 }
 
@@ -453,13 +556,12 @@ fn a_first_champion_counts_as_an_improvement() {
     // In a later generation, after two without one.
     let none = first_of(&objectives, &[INVALID]);
     let invalid = ranked(&objectives, &[INVALID]);
-    let batch = || counted(&objectives, &[INVALID]);
-    let still_none = none.next(&objectives, batch(), &invalid, None, 1).unwrap();
+    let batch = all_invalid(&objectives, NEXT);
+    let still_none = none.next(batch, &invalid, None, 1).unwrap();
     assert_eq!(still_none.stagnant(), 2);
     let valid = ranked(&objectives, &[fit(&[7.0])]);
-    let found = still_none
-        .next(&objectives, batch(), &valid, valid.first(), 1)
-        .unwrap();
+    let batch = counted(&objectives, &[fit(&[7.0])]);
+    let found = still_none.next(batch, &valid, valid.first(), 1).unwrap();
     assert!(found.improved());
     assert_eq!(found.stagnant(), 0);
     assert_eq!(found.champion().map(|c| c.value()), Some(7.0));
@@ -468,14 +570,15 @@ fn a_first_champion_counts_as_an_improvement() {
 #[test]
 fn improved_and_stagnant_follow_the_fitness_of_the_champion() {
     let objectives = objectives_of(&[MIN, MAX]);
-    let batch = || counted(&objectives, &[INVALID, INVALID]);
+    let nothing_valid = |size: usize| all_invalid(&objectives, size);
+    let one_valid = |values: &[f64]| counted(&objectives, &[fit(values), INVALID]);
     let report = first_of(&objectives, &[fit(&[5.0, 1.0])]);
     assert!(report.improved());
 
     // The same champion: no improvement.
     let same = ranked(&objectives, &[fit(&[5.0, 1.0])]);
     let report = report
-        .next(&objectives, batch(), &same, same.first(), 2)
+        .next(nothing_valid(NEXT), &same, same.first(), 2)
         .unwrap();
     assert!(!report.improved());
     assert_eq!(report.stagnant(), 1);
@@ -483,7 +586,7 @@ fn improved_and_stagnant_follow_the_fitness_of_the_champion() {
     // Another individual with an equal fitness: no improvement.
     let equal = individual(40, fit(&[5.0, 1.0]));
     let report = report
-        .next(&objectives, batch(), &same, Some(&equal), 2)
+        .next(one_valid(&[5.0, 1.0]), &same, Some(&equal), 2)
         .unwrap();
     assert!(!report.improved());
     assert_eq!(report.stagnant(), 2);
@@ -492,7 +595,7 @@ fn improved_and_stagnant_follow_the_fitness_of_the_champion() {
     // Better in the second objective alone: an improvement.
     let better = ranked(&objectives, &[fit(&[5.0, 2.0])]);
     let report = report
-        .next(&objectives, batch(), &better, better.first(), 2)
+        .next(one_valid(&[5.0, 2.0]), &better, better.first(), 2)
         .unwrap();
     assert!(report.improved());
     assert_eq!(report.stagnant(), 0);
@@ -507,13 +610,13 @@ fn improved_and_stagnant_follow_the_fitness_of_the_champion() {
     let champion = individual(0, fit(&[5.0, 2.0]));
     let worse = ranked(&objectives, &[fit(&[6.0, 9.0]), INVALID]);
     let report = report
-        .next(&objectives, batch(), &worse, Some(&champion), 2)
+        .next(one_valid(&[6.0, 9.0]), &worse, Some(&champion), 2)
         .unwrap();
     assert!(!report.improved());
     assert_eq!(report.stagnant(), 1);
     let invalid = ranked(&objectives, &[INVALID]);
     let report = report
-        .next(&objectives, batch(), &invalid, Some(&champion), 2)
+        .next(nothing_valid(2), &invalid, Some(&champion), 2)
         .unwrap();
     assert_eq!(report.stagnant(), 2);
     assert_eq!(report.generation(), 5);
@@ -524,22 +627,18 @@ fn the_evaluations_are_the_sum_of_the_batches() {
     let objectives = objectives_of(&[MIN]);
     let population = ranked(&objectives, &[fit(&[1.0])]);
     let champion = population.first();
-    let batch = |size: usize| counted(&objectives, &vec![fit(&[1.0]); size]);
-    let first = GenerationReport::first(&objectives, batch(5), &population, champion, 3).unwrap();
+    let batch = |size: usize| all_valid(&objectives, size);
+    let first = GenerationReport::first(batch(5), &population, champion, 3).unwrap();
     assert_eq!(first.evaluations(), 5);
     assert_eq!(first.batch().evaluated(), 5);
     assert_eq!(first.next_batch(), 3);
-    let second = first
-        .next(&objectives, batch(3), &population, champion, 0)
-        .unwrap();
+    let second = first.next(batch(3), &population, champion, 4).unwrap();
     assert_eq!(second.evaluations(), 8);
-    assert_eq!(second.next_batch(), 0);
-    let third = second
-        .next(&objectives, batch(0), &population, champion, 7)
-        .unwrap();
-    assert_eq!(third.evaluations(), 8);
-    assert_eq!(third.batch().evaluated(), 0);
-    assert_eq!(third.next_batch(), 7);
+    assert_eq!(second.next_batch(), 4);
+    let third = second.next(batch(4), &population, champion, 0).unwrap();
+    assert_eq!(third.evaluations(), 12);
+    assert_eq!(third.batch().evaluated(), 4);
+    assert_eq!(third.next_batch(), 0);
 }
 
 #[test]
@@ -549,9 +648,13 @@ fn a_report_is_cloned_and_compared_and_shows_its_objectives_by_their_directions(
     assert_eq!(report.clone(), report);
     let other = first_of(&objectives, &[fit(&[1.0, 3.0])]);
     assert!(other != report);
-    // The same numbers under other directions are another report.
+    // The same numbers under another direction of the second objective are
+    // another report, though every method gives the same.
     let turned = first_of(&objectives_of(&[MIN, MIN]), &[fit(&[1.0, 2.0])]);
     assert!(turned != report);
+    assert_eq!(turned.direction(), report.direction());
+    assert_eq!(turned.population(), report.population());
+    assert_eq!(turned.champion(), report.champion());
 
     let shown = format!("{report:?}");
     assert!(
@@ -563,36 +666,30 @@ fn a_report_is_cloned_and_compared_and_shows_its_objectives_by_their_directions(
     assert_eq!(shown.matches("imize").count(), 2, "{shown}");
 }
 
+// trace: TH-26
 #[test]
 fn a_report_holds_the_directions_of_as_many_objectives_as_the_ceiling() {
-    let directions: Vec<Direction> = (0..MAX_OBJECTIVES)
-        .map(|index| if index % 3 == 0 { MAX } else { MIN })
-        .collect();
-    let names: Vec<std::string::String> = (0..MAX_OBJECTIVES).map(|i| format!("o{i}")).collect();
-    let named = |turn: usize| {
-        let objectives = directions
-            .iter()
-            .zip(&names)
-            .enumerate()
-            .map(|(i, (d, name))| {
-                let maximized = (*d == MAX) != (i == turn);
-                if maximized {
-                    Objective::maximize(name).unwrap()
+    // The objectives of the ceiling, and the same with the one at `turn`
+    // in the other direction.
+    let directions = |turn: usize| -> Vec<Direction> {
+        (0..MAX_OBJECTIVES)
+            .map(|index| {
+                if (index % 3 == 0) != (index == turn) {
+                    MAX
                 } else {
-                    Objective::minimize(name).unwrap()
+                    MIN
                 }
-            });
-        Objectives::new(objectives.collect()).unwrap()
+            })
+            .collect()
     };
     // No objective is turned with an index that does not exist.
-    let objectives = named(MAX_OBJECTIVES);
+    let objectives = objectives_of(&directions(MAX_OBJECTIVES));
     let values = vec![1.0; MAX_OBJECTIVES];
     let evaluations = [fit(&values)];
-    let population = ranked(&objectives, &evaluations);
     let first = first_of(&objectives, &evaluations);
+    let population = ranked(&objectives, &evaluations);
     let again = first.next(
-        &objectives,
-        counted(&objectives, &[]),
+        all_invalid(&objectives, NEXT),
         &population,
         population.first(),
         0,
@@ -600,10 +697,10 @@ fn a_report_holds_the_directions_of_as_many_objectives_as_the_ceiling() {
     assert!(again.is_ok());
     // Each single direction is remembered, the last one too.
     for turn in 0..MAX_OBJECTIVES {
-        let turned = named(turn);
+        let turned = objectives_of(&directions(turn));
+        let population = ranked(&turned, &evaluations);
         let refused = first.next(
-            &turned,
-            counted(&turned, &[]),
+            all_invalid(&turned, NEXT),
             &population,
             population.first(),
             0,
@@ -613,99 +710,115 @@ fn a_report_holds_the_directions_of_as_many_objectives_as_the_ceiling() {
 }
 
 // ---------------------------------------------------------------------------
-// The end of the range
+// The last generation, and the counters at the end of their range
 
-// trace: LIM-generations TH-31
+// trace: LIM-generations TH-31 SAF-26
 #[test]
 fn after_the_generation_with_the_largest_number_there_is_no_further_one() {
     // No search of that length is run: a report is moved near the end.
     let objectives = objectives_of(&[MIN]);
     let population = ranked(&objectives, &[fit(&[1.0])]);
     let champion = population.first();
-    let batch = || counted(&objectives, &[fit(&[1.0])]);
+    let batch = |size: usize| all_invalid(&objectives, size);
     let near = first_of(&objectives, &[fit(&[1.0])]).moved(u32::MAX - 2, 100, 5);
-    assert!(!near.is_last());
 
-    let before_last = near
-        .next(&objectives, batch(), &population, champion, 9)
-        .unwrap();
+    let before_last = near.next(batch(NEXT), &population, champion, 9).unwrap();
     assert_eq!(before_last.generation(), u32::MAX - 1);
-    assert!(!before_last.is_last());
     assert_eq!(before_last.next_batch(), 9);
 
     // The last one: it asks for nothing more, whatever it is given.
     let last = before_last
-        .next(&objectives, batch(), &population, champion, 9)
+        .next(batch(9), &population, champion, 9)
         .unwrap();
     assert_eq!(last.generation(), u32::MAX);
-    assert!(last.is_last());
     assert_eq!(last.next_batch(), 0);
-    assert_eq!(last.evaluations(), 102);
+    assert_eq!(last.evaluations(), 112);
     assert_eq!(last.stagnant(), 7);
 
     // And no report follows it. Nothing is computed: also what would be a
     // failed check otherwise is not looked at.
-    let refused = last.next(&objectives, batch(), &population, champion, 9);
+    let refused = last.next(batch(9), &population, champion, 9);
     assert_eq!(refused, Err(ProtocolError::no_further_generation()));
-    let refused = last.next(&objectives, batch(), &population, None, 9);
+    let refused = last.next(batch(1), &population, None, 9);
     assert_eq!(refused, Err(ProtocolError::no_further_generation()));
     let others = objectives_of(&[MAX, MAX]);
-    let refused = last.next(&others, counted(&others, &[]), &population, champion, 0);
+    let other_population = ranked(&others, &[fit(&[1.0, 1.0])]);
+    let refused = last.next(all_invalid(&others, 1), &other_population, None, 0);
     assert_eq!(refused, Err(ProtocolError::no_further_generation()));
 }
 
-// trace: LIM-stagnation TH-31
+// trace: ENG-14
+#[test]
+fn after_a_report_with_a_next_batch_of_0_there_is_no_further_one() {
+    // A search that ends by its own plan, in generation 0 and later.
+    let objectives = objectives_of(&[MIN]);
+    let population = ranked(&objectives, &[fit(&[1.0])]);
+    let champion = population.first();
+    let batch = |size: usize| all_invalid(&objectives, size);
+
+    let only = first_with(&objectives, &[fit(&[1.0])], 0);
+    assert_eq!(only.next_batch(), 0);
+    for size in [1, 2] {
+        let refused = only.next(batch(size), &population, champion, 1);
+        assert_eq!(refused, Err(ProtocolError::no_further_generation()));
+    }
+    // Also what would be a failed check otherwise is not looked at.
+    let refused = only.next(batch(1), &population, None, 1);
+    assert_eq!(refused, Err(ProtocolError::no_further_generation()));
+
+    let first = first_with(&objectives, &[fit(&[1.0])], 2);
+    let last = first.next(batch(2), &population, champion, 0).unwrap();
+    assert_eq!((last.generation(), last.next_batch()), (1, 0));
+    let refused = last.next(batch(2), &population, champion, 2);
+    assert_eq!(refused, Err(ProtocolError::no_further_generation()));
+    // The report before it can still be continued: a report does not change.
+    assert!(first.next(batch(2), &population, champion, 5).is_ok());
+}
+
+// trace: LIM-stagnation TH-31 SAF-26
 #[test]
 fn stagnant_stays_at_its_largest_value() {
     let objectives = objectives_of(&[MIN]);
     let population = ranked(&objectives, &[fit(&[1.0])]);
     let champion = population.first();
-    let batch = || counted(&objectives, &[]);
     let near = first_of(&objectives, &[fit(&[1.0])]).moved(10, 100, u32::MAX - 1);
     let at = near
-        .next(&objectives, batch(), &population, champion, 1)
+        .next(all_invalid(&objectives, NEXT), &population, champion, 1)
         .unwrap();
     assert_eq!(at.stagnant(), u32::MAX);
     let still = at
-        .next(&objectives, batch(), &population, champion, 1)
+        .next(all_invalid(&objectives, 1), &population, champion, 1)
         .unwrap();
     assert_eq!(still.stagnant(), u32::MAX);
     assert!(!still.improved());
     // An improvement sets it to 0 from there too.
     let better = ranked(&objectives, &[fit(&[0.5])]);
-    let improved = still
-        .next(&objectives, batch(), &better, better.first(), 1)
-        .unwrap();
+    let batch = counted(&objectives, &[fit(&[0.5])]);
+    let improved = still.next(batch, &better, better.first(), 1).unwrap();
     assert_eq!(improved.stagnant(), 0);
 }
 
-// trace: LIM-evaluations TH-31
+// trace: LIM-evaluations TH-31 SAF-26
 #[test]
 fn the_evaluations_stay_at_their_largest_value() {
     let objectives = objectives_of(&[MIN]);
     let population = ranked(&objectives, &[fit(&[1.0])]);
     let champion = population.first();
-    let batch = |size: usize| counted(&objectives, &vec![fit(&[1.0]); size]);
-    let near = first_of(&objectives, &[fit(&[1.0])]).moved(10, u64::MAX - 5, 0);
+    let batch = |size: usize| all_invalid(&objectives, size);
+    // A report near the end that gives a next batch of `size`.
+    let near =
+        |size: usize| first_with(&objectives, &[fit(&[1.0])], size).moved(10, u64::MAX - 5, 0);
     // Up to the largest value exactly.
-    let exact = near
-        .next(&objectives, batch(5), &population, champion, 1)
-        .unwrap();
+    let exact = near(5).next(batch(5), &population, champion, 1).unwrap();
     assert_eq!(exact.evaluations(), u64::MAX);
     // Past it: it stays, and does not start again from 0.
-    let past = near
-        .next(&objectives, batch(6), &population, champion, 1)
-        .unwrap();
+    let past = near(6).next(batch(6), &population, champion, 3).unwrap();
     assert_eq!(past.evaluations(), u64::MAX);
-    let still = past
-        .next(&objectives, batch(3), &population, champion, 1)
-        .unwrap();
+    let still = past.next(batch(3), &population, champion, 1).unwrap();
     assert_eq!(still.evaluations(), u64::MAX);
     assert_eq!(still.batch().evaluated(), 3);
     // One below it is not yet there.
-    let below = near
-        .next(&objectives, batch(4), &population, champion, 1)
-        .unwrap();
+    let below = near(4).next(batch(4), &population, champion, 1).unwrap();
     assert_eq!(below.evaluations(), u64::MAX - 1);
 }
 
@@ -714,16 +827,15 @@ fn the_evaluations_stay_at_their_largest_value() {
 
 // trace: ENG-14 SAF-19
 #[test]
-fn objectives_of_another_number_than_before_are_refused() {
+fn a_population_ranked_under_another_number_of_objectives_than_before_is_refused() {
     let one = objectives_of(&[MIN]);
     let two = objectives_of(&[MIN, MIN]);
     let first = first_of(&one, &[fit(&[5.0])]);
     // What is handed over fits the two objectives, and its champion is
     // not worse than the one before in the value that both have.
-    let evaluations = [fit(&[1.0, 0.0])];
+    let evaluations = [fit(&[1.0, 0.0]), INVALID, INVALID];
     let population = ranked(&two, &evaluations);
     let refused = first.next(
-        &two,
         counted(&two, &evaluations),
         &population,
         population.first(),
@@ -732,10 +844,9 @@ fn objectives_of_another_number_than_before_are_refused() {
     assert_eq!(refused, broken(SAME_OBJECTIVES));
     // The other way round.
     let first = first_of(&two, &[fit(&[5.0, 0.0])]);
-    let evaluations = [fit(&[1.0])];
+    let evaluations = [fit(&[1.0]), INVALID, INVALID];
     let population = ranked(&one, &evaluations);
     let refused = first.next(
-        &one,
         counted(&one, &evaluations),
         &population,
         population.first(),
@@ -746,7 +857,7 @@ fn objectives_of_another_number_than_before_are_refused() {
 
 // trace: ENG-14 SAF-19
 #[test]
-fn objectives_with_another_direction_than_before_are_refused() {
+fn a_population_ranked_under_another_direction_than_before_is_refused() {
     let evaluations = [fit(&[5.0, 5.0])];
     for (before, after) in [
         ([MIN, MIN], [MAX, MIN]),
@@ -760,8 +871,7 @@ fn objectives_with_another_direction_than_before_are_refused() {
         // the champion is as good as before, and as the population.
         let population = ranked(&after, &evaluations);
         let refused = first.next(
-            &after,
-            counted(&after, &evaluations),
+            all_invalid(&after, NEXT),
             &population,
             population.first(),
             1,
@@ -780,9 +890,9 @@ fn objectives_with_another_direction_than_before_are_refused() {
                 .collect(),
         )
         .unwrap();
+        let population = ranked(&renamed, &evaluations);
         let accepted = first.next(
-            &renamed,
-            counted(&renamed, &evaluations),
+            all_invalid(&renamed, NEXT),
             &population,
             population.first(),
             1,
@@ -791,37 +901,56 @@ fn objectives_with_another_direction_than_before_are_refused() {
     }
 }
 
-// trace: ENG-14 SAF-19 SAF-22
+// trace: ENG-14 SAF-19 LIM-evaluations
 #[test]
-fn a_fitness_of_another_width_in_the_population_is_refused() {
+fn a_batch_of_another_size_than_the_report_before_gave_is_refused() {
+    let objectives = objectives_of(&[MIN]);
+    let population = ranked(&objectives, &[fit(&[1.0])]);
+    let champion = population.first();
+    let batch = |size: usize| all_invalid(&objectives, size);
+    let first = first_of(&objectives, &[fit(&[1.0])]);
+    assert_eq!(first.next_batch(), 3);
+    // Smaller, and larger.
+    for size in [1, 2, 4, 50] {
+        let refused = first.next(batch(size), &population, champion, 1);
+        assert_eq!(refused, broken(BATCH_ANNOUNCED), "a batch of {size}");
+    }
+    // The size that was given is accepted, and the next report holds the
+    // search to what that one gives.
+    let second = first.next(batch(3), &population, champion, 5).unwrap();
+    assert_eq!(
+        second.next(batch(3), &population, champion, 5),
+        broken(BATCH_ANNOUNCED)
+    );
+    assert!(second.next(batch(5), &population, champion, 5).is_ok());
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn counts_of_a_batch_under_another_number_of_objectives_are_refused() {
     let one = objectives_of(&[MIN]);
     let two = objectives_of(&[MIN, MIN]);
-    let batch = counted(&one, &[]);
-    // A champion that is not worse than anyone, by the value that all have.
-    let champion = individual(9, fit(&[0.0]));
-    for evaluations in [
-        // Too wide, as the only one, as the first, and as the last.
-        vec![fit(&[1.0, 2.0])],
-        vec![fit(&[1.0, 2.0]), fit(&[3.0])],
-        vec![fit(&[1.0]), fit(&[3.0, 2.0])],
-        // Of no values.
-        vec![fit(&[1.0]), fit(&[])],
-        vec![fit(&[])],
-    ] {
-        // Sorted under the objectives of one value: the order holds.
-        let population = ranked(&one, &evaluations);
-        let refused = GenerationReport::first(&one, batch.clone(), &population, Some(&champion), 1);
-        assert_eq!(refused, broken(POPULATION_WIDTH), "{evaluations:?}");
-    }
-    // Too narrow.
-    let champion = individual(9, fit(&[0.0, 0.0]));
-    let population = ranked(&two, &[fit(&[1.0, 2.0]), fit(&[3.0])]);
-    let refused =
-        GenerationReport::first(&two, counted(&two, &[]), &population, Some(&champion), 1);
-    assert_eq!(refused, broken(POPULATION_WIDTH));
-    // An invalid individual has no width, and is none of these.
-    let population = ranked(&one, &[fit(&[1.0]), INVALID]);
-    assert!(GenerationReport::first(&one, batch, &population, Some(&champion_of(&one)), 1).is_ok());
+    // In generation 0: the batch was checked under two objectives, and the
+    // population is ranked under one.
+    let population = ranked(&one, &[fit(&[1.0])]);
+    let batch = counted(&two, &[fit(&[1.0, 1.0])]);
+    let refused = GenerationReport::first(batch, &population, population.first(), 1);
+    assert_eq!(refused, broken(BATCH_OBJECTIVES));
+    // The other way round.
+    let population = ranked(&two, &[fit(&[1.0, 1.0])]);
+    let batch = counted(&one, &[fit(&[1.0])]);
+    let refused = GenerationReport::first(batch, &population, population.first(), 1);
+    assert_eq!(refused, broken(BATCH_OBJECTIVES));
+    // In a later generation.
+    let first = first_of(&one, &[fit(&[1.0])]);
+    let population = ranked(&one, &[fit(&[1.0])]);
+    let refused = first.next(all_invalid(&two, NEXT), &population, population.first(), 1);
+    assert_eq!(refused, broken(BATCH_OBJECTIVES));
+    // The counts hold the number of the objectives and nothing else of
+    // them: other directions, and other names, are the same counts.
+    let turned = objectives_of(&[MAX]);
+    assert_eq!(all_invalid(&turned, 2), all_invalid(&one, 2));
+    assert!(all_invalid(&two, 2) != all_invalid(&one, 2));
 }
 
 /// A champion of one value that no individual of these tests is better than.
@@ -835,48 +964,64 @@ fn champion_of(objectives: &Objectives) -> Individual<()> {
 
 // trace: ENG-14 SAF-19 SAF-22
 #[test]
-fn a_population_in_the_order_of_other_objectives_is_refused() {
-    let evaluations = [fit(&[1.0]), fit(&[2.0]), INVALID];
-    for (sorted_under, given) in [(MIN, MAX), (MAX, MIN)] {
-        let sorted_under = objectives_of(&[sorted_under]);
-        let given = objectives_of(&[given]);
-        let population = ranked(&sorted_under, &evaluations);
-        let champion = champion_of(&given);
-        let batch = counted(&given, &[]);
-        let refused =
-            GenerationReport::first(&given, batch.clone(), &population, Some(&champion), 1);
-        assert_eq!(refused, broken(POPULATION_ORDER));
-        // Under the objectives that sorted it, it is accepted.
-        let population = ranked(&given, &evaluations);
-        assert!(GenerationReport::first(&given, batch, &population, Some(&champion), 1).is_ok());
-    }
-    // Out of order in the second objective alone.
-    let sorted_under = objectives_of(&[MIN, MIN]);
-    let given = objectives_of(&[MIN, MAX]);
-    let population = ranked(&sorted_under, &[fit(&[1.0, 1.0]), fit(&[1.0, 2.0])]);
-    let champion = individual(9, fit(&[0.0, 0.0]));
-    let refused = GenerationReport::first(
-        &given,
-        counted(&given, &[]),
-        &population,
-        Some(&champion),
-        1,
-    );
-    assert_eq!(refused, broken(POPULATION_ORDER));
-    // Individuals that rank equal under the objectives are in order either
-    // way: the rule for ties is not a matter of the report.
+fn a_fitness_of_another_width_in_the_population_is_refused() {
     let one = objectives_of(&[MIN]);
-    let tied = [fit(&[1.0]), fit(&[1.0])];
-    for ties in [Ties::Older, Ties::Newer] {
-        let individuals = vec![
-            individual(0, tied[0].clone()),
-            individual(1, tied[1].clone()),
-        ];
-        let population = Ranking::sort(&one, ties, individuals);
-        let report =
-            GenerationReport::first(&one, counted(&one, &[]), &population, population.first(), 1);
-        assert!(report.is_ok());
+    let two = objectives_of(&[MIN, MIN]);
+    // A champion that is not worse than anyone, by the value that all have.
+    let champion = individual(9, fit(&[0.0]));
+    for evaluations in [
+        // Too wide, as the only one, as the first, and as the last.
+        vec![fit(&[1.0, 2.0])],
+        vec![fit(&[1.0, 2.0]), fit(&[3.0])],
+        vec![fit(&[1.0]), fit(&[3.0, 2.0])],
+        // Of no values.
+        vec![fit(&[1.0]), fit(&[])],
+        vec![fit(&[])],
+    ] {
+        let population = ranked(&one, &evaluations);
+        let refused = GenerationReport::first(all_valid(&one, 3), &population, Some(&champion), 1);
+        assert_eq!(refused, broken(POPULATION_WIDTH), "{evaluations:?}");
     }
+    // Too narrow.
+    let champion = individual(9, fit(&[0.0, 0.0]));
+    let population = ranked(&two, &[fit(&[1.0, 2.0]), fit(&[3.0])]);
+    let refused = GenerationReport::first(all_valid(&two, 3), &population, Some(&champion), 1);
+    assert_eq!(refused, broken(POPULATION_WIDTH));
+    // An invalid individual has no width, and is none of these.
+    let population = ranked(&one, &[fit(&[1.0]), INVALID]);
+    let champion = champion_of(&one);
+    assert!(GenerationReport::first(all_valid(&one, 3), &population, Some(&champion), 1).is_ok());
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn a_population_of_more_individuals_than_were_evaluated_is_refused() {
+    let objectives = objectives_of(&[MIN]);
+    // In generation 0: one candidate was evaluated, and two individuals
+    // are handed over.
+    let two = ranked(&objectives, &[fit(&[1.0]), fit(&[2.0])]);
+    let refused = GenerationReport::first(all_valid(&objectives, 1), &two, two.first(), 1);
+    assert_eq!(refused, broken(POPULATION_EVALUATED));
+    // Invalid individuals were evaluated too, and count.
+    let invalid = ranked(&objectives, &[INVALID, INVALID]);
+    let refused = GenerationReport::first(all_invalid(&objectives, 1), &invalid, None, 1);
+    assert_eq!(refused, broken(POPULATION_EVALUATED));
+    // As many individuals as evaluations are accepted.
+    assert!(GenerationReport::first(all_valid(&objectives, 2), &two, two.first(), 1).is_ok());
+    assert!(GenerationReport::first(all_invalid(&objectives, 2), &invalid, None, 1).is_ok());
+
+    // In a later generation, against the evaluations so far: 1 and 3.
+    let first = first_of(&objectives, &[fit(&[1.0])]);
+    let values = [1.0, 2.0, 3.0, 4.0, 5.0].map(|value| fit(&[value]));
+    let five = ranked(&objectives, &values);
+    let refused = first.next(all_valid(&objectives, NEXT), &five, five.first(), 1);
+    assert_eq!(refused, broken(POPULATION_EVALUATED));
+    let four = ranked(&objectives, &values[..4]);
+    assert!(
+        first
+            .next(all_valid(&objectives, NEXT), &four, four.first(), 1)
+            .is_ok()
+    );
 }
 
 // trace: ENG-14 SAF-19
@@ -886,15 +1031,15 @@ fn a_champion_without_a_fitness_is_refused() {
     let champion = individual(9, INVALID);
     for evaluations in [&[][..], &[INVALID], &[fit(&[1.0])]] {
         let population = ranked(&objectives, evaluations);
-        let batch = counted(&objectives, &[]);
-        let refused = GenerationReport::first(&objectives, batch, &population, Some(&champion), 1);
+        let batch = all_valid(&objectives, 1);
+        let refused = GenerationReport::first(batch, &population, Some(&champion), 1);
         assert_eq!(refused, broken(CHAMPION_VALID));
     }
     // In a later generation too.
     let first = first_of(&objectives, &[INVALID]);
     let population = ranked(&objectives, &[INVALID]);
-    let batch = counted(&objectives, &[]);
-    let refused = first.next(&objectives, batch, &population, population.first(), 1);
+    let batch = all_invalid(&objectives, NEXT);
+    let refused = first.next(batch, &population, population.first(), 1);
     assert_eq!(refused, broken(CHAMPION_VALID));
 }
 
@@ -905,16 +1050,14 @@ fn a_champion_with_a_fitness_of_another_width_is_refused() {
     let population = ranked(&one, &[INVALID]);
     for values in [&[][..], &[1.0, 2.0]] {
         let champion = individual(9, fit(values));
-        let refused =
-            GenerationReport::first(&one, counted(&one, &[]), &population, Some(&champion), 1);
+        let refused = GenerationReport::first(all_valid(&one, 1), &population, Some(&champion), 1);
         assert_eq!(refused, broken(CHAMPION_WIDTH), "{values:?}");
     }
     let two = objectives_of(&[MIN, MAX]);
     let population = ranked(&two, &[]);
     for values in [&[1.0][..], &[1.0, 2.0, 3.0]] {
         let champion = individual(9, fit(values));
-        let refused =
-            GenerationReport::first(&two, counted(&two, &[]), &population, Some(&champion), 1);
+        let refused = GenerationReport::first(all_valid(&two, 1), &population, Some(&champion), 1);
         assert_eq!(refused, broken(CHAMPION_WIDTH), "{values:?}");
     }
 }
@@ -925,11 +1068,12 @@ fn no_champion_where_the_report_before_had_one_is_refused() {
     let objectives = objectives_of(&[MIN]);
     let first = first_of(&objectives, &[fit(&[1.0])]);
     assert!(first.champion().is_some());
-    // The population has no valid individual, so nothing else is amiss.
+    // The population and the batch have nothing valid, so nothing else is
+    // amiss.
     for evaluations in [&[][..], &[INVALID]] {
         let population = ranked(&objectives, evaluations);
-        let batch = counted(&objectives, &[]);
-        let refused = first.next(&objectives, batch, &population, None, 1);
+        let batch = all_invalid(&objectives, NEXT);
+        let refused = first.next(batch, &population, None, 1);
         assert_eq!(refused, broken(CHAMPION_KEPT));
     }
 }
@@ -939,13 +1083,41 @@ fn no_champion_where_the_report_before_had_one_is_refused() {
 fn no_champion_where_the_population_has_a_valid_individual_is_refused() {
     let objectives = objectives_of(&[MIN]);
     let population = ranked(&objectives, &[INVALID, fit(&[1.0])]);
-    let batch = || counted(&objectives, &[]);
-    let refused = GenerationReport::first(&objectives, batch(), &population, None, 1);
+    // The batch has nothing valid, so the check of the batch holds.
+    let refused = GenerationReport::first(all_invalid(&objectives, 2), &population, None, 1);
     assert_eq!(refused, broken(CHAMPION_SEEN));
     // In a later generation, after one without a champion.
     let first = first_of(&objectives, &[INVALID]);
-    let refused = first.next(&objectives, batch(), &population, None, 1);
+    let refused = first.next(all_invalid(&objectives, NEXT), &population, None, 1);
     assert_eq!(refused, broken(CHAMPION_SEEN));
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn no_champion_where_the_batch_has_a_valid_candidate_is_refused() {
+    let objectives = objectives_of(&[MIN]);
+    // The search dropped its valid candidates: its population has none.
+    // The batch has two of them, or just one.
+    let two = [fit(&[3.0]), INVALID, fit(&[1.0])];
+    let one = [INVALID, INVALID, fit(&[1.0])];
+    for evaluations in [two, one] {
+        for kept in [&[][..], &[INVALID]] {
+            let population = ranked(&objectives, kept);
+            let batch = counted(&objectives, &evaluations);
+            let refused = GenerationReport::first(batch, &population, None, 1);
+            assert_eq!(refused, broken(CHAMPION_OF_BATCH), "{kept:?}");
+            // In a later generation, after one without a champion.
+            let first = first_of(&objectives, &[INVALID]);
+            let batch = counted(&objectives, &evaluations);
+            let refused = first.next(batch, &population, None, 1);
+            assert_eq!(refused, broken(CHAMPION_OF_BATCH), "{kept:?}");
+            // With a champion it is accepted: the best of the batch, which
+            // the population no longer holds.
+            let champion = individual(2, fit(&[1.0]));
+            let batch = counted(&objectives, &evaluations);
+            assert!(first.next(batch, &population, Some(&champion), 1).is_ok());
+        }
+    }
 }
 
 // trace: ENG-14 SAF-19
@@ -956,9 +1128,9 @@ fn a_champion_that_is_worse_than_the_champion_before_is_refused() {
         let first = first_of(&objectives, &[fit(&[before])]);
         // The population has no valid individual, so nothing else is amiss.
         let population = ranked(&objectives, &[INVALID]);
-        let batch = counted(&objectives, &[]);
+        let batch = all_invalid(&objectives, NEXT);
         let champion = individual(9, fit(&[after]));
-        let refused = first.next(&objectives, batch, &population, Some(&champion), 1);
+        let refused = first.next(batch, &population, Some(&champion), 1);
         assert_eq!(refused, broken(CHAMPION_NOT_WORSE));
     }
     // Worse in the second objective alone.
@@ -966,13 +1138,8 @@ fn a_champion_that_is_worse_than_the_champion_before_is_refused() {
     let first = first_of(&objectives, &[fit(&[1.0, 1.0])]);
     let champion = individual(9, fit(&[1.0, 2.0]));
     let population = ranked(&objectives, &[]);
-    let refused = first.next(
-        &objectives,
-        counted(&objectives, &[]),
-        &population,
-        Some(&champion),
-        1,
-    );
+    let batch = all_invalid(&objectives, NEXT);
+    let refused = first.next(batch, &population, Some(&champion), 1);
     assert_eq!(refused, broken(CHAMPION_NOT_WORSE));
 }
 
@@ -983,8 +1150,8 @@ fn a_champion_that_is_worse_than_the_first_of_the_population_is_refused() {
         let objectives = objectives_of(&[direction]);
         let population = ranked(&objectives, &[fit(&[leader]), INVALID]);
         let champion = individual(9, fit(&[champion]));
-        let batch = counted(&objectives, &[]);
-        let refused = GenerationReport::first(&objectives, batch, &population, Some(&champion), 1);
+        let batch = all_valid(&objectives, 2);
+        let refused = GenerationReport::first(batch, &population, Some(&champion), 1);
         assert_eq!(refused, broken(CHAMPION_LEADS));
     }
     // In a later generation: the champion before was that same one, so it
@@ -993,78 +1160,170 @@ fn a_champion_that_is_worse_than_the_first_of_the_population_is_refused() {
     let first = first_of(&objectives, &[fit(&[2.0])]);
     let champion = individual(0, fit(&[2.0]));
     let population = ranked(&objectives, &[fit(&[1.0])]);
-    let refused = first.next(
-        &objectives,
-        counted(&objectives, &[]),
-        &population,
-        Some(&champion),
-        1,
-    );
+    let batch = || counted(&objectives, &[fit(&[1.0]), INVALID, INVALID]);
+    let refused = first.next(batch(), &population, Some(&champion), 1);
     assert_eq!(refused, broken(CHAMPION_LEADS));
     // A champion that is as good as the first of the population is
     // accepted, and so is a better one.
     for value in [1.0, 0.5] {
         let champion = individual(9, fit(&[value]));
-        let batch = counted(&objectives, &[]);
-        assert!(
-            first
-                .next(&objectives, batch, &population, Some(&champion), 1)
-                .is_ok()
-        );
+        assert!(first.next(batch(), &population, Some(&champion), 1).is_ok());
     }
 }
 
+// trace: ENG-14 SAF-19
 #[test]
-fn the_names_of_the_checks_say_what_has_to_hold_and_differ() {
-    let names = [
+fn the_champion_is_compared_with_the_best_of_a_population_of_several() {
+    // The first of the population is its best valid individual, and not
+    // any other of them: a champion between the best and the worst is
+    // refused, in either direction and wherever the best was born.
+    for direction in [MIN, MAX] {
+        let objectives = objectives_of(&[direction]);
+        let (best, worst) = match direction {
+            Direction::Minimize => (1.0, 3.0),
+            Direction::Maximize => (3.0, 1.0),
+        };
+        for order in [[best, 2.0, worst], [worst, 2.0, best], [2.0, best, worst]] {
+            let evaluations = [
+                fit(&[order[0]]),
+                INVALID,
+                fit(&[order[1]]),
+                fit(&[order[2]]),
+            ];
+            let population = ranked(&objectives, &evaluations);
+            let batch = || counted(&objectives, &evaluations);
+            for value in [2.0, worst] {
+                let champion = individual(9, fit(&[value]));
+                let refused = GenerationReport::first(batch(), &population, Some(&champion), 1);
+                assert_eq!(refused, broken(CHAMPION_LEADS), "{order:?} and {value}");
+            }
+            let champion = individual(9, fit(&[best]));
+            assert!(GenerationReport::first(batch(), &population, Some(&champion), 1).is_ok());
+        }
+    }
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn the_champion_is_compared_with_the_population_in_every_objective() {
+    // As good as the first of the population in the first objective, and
+    // worse in a later one.
+    for (directions, leader, worse) in [
+        (&[MIN, MIN][..], &[1.0, 1.0][..], &[1.0, 2.0][..]),
+        (&[MIN, MAX], &[1.0, 2.0], &[1.0, 1.0]),
+        (&[MAX, MIN, MIN], &[5.0, 5.0, 1.0], &[5.0, 5.0, 2.0]),
+    ] {
+        let objectives = objectives_of(directions);
+        let evaluations = [fit(worse), fit(leader)];
+        let population = ranked(&objectives, &evaluations);
+        let batch = || counted(&objectives, &evaluations);
+        let champion = individual(9, fit(worse));
+        let refused = GenerationReport::first(batch(), &population, Some(&champion), 1);
+        assert_eq!(refused, broken(CHAMPION_LEADS), "{directions:?}");
+        let champion = individual(9, fit(leader));
+        assert!(GenerationReport::first(batch(), &population, Some(&champion), 1).is_ok());
+    }
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn a_champion_that_is_new_or_better_beside_a_batch_without_a_valid_candidate_is_refused() {
+    let objectives = objectives_of(&[MIN]);
+    let nothing_valid = |size: usize| all_invalid(&objectives, size);
+    // A first champion in generation 0.
+    let population = ranked(&objectives, &[fit(&[1.0]), fit(&[2.0])]);
+    let refused = GenerationReport::first(nothing_valid(3), &population, population.first(), 2);
+    assert_eq!(refused, broken(IMPROVED_BY_BATCH));
+    // A first champion in a later generation.
+    let none = first_of(&objectives, &[INVALID, INVALID]);
+    let refused = none.next(nothing_valid(NEXT), &population, population.first(), 2);
+    assert_eq!(refused, broken(IMPROVED_BY_BATCH));
+    // A better champion than before.
+    let first = first_of(&objectives, &[fit(&[1.0])]);
+    let better = individual(77, fit(&[0.5]));
+    let population = ranked(&objectives, &[INVALID]);
+    let refused = first.next(nothing_valid(NEXT), &population, Some(&better), 2);
+    assert_eq!(refused, broken(IMPROVED_BY_BATCH));
+    // The same champion beside such a batch is accepted, and a better one
+    // beside a batch with one valid candidate.
+    let same = individual(0, fit(&[1.0]));
+    let kept = first.next(nothing_valid(NEXT), &population, Some(&same), 2);
+    assert!(!kept.unwrap().improved());
+    let batch = counted(&objectives, &[INVALID, fit(&[0.5]), INVALID]);
+    let improved = first.next(batch, &population, Some(&better), 2);
+    assert!(improved.unwrap().improved());
+}
+
+#[test]
+fn the_checks_say_what_has_to_hold_and_differ() {
+    let checks = [
         SAME_OBJECTIVES,
+        BATCH_OBJECTIVES,
+        BATCH_ANNOUNCED,
         POPULATION_WIDTH,
-        POPULATION_ORDER,
+        POPULATION_EVALUATED,
         CHAMPION_VALID,
         CHAMPION_WIDTH,
         CHAMPION_KEPT,
         CHAMPION_SEEN,
+        CHAMPION_OF_BATCH,
         CHAMPION_NOT_WORSE,
         CHAMPION_LEADS,
+        IMPROVED_BY_BATCH,
     ];
-    for (index, name) in names.iter().enumerate() {
-        assert!(!names[..index].contains(name), "{name}");
+    for (index, check) in checks.iter().enumerate() {
+        assert!(!checks[..index].contains(check), "{check}");
         // A statement in lower case, without a full stop: the message of
         // the error puts it into a sentence.
         assert!(
-            name.starts_with(|first: char| first.is_ascii_lowercase()),
-            "{name}"
+            check.starts_with(|first: char| first.is_ascii_lowercase()),
+            "{check}"
         );
-        assert!(!name.ends_with('.'), "{name}");
-        let message = format!("{}", ProtocolError::broken_invariant(name));
-        assert!(message.contains(name), "{message}");
+        assert!(!check.ends_with('.'), "{check}");
+        let message = format!("{}", ProtocolError::broken_invariant(check));
+        let sentence = format!("This has to hold inside a search, and did not: {check}. ");
+        assert!(message.starts_with(&sentence), "{message}");
     }
 }
 
 // ---------------------------------------------------------------------------
 // The two functions against a slow statement of each rule
 
-/// Whether `a` is better than `b`: the first objective in which they
-/// differ decides, by its direction.
+/// Whether the fitness `a` is better than `b`. Each value is turned into a
+/// cost, which is the value where its objective is minimized and its
+/// negative where it is maximized. The fitness with the smaller costs, read
+/// as a word is read in a dictionary, is the better one.
 fn slow_better(objectives: &Objectives, a: &[f64], b: &[f64]) -> bool {
-    for (objective, (a, b)) in objectives.iter().zip(a.iter().zip(b)) {
-        let (a, b) = match objective.direction() {
-            Direction::Minimize => (a, b),
-            Direction::Maximize => (b, a),
+    let costs = |values: &[f64]| -> Vec<f64> {
+        let directions = objectives.iter().map(Objective::direction);
+        let cost = |(value, direction): (&f64, Direction)| match direction {
+            Direction::Minimize => *value,
+            Direction::Maximize => -*value,
         };
-        if a < b {
-            return true;
-        }
-        if a > b {
-            return false;
-        }
-    }
-    false
+        values.iter().zip(directions).map(cost).collect()
+    };
+    costs(a) < costs(b)
 }
 
 /// What the summary of a population has to say, stated slowly: (valid,
 /// distinct, best, median, worst, mean).
 type Summary = (u64, u64, Option<f64>, Option<f64>, Option<f64>, Option<f64>);
+
+/// The sum of the values of the first objective, from the best to the
+/// worst, and their number.
+fn slow_sum(objectives: &Objectives, population: &[Individual<()>]) -> (f64, usize) {
+    let mut ascending: Vec<f64> = population
+        .iter()
+        .filter_map(|individual| individual.evaluation().as_ref().ok())
+        .map(|fitness| fitness.values()[0])
+        .collect();
+    ascending.sort_by(f64::total_cmp);
+    if objectives.first().direction() == Direction::Maximize {
+        ascending.reverse();
+    }
+    let sum = ascending.iter().fold(0.0, |sum, value| sum + value);
+    (sum, ascending.len())
+}
 
 fn slow_summary(objectives: &Objectives, population: &[Individual<()>]) -> Summary {
     let fitnesses: Vec<&[f64]> = population
@@ -1081,14 +1340,13 @@ fn slow_summary(objectives: &Objectives, population: &[Individual<()>]) -> Summa
     ascending.sort_by(f64::total_cmp);
     let count = ascending.len();
     let median = (count > 0).then(|| ascending[(count - 1) / 2]);
-    // From the best to the worst, which is the order of their ranks.
     let minimized = objectives.first().direction() == Direction::Minimize;
-    let ranked: Vec<f64> = if minimized {
-        ascending.clone()
+    let (best, worst) = if minimized {
+        (ascending.first(), ascending.last())
     } else {
-        ascending.iter().rev().copied().collect()
+        (ascending.last(), ascending.first())
     };
-    let sum = ranked.iter().fold(0.0, |sum, value| sum + value);
+    let (sum, _) = slow_sum(objectives, population);
     let mean = (count > 0 && f64::is_finite(sum)).then(|| {
         let mean = sum / f64::from(u32::try_from(count).unwrap());
         if mean == 0.0 { 0.0 } else { mean }
@@ -1096,28 +1354,97 @@ fn slow_summary(objectives: &Objectives, population: &[Individual<()>]) -> Summa
     (
         fitnesses.len() as u64,
         distinct as u64,
-        ranked.first().copied(),
+        best.copied(),
         median,
-        ranked.last().copied(),
+        worst.copied(),
         mean,
     )
 }
 
-/// One generation as a search could hand it over: its population in no
-/// order, the evaluations of its batch, and the size of the next batch.
-type Generation = (Vec<(Id, Evaluation)>, Vec<Evaluation>, usize);
+/// One generation of a run, as the generator makes it: the evaluations of
+/// its batch; a mark for each candidate that says whether it stays; and the
+/// size of the next batch. The candidates are the population before, in the
+/// order of its ranks, and then the batch. The marks are read in a circle.
+type Step = (Vec<Evaluation>, Vec<bool>, usize);
 
-fn generations() -> impl Strategy<Value = (Objectives, Ties, Vec<Generation>)> {
-    (objectives(), ties()).prop_flat_map(|(objectives, ties)| {
-        let width = objectives.len().get();
-        let generation = (
-            population(width),
-            proptest::collection::vec(evaluation(width), 0..=6),
-            0..5_usize,
-        );
-        let generations = proptest::collection::vec(generation, 1..=6);
-        (Just(objectives), Just(ties), generations)
-    })
+/// A run of a search that keeps the rules: its objectives, its rule for
+/// ties, and its generations.
+type Run = (Objectives, Ties, Vec<Step>);
+
+/// Very large values, of which two have a sum that is not finite.
+const LARGE: [f64; 3] = [f64::MAX, -f64::MAX, 1e308];
+
+/// Values around zero, of which some have a mean that rounds to a zero with
+/// a sign.
+const TINY: [f64; 4] = [-5e-324, 0.0, -0.0, 5e-324];
+
+/// The evaluations of a run: as an evaluator may return them, or with
+/// values of one of the two sets above alone.
+fn evaluations_of_a_run(width: usize) -> impl Strategy<Value = BoxedStrategy<Evaluation>> {
+    let of = move |values: &'static [f64]| {
+        proptest::collection::vec(select(values), width)
+            .prop_map(|values| Fitness::new(&values))
+            .boxed()
+    };
+    prop_oneof![
+        6 => Just(evaluation(width).boxed()),
+        1 => Just(of(&LARGE)),
+        1 => Just(of(&TINY)),
+    ]
+}
+
+/// Runs of one to six generations, with batches of one to six candidates.
+///
+/// Made on purpose: generations at the start in which no candidate is
+/// valid, so that a first champion comes late or never; candidates that
+/// leave the population, the champion among them, so that a population can
+/// be empty or without a valid individual; values that are very large and
+/// values around zero; and a last generation after which the search ends by
+/// its own plan, with a next batch of 0.
+fn runs() -> impl Strategy<Value = Run> {
+    let sizes = (
+        1..=6_usize,
+        proptest::collection::vec(1..=6_usize, 0..=5),
+        0..=6_usize,
+    );
+    let barren = prop_oneof![3 => Just(0_usize), 1 => 1..=3_usize];
+    (objectives(), ties(), sizes, barren).prop_flat_map(
+        |(objectives, ties, (first, between, last), barren)| {
+            let width = objectives.len().get();
+            evaluations_of_a_run(width).prop_flat_map(move |evaluations| {
+                // The size of each batch is the size that the generation
+                // before gave as the next.
+                let batches = core::iter::once(first).chain(between.iter().copied());
+                let nexts = between.iter().copied().chain([last]);
+                let steps: Vec<_> = batches
+                    .zip(nexts)
+                    .enumerate()
+                    .map(|(number, (size, next))| {
+                        let evaluation = if number < barren {
+                            fault().prop_map(Err).boxed()
+                        } else {
+                            evaluations.clone()
+                        };
+                        (
+                            proptest::collection::vec(evaluation, size),
+                            proptest::collection::vec(proptest::bool::weighted(0.7), 12),
+                            Just(next),
+                        )
+                    })
+                    .collect();
+                (Just(objectives.clone()), Just(ties), steps)
+            })
+        },
+    )
+}
+
+/// What a search hands to the functions that build a report, after one
+/// generation.
+struct Generation {
+    batch: Vec<Evaluation>,
+    population: Ranking<()>,
+    champion: Option<Individual<()>>,
+    next: usize,
 }
 
 /// The values of a valid individual.
@@ -1125,148 +1452,310 @@ fn values_of(individual: &Individual<()>) -> &[f64] {
     individual.evaluation().as_ref().unwrap().values()
 }
 
-// trace: INV-02 INV-03 TEL-01
-#[test]
-fn the_reports_of_a_sequence_are_those_of_a_slow_statement_of_each_rule() {
-    check(
-        0x0601_0002,
-        3_000,
-        &generations(),
-        |(objectives, ties, generations)| {
-            let mut last: Option<GenerationReport> = None;
-            let mut champion: Option<Individual<()>> = None;
-            // The fitness of the champion after each generation so far.
-            let mut history: Vec<Option<Vec<f64>>> = Vec::new();
-            let mut evaluations = 0_u64;
-            for (number, (entries, batch, next_batch)) in generations.into_iter().enumerate() {
-                let individuals: Vec<Individual<()>> = entries
-                    .into_iter()
-                    .map(|(id, evaluation)| Individual::new(id, 0, &[], (), evaluation))
-                    .collect();
-                let population = Ranking::sort(&objectives, ties, individuals);
-
-                // The champion: the one before, unless the best of the
-                // population is better.
-                let leader = population.first().filter(|best| best.evaluation().is_ok());
-                champion = match (champion, leader) {
-                    (None, leader) => leader.cloned(),
-                    (Some(before), None) => Some(before),
-                    (Some(before), Some(leader)) => {
-                        if slow_better(&objectives, values_of(leader), values_of(&before)) {
-                            Some(leader.clone())
-                        } else {
-                            Some(before)
-                        }
-                    }
-                };
-
-                let counts = counted(&objectives, &batch);
-                let report = match &last {
-                    None => GenerationReport::first(
-                        &objectives,
-                        counts.clone(),
-                        &population,
-                        champion.as_ref(),
-                        next_batch,
-                    ),
-                    Some(last) => last.next(
-                        &objectives,
-                        counts.clone(),
-                        &population,
-                        champion.as_ref(),
-                        next_batch,
-                    ),
-                };
-                let report = match report {
-                    Ok(report) => report,
-                    Err(error) => {
-                        return Err(proptest::test_runner::TestCaseError::fail(format!(
-                            "{error}"
-                        )));
-                    }
-                };
-
-                // The run.
-                prop_assert_eq!(report.generation() as usize, number);
-                evaluations += batch.len() as u64;
-                prop_assert_eq!(report.evaluations(), evaluations);
-                prop_assert_eq!(report.next_batch(), next_batch as u64);
-                prop_assert!(!report.is_last());
-
-                // The batch, and that its counts add up.
-                prop_assert_eq!(report.batch(), &counts);
-                let batch_counts = report.batch();
-                prop_assert_eq!(
-                    batch_counts.valid() + batch_counts.faults().total(),
-                    batch_counts.evaluated()
-                );
-                prop_assert_eq!(batch_counts.evaluated(), batch.len() as u64);
-
-                // The population.
-                let summary = report.population();
-                let slow = slow_summary(&objectives, population.as_slice());
-                let got = (
-                    summary.valid(),
-                    summary.distinct(),
-                    summary.best(),
-                    summary.median(),
-                    summary.worst(),
-                    summary.mean(),
-                );
-                let bits = |number: Option<f64>| number.map(f64::to_bits);
-                prop_assert_eq!((got.0, got.1), (slow.0, slow.1));
-                prop_assert_eq!(bits(got.2), bits(slow.2), "best: {:?} and {:?}", got, slow);
-                prop_assert_eq!(
-                    bits(got.3),
-                    bits(slow.3),
-                    "median: {:?} and {:?}",
-                    got,
-                    slow
-                );
-                prop_assert_eq!(bits(got.4), bits(slow.4), "worst: {:?} and {:?}", got, slow);
-                prop_assert_eq!(bits(got.5), bits(slow.5), "mean: {:?} and {:?}", got, slow);
-                // No number of a report is anything but finite.
-                for number in [got.2, got.3, got.4, got.5].into_iter().flatten() {
-                    prop_assert!(number.is_finite());
-                }
-
-                // The champion.
-                let now = champion.as_ref().map(|c| values_of(c).to_vec());
-                match (report.champion(), champion.as_ref()) {
-                    (None, None) => {}
-                    (Some(held), Some(given)) => {
-                        prop_assert_eq!(held.id(), given.id());
-                        prop_assert_eq!(held.fitness().values(), values_of(given));
-                        prop_assert_eq!(held.value().to_bits(), values_of(given)[0].to_bits());
-                        prop_assert!(held.value().is_finite());
-                    }
-                    (held, given) => prop_assert!(false, "{:?} and {:?}", held, given),
-                }
-                let improved = match (history.last(), &now) {
-                    (_, None) => false,
-                    (None | Some(None), Some(_)) => true,
-                    (Some(Some(before)), Some(now)) => slow_better(&objectives, now, before),
-                };
-                prop_assert_eq!(report.improved(), improved);
-                history.push(now);
-                // Generations since the fitness of the champion last improved,
-                // counted back through all of them.
-                let last_improvement = (0..history.len()).rev().find(|&at| match &history[at] {
-                    None => false,
-                    Some(fitness) => match at.checked_sub(1).map(|before| &history[before]) {
-                        None | Some(None) => true,
-                        Some(Some(before)) => slow_better(&objectives, fitness, before),
-                    },
+/// The generations of a run. The search behind it keeps the rules: its
+/// population is made of candidates that it evaluated, and its champion is
+/// the first of the best valid candidates that it has seen.
+fn generations_of(run: &Run) -> Vec<Generation> {
+    let (objectives, ties, steps) = run;
+    let mut population: Vec<Individual<()>> = Vec::new();
+    let mut champion: Option<Individual<()>> = None;
+    let mut made = 0_u64;
+    let mut generations = Vec::new();
+    for (batch, marks, next) in steps {
+        let mut candidates = population;
+        for evaluation in batch {
+            let born = individual(made, evaluation.clone());
+            made += 1;
+            if let Ok(fitness) = evaluation {
+                let better = champion.as_ref().is_none_or(|champion| {
+                    slow_better(objectives, fitness.values(), values_of(champion))
                 });
-                let stagnant = match last_improvement {
-                    Some(at) => history.len() - 1 - at,
-                    None => history.len(),
-                };
-                prop_assert_eq!(report.stagnant() as usize, stagnant);
-
-                last = Some(report);
+                if better {
+                    champion = Some(born.clone());
+                }
             }
-            Ok(())
-        },
+            candidates.push(born);
+        }
+        let staying = candidates
+            .into_iter()
+            .zip(marks.iter().cycle())
+            .filter(|(_, stays)| **stays)
+            .map(|(candidate, _)| candidate);
+        let ranking = Ranking::sort(objectives, *ties, staying.collect());
+        population = ranking.as_slice().to_vec();
+        generations.push(Generation {
+            batch: batch.clone(),
+            population: ranking,
+            champion: champion.clone(),
+            next: *next,
+        });
+    }
+    generations
+}
+
+// trace: VER-20
+#[test]
+fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
+    let strategy = runs();
+    // Whether a generation of the run is as `holds` says. It is given the
+    // objectives, the number of the generation, and all generations.
+    let some = |seed: u64, holds: &dyn Fn(&Objectives, usize, &[Generation]) -> bool| {
+        count(seed, &strategy, |run| {
+            let generations = generations_of(run);
+            (0..generations.len()).any(|number| holds(&run.0, number, &generations))
+        })
+    };
+    let summary = |objectives: &Objectives, generation: &Generation| {
+        slow_summary(objectives, generation.population.as_slice())
+    };
+
+    at_least(
+        some(0x0601_0010, &|_, number, all| {
+            all[number].population.is_empty()
+        }),
+        120,
+        "a population of no individuals",
     );
+    at_least(
+        some(0x0601_0011, &|objectives, number, all| {
+            !all[number].population.is_empty() && summary(objectives, &all[number]).0 == 0
+        }),
+        650,
+        "a population of individuals of which none is valid",
+    );
+    at_least(
+        some(0x0601_0012, &|_, number, all| {
+            number > 0 && all[number].champion.is_none()
+        }),
+        270,
+        "no champion after generation 0",
+    );
+    at_least(
+        some(0x0601_0013, &|_, number, all| {
+            number > 0 && all[number].champion.is_some() && all[number - 1].champion.is_none()
+        }),
+        350,
+        "a first champion after generation 0",
+    );
+    at_least(
+        some(0x0601_0014, &|_, number, all| {
+            let generation = &all[number];
+            generation.champion.as_ref().is_some_and(|champion| {
+                let ids = generation.population.as_slice().iter().map(Individual::id);
+                !ids.into_iter().any(|id| id == champion.id())
+            })
+        }),
+        980,
+        "a champion that is no longer in the population",
+    );
+    at_least(
+        some(0x0601_0015, &|_, number, all| {
+            let generation = &all[number];
+            number > 0
+                && generation.champion.as_ref().map(Individual::id)
+                    != all[number - 1].champion.as_ref().map(Individual::id)
+                && all[number - 1].champion.is_some()
+        }),
+        750,
+        "a champion that is better than the champion before",
+    );
+    at_least(
+        some(0x0601_0016, &|objectives, number, all| {
+            let (valid, _, _, _, _, mean) = summary(objectives, &all[number]);
+            valid > 0 && mean.is_none()
+        }),
+        180,
+        "a mean that is absent beside valid individuals",
+    );
+    at_least(
+        some(0x0601_0017, &|objectives, number, all| {
+            let (sum, count) = slow_sum(objectives, all[number].population.as_slice());
+            let count = f64::from(u32::try_from(count).unwrap());
+            count > 0.0 && (sum / count).to_bits() == (-0.0_f64).to_bits()
+        }),
+        95,
+        "a mean that would be a negative zero",
+    );
+    at_least(
+        some(0x0601_0018, &|objectives, number, all| {
+            let (valid, distinct, ..) = summary(objectives, &all[number]);
+            1 < distinct && distinct < valid
+        }),
+        490,
+        "fitness values of which some are equal and some are not",
+    );
+    at_least(
+        some(0x0601_0019, &|_, number, all| {
+            // The two best valid individuals: equal in the first objective,
+            // and not in all.
+            let valid: Vec<&[f64]> = all[number]
+                .population
+                .as_slice()
+                .iter()
+                .filter(|individual| individual.evaluation().is_ok())
+                .map(values_of)
+                .collect();
+            valid.len() >= 2
+                && valid[0][0].to_bits() == valid[1][0].to_bits()
+                && valid[0] != valid[1]
+        }),
+        360,
+        "a best individual that a later objective alone tells from the next",
+    );
+    at_least(
+        some(0x0601_001a, &|objectives, number, all| {
+            let (valid, _, _, median, ..) = summary(objectives, &all[number]);
+            // An even number of valid individuals whose two middle values
+            // differ: the values above the median are fewer than half.
+            let above = all[number]
+                .population
+                .as_slice()
+                .iter()
+                .filter(|individual| individual.evaluation().is_ok())
+                .filter(|individual| Some(values_of(individual)[0]) > median)
+                .count() as u64;
+            valid > 0 && valid % 2 == 0 && above == valid / 2
+        }),
+        900,
+        "an even count with two different middle values",
+    );
+    at_least(
+        count(0x0601_001b, &strategy, |run| {
+            run.2.last().is_some_and(|(_, _, next)| *next == 0)
+        }),
+        220,
+        "a run that ends with a next batch of 0",
+    );
+    at_least(
+        count(0x0601_001c, &strategy, |run| run.2.len() == 1),
+        270,
+        "a run of one generation",
+    );
+    at_least(
+        count(0x0601_001d, &strategy, |run| run.2.len() == 6),
+        280,
+        "a run of six generations",
+    );
+}
+
+// trace: INV-02 INV-03 TEL-01 ENG-12
+#[test]
+fn the_reports_of_a_run_are_those_of_a_slow_statement_of_each_rule() {
+    check(0x0601_0002, 3_000, &runs(), |run| {
+        let objectives = &run.0;
+        let mut last: Option<GenerationReport> = None;
+        // The fitness of the champion after each generation so far.
+        let mut history: Vec<Option<Vec<f64>>> = Vec::new();
+        let mut evaluations = 0_u64;
+        for (number, generation) in generations_of(&run).into_iter().enumerate() {
+            let Generation {
+                batch,
+                population,
+                champion,
+                next,
+            } = generation;
+            let counts = counted(objectives, &batch);
+            let report = match &last {
+                None => {
+                    GenerationReport::first(counts.clone(), &population, champion.as_ref(), next)
+                }
+                Some(last) => last.next(counts.clone(), &population, champion.as_ref(), next),
+            };
+            // A search that keeps the rules is not refused.
+            let report = match report {
+                Ok(report) => report,
+                Err(error) => {
+                    return Err(proptest::test_runner::TestCaseError::fail(format!(
+                        "generation {number}: {error}"
+                    )));
+                }
+            };
+
+            // The run.
+            prop_assert_eq!(report.generation() as usize, number);
+            evaluations += batch.len() as u64;
+            prop_assert_eq!(report.evaluations(), evaluations);
+            prop_assert_eq!(report.next_batch(), next as u64);
+            prop_assert_eq!(report.direction(), objectives.first().direction());
+
+            // The batch, and that its counts add up.
+            prop_assert_eq!(report.batch(), &counts);
+            let batch_counts = report.batch();
+            prop_assert_eq!(
+                batch_counts.valid() + batch_counts.faults().total(),
+                batch_counts.evaluated()
+            );
+            prop_assert_eq!(batch_counts.evaluated(), batch.len() as u64);
+
+            // The population.
+            let summary = report.population();
+            let slow = slow_summary(objectives, population.as_slice());
+            let got = (
+                summary.valid(),
+                summary.distinct(),
+                summary.best(),
+                summary.median(),
+                summary.worst(),
+                summary.mean(),
+            );
+            let bits = |number: Option<f64>| number.map(f64::to_bits);
+            prop_assert_eq!((got.0, got.1), (slow.0, slow.1));
+            prop_assert_eq!(bits(got.2), bits(slow.2), "best: {:?} and {:?}", got, slow);
+            prop_assert_eq!(
+                bits(got.3),
+                bits(slow.3),
+                "median: {:?} and {:?}",
+                got,
+                slow
+            );
+            prop_assert_eq!(bits(got.4), bits(slow.4), "worst: {:?} and {:?}", got, slow);
+            prop_assert_eq!(bits(got.5), bits(slow.5), "mean: {:?} and {:?}", got, slow);
+            // No number of a report is anything but finite.
+            for number in [got.2, got.3, got.4, got.5].into_iter().flatten() {
+                prop_assert!(number.is_finite());
+            }
+
+            // The champion.
+            let now = champion.as_ref().map(|c| values_of(c).to_vec());
+            match (report.champion(), champion.as_ref()) {
+                (None, None) => {}
+                (Some(held), Some(given)) => {
+                    prop_assert_eq!(held.id(), given.id());
+                    prop_assert_eq!(held.fitness().values(), values_of(given));
+                    prop_assert_eq!(held.value().to_bits(), values_of(given)[0].to_bits());
+                    prop_assert!(held.value().is_finite());
+                }
+                (held, given) => prop_assert!(false, "{:?} and {:?}", held, given),
+            }
+            let improved = match (history.last(), &now) {
+                (_, None) => false,
+                (None | Some(None), Some(_)) => true,
+                (Some(Some(before)), Some(now)) => slow_better(objectives, now, before),
+            };
+            prop_assert_eq!(report.improved(), improved);
+            history.push(now);
+            // Generations since the fitness of the champion last improved,
+            // counted back through all of them.
+            let last_improvement = (0..history.len()).rev().find(|&at| match &history[at] {
+                None => false,
+                Some(fitness) => match at.checked_sub(1).map(|before| &history[before]) {
+                    None | Some(None) => true,
+                    Some(Some(before)) => slow_better(objectives, fitness, before),
+                },
+            });
+            let stagnant = match last_improvement {
+                Some(at) => history.len() - 1 - at,
+                None => history.len(),
+            };
+            prop_assert_eq!(report.stagnant() as usize, stagnant);
+
+            // A search that gave a next batch of 0 has no further report.
+            if next == 0 {
+                let refused = report.next(counts, &population, champion.as_ref(), 1);
+                prop_assert_eq!(refused, Err(ProtocolError::no_further_generation()));
+            }
+            last = Some(report);
+        }
+        Ok(())
+    });
 }

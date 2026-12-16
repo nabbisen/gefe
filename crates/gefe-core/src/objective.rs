@@ -282,6 +282,12 @@ impl Directions {
         self.count
     }
 
+    /// The direction of the most important objective.
+    pub(crate) fn first(&self) -> Direction {
+        let [first, ..] = self.of;
+        first
+    }
+
     /// The directions, that of the most important objective first.
     pub(crate) fn iter(&self) -> impl Iterator<Item = Direction> + '_ {
         self.of.iter().copied().take(self.count.get())

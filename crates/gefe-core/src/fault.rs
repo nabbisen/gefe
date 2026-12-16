@@ -72,8 +72,9 @@ impl Fault {
 /// use gefe_core::{BatchCounts, Fault, Fitness, Objective, Objectives};
 ///
 /// let objectives = Objectives::single(Objective::minimize("error")?);
+/// let batch = ["a", "b", "c"];
 /// let evaluations = [Fitness::new(&[1.0]), Err(Fault::Budget), Fitness::new(&[f64::NAN])];
-/// let counts = BatchCounts::check(&objectives, 3, &evaluations)?;
+/// let counts = BatchCounts::check(&objectives, &batch, &evaluations)?;
 ///
 /// let faults = counts.faults();
 /// assert_eq!(faults.get(Fault::Budget), 1);

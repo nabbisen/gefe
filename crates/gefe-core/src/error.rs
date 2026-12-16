@@ -464,15 +464,16 @@ pub enum ProtocolError {
         /// The position of the objective, counted from 0.
         index: u64,
     },
-    /// The generation with the largest number is completed. The search has no
-    /// further one.
+    /// The last generation of the search is completed: the one with the
+    /// largest number, or the last that the search planned. The search has
+    /// no further one.
     #[non_exhaustive]
     NoFurtherGeneration,
-    /// A check inside the search failed. This is a defect of the search, and
-    /// not of the call.
+    /// Something that has to hold inside the search did not. This is a
+    /// defect of the search, and not of the call.
     #[non_exhaustive]
     BrokenInvariant {
-        /// The name of the check that failed.
+        /// The check that failed, as a sentence that says what has to hold.
         check: &'static str,
     },
 }
@@ -595,8 +596,9 @@ impl ProtocolError {
         ProtocolError::ObjectiveMismatch { index }
     }
 
-    /// The generation with the largest number is completed. The search has no
-    /// further one.
+    /// The last generation of the search is completed: the one with the
+    /// largest number, or the last that the search planned. The search has
+    /// no further one.
     ///
     /// ```
     /// use gefe_core::ProtocolError;
@@ -618,7 +620,10 @@ impl ProtocolError {
         ProtocolError::NoFurtherGeneration
     }
 
-    /// The check `check` inside a search failed.
+    /// The check `check` inside a search failed. `check` is a sentence that
+    /// says what has to hold, in lower case and without a full stop, such as
+    /// `the champion has a fitness`: the message puts it after "This has to
+    /// hold inside a search, and did not:".
     ///
     /// ```
     /// use gefe_core::ProtocolError;
@@ -678,14 +683,15 @@ impl fmt::Display for ProtocolError {
             ),
             ProtocolError::NoFurtherGeneration => write!(
                 f,
-                "The generation with the largest number that gefe supports is completed, and \
-                 the search has no further one. End the run here."
+                "The last generation of the search is completed: the one with the largest \
+                 number that gefe supports, or the last that the search planned. The search \
+                 has no further one. End the run here."
             ),
             ProtocolError::BrokenInvariant { check } => write!(
                 f,
-                "A check inside the search failed: {check}. This is a defect of the search, \
-                 and not of the call. The search is broken from here on. End the run, and \
-                 report the defect with the name of the check."
+                "This has to hold inside a search, and did not: {check}. This is a defect of \
+                 the search, and not of the call. The search is broken from here on. End the \
+                 run, and report the defect with this message."
             ),
         }
     }

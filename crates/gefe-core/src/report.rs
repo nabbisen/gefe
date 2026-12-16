@@ -1,32 +1,40 @@
 //! The counts of a batch, and the report of a generation.
 
 use alloc::vec::Vec;
-use core::fmt;
+use core::num::NonZeroUsize;
 
+use crate::fitness::better_under;
+use crate::objective::Directions;
 use crate::{
-    Direction, Evaluation, FaultCounts, Fitness, Id, Individual, MAX_OBJECTIVES, Objectives,
-    ProtocolError, Ranking, better,
+    Direction, Evaluation, FaultCounts, Fitness, Id, Individual, Objectives, ProtocolError, Ranking,
 };
 
 #[cfg(test)]
 mod tests;
 
-// The names of the checks of the two functions that build a report, as the
-// error `BrokenInvariant` carries them. Each says what has to hold.
-const SAME_OBJECTIVES: &str = "the objectives are those of the report before";
+// The checks of the two functions that build a report, as the error
+// `BrokenInvariant` carries them. Each is a sentence that says what has to
+// hold.
+const SAME_OBJECTIVES: &str = "the population is ranked under the objectives of the report before";
+const BATCH_OBJECTIVES: &str =
+    "the batch was checked under as many objectives as the population is ranked under";
+const BATCH_ANNOUNCED: &str = "the batch has the size that the report before gave as the next";
 const POPULATION_WIDTH: &str = "each fitness of the population has one value for each objective";
-const POPULATION_ORDER: &str = "the population is in the order of the objectives";
+const POPULATION_EVALUATED: &str = "the population has no more individuals than were evaluated";
 const CHAMPION_VALID: &str = "the champion has a fitness";
 const CHAMPION_WIDTH: &str = "the fitness of the champion has one value for each objective";
 const CHAMPION_KEPT: &str = "a search that had a champion has one";
 const CHAMPION_SEEN: &str = "a search whose population has a valid individual has a champion";
+const CHAMPION_OF_BATCH: &str = "a search whose batch has a valid candidate has a champion";
 const CHAMPION_NOT_WORSE: &str = "the champion is not worse than the champion before";
 const CHAMPION_LEADS: &str =
     "the champion is not worse than the first individual of the population";
+const IMPROVED_BY_BATCH: &str =
+    "a champion that is new or better comes with a valid candidate in the batch";
 
 /// A length as a 64-bit number. A length has at most 64 bits on every
 /// platform that Rust supports, so nothing is lost.
-fn wide(length: usize) -> u64 {
+pub(crate) fn wide(length: usize) -> u64 {
     length as u64
 }
 
@@ -46,10 +54,12 @@ fn first_value(width: usize, fitness: &Fitness) -> Option<f64> {
 /// fault.
 ///
 /// The counts are made in one place, [`check`](BatchCounts::check), which
-/// first checks the size of the batch and the width of every fitness. A
-/// [report](GenerationReport) needs these counts, so a search that builds a
-/// report cannot leave that check out. And the counts add up by how they are
-/// made: [`valid`](BatchCounts::valid) plus the faults is
+/// first checks the batch against its evaluations, and the width of every
+/// fitness. A [report](GenerationReport) needs these counts, so a search
+/// that builds a report cannot leave the call out. And the check takes the
+/// batch itself, and not its size as a number, so no size can be stated that
+/// is not the size of the batch. The counts add up by how they are made:
+/// [`valid`](BatchCounts::valid) plus the faults is
 /// [`evaluated`](BatchCounts::evaluated).
 ///
 /// # Examples
@@ -58,16 +68,19 @@ fn first_value(width: usize, fitness: &Fitness) -> Option<f64> {
 /// use gefe_core::{BatchCounts, Fault, Fitness, Objective, Objectives, ProtocolError};
 ///
 /// let objectives = Objectives::single(Objective::minimize("error")?);
+/// // The batch that was asked for, and what came back for it.
+/// let batch = ["a", "b", "c"];
 /// let evaluations = [Fitness::new(&[1.0]), Err(Fault::Budget), Fitness::new(&[2.0])];
 ///
-/// let counts = BatchCounts::check(&objectives, 3, &evaluations)?;
+/// let counts = BatchCounts::check(&objectives, &batch, &evaluations)?;
 /// assert_eq!(counts.evaluated(), 3);
 /// assert_eq!(counts.valid(), 2);
 /// assert_eq!(counts.faults().total(), 1);
 ///
-/// // A batch of another size than was asked for is refused.
-/// let refused = BatchCounts::check(&objectives, 4, &evaluations);
-/// assert_eq!(refused, Err(ProtocolError::batch_size(4, 3)));
+/// // Evaluations of another number than the batch has candidates are
+/// // refused.
+/// let refused = BatchCounts::check(&objectives, &batch[..2], &evaluations);
+/// assert_eq!(refused, Err(ProtocolError::batch_size(2, 3)));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,44 +88,56 @@ pub struct BatchCounts {
     evaluated: u64,
     valid: u64,
     faults: FaultCounts,
+    // The number of objectives that the widths were checked against.
+    width: NonZeroUsize,
 }
 
 impl BatchCounts {
     /// Checks the evaluations of a batch, and counts them.
     ///
-    /// `expected` is the size of the batch that was asked for, and
-    /// `evaluations` are what came back for it, in its order.
+    /// `batch` is the pending batch, the candidates that were asked for, and
+    /// `evaluations` are what came back for it, in its order. The candidates
+    /// themselves are not read.
+    ///
+    /// The counts are of at least one candidate.
     ///
     /// # Errors
     ///
+    /// In this order:
+    ///
+    /// - [`ProtocolError::NothingAsked`] if the batch has no candidate:
+    ///   nothing was asked for.
     /// - [`ProtocolError::BatchSize`] if the number of evaluations is not
-    ///   `expected`. The size is checked first.
+    ///   the size of the batch.
     /// - [`ProtocolError::FitnessWidth`] if a fitness has another number of
     ///   values than there are objectives, with the index of the first such
     ///   evaluation. A fitness of no values is refused so, whatever the
     ///   objectives are: a set of objectives has at least one.
-    pub fn check(
+    pub fn check<G>(
         objectives: &Objectives,
-        expected: usize,
+        batch: &[G],
         evaluations: &[Evaluation],
     ) -> Result<BatchCounts, ProtocolError> {
-        if evaluations.len() != expected {
+        if batch.is_empty() {
+            return Err(ProtocolError::nothing_asked());
+        }
+        if evaluations.len() != batch.len() {
             return Err(ProtocolError::batch_size(
-                wide(expected),
+                wide(batch.len()),
                 wide(evaluations.len()),
             ));
         }
-        let width = objectives.len().get();
+        let width = objectives.len();
         let mut valid = 0_u64;
         let mut faults = FaultCounts::none();
         for (index, evaluation) in evaluations.iter().enumerate() {
             match evaluation {
                 Ok(fitness) => {
                     let got = fitness.values().len();
-                    if got != width {
+                    if got != width.get() {
                         return Err(ProtocolError::fitness_width(
                             wide(index),
-                            wide(width),
+                            wide(width.get()),
                             wide(got),
                         ));
                     }
@@ -126,6 +151,7 @@ impl BatchCounts {
             evaluated: wide(evaluations.len()),
             valid,
             faults,
+            width,
         })
     }
 
@@ -148,47 +174,6 @@ impl BatchCounts {
     }
 }
 
-/// The number of the objectives of a report, and their directions: all that
-/// the order needs of them.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Directions {
-    count: usize,
-    // The first `count` are the directions of the objectives. The others
-    // are never read, and are the same in every report.
-    of: [Direction; MAX_OBJECTIVES],
-}
-
-impl Directions {
-    fn of(objectives: &Objectives) -> Directions {
-        let mut of = [Direction::Minimize; MAX_OBJECTIVES];
-        // A set of objectives has at most `MAX_OBJECTIVES`: each has a place.
-        for (place, objective) in of.iter_mut().zip(objectives.iter()) {
-            *place = objective.direction();
-        }
-        Directions {
-            count: objectives.len().get(),
-            of,
-        }
-    }
-
-    /// Whether `objectives` have this number and these directions.
-    fn are_those_of(&self, objectives: &Objectives) -> bool {
-        let directions = self.of.iter().zip(objectives.iter());
-        self.count == objectives.len().get()
-            && directions.fold(true, |same, (direction, objective)| {
-                same && *direction == objective.direction()
-            })
-    }
-}
-
-impl fmt::Debug for Directions {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_list()
-            .entries(self.of.iter().take(self.count))
-            .finish()
-    }
-}
-
 /// What a population looks like after a generation: how many of its
 /// individuals are valid, how many fitness values among them differ, and
 /// the best, the median, the worst and the mean of the first objective.
@@ -208,13 +193,12 @@ pub struct PopulationSummary {
 }
 
 impl PopulationSummary {
-    /// The summary of a population, with the checks of it, and the fitness
-    /// of its best valid individual.
-    fn of<'p, G>(
-        objectives: &Objectives,
-        population: &'p Ranking<G>,
-    ) -> Result<(PopulationSummary, Option<&'p Fitness>), ProtocolError> {
-        let width = objectives.len().get();
+    /// The summary of a population, with the check of its widths, and the
+    /// fitness of its best valid individual.
+    fn of<G>(
+        population: &Ranking<G>,
+    ) -> Result<(PopulationSummary, Option<&Fitness>), ProtocolError> {
+        let width = population.directions().count().get();
         // The values of the first objective of the valid individuals, in
         // rank order.
         let mut values: Vec<f64> = Vec::with_capacity(population.len());
@@ -228,23 +212,13 @@ impl PopulationSummary {
             let Some(value) = first_value(width, fitness) else {
                 return Err(ProtocolError::broken_invariant(POPULATION_WIDTH));
             };
-            match before {
-                None => {
-                    leader = Some(fitness);
-                    distinct += 1;
-                }
-                Some(earlier) => {
-                    if better(objectives, fitness, earlier) {
-                        return Err(ProtocolError::broken_invariant(POPULATION_ORDER));
-                    }
-                    // In the order of the objectives, equal fitness values
-                    // stand side by side. At most one is counted for each
-                    // individual.
-                    if fitness != earlier {
-                        distinct += 1;
-                    }
-                }
+            // A ranking is in the order of its objectives: its first valid
+            // individual is its best, and equal fitness values stand side
+            // by side. At most one is counted for each individual.
+            if before != Some(fitness) {
+                distinct += 1;
             }
+            leader = leader.or(Some(fitness));
             values.push(value);
             before = Some(fitness);
         }
@@ -322,6 +296,11 @@ impl PopulationSummary {
     /// Absent also where that sum is not a finite number, which very large
     /// values can bring about: then [`best`](PopulationSummary::best) is
     /// present and the mean is not.
+    ///
+    /// A mean is a sum that was divided, and each of the two steps rounds.
+    /// So it can lie one rounding outside the range from
+    /// [`worst`](PopulationSummary::worst) to `best`: three individuals of
+    /// 0.1 have a mean just above 0.1.
     #[must_use]
     pub fn mean(&self) -> Option<f64> {
         self.mean
@@ -331,19 +310,12 @@ impl PopulationSummary {
 /// The median of values that are in ascending or in descending order: the
 /// middle one, or the smaller of the two middle ones. Nothing for no values.
 fn median(values: &[f64]) -> Option<f64> {
-    let (lower, upper) = values.split_at(values.len() / 2);
-    // The middle value of an odd count, and the upper middle of an even one.
-    let middle = *upper.first()?;
-    if values.len().is_multiple_of(2) {
-        // An even count that is not zero: the lower half has a last value.
-        // Both are finite numbers, so `<` orders them.
-        match lower.last() {
-            Some(other) if *other < middle => Some(*other),
-            _ => Some(middle),
-        }
-    } else {
-        Some(middle)
-    }
+    // Each value with the one that is as far from the other end. At the
+    // place of half the length these are the two middle values, or the one
+    // middle value twice. Both are finite numbers, so `<` orders them.
+    let mut pairs = values.iter().zip(values.iter().rev());
+    let middle = pairs.nth(values.len() / 2);
+    middle.map(|(one, other)| if other < one { *other } else { *one })
 }
 
 /// The champion of a search, as a report holds it: the best valid
@@ -362,24 +334,28 @@ impl ChampionSummary {
     /// report before. `leader` is the fitness of the best valid individual
     /// of the population, which has passed its checks.
     fn of<G>(
-        objectives: &Objectives,
+        directions: &Directions,
+        batch: &BatchCounts,
         leader: Option<&Fitness>,
         champion: Option<&Individual<G>>,
     ) -> Result<Option<ChampionSummary>, ProtocolError> {
         let Some(champion) = champion else {
-            return match leader {
-                Some(_) => Err(ProtocolError::broken_invariant(CHAMPION_SEEN)),
-                None => Ok(None),
-            };
+            if leader.is_some() {
+                return Err(ProtocolError::broken_invariant(CHAMPION_SEEN));
+            }
+            if batch.valid > 0 {
+                return Err(ProtocolError::broken_invariant(CHAMPION_OF_BATCH));
+            }
+            return Ok(None);
         };
         let Ok(fitness) = champion.evaluation() else {
             return Err(ProtocolError::broken_invariant(CHAMPION_VALID));
         };
-        let Some(value) = first_value(objectives.len().get(), fitness) else {
+        let Some(value) = first_value(directions.count().get(), fitness) else {
             return Err(ProtocolError::broken_invariant(CHAMPION_WIDTH));
         };
         if let Some(leader) = leader
-            && better(objectives, leader, fitness)
+            && better_under(directions, leader, fitness)
         {
             return Err(ProtocolError::broken_invariant(CHAMPION_LEADS));
         }
@@ -424,7 +400,8 @@ impl ChampionSummary {
 /// | [`champion`](GenerationReport::champion) | The champion | The best valid individual seen so far. Absent until there is one |
 /// | [`improved`](GenerationReport::improved) | The champion | Whether its fitness is better than before this generation |
 /// | [`stagnant`](GenerationReport::stagnant) | The champion | Generations completed since its fitness last improved |
-/// | [`next_batch`](GenerationReport::next_batch) | The search | The size of the batch that the search asks next |
+/// | [`next_batch`](GenerationReport::next_batch) | The search | The size of the batch that the search asks next, and 0 after its last generation |
+/// | [`direction`](GenerationReport::direction) | The search | The direction of the first objective, which the numbers of the population and the value of the champion are of |
 ///
 /// # A report agrees with itself, and with the report before it
 ///
@@ -435,27 +412,50 @@ impl ChampionSummary {
 ///
 /// They compute what follows from what they are given: the number of the
 /// generation, the evaluations so far, whether the champion improved, for
-/// how long it has not, and the summary of the population. No search passes
-/// these in, so no search can get them wrong. The counts of the batch come
-/// from [`BatchCounts::check`], which is the only thing that makes them.
+/// how long it has not, and the summary of the population. A search states
+/// none of these numbers, so it cannot state one that disagrees with
+/// another. The counts of the batch come from [`BatchCounts::check`], which
+/// is the only thing that makes them. And the objectives are not stated a
+/// second time: a [`Ranking`] remembers the directions that it was sorted
+/// under, and the report reads them there.
 ///
-/// And they refuse what cannot be true, with the error
-/// [`BrokenInvariant`](ProtocolError::BrokenInvariant), which names the
-/// check. It means that the search has a defect:
+/// What a search does state is the batch, the population, the champion and
+/// the size of the next batch. The two functions compare these with each
+/// other and with the report before, and refuse what cannot be true, with
+/// the error [`BrokenInvariant`](ProtocolError::BrokenInvariant). It carries
+/// the check, as a sentence that says what has to hold, and it means that
+/// the search has a defect:
 ///
-/// | The check, as the error names it | Refused |
+/// | The check, as the error has it | Refused |
 /// |---|---|
-/// | `the objectives are those of the report before` | In `next`: objectives of another number, or with another direction, than the report before was built with |
+/// | `the population is ranked under the objectives of the report before` | In `next`: a population that was sorted under another number of objectives, or under another direction of one |
+/// | `the batch has the size that the report before gave as the next` | In `next`: a batch of another size than the report before gave as its [`next_batch`](GenerationReport::next_batch) |
+/// | `the batch was checked under as many objectives as the population is ranked under` | Counts of a batch that were checked under another number of objectives |
 /// | `each fitness of the population has one value for each objective` | A fitness in the population with fewer or more values |
-/// | `the population is in the order of the objectives` | A ranking that was sorted under other objectives |
 /// | `the champion has a fitness` | A champion that is an invalid individual |
 /// | `the fitness of the champion has one value for each objective` | A champion whose fitness has fewer or more values |
-/// | `a search that had a champion has one` | In `next`: no champion, where the report before had one |
 /// | `a search whose population has a valid individual has a champion` | No champion, where the population has a valid individual |
-/// | `the champion is not worse than the champion before` | In `next`: a champion whose fitness is worse than that of the champion before |
+/// | `a search whose batch has a valid candidate has a champion` | No champion, where a candidate of the batch is valid |
 /// | `the champion is not worse than the first individual of the population` | A champion whose fitness is worse than that of the best individual of the population |
+/// | `a search that had a champion has one` | In `next`: no champion, where the report before had one |
+/// | `the champion is not worse than the champion before` | In `next`: a champion whose fitness is worse than that of the champion before |
+/// | `a champion that is new or better comes with a valid candidate in the batch` | A first champion, or a champion with a better fitness than before, where no candidate of the batch is valid |
+/// | `the population has no more individuals than were evaluated` | A population with more individuals than the search has evaluated so far |
 ///
-/// Where several of them fail, the error names one of them.
+/// Where several of them fail, the error has one of them.
+///
+/// The functions do not compare everything. That the identifiers of a search
+/// differ, that a champion with the identifier of the champion before has
+/// its fitness, and that a report is continued once and not twice, are left
+/// to the search.
+///
+/// # Two reports that are equal
+///
+/// Two reports are equal where every method gives the same, and the
+/// objectives of their searches have the same number and the same
+/// directions. The methods show the direction of the first objective alone,
+/// so two reports that read the same can be unequal. When a report is
+/// printed for debugging, it shows every direction.
 ///
 /// # Examples
 ///
@@ -472,16 +472,19 @@ impl ChampionSummary {
 ///     Individual::new(Id::new(id), born, &[], (), Fitness::new(&[value]))
 /// };
 ///
-/// // Generation 0: two candidates were asked for and evaluated.
+/// // Generation 0: two candidates were asked for and evaluated. This
+/// // search varies nothing, so its candidates are of the empty type.
+/// let asked = [(), ()];
 /// let evaluations = [Fitness::new(&[3.0]), Fitness::new(&[5.0])];
-/// let batch = BatchCounts::check(&objectives, 2, &evaluations)?;
+/// let batch = BatchCounts::check(&objectives, &asked, &evaluations)?;
 /// let population = Ranking::sort(
 ///     &objectives,
 ///     Ties::Older,
 ///     vec![individual(0, 0, 3.0), individual(1, 0, 5.0)],
 /// );
 /// let champion = population.first().cloned();
-/// let first = GenerationReport::first(&objectives, batch, &population, champion.as_ref(), 2)?;
+/// // The last argument: the search asks for two candidates next.
+/// let first = GenerationReport::first(batch, &population, champion.as_ref(), 2)?;
 ///
 /// assert_eq!(first.generation(), 0);
 /// assert_eq!(first.evaluations(), 2);
@@ -493,13 +496,13 @@ impl ChampionSummary {
 ///
 /// // Generation 1: two more, neither better than the champion.
 /// let evaluations = [Fitness::new(&[4.0]), Fitness::new(&[f64::NAN])];
-/// let batch = BatchCounts::check(&objectives, 2, &evaluations)?;
+/// let batch = BatchCounts::check(&objectives, &asked, &evaluations)?;
 /// let population = Ranking::sort(
 ///     &objectives,
 ///     Ties::Older,
 ///     vec![individual(0, 0, 3.0), individual(2, 1, 4.0)],
 /// );
-/// let second = first.next(&objectives, batch, &population, champion.as_ref(), 2)?;
+/// let second = first.next(batch, &population, champion.as_ref(), 2)?;
 ///
 /// assert_eq!(second.generation(), 1);
 /// assert_eq!(second.evaluations(), 4);
@@ -514,13 +517,13 @@ impl ChampionSummary {
 /// A report is read through its methods:
 ///
 /// ```
-/// # use gefe_core::{BatchCounts, GenerationReport, Objective, Objectives, Ranking};
+/// # use gefe_core::{BatchCounts, Fault, GenerationReport, Objective, Objectives, Ranking};
 /// # let objectives = Objectives::single(Objective::minimize("error")?);
-/// # let batch = BatchCounts::check(&objectives, 0, &[])?;
+/// # let batch = BatchCounts::check(&objectives, &[()], &[Err(Fault::Budget)])?;
 /// # let population = Ranking::<()>::empty(&objectives);
-/// # let report = GenerationReport::first(&objectives, batch, &population, None, 1)?;
+/// # let report = GenerationReport::first(batch, &population, None, 1)?;
 /// let evaluations = report.evaluations();
-/// # assert_eq!(evaluations, 0);
+/// # assert_eq!(evaluations, 1);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
@@ -528,13 +531,13 @@ impl ChampionSummary {
 /// compile:
 ///
 /// ```compile_fail
-/// # use gefe_core::{BatchCounts, GenerationReport, Objective, Objectives, Ranking};
+/// # use gefe_core::{BatchCounts, Fault, GenerationReport, Objective, Objectives, Ranking};
 /// # let objectives = Objectives::single(Objective::minimize("error")?);
-/// # let batch = BatchCounts::check(&objectives, 0, &[])?;
+/// # let batch = BatchCounts::check(&objectives, &[()], &[Err(Fault::Budget)])?;
 /// # let population = Ranking::<()>::empty(&objectives);
-/// # let report = GenerationReport::first(&objectives, batch, &population, None, 1)?;
+/// # let report = GenerationReport::first(batch, &population, None, 1)?;
 /// let evaluations = report.evaluations;
-/// # assert_eq!(evaluations, 0);
+/// # assert_eq!(evaluations, 1);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq)]
@@ -553,13 +556,13 @@ pub struct GenerationReport {
 impl GenerationReport {
     /// The report of generation 0, the initial population.
     ///
-    /// - `objectives` are those of the search.
     /// - `batch` are the counts of the batch that was evaluated.
     /// - `population` is the population after the generation, as a ranking
-    ///   that was sorted under `objectives`.
+    ///   that was sorted under the objectives of the search.
     /// - `champion` is the best valid individual that the search has seen,
     ///   and nothing while it has seen none.
-    /// - `next_batch` is the size of the batch that the search asks next.
+    /// - `next_batch` is the size of the batch that the search asks next,
+    ///   and 0 if this generation is its last.
     ///
     /// A champion counts as an improvement, and
     /// [`stagnant`](GenerationReport::stagnant) is then 0. Without a
@@ -567,19 +570,17 @@ impl GenerationReport {
     ///
     /// # Errors
     ///
-    /// [`ProtocolError::BrokenInvariant`], with the name of the check, for
-    /// what cannot be true: the table of [`GenerationReport`] has the checks.
+    /// [`ProtocolError::BrokenInvariant`], with the check, for what cannot
+    /// be true: the table of [`GenerationReport`] has the checks.
     pub fn first<G>(
-        objectives: &Objectives,
         batch: BatchCounts,
         population: &Ranking<G>,
         champion: Option<&Individual<G>>,
         next_batch: usize,
     ) -> Result<GenerationReport, ProtocolError> {
-        let (summary, leader) = PopulationSummary::of(objectives, population)?;
-        let champion = ChampionSummary::of(objectives, leader, champion)?;
+        let (summary, champion) = Self::summaries(&batch, population, champion)?;
         let improved = champion.is_some();
-        Ok(GenerationReport {
+        let report = GenerationReport {
             generation: 0,
             evaluations: batch.evaluated,
             batch,
@@ -588,15 +589,15 @@ impl GenerationReport {
             improved,
             stagnant: if improved { 0 } else { 1 },
             next_batch: wide(next_batch),
-            directions: Directions::of(objectives),
-        })
+            directions: population.directions(),
+        };
+        report.agreeing(population.len())
     }
 
     /// The report of the generation after this one.
     ///
-    /// The arguments are those of [`first`](GenerationReport::first), after
-    /// the generation that this report is of. `objectives` are the same as
-    /// before: a search has one set of them.
+    /// The arguments are those of [`first`](GenerationReport::first), as
+    /// they are after the generation that follows the one of this report.
     ///
     /// From this report it takes the number of the generation, which grows
     /// by one; the evaluations, to which the batch is added; and the fitness
@@ -605,45 +606,48 @@ impl GenerationReport {
     /// better than before.
     ///
     /// In the report of the generation with the largest number,
-    /// [`next_batch`](GenerationReport::next_batch) is 0, whatever
-    /// `next_batch` is: there is no further generation to ask for.
+    /// 4,294,967,295, [`next_batch`](GenerationReport::next_batch) is 0,
+    /// whatever `next_batch` is: there is no further generation to ask for.
     ///
     /// # Errors
     ///
-    /// - [`ProtocolError::NoFurtherGeneration`] if this is the report of the
-    ///   generation with the largest number,
-    ///   [`is_last`](GenerationReport::is_last). This is checked first.
-    /// - [`ProtocolError::BrokenInvariant`], with the name of the check, for
-    ///   what cannot be true: the table of [`GenerationReport`] has the
-    ///   checks.
+    /// - [`ProtocolError::NoFurtherGeneration`] if this report has a
+    ///   [`next_batch`](GenerationReport::next_batch) of 0: it is the report
+    ///   of the last generation of its search. This is checked first.
+    /// - [`ProtocolError::BrokenInvariant`], with the check, for what cannot
+    ///   be true: the table of [`GenerationReport`] has the checks.
     pub fn next<G>(
         &self,
-        objectives: &Objectives,
         batch: BatchCounts,
         population: &Ranking<G>,
         champion: Option<&Individual<G>>,
         next_batch: usize,
     ) -> Result<GenerationReport, ProtocolError> {
-        let Some(generation) = self.generation.checked_add(1) else {
+        // The report of the generation with the largest number has a next
+        // batch of 0, so the number that follows is in the range.
+        let following = self.generation.checked_add(1);
+        let Some(generation) = following.filter(|_| self.next_batch > 0) else {
             return Err(ProtocolError::no_further_generation());
         };
-        if !self.directions.are_those_of(objectives) {
+        if population.directions() != self.directions {
             return Err(ProtocolError::broken_invariant(SAME_OBJECTIVES));
         }
-        let (summary, leader) = PopulationSummary::of(objectives, population)?;
-        let champion = ChampionSummary::of(objectives, leader, champion)?;
+        if batch.evaluated != self.next_batch {
+            return Err(ProtocolError::broken_invariant(BATCH_ANNOUNCED));
+        }
+        let (summary, champion) = Self::summaries(&batch, population, champion)?;
         let improved = match (&self.champion, &champion) {
             (None, None) => false,
             (None, Some(_)) => true,
             (Some(_), None) => return Err(ProtocolError::broken_invariant(CHAMPION_KEPT)),
             (Some(before), Some(now)) => {
-                if better(objectives, &before.fitness, &now.fitness) {
+                if better_under(&self.directions, &before.fitness, &now.fitness) {
                     return Err(ProtocolError::broken_invariant(CHAMPION_NOT_WORSE));
                 }
-                better(objectives, &now.fitness, &before.fitness)
+                better_under(&self.directions, &now.fitness, &before.fitness)
             }
         };
-        Ok(GenerationReport {
+        let report = GenerationReport {
             generation,
             // The sum stays at the largest number where it would pass it.
             evaluations: self.evaluations.saturating_add(batch.evaluated),
@@ -663,15 +667,47 @@ impl GenerationReport {
                 wide(next_batch)
             },
             directions: self.directions,
-        })
+        };
+        report.agreeing(population.len())
     }
 
-    /// Whether this is the report of the generation with the largest number,
-    /// 4,294,967,295. A search has no generation after it:
-    /// [`next`](GenerationReport::next) is refused.
+    /// The summary of the population and that of the champion, with the
+    /// checks that need no report before.
+    fn summaries<G>(
+        batch: &BatchCounts,
+        population: &Ranking<G>,
+        champion: Option<&Individual<G>>,
+    ) -> Result<(PopulationSummary, Option<ChampionSummary>), ProtocolError> {
+        let directions = population.directions();
+        if batch.width != directions.count() {
+            return Err(ProtocolError::broken_invariant(BATCH_OBJECTIVES));
+        }
+        let (summary, leader) = PopulationSummary::of(population)?;
+        let champion = ChampionSummary::of(&directions, batch, leader, champion)?;
+        Ok((summary, champion))
+    }
+
+    /// This report, if its numbers agree with each other. `individuals` is
+    /// the size of the population that it is of.
+    fn agreeing(self, individuals: usize) -> Result<GenerationReport, ProtocolError> {
+        if self.improved && self.batch.valid == 0 {
+            return Err(ProtocolError::broken_invariant(IMPROVED_BY_BATCH));
+        }
+        if wide(individuals) > self.evaluations {
+            return Err(ProtocolError::broken_invariant(POPULATION_EVALUATED));
+        }
+        Ok(self)
+    }
+
+    /// The direction of the first objective of the search.
+    ///
+    /// The numbers of a report that are of one objective are of this one:
+    /// the best, the median, the worst and the mean of the population, and
+    /// the [`value`](ChampionSummary::value) of the champion. Whether a
+    /// smaller or a larger one is better is read here.
     #[must_use]
-    pub fn is_last(&self) -> bool {
-        self.generation == u32::MAX
+    pub fn direction(&self) -> Direction {
+        self.directions.first()
     }
 
     /// The number of the generation that was completed. Generation 0 is the
@@ -729,7 +765,11 @@ impl GenerationReport {
     }
 
     /// The size of the batch that the search asks next, and 0 when it has no
-    /// further generation.
+    /// further generation: then this is the report of its last one.
+    ///
+    /// The report of the next generation is built only with a batch of this
+    /// size. The limits of a run read the number, to see whether a further
+    /// generation would pass the evaluations that the run allows.
     #[must_use]
     pub fn next_batch(&self) -> u64 {
         self.next_batch

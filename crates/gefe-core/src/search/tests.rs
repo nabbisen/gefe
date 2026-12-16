@@ -8,7 +8,7 @@ use std::vec::Vec;
 use proptest::prelude::{Just, Strategy, prop_assert, prop_assert_eq};
 
 use super::{Search, step};
-use crate::generators::{evaluation, objectives, ties};
+use crate::generators::{at_least, count, evaluation, objectives, ties};
 use crate::property_config::check;
 use crate::{
     BatchCounts, Direction, Evaluate, Evaluation, Fault, Fitness, GenerationReport, Id, Individual,
@@ -32,10 +32,21 @@ struct Small {
     last: Option<GenerationReport>,
     broken: Option<ProtocolError>,
     made: u64,
+    /// How often `ask` was called.
+    asked: u32,
+    /// A plan of its own, set by a test: the generation with this number is
+    /// its last.
+    ends_with: Option<u32>,
     /// A defect, switched on by a test: the search forgets its champion
     /// when it builds a report.
     forgets_its_champion: bool,
+    /// A defect, switched on by a test: a check fails when the search
+    /// prepares a batch.
+    fails_when_asked: bool,
 }
+
+/// The check that fails in a search that `fails_when_asked`.
+const CAN_PREPARE: &str = "the search of this test can prepare a batch";
 
 impl Small {
     fn new(objectives: Objectives, ties: Ties, keep: usize, batch: usize) -> Small {
@@ -49,13 +60,19 @@ impl Small {
             last: None,
             broken: None,
             made: 0,
+            asked: 0,
+            ends_with: None,
             forgets_its_champion: false,
+            fails_when_asked: false,
             objectives,
         }
     }
 
+    /// Whether its last generation is completed.
     fn at_the_end(&self) -> bool {
-        self.last.as_ref().is_some_and(GenerationReport::is_last)
+        self.last
+            .as_ref()
+            .is_some_and(|last| last.next_batch() == 0)
     }
 }
 
@@ -67,8 +84,15 @@ impl Search for Small {
     }
 
     fn ask(&mut self) -> &[u64] {
+        self.asked += 1;
         if self.pending.is_empty() && self.broken.is_none() && !self.at_the_end() {
-            self.pending = (self.made..).take(self.batch).collect();
+            if self.fails_when_asked {
+                // `ask` has no error: the batch stays empty, and the next
+                // `tell` returns the error.
+                self.broken = Some(ProtocolError::broken_invariant(CAN_PREPARE));
+            } else {
+                self.pending = (self.made..).take(self.batch).collect();
+            }
         }
         &self.pending
     }
@@ -80,12 +104,15 @@ impl Search for Small {
         if self.at_the_end() {
             return Err(ProtocolError::no_further_generation());
         }
-        if self.pending.is_empty() {
-            return Err(ProtocolError::nothing_asked());
-        }
-        let counts = BatchCounts::check(&self.objectives, self.pending.len(), &evaluations)?;
+        // A `tell` for which nothing was asked is refused here too.
+        let counts = BatchCounts::check(&self.objectives, &self.pending, &evaluations)?;
 
         let born = self.last.as_ref().map_or(0, |last| last.generation() + 1);
+        let next = if self.ends_with == Some(born) {
+            0
+        } else {
+            self.batch
+        };
         let mut individuals = self.population.as_slice().to_vec();
         for (candidate, evaluation) in self.pending.iter().zip(evaluations) {
             let id = Id::new(*candidate);
@@ -102,10 +129,8 @@ impl Search for Small {
             champion
         };
         let report = match &self.last {
-            None => {
-                GenerationReport::first(&self.objectives, counts, &population, champion, self.batch)
-            }
-            Some(last) => last.next(&self.objectives, counts, &population, champion, self.batch),
+            None => GenerationReport::first(counts, &population, champion, next),
+            Some(last) => last.next(counts, &population, champion, next),
         };
         match report {
             Ok(report) => {
@@ -231,6 +256,7 @@ fn one_objective() -> (Small, Listed) {
 // ---------------------------------------------------------------------------
 // `step`
 
+// trace: ENG-05
 #[test]
 fn step_asks_evaluates_each_candidate_once_in_order_and_tells() {
     let (mut search, evaluator) = one_objective();
@@ -292,6 +318,8 @@ fn step_refuses_another_number_of_objectives_before_anything_is_evaluated() {
     let refused = step(&mut search, &evaluator);
     assert_eq!(refused, Err(ProtocolError::objective_count(1, 2)));
     assert_eq!(evaluator.seen(), []);
+    // Before the search is asked: it has prepared no batch for this.
+    assert_eq!(search.asked, 0);
     assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
 
     // The other way round, with the numbers the other way round.
@@ -301,6 +329,7 @@ fn step_refuses_another_number_of_objectives_before_anything_is_evaluated() {
     let refused = step(&mut wide, &evaluator);
     assert_eq!(refused, Err(ProtocolError::objective_count(2, 1)));
     assert_eq!(evaluator.seen(), []);
+    assert_eq!(wide.asked, 0);
     assert_eq!(wide.generation(), None);
 }
 
@@ -333,12 +362,14 @@ fn step_refuses_another_name_or_direction_with_the_index_of_the_first() {
             "{theirs:?}"
         );
         assert_eq!(evaluator.seen(), [], "{theirs:?}");
+        assert_eq!(search.asked, 0, "{theirs:?}");
         assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
     }
-    // The same objectives are accepted.
+    // The same objectives are accepted, and the search is asked once.
     let mut search = Small::new(objectives_of(&ours), Ties::Older, 2, 3);
     let evaluator = Listed::new(&objectives_of(&ours), &[fit(&[1.0, 2.0, 3.0])]);
     assert!(step(&mut search, &evaluator).is_ok());
+    assert_eq!(search.asked, 1);
 }
 
 /// An evaluator that panics at one candidate.
@@ -385,7 +416,7 @@ fn step_drives_a_search_and_an_evaluator_whose_types_are_not_known() {
     assert_eq!(search.generation(), Some(1));
 }
 
-// trace: LIM-generations TH-31
+// trace: LIM-generations TH-31 SAF-26
 #[test]
 fn step_and_tell_are_refused_after_the_generation_with_the_largest_number() {
     // No search of that length is run: the last report of a search is
@@ -395,9 +426,10 @@ fn step_and_tell_are_refused_after_the_generation_with_the_largest_number() {
     search.last = Some(report.moved(u32::MAX - 1, 1_000, 0));
     let seen = evaluator.seen();
 
-    // The last generation.
+    // The last generation: it gives no next batch, though the search
+    // stated one.
     let last = step(&mut search, &evaluator).unwrap();
-    assert!(last.is_last());
+    assert_eq!(last.generation(), u32::MAX);
     assert_eq!(last.next_batch(), 0);
     assert_eq!(search.generation(), Some(u32::MAX));
     let seen: Vec<u64> = seen.into_iter().chain([3, 4, 5]).collect();
@@ -449,6 +481,110 @@ fn a_search_with_a_failed_check_is_broken_and_step_returns_its_error() {
     assert_eq!(search.generation(), Some(0));
 }
 
+// trace: ENG-14
+#[test]
+fn step_and_tell_are_refused_after_the_last_generation_of_a_search_that_ends_by_its_plan() {
+    let (mut search, evaluator) = one_objective();
+    search.ends_with = Some(1);
+    let first = step(&mut search, &evaluator).unwrap();
+    assert_eq!(first.next_batch(), 3);
+    // Its last generation: the report gives no next batch.
+    let last = step(&mut search, &evaluator).unwrap();
+    assert_eq!((last.generation(), last.next_batch()), (1, 0));
+    let seen = evaluator.seen();
+    assert_eq!(seen, [0, 1, 2, 3, 4, 5]);
+
+    // After it the search asks for nothing, and is told nothing. A `tell`
+    // is refused because of the end, and not because nothing was asked.
+    let untouched = search.clone();
+    assert_eq!(search.ask(), []);
+    let refused = Err(ProtocolError::no_further_generation());
+    assert_eq!(step(&mut search, &evaluator), refused.clone());
+    assert_eq!(search.tell(vec![]), refused.clone());
+    assert_eq!(search.tell(vec![fit(&[1.0]); 3]), refused);
+    assert_eq!(evaluator.seen(), seen);
+    assert_eq!(observed(&mut search), observed(&mut untouched.clone()));
+    assert_eq!(search.generation(), Some(1));
+
+    // A search that ends with generation 0.
+    let (mut search, evaluator) = one_objective();
+    search.ends_with = Some(0);
+    assert_eq!(step(&mut search, &evaluator).unwrap().next_batch(), 0);
+    assert_eq!(
+        step(&mut search, &evaluator),
+        Err(ProtocolError::no_further_generation())
+    );
+    assert_eq!(evaluator.seen(), [0, 1, 2]);
+}
+
+// trace: ENG-14 SAF-19
+#[test]
+fn a_search_whose_check_fails_when_it_is_asked_gives_an_empty_batch_and_then_the_error() {
+    let (mut search, evaluator) = one_objective();
+    step(&mut search, &evaluator).unwrap();
+    let seen = evaluator.seen();
+    search.fails_when_asked = true;
+
+    // `ask` has no error: the batch is empty.
+    assert_eq!(search.ask(), []);
+    // The next `tell` returns the error, and so does every later one,
+    // whatever it is given.
+    let error = ProtocolError::broken_invariant(CAN_PREPARE);
+    assert_eq!(search.tell(vec![]), Err(error.clone()));
+    assert_eq!(search.tell(vec![fit(&[1.0]); 3]), Err(error.clone()));
+    assert_eq!(search.ask(), []);
+    // Through `step`: nothing is evaluated, and the error is returned.
+    assert_eq!(step(&mut search, &evaluator), Err(error.clone()));
+    assert_eq!(evaluator.seen(), seen);
+    assert_eq!(search.generation(), Some(0));
+
+    // A search that meets it in its first `ask`, driven by `step` alone.
+    let (mut search, evaluator) = one_objective();
+    search.fails_when_asked = true;
+    assert_eq!(step(&mut search, &evaluator), Err(error.clone()));
+    assert_eq!(step(&mut search, &evaluator), Err(error));
+    assert_eq!(evaluator.seen(), []);
+    assert_eq!(search.generation(), None);
+}
+
+// trace: ENG-14
+#[test]
+fn tell_looks_at_a_broken_search_first_then_at_the_end_and_then_at_the_batch() {
+    // After its last generation a search has nothing pending either, and
+    // answers with the end, whatever it is told.
+    let (mut search, evaluator) = one_objective();
+    search.ends_with = Some(0);
+    step(&mut search, &evaluator).unwrap();
+    let end = Err(ProtocolError::no_further_generation());
+    for evaluations in [vec![], vec![fit(&[1.0])], vec![fit(&[1.0, 2.0]); 3]] {
+        assert_eq!(search.tell(evaluations), end.clone());
+    }
+    // A broken search answers with its error, also where its last
+    // generation is completed.
+    let broken = ProtocolError::broken_invariant(CAN_PREPARE);
+    search.broken = Some(broken.clone());
+    for evaluations in [vec![], vec![fit(&[1.0])], vec![fit(&[1.0, 2.0]); 3]] {
+        assert_eq!(search.tell(evaluations), Err(broken.clone()));
+    }
+    // A search that goes on looks at whether anything was asked, then at
+    // the number of the evaluations, and then at their widths.
+    let (mut search, _) = one_objective();
+    let wide = vec![fit(&[1.0, 2.0]); 3];
+    assert_eq!(
+        search.tell(wide.clone()),
+        Err(ProtocolError::nothing_asked())
+    );
+    search.ask();
+    assert_eq!(
+        search.tell(wide[..2].to_vec()),
+        Err(ProtocolError::batch_size(3, 2))
+    );
+    assert_eq!(
+        search.tell(wide),
+        Err(ProtocolError::fitness_width(0, 1, 2))
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Generated runs
 
@@ -473,7 +609,84 @@ fn runs() -> impl Strategy<Value = Run> {
     )
 }
 
-// trace: INV-03 TEL-01
+// trace: VER-20
+#[test]
+fn the_generator_of_runs_makes_late_champions_and_small_and_large_populations() {
+    let strategy = runs();
+    // The reports of a run, and whether one of them is as `holds` says.
+    let some = |seed: u64, holds: &dyn Fn(&[GenerationReport]) -> bool| {
+        count(seed, &strategy, |run| {
+            let (objectives, ties, keep, batch, evaluations, generations) = run;
+            let mut search = Small::new(objectives.clone(), *ties, *keep, *batch);
+            let evaluator = Listed::new(objectives, evaluations);
+            let reports: Vec<GenerationReport> = (0..=*generations)
+                .map(|_| step(&mut search, &evaluator).unwrap())
+                .collect();
+            holds(&reports)
+        })
+    };
+    at_least(
+        some(0x0601_0110, &|reports| {
+            reports.iter().any(|report| report.batch().valid() == 0)
+        }),
+        620,
+        "a generation in which every candidate is invalid",
+    );
+    at_least(
+        some(0x0601_0111, &|reports| {
+            reports.iter().skip(1).any(|r| r.champion().is_none())
+        }),
+        160,
+        "no champion after generation 0",
+    );
+    at_least(
+        some(0x0601_0112, &|reports| {
+            reports
+                .windows(2)
+                .any(|pair| pair[0].champion().is_none() && pair[1].champion().is_some())
+        }),
+        110,
+        "a first champion after generation 0",
+    );
+    at_least(
+        some(0x0601_0113, &|reports| {
+            reports.iter().skip(1).any(GenerationReport::improved)
+        }),
+        590,
+        "a champion that improves after generation 0",
+    );
+    at_least(
+        some(0x0601_0114, &|reports| {
+            reports
+                .iter()
+                .any(|r| r.population().valid() == 0 && r.batch().valid() < r.batch().evaluated())
+        }),
+        350,
+        "a population without a valid individual",
+    );
+    at_least(
+        count(0x0601_0115, &strategy, |run| run.2 < run.3),
+        680,
+        "a search that keeps fewer than a batch",
+    );
+    at_least(
+        count(0x0601_0116, &strategy, |run| run.2 > run.3),
+        680,
+        "a search that keeps more than a batch",
+    );
+    at_least(
+        count(0x0601_0117, &strategy, |run| run.5 == 0),
+        290,
+        "a run of one generation",
+    );
+    at_least(
+        count(0x0601_0118, &strategy, |run| run.0.len().get() > 1),
+        1380,
+        "several objectives",
+    );
+}
+
+// trace: INV-03 TEL-01 ENG-05
 #[test]
 fn in_every_report_of_a_run_the_counts_add_up() {
     check(0x0601_0101, 2_000, &runs(), |run| {

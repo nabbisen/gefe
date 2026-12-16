@@ -52,11 +52,39 @@ impl StopReason {
             StopReason::TimeLimit => "time_limit",
         }
     }
+
+    /// The status of a run that ended for this reason.
+    ///
+    /// A run that met a limit of its definition is completed: a target, a
+    /// number of generations or of evaluations, or stagnation. A run that
+    /// was cancelled, or whose time ran out, is stopped. The status follows
+    /// from the reason, so take it from here and never state the two apart.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use gefe_core::{Status, StopReason};
+    ///
+    /// assert_eq!(StopReason::TargetReached.status(), Status::Completed);
+    /// assert_eq!(StopReason::TimeLimit.status(), Status::Stopped);
+    /// ```
+    #[must_use]
+    pub fn status(self) -> Status {
+        match self {
+            StopReason::TargetReached
+            | StopReason::GenerationLimit
+            | StopReason::EvaluationLimit
+            | StopReason::Stagnation => Status::Completed,
+            StopReason::Cancelled | StopReason::TimeLimit => Status::Stopped,
+        }
+    }
 }
 
 /// Whether a run came to an end of its own, or was ended.
 ///
 /// A run that ends with an error has neither status: it has no result.
+/// The status of a run follows from the reason for which it ended:
+/// [`StopReason::status`] gives it.
 ///
 /// # Examples
 ///

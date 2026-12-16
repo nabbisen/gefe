@@ -4,15 +4,49 @@
 //! Each generator makes its edge cases on purpose, and the tests of this
 //! module count what each of them makes.
 
+use core::cell::Cell;
 use std::vec::Vec;
 
 use proptest::prelude::{Just, Strategy, prop_oneof};
 use proptest::sample::select;
 
+use crate::property_config::check;
 use crate::{Evaluation, Fault, Fitness, Id, MAX_OBJECTIVES, Objective, Objectives, Ties};
 
 #[cfg(test)]
 mod tests;
+
+/// The cases of each count of what a generator makes. The interpreter runs
+/// fewer, and a class that is made in one case of some tens is then not
+/// owed.
+pub(crate) const CASES: u32 = 2_000;
+
+/// Counts the cases of a generator for which `holds` is true.
+pub(crate) fn count<S: Strategy>(
+    seed: u64,
+    strategy: &S,
+    holds: impl Fn(&S::Value) -> bool,
+) -> u32 {
+    let counted = Cell::new(0);
+    check(seed, CASES, strategy, |case| {
+        if holds(&case) {
+            counted.set(counted.get() + 1);
+        }
+        Ok(())
+    });
+    counted.get()
+}
+
+/// At least this many of the cases, where all of them are run.
+pub(crate) fn at_least(counted: u32, least: u32, what: &str) {
+    if cfg!(miri) {
+        return;
+    }
+    assert!(
+        counted >= least,
+        "{what}: {counted} of {CASES}, and at least {least} are expected"
+    );
+}
 
 /// The largest population that a generator makes. Every three of its
 /// individuals are compared, so it is small.

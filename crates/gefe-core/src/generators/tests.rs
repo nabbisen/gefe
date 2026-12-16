@@ -1,45 +1,12 @@
-use core::cell::Cell;
-
 use super::{
-    LARGEST, entries, evaluation, objectives, objectives_and_population, population, value,
+    LARGEST, at_least, count, entries, evaluation, objectives, objectives_and_population,
+    population, value,
 };
-use crate::property_config::check;
 use crate::{Direction, Fault, MAX_OBJECTIVES};
-
-/// Counts the cases of a generator for which `holds` is true.
-fn count<S: proptest::prelude::Strategy>(
-    seed: u64,
-    strategy: &S,
-    holds: impl Fn(&S::Value) -> bool,
-) -> u32 {
-    let counted = Cell::new(0);
-    check(seed, CASES, strategy, |case| {
-        if holds(&case) {
-            counted.set(counted.get() + 1);
-        }
-        Ok(())
-    });
-    counted.get()
-}
-
-/// The cases of each count. The interpreter runs fewer, and a class that is
-/// made in one case of some tens is then not owed.
-const CASES: u32 = 2_000;
 
 /// The least count of a value, or of a kind of fault, that is made in one
 /// case of thirty: about 67 of the cases, and four standard deviations less.
 const EDGE: u32 = 35;
-
-/// At least this many of the cases, where all of them are run.
-fn at_least(counted: u32, least: u32, what: &str) {
-    if cfg!(miri) {
-        return;
-    }
-    assert!(
-        counted >= least,
-        "{what}: {counted} of {CASES}, and at least {least} are expected"
-    );
-}
 
 // trace: VER-20
 #[test]

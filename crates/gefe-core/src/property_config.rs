@@ -147,7 +147,13 @@ fn config(seed: u64, cases: u32) -> Config {
         // How often a strategy may refuse a value before the test gives up.
         max_local_rejects: 65_536,
         max_global_rejects: 1024,
-        max_flat_map_regens: 1_000_000,
+        // How often, while it looks for a smaller case, the library draws
+        // the inner value of a `prop_flat_map` again. When the steps above
+        // are used up, it goes on drawing until these are used up too, and
+        // runs no test meanwhile. With its own default, a million, a failing
+        // test of a strategy that nests such maps took more than ten minutes
+        // to say that it failed. No more of them than steps can be of use.
+        max_flat_map_regens: 4096,
         // The library has this field for the size of a collection whose
         // strategy states none, and does not read it there: it reads its
         // own default configuration, and with it the environment. So gefe's

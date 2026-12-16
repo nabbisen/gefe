@@ -22,6 +22,7 @@ fn is_an_identifier(text: &str) -> bool {
         .all(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_lowercase()))
 }
 
+// trace: ENG-08
 #[test]
 fn each_stop_reason_has_its_identifier() {
     let identifiers: Vec<&str> = REASONS.iter().map(|reason| reason.as_str()).collect();
@@ -48,6 +49,25 @@ fn each_stop_reason_has_its_identifier() {
             | StopReason::TimeLimit => {}
         }
     }
+}
+
+// trace: ENG-08
+#[test]
+fn each_stop_reason_has_the_status_of_the_table_of_the_core_model() {
+    let statuses: Vec<Status> = REASONS.iter().map(|reason| reason.status()).collect();
+    assert_eq!(
+        statuses,
+        [
+            // A limit that is part of the definition of the run.
+            Status::Completed,
+            Status::Completed,
+            Status::Completed,
+            Status::Completed,
+            // Ended from outside.
+            Status::Stopped,
+            Status::Stopped,
+        ]
+    );
 }
 
 #[test]
