@@ -20,13 +20,13 @@ The four crates and the joint tests are complete. The ceilings of sizes are cons
 
 New: the harness and the workloads of `benches/`; the program `stress` of `joint-tests`; `docs/src/reference/limits.md`; `docs/src/project/measurements.md`.
 
-Changed: the values of the five public constants of the ceilings in `gefe-core`, `gefe-engine` and `gefe-ga`, where a provisional value did not hold; `.github/workflows/weekly.yml`, by its schedule and nothing else; `docs/src/SUMMARY.md`; `CHANGELOG.md`.
+Changed: the values of the five public constants of the ceilings in `gefe-core`, `gefe-engine` and `gefe-ga`, where a provisional value did not hold; `.github/workflows/weekly.yml`, by its schedule and nothing else; `tools/checks/workflows.py` and `tools/checks/test_workflows.py`, by the event of a schedule and nothing else; `docs/src/SUMMARY.md`; `CHANGELOG.md`.
 
-**Reviewed before the main branch: the schedule of the weekly workflow.** It is a commit of its own, and the request names it.
+**Reviewed before the main branch: the schedule of the weekly workflow, with the event of a schedule in the check of the workflows.** It is a commit of its own, and the request names it.
 
 ## What must not change
 
-As in the README. Apart from the constants of the ceilings, the four crates are not changed. No script under `tools/` is changed.
+As in the README. Apart from the constants of the ceilings, the four crates are not changed. No script under `tools/` is changed, but for the check of the workflows as item 5 says.
 
 ## Required implementation
 
@@ -34,7 +34,7 @@ As in the README. Apart from the constants of the ceilings, the four crates are 
 2. **The workloads**: the generator, for 64-bit draws and for bounded draws; `sqrt` and `ln` beside the platform's functions, in the one module that may call them; the engine's own time for each individual and generation, with an evaluator that costs nothing, at populations of 100, 1,000 and 10,000. Each benchmark program is a binary target of `benches`: `gate.py bench` builds and runs every one of them, and fails where there is none.
 3. **The program `stress`**, with the name of one ceiling as its argument: `population`, `offspring`, `tournament`, `genotype-length`, `objectives`. Each run sets that limit to its ceiling and every other setting to the base of the RFC, and is driven with `step` through generations 0, 1 and 2. A name that it does not know ends it with an error and a status that is not 0. It takes the value of a ceiling from its public constant. It prints the ceiling that it ran and the generations that it completed. It reads no clock: the gate measures its time. It is the binary target `stress` of `joint-tests`, in `joint-tests/src/bin/stress.rs`.
 4. **The values of the ceilings.** A value that does not end within the stress allowance on each of the three platforms is lowered until it does. The value that held becomes the constant.
-5. **The schedule of `weekly.yml`**: weekly.
+5. **The schedule of `weekly.yml`**: weekly. Unit 02 took the event of a schedule out of the list of the check of the workflows, because no workflow used it. It comes back with this change: the event in the list `TRIGGERS`, a line of a schedule only in the form `MINUTE HOUR * * DAY` with a day of the week from 0 to 6, the self-tests of that form, and the event in the table of the workflows that a self-test holds. The form and its tests are those of the check before unit 02 cut them, in the history of the repository.
 
 ## Required tests
 
