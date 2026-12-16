@@ -6,6 +6,7 @@
 - **Answers:** Q-27. Settles conflict X-16
 - **Requirements:** GRD-02, GRD-03, GRD-04, GRD-05, GRD-07, GRD-08, ART-12, SAF-03, SAF-10, REV-11, REV-14, SR-11
 - **Related:** [ADR-0003](0003-vocabulary.md), [ADR-0005](0005-engine-control.md), [ADR-0006](0006-random-numbers.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0010](0010-expression-language.md), [ADR-0014](0014-symbolic-regression.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0019](0019-entry-points-and-jobs.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0022](0022-limits.md), [ADR-0023](0023-policy.md), [ADR-0025](0025-review-model.md), [ADR-0027](0027-handoff.md); [Safety Design](../design/safety.md#validation-gates)
+- **Superseded in part by:** [ADR-0044](0044-a-search-that-ends.md): the table of how a job ends. A search that ended because it had no further generation is read where the table names a limit that the search counts
 - **Supersedes in part:** [ADR-0008](0008-faults-and-errors.md): when a gate that cannot be run is a system fault. [ADR-0014](0014-symbolic-regression.md): which rows the gates measure on. [ADR-0019](0019-entry-points-and-jobs.md): what is validated after a stop
 
 ## Context

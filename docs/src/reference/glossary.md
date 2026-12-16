@@ -171,7 +171,7 @@ A run that a system fault ended has no status and no result.
 | `admitted` | The request is within the policy |
 | `running` | The search is going |
 | `validating` | The search has ended, and the gates are running |
-| `completed` | The search ended by a limit that it counts, and every candidate has its validation record |
+| `completed` | The search ended by itself: by a limit that it counts, or because it had no further generation. Every candidate has its validation record |
 | `stopped` | The job was ended from outside. By `time_limit`: the time limit ended the search, and the gates then ran on every candidate. By `cancelled`: a stop request was seen, during the search or during validation |
 | `failed` | A system fault |
 

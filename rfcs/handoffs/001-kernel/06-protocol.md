@@ -13,7 +13,7 @@ The trait of a search, `step`, the check of a batch, the generation report with 
 - RFC 001, section "The protocol and the generation report". Core Model, sections "The search protocol", "The generation report" and "How a run ends".
 - Acceptance criterion 6 of M1, and criterion 4 in part: invariant 3, and invariant 2 for the fields of a report.
 - Requirement rows: ENG-05, ENG-08, ENG-12, ENG-14, TEL-01, SAF-19, SAF-22, SAF-26.
-- Records: ADR-0005, ADR-0008, ADR-0016.
+- Records: ADR-0005, ADR-0008, ADR-0016, ADR-0044.
 - Threats: TH-29, TH-31.
 
 ## What changes

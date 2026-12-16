@@ -4,7 +4,7 @@
 - **Date:** 2026-12-16
 - **Decision owner:** Architect
 - **Requirements:** PRN-02, ENG-07, ENG-08
-- **Supersedes in part:** [ADR-0005](0005-engine-control.md): the table of stop reasons, which gets a seventh, and the meaning of the status `completed`. Everything else of that record stands
+- **Supersedes in part:** [ADR-0005](0005-engine-control.md): the table of stop reasons, which gets a seventh, and the meaning of the status `completed`. Everything else of that record stands. [ADR-0024](0024-validation-gates.md): the table of how a job ends, in which a search that ended by itself is read where a limit that the run counts is named
 - **Related:** [ADR-0003](0003-vocabulary.md), [ADR-0041](0041-architect-builds-the-foundation.md); [Core Model](../design/core-model.md#how-a-run-ends); [Glossary](../reference/glossary.md#stop-reasons); [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)
 
 ## Context
@@ -22,6 +22,7 @@ Every run ends with an explicit stop reason (ENG-08). None of the six says that 
 1. **A seventh stop reason, `search_ended`:** the search has no further generation. It holds for a report with a next batch of 0, which is the one sign of a last generation.
 2. **It is counted by the run**, like the limits: the function that reads the last report gives it. Its status is `completed`.
 3. **It is the second in the order**, after `target_reached` and before `generation_limit`. When several conditions hold at once, the first in the table is the reason, as before.
+4. **For a job it is like a limit that the run counts.** Every candidate is validated, the run is `completed` with this reason, and the job is `completed`. A stop request that is seen during validation ends the job as `stopped` and leaves the run as the search ended it, as for every other reason.
 
 | Stop reason | Counted by | Checked |
 |---|---|---|
@@ -48,6 +49,8 @@ Every run ends with an explicit stop reason (ENG-08). None of the six says that 
 ## Consequences
 
 - The closed list of stop reasons has seven identifiers. Nothing was released with six.
+- A run whose search ended in the generation in which its target was reached ends with `target_reached`: the reason says that the search has no further generation only where nothing before it in the order holds.
+- The states of a job stay the five that they were. The state `completed` now also covers a search that ended by itself.
 - A run of the standard engine that completes the generation with the largest number ends with `search_ended`, where it would have ended with `generation_limit`. No run of that length is made.
 - A loop that drives any search under limits ends without an error, also where the search ends first. The rule that a run under limits never asks an ended search needs no further check.
 - The enumeration of the reasons is not exhaustive for code outside gefe, so a later reason breaks no caller.

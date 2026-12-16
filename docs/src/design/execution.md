@@ -91,7 +91,7 @@ Four points of the two checks are not designed on this page, and question Q-47 o
 | Field | Meaning |
 |---|---|
 | `status` | `completed` or `stopped`. A run that a system fault ended returns an error, and has no outcome |
-| `stop_reason` | One of the six identifiers |
+| `stop_reason` | One of the seven identifiers |
 | `generation` | The number of the last completed generation. Absent if the run was stopped before generation 0 was complete |
 | `evaluations` | Evaluations of the search in completed generations |
 | `check_evaluations` | The check evaluations of the stated answers and of the completed generations. Present also when it is zero. Like `evaluations`, it counts nothing of a batch that was abandoned |
@@ -314,7 +314,7 @@ admitted -> running -> validating -> completed
 | `admitted` | The request is within the policy |
 | `running` | The search is going |
 | `validating` | The search has ended; the gates are running |
-| `completed` | The search ended by a limit that it counts, and every candidate has its validation record |
+| `completed` | The search ended by itself: by a limit that it counts, or because it had no further generation. Every candidate has its validation record |
 | `stopped` | The job was ended from outside: by its time limit, or by a stop request. The last event says which |
 | `failed` | A system fault |
 
@@ -324,10 +324,10 @@ The state of a job is not the status of its run. The result holds the status and
 
 | The search ended by | Validation | The run, in the result | The job, in its records |
 |---|---|---|---|
-| A limit that it counts | Complete | `completed`, with that reason | `completed` |
+| A limit that it counts, or its own end | Complete | `completed`, with that reason | `completed` |
 | Its time limit | Complete | `stopped`, `time_limit` | `stopped`, by `time_limit` |
 | A stop request | None | `stopped`, `cancelled` | `stopped`, by `cancelled` |
-| A limit that it counts, or its time limit | Ended by a stop request, before the first candidate or between two | As the search ended | `stopped`, by `cancelled` |
+| A limit that it counts, its own end, or its time limit | Ended by a stop request, before the first candidate or between two | As the search ended | `stopped`, by `cancelled` |
 
 A request that is set by the time validation begins is seen before the first candidate, and no candidate is validated: the last row. A request that is set after the read before the last candidate is not seen: the job ends by the first or the second row, and its records hold no request. Every summary of a job prints the job with what ended it on one line, and the search with its stop reason on the next.
 
