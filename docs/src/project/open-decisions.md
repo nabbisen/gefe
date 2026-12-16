@@ -370,6 +370,8 @@ Three points of the design are choices that the owner may want to see:
 
 **Decided by the owner on 2026-12-15: option a.** A policy for reporting vulnerabilities is in the repository before the first release. A contribution policy is written when the first crate exists.
 
+**The contribution policy exists since 2026-12-16:** the file `CONTRIBUTING.md` at the top of the repository. The owner approved its draft on 2026-12-15, with four points, and asked that each be checked once more. The text follows the draft. The check added that a carried file is not changed by a pull request and that a first run waits for a maintainer, and made the sentences on tests and on vulnerabilities say exactly what holds today. What is accepted now: reports, questions and small corrections, and a larger change only after a word, inside an accepted RFC. A contribution is under the license of the project by section 5 of that license, with no further signature. Conduct is three plain sentences, and a full code is adopted when the project has contributors. A vulnerability is to be reported through the private reporting of the host, which is not switched on yet: until then the policy asks for an issue without any detail. The policy for reporting vulnerabilities is still to come, before the first release.
+
 **Decision required.** Whether and when the repository gets a contribution policy and a policy for reporting vulnerabilities.
 
 **Background.** Neither exists. The owner's rules keep the public contribution policy apart from internal working arrangements. A project that promises safety should say how to report a vulnerability before its first release.

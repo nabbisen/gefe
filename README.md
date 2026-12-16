@@ -45,6 +45,7 @@ Full documentation is in [`docs/src`](docs/src/SUMMARY.md), as an [mdBook](https
 - [Architecture](docs/src/design/architecture.md), with the [architecture decision records](docs/src/adr/README.md) behind it and the [glossary](docs/src/reference/glossary.md)
 - [Implementation plan](docs/src/project/implementation-plan.md): milestones and their acceptance criteria, with the [roadmap](ROADMAP.md) and the [RFCs](rfcs/README.md)
 - [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md): what helps now, and how to send it
 
 ## License
 
