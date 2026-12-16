@@ -1107,6 +1107,9 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         for name, row in self.TABLE.items():
             for identifier, shown, runner, calls in used_by(self.trees[name])[1]:
                 with self.subTest(workflow=name, job=shown):
+                    # Without a name the service makes one of the values of the matrix.
+                    if "matrix" in self.trees[name]["jobs"][identifier].get("strategy", {}):
+                        self.assertIn("name", self.trees[name]["jobs"][identifier])
                     gate = calls[0][0]
                     if calls[0] in row["once, on Linux"]:
                         self.assertEqual((shown, runner), (gate, self.LINUX))
@@ -1125,6 +1128,18 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         for name, tree in self.trees.items():
             for job, below in tree["jobs"].items():
                 self.assertIn("timeout-minutes", below, "%s: %s" % (name, job))
+
+    def test_the_job_of_the_stress_runs_outlasts_what_its_gate_allows(self):
+        # The gate ends a run that takes too long and says which. A job that ends first says nothing.
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+        import gate
+        runs, minutes = len(gate.STRESS_RUNS), gate.STRESS_SECONDS // 60
+        for identifier, shown, runner, calls in used_by(self.trees["weekly.yml"])[1]:
+            if calls == [("stress",)]:
+                with self.subTest(job=shown):
+                    limit = int(self.trees["weekly.yml"]["jobs"][identifier]["timeout-minutes"])
+                    # And half an hour for the copy, the toolchain and the build.
+                    self.assertGreaterEqual(limit, runs * minutes + 30)
 
 
 class TheFolder(unittest.TestCase):
