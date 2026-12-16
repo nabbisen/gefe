@@ -1576,6 +1576,8 @@ fn the_list_of_the_checks_is_that_of_the_code_and_of_its_documentation() {
         assert_eq!(found, 1, "{check}");
     }
     assert_eq!(rows, CHECKS.len());
+    // No check is written out where it is made, beside the list.
+    assert!(!module.contains("broken_invariant(\""));
 }
 
 // ---------------------------------------------------------------------------
@@ -1872,6 +1874,14 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
         "a champion that is replaced by one of the same fitness",
     );
     at_least(
+        some(0x0601_0025, &|_, number, all| {
+            let evaluated: usize = all[..=number].iter().map(|one| one.batch.len()).sum();
+            number > 0 && all[number].population.len() == evaluated
+        }),
+        RUN_CLASSES[5],
+        "after generation 0, a population of as many individuals as were evaluated",
+    );
+    at_least(
         some(0x0601_0021, &|_, number, all| {
             champions(number, all).is_some() && valid_of(&all[number].batch).is_empty()
         }),
@@ -1977,7 +1987,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
 
 /// The least number of runs of each class above that has a place here, of
 /// 2,000: what was counted, less five standard deviations.
-const RUN_CLASSES: [u32; 5] = [730, 70, 200, 1_030, 1_500];
+const RUN_CLASSES: [u32; 6] = [730, 70, 200, 1_030, 1_500, 40];
 
 // trace: INV-02 INV-03 TEL-01 ENG-12
 #[test]
@@ -2013,6 +2023,39 @@ fn the_reports_of_a_run_are_those_of_a_slow_statement_of_each_rule() {
                     )));
                 }
             };
+
+            // The same generation with a champion that is not the one of
+            // the rules is refused, with the check that names it.
+            let with = |wrong: Option<&Individual<()>>| match &last {
+                None => GenerationReport::first(counts.clone(), &population, wrong, next),
+                Some(last) => last.next(counts.clone(), &population, wrong, next),
+            };
+            match champion.as_ref() {
+                None => {
+                    // No candidate was valid so far.
+                    let made_up = individual(u64::MAX, fit(&vec![1.0; objectives.len().get()]));
+                    prop_assert_eq!(with(Some(&made_up)), broken(CHAMPION_EXISTS));
+                }
+                Some(champion) => {
+                    let individuals = population.as_slice().iter();
+                    let check = if individuals.map(Individual::evaluation).any(Result::is_ok) {
+                        CHAMPION_SEEN
+                    } else {
+                        CHAMPION_EXISTS
+                    };
+                    prop_assert_eq!(with(None), broken(check));
+                    // Its identifier, with another fitness than that of the
+                    // best valid candidate.
+                    let mut values = values_of(champion).to_vec();
+                    values[0] = if values[0].to_bits() == 1.0_f64.to_bits() {
+                        2.0
+                    } else {
+                        1.0
+                    };
+                    let other = individual(champion.id().get(), fit(&values));
+                    prop_assert_eq!(with(Some(&other)), broken(CHAMPION_IS_BEST));
+                }
+            }
 
             // The run.
             prop_assert_eq!(report.generation() as usize, number);

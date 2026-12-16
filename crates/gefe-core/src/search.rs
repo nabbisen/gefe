@@ -43,8 +43,10 @@ mod tests;
 ///    generation has a [`next_batch`](GenerationReport::next_batch) of 0,
 ///    and from then on `ask` returns an empty batch, and `tell` is refused
 ///    with [`NoFurtherGeneration`](ProtocolError::NoFurtherGeneration) and
-///    changes nothing. A run ends at that report, with the stop reason
-///    [`SearchEnded`](crate::StopReason::SearchEnded).
+///    changes nothing. A run ends at that report: with the stop reason
+///    [`SearchEnded`](crate::StopReason::SearchEnded), or with
+///    [`TargetReached`](crate::StopReason::TargetReached) where the target
+///    was reached in that generation.
 /// 5. **A search has its objectives from the start,** and they do not
 ///    change. An evaluator states its own. The safe way to build a search is
 ///    from the objectives that its evaluator states. [`step`], and every
@@ -57,8 +59,9 @@ mod tests;
 ///    batches,** with the evaluation that the search was told for it: each
 ///    individual of the population, and the champion. The champion has the
 ///    fitness of the best valid candidate so far. A search that takes in
-///    individuals which were evaluated elsewhere is outside this protocol,
-///    and a report refuses it.
+///    individuals which were evaluated elsewhere is outside this protocol.
+///    A report refuses it where it shows in the fitness of the champion or
+///    in the number of individuals, and does not see it otherwise.
 /// 8. **A check inside the search that fails** is the error
 ///    [`BrokenInvariant`](ProtocolError::BrokenInvariant), and never a value
 ///    that looks right. `tell` returns it. `ask` has no error: a search that

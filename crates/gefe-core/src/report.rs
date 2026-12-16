@@ -69,6 +69,13 @@ fn first_value(width: usize, fitness: &Fitness) -> Option<f64> {
 /// and in every generation the champion to the
 /// [best fitness](BatchCounts::best) of the counts.
 ///
+/// # Two counts that are equal
+///
+/// Counts are equal where their numbers, their best fitness and the
+/// directions that they were checked under are equal. No method shows the
+/// directions. The counts of one batch under objectives of another number
+/// or direction are other counts, and a report refuses them.
+///
 /// # Examples
 ///
 /// ```
@@ -361,11 +368,10 @@ pub struct ChampionSummary {
 }
 
 impl ChampionSummary {
-    /// The champion as a report holds it, with the checks that need no
-    /// report before. `leader` is the fitness of the best valid individual
-    /// of the population, which has passed its checks.
-    /// `best` is the fitness of the best valid candidate so far, and
-    /// `leader` that of the first valid individual of the population.
+    /// The champion as a report holds it, with its checks. `best` is the
+    /// fitness of the best valid candidate so far, and `leader` that of the
+    /// first valid individual of the population, which has passed its
+    /// checks.
     fn of<G>(
         directions: &Directions,
         best: Option<&Fitness>,
@@ -486,10 +492,13 @@ impl ChampionSummary {
 ///
 /// The functions do not compare everything. Left to the search are: that
 /// its identifiers differ; that a champion with the identifier of the
-/// champion before has its fitness; that a report is continued once and
-/// not twice; that each individual of the population was a candidate of a
-/// batch, beyond their number; and that the counts are those of the batch
-/// of this generation, beyond its size and its best fitness.
+/// champion before has its fitness; that its first report is built once,
+/// and that a report is continued once and not twice; which individual the
+/// champion is, beyond its fitness: a champion that was no candidate, with
+/// the fitness of the best one, is accepted; that each individual of the
+/// population was a candidate of a batch, beyond their number; and that
+/// the counts are those of the batch of this generation, beyond its best
+/// fitness and, from generation 1 on, its size.
 ///
 /// # Two reports that are equal
 ///
@@ -722,7 +731,7 @@ impl GenerationReport {
         }
         // The best valid candidate so far: the better of the champion
         // before and the best of this batch, which was found under the
-        // same objectives. Of two that are equally good, the earlier.
+        // same objectives.
         let best = match (before, batch.best.as_ref()) {
             (Some(before), Some(of_batch)) => {
                 if better_under(&directions, of_batch, before) {

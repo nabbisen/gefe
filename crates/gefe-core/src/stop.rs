@@ -63,8 +63,9 @@ impl StopReason {
     /// A run that ended by itself is completed: it met a limit of its
     /// definition, which is a target, a number of generations or of
     /// evaluations, or stagnation, or its search had no further generation.
-    /// A run that was cancelled, or whose time ran out, is stopped. The status follows
-    /// from the reason, so take it from here and never state the two apart.
+    /// A run that was cancelled, or whose time ran out, is stopped. The
+    /// status follows from the reason, so take it from here and never state
+    /// the two apart.
     ///
     /// # Examples
     ///
