@@ -12,7 +12,8 @@
     deny      advisories, licenses, sources and bans
     docs      the documentation: its tools, its generated pages, the book, the API
     stress    each stress run by itself, through the guard
-    miri      the tests under the interpreter, for a big-endian and a 32-bit target
+    miri      the tests under the interpreter, for a big-endian and a 32-bit target,
+              each test in a process of its own
     latest    the tests with the newest stable compiler that is installed (a notice)
     prepush   the gate before a push
     mutants   mutation testing of the four crates, through the guard
@@ -37,6 +38,7 @@ What holds for every gate, so that it shows the same thing wherever it runs:
 Standard library only, from Python 3.11 on.
 """
 import argparse
+import concurrent.futures
 import datetime
 import json
 import os
@@ -75,6 +77,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CORE_CRATES = ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga")
 NO_STD_TARGET = "thumbv7em-none-eabihf"
 MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
+# Under the interpreter the reference generator of the tests is built as its
+# plain code. Built with the instructions of one kind of processor, one large
+# test of the 32-bit target runs out of addresses by itself (RFC 001, "Gates").
+MIRI_FLAGS = '--cfg chacha20_backend="soft"'
 
 # The stress runs: one for each ceiling of a size (RFC 001, "Limits").
 STRESS_RUNS = ("population", "offspring", "tournament", "genotype-length", "objectives")
@@ -738,14 +744,22 @@ class Gate:
         say("gate %s: %s %s" % (self.name, name, wanted))
         self.notes.append("%s %s" % (name, wanted))
 
-    def packages(self):
-        """The packages of the workspace: name -> (folder relative to the root, names it depends on)."""
+    def workspace(self):
+        """What Cargo says about the workspace, without its dependencies."""
         done = subprocess.run(["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"],
                               env=dict(self.env, CARGO_NET_OFFLINE="true"), cwd=str(self.root),
                               capture_output=True, text=True, encoding="utf-8")
         if done.returncode != 0:
             raise Failed("the workspace cannot be read: %s" % done.stderr.strip())
-        raw = json.loads(done.stdout)
+        return json.loads(done.stdout)
+
+    def test_programs(self, package):
+        """The test programs of a package, each as the options that select it alone."""
+        return test_programs(self.workspace(), package)
+
+    def packages(self):
+        """The packages of the workspace: name -> (folder relative to the root, names it depends on)."""
+        raw = self.workspace()
         members = set(raw["workspace_members"])
         root = pathlib.Path(raw["workspace_root"])
         found = {}
@@ -975,15 +989,74 @@ class Gate:
         self.use_nightly()
         pinned = self.root.joinpath(*PINNED_FOLDER.parts)
         files = [p for p in pinned.rglob("*") if p.is_file()] if pinned.is_dir() else []
+        env = dict(self.env, RUSTFLAGS=MIRI_FLAGS)
+        failures = []
         for target in MIRI_TARGETS:
-            self.cargo("miri", "test", "--locked", "--target", target,
-                       *sum((["-p", name] for name in CORE_CRATES), []),
-                       what="the tests of the four crates under the interpreter for %s" % target)
-            outcome = self.cargo("miri", "test", "--locked", "--target", target, "-p", "joint-tests",
-                                 "--", PINNED_MODULE,
-                                 what="the pinned runs under the interpreter for %s" % target)
-            ran = pinned_runs(outcome.output, len(files), target)
-            self.notes.append("%s: %d pinned runs" % (target, ran))
+            base = ["cargo", "miri", "test", "--locked", "--target", target]
+            passed = ignored = 0
+            for package in CORE_CRATES:
+                for program in self.test_programs(package):
+                    counted = self.each_in_a_process([*base, "-p", package, *program], [], env, failures)
+                    passed, ignored = passed + counted[0], ignored + counted[1]
+            # The examples of the documentation, which are small, in one call.
+            self.run([*base, "--doc", *sum((["-p", name] for name in CORE_CRATES), [])], env=env,
+                     what="the examples of the documentation under the interpreter for %s" % target)
+            ran = 0
+            for program in self.test_programs("joint-tests"):
+                ran += self.each_in_a_process([*base, "-p", "joint-tests", *program], [PINNED_MODULE], env,
+                                              failures)[0]
+            self.notes.append("%s: %d tests, %d ignored, %d pinned runs" % (target, passed, ignored, ran))
+            if not failures:
+                pinned_runs(ran, len(files), target)
+        if failures:
+            raise Failed("%d tests did not pass under the interpreter, each in a process of its own: %s%s"
+                         % (len(failures), "; ".join(failures[:5]), "; and more" if len(failures) > 5 else ""))
+
+    def quietly(self, command, env):
+        """Run a command whose output is read here and shown only where it failed."""
+        try:
+            return child.run(command, env=env, cwd=self.root, capture=True, echo=False)
+        except OSError as error:
+            raise Failed("%s cannot be started: %s" % (command[0], error))
+
+    def each_in_a_process(self, program, filters, env, failures):
+        """Run each test of one test program in a process of its own.
+
+        `program` is the call of cargo that selects the program. Returns how
+        many tests passed and how many are ignored, and adds each test that
+        did not pass to `failures`. Several run at a time: as many as the
+        guard allows on a developer's machine, and as the machine has cores
+        with --ci.
+        """
+        what = " ".join(program[program.index("--target") + 1:])
+        # The first call builds the program, and shows that.
+        asked = self.run([*program, "--", "--list", "--format", "terse", *filters], env=env,
+                         what="the list of the tests of %s" % what)
+        names = listed_tests(asked.output)
+        asked = self.run([*program, "--", "--list", "--format", "terse", "--ignored", *filters], env=env,
+                         what="the list of the ignored tests of %s" % what)
+        ignored = listed_tests(asked.output)
+        unknown = sorted(set(ignored) - set(names))
+        if unknown:
+            raise Failed("%s lists a test as ignored that it does not list: %s" % (what, unknown[0]))
+        for name in ignored:
+            say("ignored            %s" % name)
+        names = [name for name in names if name not in set(ignored)]
+        jobs = (os.cpu_count() or 1) if self.ci else heavy.jobs()
+
+        def one(name):
+            return name, self.quietly([*program, "--", "--exact", name], env)
+        passed = 0
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            for name, outcome in pool.map(one, names):
+                if outcome.status == 0 and one_test_passed(outcome.output, name):
+                    passed += 1
+                    say("ok       %7.1f s  %s" % (outcome.seconds, name))
+                else:
+                    failures.append("%s (%s)" % (name, what))
+                    say("FAILED   %7.1f s  %s, with status %d:" % (outcome.seconds, name, outcome.status))
+                    say(outcome.output)
+        return passed, len(ignored)
 
     def latest(self):
         self.use_latest()
@@ -1097,13 +1170,50 @@ def fresh_marker_ran(output):
             and re.search(r"^test result: ok\. 1 passed; 0 failed", output, re.M) is not None)
 
 
-def pinned_runs(output, files, target):
-    """The number of pinned runs that passed under the interpreter. Fails where files exist and none ran."""
-    ran = sum(int(n) for n in re.findall(r"^test result: ok\. (\d+) passed", output, re.M))
+def pinned_runs(ran, files, target):
+    """Fails where pinned files exist and no pinned run passed under the interpreter."""
     if files and ran == 0:
         raise Failed("%s holds %d pinned files, and no test of `%s` ran under the interpreter for %s"
                      % (PINNED_FOLDER, files, PINNED_MODULE, target))
     return ran
+
+
+def test_programs(workspace, package):
+    """The test programs of a package of the workspace, each as the options of cargo that select it alone.
+
+    They are what `cargo test` runs for the package: its library, its
+    programs and its integration tests, where each is tested at all.
+    """
+    members = set(workspace["workspace_members"])
+    found = [one for one in workspace["packages"] if one["id"] in members and one["name"] == package]
+    if len(found) != 1:
+        raise Failed("the workspace has no package %s, so its tests cannot run" % package)
+    programs = []
+    for target in found[0]["targets"]:
+        if not target.get("test"):
+            continue
+        kinds = set(target["kind"])
+        if kinds & {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}:
+            programs.append(["--lib"])
+        elif kinds == {"bin"}:
+            programs.append(["--bin", target["name"]])
+        elif kinds == {"test"}:
+            programs.append(["--test", target["name"]])
+    return sorted(programs)
+
+
+def listed_tests(output):
+    """The names of the tests in what a test program lists in its short form."""
+    ending = ": test"
+    return [line[:-len(ending)] for line in output.splitlines() if line.endswith(ending)]
+
+
+def one_test_passed(output, name):
+    """Whether what a test program wrote shows that the test `name` ran alone, and passed."""
+    results = re.findall(r"^test result: (.*)$", output, re.M)
+    return (len(results) == 1
+            and results[0].startswith("ok. 1 passed; 0 failed; 0 ignored;")
+            and re.search(r"^test %s \.\.\. ok$" % re.escape(name), output, re.M) is not None)
 
 
 def mutants_found(output):

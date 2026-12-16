@@ -1630,6 +1630,11 @@ class SettingsOfTheFormatterAndTheLinter(unittest.TestCase):
         self.assertNotIn(str(home), lines[-1])
 
 
+# What a test program writes for one test that it ran alone, and that passed.
+PASSED_ALONE = ("\nrunning 1 test\ntest %s ... ok\n\n"
+                "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.10s\n")
+
+
 class Recorded(gate.Gate):
     """A gate that runs nothing, and keeps the commands that it would run."""
 
@@ -1653,10 +1658,21 @@ class Recorded(gate.Gate):
 
     def run(self, command, **options):
         self.commands.append([str(part) for part in command])
+        if "--list" in command:
+            # One test, which is not ignored.
+            return child.Outcome(0, 0.0, 1, "" if "--ignored" in command else "a_test: test\n", False)
+        if "--exact" in command:
+            return child.Outcome(0, 0.0, 1, PASSED_ALONE % "a_test", False)
         return child.Outcome(0, 0.0, 1, "Found 0 mutants to test\ntest result: ok. 0 passed\n", False)
 
     def guarded(self, command, *, timing, limit=None):
         return self.run(command), None
+
+    def quietly(self, command, env):
+        return self.run(command)
+
+    def test_programs(self, package):
+        return [["--lib"]]
 
     def generated_pages(self):
         pass
@@ -1696,6 +1712,20 @@ class EveryCallOfCargo(unittest.TestCase):
                     self.assertTrue(locked, "gate %s: %s" % (name, " ".join(command)))
         self.assertGreaterEqual(seen, 14)
 
+    def test_every_call_of_the_interpreter_gate_is_counted_among_them(self):
+        # The list of a test program, the list of its ignored tests, and one call for each test.
+        with tempfile.TemporaryDirectory() as folder:
+            one = Recorded("miri", workspace(folder))
+            with contextlib.redirect_stdout(io.StringIO()):
+                one.miri()
+        kinds = {"--list": 0, "--exact": 0, "--doc": 0}
+        for command in one.commands:
+            self.assertEqual(command[:4], ["cargo", "miri", "test", "--locked"], command)
+            for kind in kinds:
+                kinds[kind] += kind in command
+        # Two targets; five packages with one test program each; two lists for each program.
+        self.assertEqual(kinds, {"--list": 20, "--exact": 10, "--doc": 2})
+
     def test_every_question_about_the_workspace_takes_the_lock_file_as_it_is(self):
         # The scripts ask Cargo about the workspace in three places. A question without the
         # dependencies reads no lock file today, and carries the option all the same, so
@@ -1730,13 +1760,11 @@ class SmallDecisions(unittest.TestCase):
             gate.pushed_commits(["refs/heads/main %s refs/heads/main\n" % ("a" * 40)])
 
     def test_pinned_files_without_a_pinned_run_fail_the_interpreter_gate(self):
-        none = "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out\n"
-        some = "running 2 tests\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out\n"
-        self.assertEqual(gate.pinned_runs(none, 0, "a-target"), 0)
-        self.assertEqual(gate.pinned_runs(some, 4, "a-target"), 2)
-        self.assertEqual(gate.pinned_runs(some + none, 4, "a-target"), 2)
+        self.assertEqual(gate.pinned_runs(0, 0, "a-target"), 0)
+        self.assertEqual(gate.pinned_runs(2, 4, "a-target"), 2)
+        self.assertEqual(gate.pinned_runs(2, 0, "a-target"), 2)
         with self.assertRaises(gate.Failed) as raised:
-            gate.pinned_runs(none, 4, "a-target")
+            gate.pinned_runs(0, 4, "a-target")
         self.assertIn("4 pinned files", str(raised.exception))
         self.assertIn("a-target", str(raised.exception))
 
@@ -1856,6 +1884,241 @@ fn main() {
         self.assertEqual(status, 1, said.getvalue())
         self.assertIn("above the stress allowance", said.getvalue())
         self.assertIn("and ended", said.getvalue())
+
+
+class Scripted(Recorded):
+    """The interpreter gate with test programs that are written here.
+
+    `tests` names, for a package, the tests that its one test program lists.
+    `ignored` are those that it lists as ignored, and `wrote` is what a test
+    writes that does not pass alone: its status and its output.
+    """
+
+    def __init__(self, root, tests, ignored=(), wrote=None, ci=False):
+        super().__init__("miri", root)
+        self.ci = ci
+        self.tests = tests
+        self.ignored = set(ignored)
+        self.wrote = wrote or {}
+        self.envs = []
+
+    def package_of(self, command):
+        return command[command.index("-p") + 1]
+
+    def run(self, command, **options):
+        command = [str(part) for part in command]
+        self.commands.append(command)
+        self.envs.append(options.get("env"))
+        if "--list" in command:
+            names = self.tests.get(self.package_of(command), [])
+            # A filter is the last word of the call, and keeps the names that hold it.
+            if command[-1] not in ("terse", "--ignored"):
+                names = [name for name in names if command[-1] in name]
+            if "--ignored" in command:
+                names = [name for name in names if name in self.ignored] + sorted(self.ignored - set(self.tests_of_all()))
+            listed = "".join("%s: test\n" % name for name in names)
+            return child.Outcome(0, 0.0, 1, "   Compiling a-package\n" + listed + "a_measurement: benchmark\n", False)
+        if "--exact" in command:
+            name = command[-1]
+            status, output = self.wrote.get(name, (0, PASSED_ALONE % name))
+            return child.Outcome(status, 0.0, 1, output, False)
+        return child.Outcome(0, 0.0, 1, "test result: ok. 3 passed\n", False)
+
+    def tests_of_all(self):
+        return [name for names in self.tests.values() for name in names]
+
+    def quietly(self, command, env):
+        return self.run(command, env=env)
+
+
+class TheInterpreterGate(unittest.TestCase):
+    """Each test in a process of its own (RFC 001, "Gates")."""
+
+    def gate_with(self, tests, pinned_files=0, **options):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = workspace(folder.name)
+        for number in range(pinned_files):
+            put(root, "joint-tests/pinned/%d.json" % number, "{}\n")
+        return Scripted(root, tests, **options)
+
+    def run_it(self, one):
+        """What the gate said, and the error that it ended with, if any."""
+        said = io.StringIO()
+        error = None
+        with contextlib.redirect_stdout(said):
+            try:
+                one.miri()
+            except gate.Failed as failed:
+                error = str(failed)
+        return said.getvalue(), error
+
+    def exact(self, one, target=None):
+        """The tests that were run by their exact names: (target, package, name)."""
+        return [(c[c.index("--target") + 1], one.package_of(c), c[-1]) for c in one.commands
+                if "--exact" in c and (target is None or target in c)]
+
+    def test_each_test_is_run_once_by_its_exact_name_for_each_target(self):
+        tests = {"gefe-math": ["a::one", "a::two"], "gefe-core": ["b::one"], "joint-tests": ["pinned::run", "other"]}
+        one = self.gate_with(tests)
+        said, error = self.run_it(one)
+        self.assertIsNone(error, said)
+        expected = [(target, package, name) for target in gate.MIRI_TARGETS
+                    for package, name in (("gefe-math", "a::one"), ("gefe-math", "a::two"), ("gefe-core", "b::one"),
+                                          ("joint-tests", "pinned::run"))]
+        self.assertEqual(sorted(self.exact(one)), sorted(expected))
+        for command in one.commands:
+            if "--exact" in command:
+                # The name is the last word, after the option, so that it selects and no option is read from it.
+                self.assertEqual(command[-3:-1], ["--", "--exact"], command)
+        for target in gate.MIRI_TARGETS:
+            self.assertIn("%s: 3 tests, 0 ignored, 1 pinned runs" % target, one.notes)
+        self.assertRegex(said, r"(?m)^ok +\d+\.\d s  a::two$")
+
+    def test_a_test_of_the_helper_package_outside_the_pinned_module_is_not_run(self):
+        one = self.gate_with({"joint-tests": ["pinned::run", "known_optima::sphere"]})
+        self.run_it(one)
+        self.assertEqual({name for _, _, name in self.exact(one)}, {"pinned::run"})
+
+    def test_a_test_that_is_ignored_under_the_interpreter_is_named_and_not_run(self):
+        one = self.gate_with({"gefe-core": ["slow", "quick"]}, ignored=["slow"])
+        said, error = self.run_it(one)
+        self.assertIsNone(error, said)
+        self.assertEqual({name for _, _, name in self.exact(one)}, {"quick"})
+        self.assertRegex(said, r"(?m)^ignored +slow$")
+        self.assertIn("%s: 1 tests, 1 ignored, 0 pinned runs" % gate.MIRI_TARGETS[0], one.notes)
+
+    def test_a_test_that_fails_fails_the_gate_and_the_others_still_run(self):
+        failed = (101, "\nrunning 1 test\ntest b ... FAILED\n\nthe reason\n"
+                       "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out\n")
+        one = self.gate_with({"gefe-math": ["a", "b", "c"], "gefe-core": ["d"]}, wrote={"b": failed})
+        said, error = self.run_it(one)
+        self.assertIn("2 tests did not pass", error)
+        self.assertIn("b (%s -p gefe-math --lib)" % gate.MIRI_TARGETS[0], error)
+        self.assertIn("b (%s -p gefe-math --lib)" % gate.MIRI_TARGETS[1], error)
+        self.assertEqual(len(self.exact(one)), 8)
+        self.assertRegex(said, r"(?m)^FAILED +\d+\.\d s  b, with status 101:$")
+        self.assertIn("the reason", said)
+        self.assertRegex(said, r"(?m)^ok +\d+\.\d s  d$")
+
+    def test_a_process_that_ran_no_test_or_another_one_does_not_count_as_passed(self):
+        nothing = "\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out\n"
+        another = PASSED_ALONE % "a_longer_name"
+        two = PASSED_ALONE % "a" + PASSED_ALONE % "a"
+        skipped = "\nrunning 1 test\ntest a ... ignored\n\ntest result: ok. 0 passed; 0 failed; 1 ignored\n"
+        both = ("\nrunning 2 tests\ntest a ... ok\ntest b ... ok\n\n"
+                "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out\n")
+        beside = ("\nrunning 2 tests\ntest a ... ok\ntest b ... ignored\n\n"
+                  "test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 6 filtered out\n")
+        ended = (-9, PASSED_ALONE % "a")
+        for wrote in ((0, nothing), (0, another), (0, two), (0, skipped), (0, both), (0, beside), ended, (0, "")):
+            one = self.gate_with({"gefe-core": ["a"]}, wrote={"a": wrote})
+            said, error = self.run_it(one)
+            self.assertIsNotNone(error, wrote)
+            self.assertIn("2 tests did not pass", error)
+        self.assertTrue(gate.one_test_passed(PASSED_ALONE % "a", "a"))
+        # A name is compared as it is written, and is no pattern.
+        self.assertFalse(gate.one_test_passed(PASSED_ALONE % "a_b", "a.b"))
+        self.assertFalse(gate.one_test_passed(PASSED_ALONE % "a::b", "b"))
+
+    def test_more_than_five_failures_are_counted_and_five_are_named(self):
+        names = ["t%d" % number for number in range(4)]
+        one = self.gate_with({"gefe-core": names}, wrote={name: (1, "") for name in names})
+        _, error = self.run_it(one)
+        self.assertIn("8 tests did not pass", error)
+        self.assertEqual(error.count("(%s" % gate.MIRI_TARGETS[0]), 4)
+        self.assertEqual(error.count("(%s" % gate.MIRI_TARGETS[1]), 1)
+        self.assertTrue(error.endswith("; and more"))
+
+    def test_an_ignored_test_of_the_helper_package_outside_the_pinned_module_is_not_looked_at(self):
+        one = self.gate_with({"joint-tests": ["pinned::run", "pinned::slow", "other::slow"]},
+                             ignored=["pinned::slow", "other::slow"])
+        said, error = self.run_it(one)
+        self.assertIsNone(error, said)
+        self.assertRegex(said, r"(?m)^ignored +pinned::slow$")
+        self.assertNotIn("other::slow", said)
+        self.assertEqual({name for _, _, name in self.exact(one)}, {"pinned::run"})
+
+    def test_a_test_that_is_listed_as_ignored_and_not_listed_fails_the_gate(self):
+        one = self.gate_with({"gefe-core": ["a"]}, ignored=["b"])
+        _, error = self.run_it(one)
+        self.assertIn("lists a test as ignored that it does not list: b", error)
+        self.assertEqual(self.exact(one), [])
+
+    def test_pinned_files_without_a_pinned_run_fail_the_gate(self):
+        one = self.gate_with({"gefe-core": ["a"], "joint-tests": ["other"]}, pinned_files=2)
+        _, error = self.run_it(one)
+        self.assertIn("holds 2 pinned files", error)
+        one = self.gate_with({"gefe-core": ["a"], "joint-tests": ["pinned::run"]}, pinned_files=2)
+        self.assertIsNone(self.run_it(one)[1])
+
+    def test_a_pinned_run_that_fails_is_named_as_that_and_not_as_one_that_is_missing(self):
+        one = self.gate_with({"joint-tests": ["pinned::run"]}, pinned_files=2, wrote={"pinned::run": (101, "")})
+        _, error = self.run_it(one)
+        self.assertIn("pinned::run", error)
+        self.assertNotIn("pinned files", error)
+
+    def test_every_call_builds_the_reference_generator_as_its_plain_code(self):
+        one = self.gate_with({"gefe-core": ["a"]})
+        self.run_it(one)
+        self.assertGreaterEqual(len(one.envs), 2 * (5 * 2 + 1 + 1))
+        for command, env in zip(one.commands, one.envs):
+            self.assertEqual(env["RUSTFLAGS"], '--cfg chacha20_backend="soft"', command)
+
+    def test_the_examples_of_the_documentation_run_in_one_call_for_each_target(self):
+        one = self.gate_with({})
+        self.run_it(one)
+        calls = [c for c in one.commands if "--doc" in c]
+        self.assertEqual(len(calls), len(gate.MIRI_TARGETS))
+        for call, target in zip(calls, gate.MIRI_TARGETS):
+            self.assertEqual(call[call.index("--target") + 1], target)
+            self.assertEqual([call[at + 1] for at, word in enumerate(call) if word == "-p"],
+                             list(gate.CORE_CRATES))
+
+    def test_as_many_run_at_a_time_as_the_guard_allows_and_as_the_machine_has_with_ci(self):
+        for ci, expected in ((False, gate.heavy.jobs()), (True, os.cpu_count() or 1)):
+            one = self.gate_with({"gefe-core": ["a"]}, ci=ci)
+            real = gate.concurrent.futures.ThreadPoolExecutor
+            with mock.patch.object(gate.concurrent.futures, "ThreadPoolExecutor", side_effect=real) as pool:
+                self.run_it(one)
+            for call in pool.call_args_list:
+                self.assertEqual(call.kwargs, {"max_workers": expected})
+            self.assertEqual(pool.call_count, 2 * 5)
+
+    def test_the_test_programs_of_a_package_are_its_library_its_programs_and_its_integration_tests(self):
+        def target(kind, name, test=True):
+            return {"kind": [kind], "name": name, "test": test}
+        workspace_of = {
+            "workspace_members": ["a 0.1.0", "b 0.1.0"],
+            "packages": [
+                {"id": "a 0.1.0", "name": "a", "targets": [
+                    target("lib", "a"), target("test", "public_types"), target("test", "another"),
+                    target("bin", "stress"), target("bin", "untested", test=False),
+                    target("example", "sphere", test=False), target("bench", "speed", test=False),
+                    target("custom-build", "build-script-build", test=False)]},
+                {"id": "b 0.1.0", "name": "b", "targets": [target("lib", "b", test=False)]},
+                {"id": "a 9.9.9", "name": "a", "targets": [target("lib", "a")]},
+            ],
+        }
+        self.assertEqual(gate.test_programs(workspace_of, "a"),
+                         [["--bin", "stress"], ["--lib"], ["--test", "another"], ["--test", "public_types"]])
+        self.assertEqual(gate.test_programs(workspace_of, "b"), [])
+        with self.assertRaises(gate.Failed) as raised:
+            gate.test_programs(workspace_of, "c")
+        self.assertIn("no package c", str(raised.exception))
+
+    def test_the_test_programs_of_this_repository_are_found(self):
+        one = gate.Gate("miri", root=gate.ROOT, offline=True, ci=True)
+        one.env = gate.environment(dict(os.environ), one.versions["rust"], jobs=None, offline=True, root=gate.ROOT)
+        for package in (*gate.CORE_CRATES, "joint-tests"):
+            self.assertIn(["--lib"], one.test_programs(package), package)
+
+    def test_the_names_of_a_list_are_those_of_its_tests(self):
+        listed = ("   Compiling gefe-core\n     Running unittests src/lib.rs\n"
+                  "a::b::one: test\na::two: test\nspeed: benchmark\n"
+                  "error: test failed, to rerun pass `--lib`\nlast: test\n")
+        self.assertEqual(gate.listed_tests(listed), ["a::b::one", "a::two", "last"])
+        self.assertEqual(gate.listed_tests(""), [])
 
 
 if __name__ == "__main__":
