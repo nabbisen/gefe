@@ -2,6 +2,7 @@
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
+use core::fmt;
 use core::num::NonZeroUsize;
 
 use crate::ConfigError;
@@ -246,5 +247,49 @@ impl Objectives {
     /// The objectives, the most important first.
     pub fn iter(&self) -> impl Iterator<Item = &Objective> {
         core::iter::once(&self.first).chain(self.rest.iter())
+    }
+}
+
+/// The directions of a set of objectives, in their order, without the
+/// names: all that the order needs of them.
+///
+/// It is small and copied, so that what was ranked under objectives can
+/// remember them: a ranking does, and a report.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Directions {
+    count: NonZeroUsize,
+    // The first `count` are the directions of the objectives. The others
+    // are never read, and are the same in every value.
+    of: [Direction; MAX_OBJECTIVES],
+}
+
+impl Directions {
+    /// The directions of `objectives`.
+    pub(crate) fn of(objectives: &Objectives) -> Directions {
+        let mut of = [Direction::Minimize; MAX_OBJECTIVES];
+        // A set of objectives has at most `MAX_OBJECTIVES`: each has a place.
+        for (place, objective) in of.iter_mut().zip(objectives.iter()) {
+            *place = objective.direction();
+        }
+        Directions {
+            count: objectives.len(),
+            of,
+        }
+    }
+
+    /// The number of the objectives.
+    pub(crate) fn count(&self) -> NonZeroUsize {
+        self.count
+    }
+
+    /// The directions, that of the most important objective first.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = Direction> + '_ {
+        self.of.iter().copied().take(self.count.get())
+    }
+}
+
+impl fmt::Debug for Directions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
     }
 }

@@ -9,7 +9,7 @@ use std::vec::Vec;
 use proptest::prelude::{Just, Strategy, prop_oneof};
 use proptest::sample::select;
 
-use crate::{Evaluation, Fault, Fitness, Id, Objective, Objectives, Ties};
+use crate::{Evaluation, Fault, Fitness, Id, MAX_OBJECTIVES, Objective, Objectives, Ties};
 
 #[cfg(test)]
 mod tests;
@@ -53,22 +53,28 @@ pub(crate) fn evaluation(width: usize) -> impl Strategy<Value = Evaluation> {
     ]
 }
 
-/// One to three objectives, each in either direction.
+/// Objectives, each in either direction: one to three as a rule, and now
+/// and then more, up to as many as the ceiling allows, so that an order
+/// that stops looking after a few of them is found.
 pub(crate) fn objectives() -> impl Strategy<Value = Objectives> {
-    proptest::collection::vec(proptest::bool::ANY, 1..=3).prop_map(|maximized| {
-        let objectives =
-            maximized
-                .iter()
-                .zip(["first", "second", "third"])
-                .map(|(maximized, name)| {
-                    if *maximized {
-                        Objective::maximize(name).unwrap()
-                    } else {
-                        Objective::minimize(name).unwrap()
-                    }
-                });
-        Objectives::new(objectives.collect()).unwrap()
-    })
+    let count = prop_oneof![
+        8 => 1..=3_usize,
+        1 => 4..MAX_OBJECTIVES,
+        1 => Just(MAX_OBJECTIVES),
+    ];
+    count
+        .prop_flat_map(|count| proptest::collection::vec(proptest::bool::ANY, count))
+        .prop_map(|maximized| {
+            let objectives = maximized.iter().enumerate().map(|(at, maximized)| {
+                let name = std::format!("objective_{at}");
+                if *maximized {
+                    Objective::maximize(&name).unwrap()
+                } else {
+                    Objective::minimize(&name).unwrap()
+                }
+            });
+            Objectives::new(objectives.collect()).unwrap()
+        })
 }
 
 /// Either rule for ties.

@@ -651,8 +651,9 @@ impl fmt::Display for ProtocolError {
             ),
             ProtocolError::BatchSize { expected, got } => write!(
                 f,
-                "The batch has {expected} candidates, and {got} evaluations were given. Give \
-                 one evaluation for each candidate, in the order of the batch."
+                "The size of the batch is {expected}, and the number of evaluations that were \
+                 given is {got}. Give one evaluation for each candidate, in the order of the \
+                 batch."
             ),
             ProtocolError::FitnessWidth {
                 index,
@@ -660,14 +661,14 @@ impl fmt::Display for ProtocolError {
                 got,
             } => write!(
                 f,
-                "The evaluation at index {index} of the batch has {got} values, and the search \
-                 has {expected} objectives. Return one value for each objective from the \
-                 evaluator."
+                "In the evaluation at index {index} of the batch, the number of values is \
+                 {got}, and the number of objectives of the search is {expected}. Return one \
+                 value for each objective from the evaluator."
             ),
             ProtocolError::ObjectiveCount { search, evaluator } => write!(
                 f,
-                "The search has {search} objectives, and the evaluator states {evaluator}. \
-                 Build the search from the objectives that the evaluator states."
+                "The number of objectives is {search} in the search, and {evaluator} in the \
+                 evaluator. Build the search from the objectives that the evaluator states."
             ),
             ProtocolError::ObjectiveMismatch { index } => write!(
                 f,

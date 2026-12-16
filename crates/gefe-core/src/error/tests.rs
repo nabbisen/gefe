@@ -227,12 +227,13 @@ fn each_message_of_the_protocol_is_the_one_that_is_written_here() {
     let messages = [
         "`tell` was called, and no batch had been asked for. Call `ask` first, and give `tell` \
          one evaluation for each candidate of that batch.",
-        "The batch has 100 candidates, and 99 evaluations were given. Give one evaluation for \
-         each candidate, in the order of the batch.",
-        "The evaluation at index 7 of the batch has 2 values, and the search has 1 objectives. \
-         Return one value for each objective from the evaluator.",
-        "The search has 1 objectives, and the evaluator states 2. Build the search from the \
-         objectives that the evaluator states.",
+        "The size of the batch is 100, and the number of evaluations that were given is 99. \
+         Give one evaluation for each candidate, in the order of the batch.",
+        "In the evaluation at index 7 of the batch, the number of values is 2, and the number \
+         of objectives of the search is 1. Return one value for each objective from the \
+         evaluator.",
+        "The number of objectives is 1 in the search, and 2 in the evaluator. Build the search \
+         from the objectives that the evaluator states.",
         "The objective at index 3 has another name or another direction in the evaluator than \
          in the search. Build the search from the objectives that the evaluator states.",
         "The generation with the largest number that gefe supports is completed, and the \
@@ -268,7 +269,9 @@ fn each_variant_of_the_protocol_has_a_message_that_says_what_to_do() {
 fn a_message_of_the_protocol_names_the_largest_numbers_whole() {
     let size = ProtocolError::batch_size(u64::MAX, 0).to_string();
     assert!(
-        size.contains("18446744073709551615 candidates, and 0 evaluations"),
+        size.contains(
+            "is 18446744073709551615, and the number of evaluations that were given is 0"
+        ),
         "{size}"
     );
     let width = ProtocolError::fitness_width(u64::MAX, 16, 0).to_string();

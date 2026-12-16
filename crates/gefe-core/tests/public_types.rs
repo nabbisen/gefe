@@ -20,6 +20,8 @@ trait Otherwise {
     const COPY: bool = false;
     const SEND: bool = false;
     const SYNC: bool = false;
+    const PARTIAL_ORD: bool = false;
+    const ORD: bool = false;
 }
 
 impl<T> Otherwise for Asked<T> {}
@@ -38,6 +40,14 @@ impl<T: Send> Asked<T> {
 
 impl<T: Sync> Asked<T> {
     const SYNC: bool = true;
+}
+
+impl<T: PartialOrd> Asked<T> {
+    const PARTIAL_ORD: bool = true;
+}
+
+impl<T: Ord> Asked<T> {
+    const ORD: bool = true;
 }
 
 /// A root key, a key and a stream can be neither cloned nor copied: one that
@@ -140,6 +150,50 @@ fn a_view_of_a_ranking_is_neither_sent_nor_shared_and_a_rank_is_both() {
         ("Individual<Rc<u8>>", false, false),
         ("Ranking<Cell<u8>>", true, false),
         ("Ranking<u8>", true, true),
+    ];
+    assert_eq!(asked, expected);
+}
+
+/// A fitness and a rank have no ordering of the standard kind. With one,
+/// `a < b` would compare two fitnesses as if every objective were minimized,
+/// and the larger of two ranks, which is the worse one, would read as the
+/// better.
+// trace: ENG-11
+#[test]
+fn a_fitness_and_a_rank_have_no_ordering_of_the_standard_kind() {
+    // (the type, whether two of it compare with `<`, whether it has `max`)
+    let asked = [
+        (
+            "Fitness",
+            Asked::<Fitness>::PARTIAL_ORD,
+            Asked::<Fitness>::ORD,
+        ),
+        (
+            "Rank",
+            Asked::<Rank<'_>>::PARTIAL_ORD,
+            Asked::<Rank<'_>>::ORD,
+        ),
+        (
+            "Evaluation",
+            Asked::<Evaluation>::PARTIAL_ORD,
+            Asked::<Evaluation>::ORD,
+        ),
+        (
+            "Individual<u8>",
+            Asked::<Individual<u8>>::PARTIAL_ORD,
+            Asked::<Individual<u8>>::ORD,
+        ),
+        // The question sees what it should see.
+        ("Id", Asked::<Id>::PARTIAL_ORD, Asked::<Id>::ORD),
+        ("f64", Asked::<f64>::PARTIAL_ORD, Asked::<f64>::ORD),
+    ];
+    let expected = [
+        ("Fitness", false, false),
+        ("Rank", false, false),
+        ("Evaluation", false, false),
+        ("Individual<u8>", false, false),
+        ("Id", true, true),
+        ("f64", true, false),
     ];
     assert_eq!(asked, expected);
 }
@@ -359,7 +413,7 @@ fn a_search_of_a_callers_own_can_be_written_with_the_public_items() {
     let mut rng = RootKey::from_seed(Seed(4))
         .for_purpose(Purpose::Caller)
         .stream();
-    let parent = ranking.choose(&objectives, &WorseOfTwo, &mut rng);
+    let parent = ranking.choose(&WorseOfTwo, &mut rng);
     assert!(parent.is_some());
 
     // The errors that such a search raises, and how they are read.

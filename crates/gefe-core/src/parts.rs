@@ -1,5 +1,6 @@
 //! The parts of a search: the traits that they implement, and the helpers.
 
+use alloc::boxed::Box;
 use core::fmt;
 
 use crate::{Direction, Evaluation, Fault, Fitness, Individual, Objective, Objectives};
@@ -13,8 +14,8 @@ mod tests;
 /// # Contract
 ///
 /// The result satisfies the invariants of its type, and the limits and the
-/// search space of its representation. It depends only on what is drawn
-/// from `rng`.
+/// search space of its representation. It depends only on the initializer
+/// itself, which does not change, and on what is drawn from `rng`.
 pub trait Init<G> {
     /// A new genotype.
     fn init(&self, rng: &mut Rng) -> G;
@@ -25,8 +26,9 @@ pub trait Init<G> {
 /// # Contract
 ///
 /// The result satisfies the invariants of its type, and the limits and the
-/// search space of its representation. It depends only on the arguments and
-/// on what is drawn from `rng`.
+/// search space of its representation. It depends only on the crossover
+/// itself, which does not change, on the arguments, and on what is drawn
+/// from `rng`.
 pub trait Crossover<G> {
     /// The crossover of `a` and `b`.
     fn crossover(&self, a: &G, b: &G, rng: &mut Rng) -> G;
@@ -38,7 +40,8 @@ pub trait Crossover<G> {
 ///
 /// The genotype satisfies the invariants of its type afterwards, and the
 /// limits and the search space of its representation. What it becomes
-/// depends only on what it was and on what is drawn from `rng`.
+/// depends only on the mutation itself, which does not change, on what the
+/// genotype was, and on what is drawn from `rng`.
 pub trait Mutate<G: ?Sized> {
     /// Changes `genotype`.
     fn mutate(&self, genotype: &mut G, rng: &mut Rng);
@@ -50,8 +53,9 @@ pub trait Mutate<G: ?Sized> {
 /// # Contract
 ///
 /// The result satisfies the invariants of its type, and the limits and the
-/// search space of its representation. It depends only on the arguments and
-/// on what is drawn from `rng`.
+/// search space of its representation. It depends only on the variation
+/// itself, which does not change, on the arguments, and on what is drawn
+/// from `rng`.
 pub trait Vary<G> {
     /// How many parents one child needs. At least one: a search refuses a
     /// variation that asks for none.
@@ -105,7 +109,8 @@ pub trait Mapping<G: ?Sized> {
 /// gefe relies on this contract for its promise that a run can be repeated.
 /// The types cannot hold it: an evaluator that keeps a counter, or draws
 /// random numbers of its own, breaks the promise without a sign from the
-/// compiler.
+/// compiler. Nothing in this crate checks the contract. A driver can check
+/// a part of it, by evaluating some candidates twice.
 ///
 /// # Examples
 ///
@@ -153,8 +158,8 @@ pub trait Evaluate<T: ?Sized> {
 ///
 /// # Contract
 ///
-/// The result depends only on the arguments and on what is drawn from
-/// `rng`.
+/// The result depends only on the selection itself, which does not change,
+/// on the arguments, and on what is drawn from `rng`.
 ///
 /// # Writing a selection, and trying it
 ///
@@ -186,7 +191,7 @@ pub trait Evaluate<T: ?Sized> {
 /// let ranking = Ranking::sort(&objectives, Ties::Older, individuals);
 ///
 /// let mut rng = RootKey::from_seed(Seed(1)).for_purpose(Purpose::Caller).stream();
-/// let chosen = ranking.choose(&objectives, &BetterOfTwo, &mut rng);
+/// let chosen = ranking.choose(&BetterOfTwo, &mut rng);
 /// assert!(chosen.is_some());
 /// # Ok::<(), gefe_core::ConfigError>(())
 /// ```
@@ -310,6 +315,67 @@ impl<G, T: Collect<G> + ?Sized> Collect<G> for &mut T {
     }
 }
 
+// Each trait is implemented for a box of an implementor, so that a part
+// that is chosen at run time, such as a `Box<dyn Select>`, is a part.
+
+impl<G, T: Init<G> + ?Sized> Init<G> for Box<T> {
+    fn init(&self, rng: &mut Rng) -> G {
+        (**self).init(rng)
+    }
+}
+
+impl<G, T: Crossover<G> + ?Sized> Crossover<G> for Box<T> {
+    fn crossover(&self, a: &G, b: &G, rng: &mut Rng) -> G {
+        (**self).crossover(a, b, rng)
+    }
+}
+
+impl<G: ?Sized, T: Mutate<G> + ?Sized> Mutate<G> for Box<T> {
+    fn mutate(&self, genotype: &mut G, rng: &mut Rng) {
+        (**self).mutate(genotype, rng);
+    }
+}
+
+impl<G, T: Vary<G> + ?Sized> Vary<G> for Box<T> {
+    fn parents(&self) -> usize {
+        (**self).parents()
+    }
+
+    fn vary(&self, parents: &[&G], rng: &mut Rng) -> G {
+        (**self).vary(parents, rng)
+    }
+}
+
+impl<G: ?Sized, T: Mapping<G> + ?Sized> Mapping<G> for Box<T> {
+    type Phenotype = T::Phenotype;
+
+    fn phenotype(&self, genotype: &G) -> Result<Self::Phenotype, Fault> {
+        (**self).phenotype(genotype)
+    }
+}
+
+impl<C: ?Sized, T: Evaluate<C> + ?Sized> Evaluate<C> for Box<T> {
+    fn objectives(&self) -> Objectives {
+        (**self).objectives()
+    }
+
+    fn evaluate(&self, candidate: &C) -> Evaluation {
+        (**self).evaluate(candidate)
+    }
+}
+
+impl<T: Select + ?Sized> Select for Box<T> {
+    fn select<'v>(&self, view: &RankingView<'v>, rng: &mut Rng) -> Rank<'v> {
+        (**self).select(view, rng)
+    }
+}
+
+impl<G, T: Collect<G> + ?Sized> Collect<G> for Box<T> {
+    fn offer(&mut self, individual: &Individual<G>) {
+        (**self).offer(individual);
+    }
+}
+
 /// An evaluator with one objective, made from a function that returns a
 /// number: what [`minimize`] and [`maximize`] return.
 ///
@@ -317,7 +383,8 @@ impl<G, T: Collect<G> + ?Sized> Collect<G> for &mut T {
 /// not a finite number is the fault [`Fault::Undefined`].
 ///
 /// The type has a name so that an evaluator can stand in a field of a
-/// caller's own type. It can be printed whatever kind of function it holds.
+/// caller's own type. It can be printed whatever kind of function it holds,
+/// and it can be sent to another thread where its function can.
 #[derive(Clone)]
 pub struct OneObjective<F> {
     direction: Direction,
@@ -331,7 +398,8 @@ pub struct OneObjective<F> {
 /// and the search goes on.
 ///
 /// The function has to be deterministic, as the contract of [`Evaluate`]
-/// says.
+/// says. Where it is a closure, write the type of its argument, as in the
+/// example: the compiler does not find it by itself.
 ///
 /// # Examples
 ///
@@ -363,7 +431,8 @@ pub fn minimize<T: ?Sized, F: Fn(&T) -> f64>(function: F) -> OneObjective<F> {
 /// and the search goes on.
 ///
 /// The function has to be deterministic, as the contract of [`Evaluate`]
-/// says.
+/// says. Where it is a closure, write the type of its argument, as in the
+/// example: the compiler does not find it by itself.
 ///
 /// # Examples
 ///

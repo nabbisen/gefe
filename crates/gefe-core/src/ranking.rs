@@ -5,17 +5,50 @@ use core::fmt;
 use core::marker::PhantomData;
 use core::num::NonZeroUsize;
 
-use crate::{Evaluation, Individual, Objectives, Rng, Select, Ties, rank_order};
+use crate::fitness::order;
+use crate::objective::Directions;
+use crate::{Direction, Evaluation, Individual, Objectives, Rng, Select, Ties};
 
 #[cfg(test)]
 mod tests;
 
 /// Individuals in rank order, the best first.
 ///
-/// The order is that of [`rank_order`], and it holds by the type: nothing
-/// but [`sort`](Ranking::sort) puts individuals into a ranking, and nothing
-/// changes their order afterwards. A search does not have to remember to
-/// sort, and cannot forget to.
+/// The order is that of [`rank_order`](crate::rank_order), and it holds by
+/// the type: nothing but [`sort`](Ranking::sort) puts individuals into a
+/// ranking, and nothing changes their order afterwards. A search does not
+/// have to remember to sort, and cannot forget to.
+///
+/// A ranking remembers the directions of the objectives that it was sorted
+/// under. What reads a ranking later takes them from it, so no later call
+/// states the objectives a second time, and none can state others. The
+/// names of the objectives are not remembered: nothing that is computed
+/// from a ranking depends on one.
+///
+/// This compiles:
+///
+/// ```
+/// use gefe_core::{Individual, Objective, Objectives, Ranking, Ties};
+///
+/// let objectives = Objectives::single(Objective::minimize("error")?);
+/// let individuals: Vec<Individual<u8>> = Vec::new();
+/// let ranking = Ranking::sort(&objectives, Ties::Older, individuals);
+/// assert!(ranking.is_empty());
+/// # Ok::<(), gefe_core::ConfigError>(())
+/// ```
+///
+/// And this, which differs in the one line that makes the ranking, does
+/// not: a list is no ranking until it is sorted.
+///
+/// ```compile_fail
+/// use gefe_core::{Individual, Objective, Objectives, Ranking, Ties};
+///
+/// let objectives = Objectives::single(Objective::minimize("error")?);
+/// let individuals: Vec<Individual<u8>> = Vec::new();
+/// let ranking = Ranking::from(individuals);
+/// assert!(ranking.is_empty());
+/// # Ok::<(), gefe_core::ConfigError>(())
+/// ```
 ///
 /// # Examples
 ///
@@ -42,19 +75,24 @@ mod tests;
 #[derive(Debug, Clone)]
 pub struct Ranking<G> {
     individuals: Vec<Individual<G>>,
+    directions: Directions,
 }
 
 impl<G> Ranking<G> {
-    /// A ranking of no individuals. [`Default`] gives the same.
+    /// A ranking of no individuals, under `objectives`: what a search holds
+    /// before its first generation.
+    ///
+    /// There is no ranking without objectives, and so no [`Default`].
     #[must_use]
-    pub fn new() -> Ranking<G> {
+    pub fn empty(objectives: &Objectives) -> Ranking<G> {
         Ranking {
             individuals: Vec::new(),
+            directions: Directions::of(objectives),
         }
     }
 
-    /// The individuals, ranked by the one order: [`rank_order`] under
-    /// `objectives` and `ties`.
+    /// The individuals, ranked by the one order:
+    /// [`rank_order`](crate::rank_order) under `objectives` and `ties`.
     ///
     /// The individuals of a run have identifiers of their own, and then no
     /// two of them rank equal. Where two entries do rank equal, they keep
@@ -68,15 +106,19 @@ impl<G> Ranking<G> {
         // The sort that keeps equal entries in their order: the result is
         // the same for every sorting routine. The order is total for every
         // input, which a sort needs to end in it.
+        let directions = Directions::of(objectives);
         individuals.sort_by(|a, b| {
-            rank_order(
-                objectives,
+            order(
+                &directions,
                 ties,
                 (a.id(), a.evaluation()),
                 (b.id(), b.evaluation()),
             )
         });
-        Ranking { individuals }
+        Ranking {
+            individuals,
+            directions,
+        }
     }
 
     /// The number of individuals.
@@ -97,7 +139,11 @@ impl<G> Ranking<G> {
         &self.individuals
     }
 
-    /// The best individual. Nothing for an empty ranking.
+    /// The best individual: the first of the order. Nothing for an empty
+    /// ranking.
+    ///
+    /// Where no individual is valid, the first is one with a fault. Its
+    /// [evaluation](Individual::evaluation) says which it is.
     #[must_use]
     pub fn first(&self) -> Option<&Individual<G>> {
         self.individuals.first()
@@ -118,34 +164,34 @@ impl<G> Ranking<G> {
     /// Asks the selection for one parent. Nothing for an empty ranking, and
     /// the selection is not asked then and draws nothing.
     ///
-    /// `objectives` are those that the ranking was sorted under. The
-    /// selection can read them from its view.
-    ///
     /// This is the only way to a [view](RankingView): the selection sees
     /// this ranking, returns one of its ranks, and the individual of that
     /// rank is found here. No search writes that step, and none can look a
-    /// rank up in another list.
+    /// rank up in another list. The view has the directions that this
+    /// ranking was sorted under: no objectives are stated here.
+    ///
+    /// # A rank that is not of this ranking
+    ///
+    /// A selection cannot return one: such code does not compile, as
+    /// [`RankingView`] explains. That holds as far as the compiler's check
+    /// of lifetimes does, which has a known defect: code that is written
+    /// for the purpose can go around it without `unsafe`. Such a selection
+    /// gets nothing here too, or the individual at that position of this
+    /// ranking. It never gets an individual of another ranking, and nothing
+    /// panics. So for a ranking that is not empty, nothing means that the
+    /// selection is broken.
     #[must_use]
-    pub fn choose<S: Select + ?Sized>(
-        &self,
-        objectives: &Objectives,
-        select: &S,
-        rng: &mut Rng,
-    ) -> Option<&Individual<G>> {
+    pub fn choose<S: Select + ?Sized>(&self, select: &S, rng: &mut Rng) -> Option<&Individual<G>> {
         let view = RankingView {
             len: NonZeroUsize::new(self.individuals.len())?,
             best: self.individuals.first()?.evaluation(),
             evaluations: self,
-            objectives,
+            directions: self.directions,
             mark: PhantomData,
         };
+        // By position in this ranking, and with a second answer: whatever
+        // rank comes back, the individual is one of this ranking or none.
         self.individuals.get(select.select(&view, rng).position)
-    }
-}
-
-impl<G> Default for Ranking<G> {
-    fn default() -> Ranking<G> {
-        Ranking::new()
     }
 }
 
@@ -177,7 +223,8 @@ impl<G> Evaluations for Ranking<G> {
 }
 
 /// The mark of one view: a lifetime in which the type is invariant, so that
-/// the compiler takes two marks for one only where they are the same.
+/// the compiler takes two marks for one only where they are the same, and
+/// takes no mark for a shorter one.
 type Mark<'v> = PhantomData<fn(&'v ()) -> &'v ()>;
 
 /// What a selection sees of a ranking: its evaluations in rank order. A view
@@ -185,26 +232,68 @@ type Mark<'v> = PhantomData<fn(&'v ()) -> &'v ()>;
 ///
 /// # The mark
 ///
-/// Each view has a mark, and each of its ranks carries that mark. The
-/// compiler tells the marks of two views apart, so a [`Rank`] that a
-/// selection returns is a rank of the view that it was given: not of an
-/// earlier view, and not of the view of another ranking. A selection that
-/// tries to keep a rank, or to return one from elsewhere, does not compile.
+/// Each view has a mark, and each of its ranks carries that mark. A
+/// [`Rank`] that a selection returns is a rank of the view that it was
+/// given: not of an earlier view, and not of the view of another ranking. A
+/// selection that tries to keep a rank, or to return one from elsewhere,
+/// does not compile.
 ///
 /// In the signatures the mark is the lifetime `'v`. A selection is written
 /// with that one lifetime, as [`Select`] shows, and needs to know no more
 /// about it.
 ///
+/// Two things hold this. A selection is written for every mark, so it knows
+/// nothing about the mark of the call that it serves. And a rank cannot be
+/// made: it is had from a view. So the only rank that a selection can return
+/// is one that it got from its view, in that call.
+///
+/// The mark is also exact: a rank or a view of one mark is not taken for
+/// one of a shorter mark, so the ranks of two views cannot be compared with
+/// each other. This compiles:
+///
+/// ```
+/// use gefe_core::{Rank, RankingView};
+///
+/// fn the_same<'v>(rank: Rank<'v>) -> Rank<'v> {
+///     rank
+/// }
+///
+/// fn the_same_view<'a, 'v>(view: &'a RankingView<'v>) -> &'a RankingView<'v> {
+///     view
+/// }
+/// ```
+///
+/// And neither of these does, each of which differs in the mark that it
+/// returns:
+///
+/// ```compile_fail
+/// use gefe_core::{Rank, RankingView};
+///
+/// fn a_shorter<'long: 'short, 'short>(rank: Rank<'long>) -> Rank<'short> {
+///     rank
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use gefe_core::{Rank, RankingView};
+///
+/// fn a_shorter_view<'a, 'long: 'short, 'short>(
+///     view: &'a RankingView<'long>,
+/// ) -> &'a RankingView<'short> {
+///     view
+/// }
+/// ```
+///
 /// Only [`Ranking::choose`] makes a view.
 ///
-/// A view cannot be sent to another thread or shared with one: it lives
-/// inside one call, and it reads a ranking of genotypes whose type it does
-/// not know.
+/// A view is neither [`Send`] nor [`Sync`]: it cannot be sent to another
+/// thread or shared with one. It lives inside one call, and it reads a
+/// ranking of genotypes whose type it does not know.
 pub struct RankingView<'v> {
     len: NonZeroUsize,
     best: &'v Evaluation,
     evaluations: &'v dyn Evaluations,
-    objectives: &'v Objectives,
+    directions: Directions,
     mark: Mark<'v>,
 }
 
@@ -217,13 +306,17 @@ impl<'v> RankingView<'v> {
         self.len
     }
 
-    /// The objectives that the ranking was sorted under.
-    #[must_use]
-    pub fn objectives(&self) -> &Objectives {
-        self.objectives
+    /// The directions of the objectives that the ranking was sorted under,
+    /// that of the most important objective first: at least one.
+    ///
+    /// They are the ranking's own, and no caller states them, so they are
+    /// the directions that the ranks of this view have.
+    pub fn directions(&self) -> impl Iterator<Item = Direction> + '_ {
+        self.directions.iter()
     }
 
-    /// The first rank: that of the best individual.
+    /// The first rank: that of the best individual, which has a fault where
+    /// no individual is valid.
     #[must_use]
     pub fn best(&self) -> Rank<'v> {
         Rank {
@@ -247,8 +340,9 @@ impl<'v> RankingView<'v> {
     /// A rank drawn with the same chance for each.
     ///
     /// It is one bounded draw: the rank at [`Rng::index`] of the number of
-    /// ranks. A selection that calls this a fixed number of times draws a
-    /// fixed number of times, in a fixed order.
+    /// ranks. A selection that calls this a fixed number of times makes
+    /// that number of calls of [`Rng::index`], in a fixed order. One such
+    /// call can take more than one word of the stream.
     pub fn draw(&self, rng: &mut Rng) -> Rank<'v> {
         let position = rng.index(self.len);
         Rank {
@@ -263,7 +357,7 @@ impl fmt::Debug for RankingView<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("RankingView")
             .field("len", &self.len)
-            .field("objectives", &self.objectives)
+            .field("directions", &self.directions)
             .finish_non_exhaustive()
     }
 }
@@ -273,7 +367,47 @@ impl fmt::Debug for RankingView<'_> {
 ///
 /// A rank is had from a view, by [`best`](RankingView::best),
 /// [`rank`](RankingView::rank) or [`draw`](RankingView::draw), and in no
-/// other way.
+/// other way. This compiles:
+///
+/// ```
+/// use gefe_core::{Rank, RankingView};
+///
+/// fn the_first<'v>(view: &RankingView<'v>) -> Rank<'v> {
+///     view.best()
+/// }
+/// ```
+///
+/// And this, which differs in the one line that writes the rank out, does
+/// not:
+///
+/// ```compile_fail
+/// use gefe_core::{Rank, RankingView};
+///
+/// fn the_first<'v>(view: &RankingView<'v>) -> Rank<'v> {
+///     Rank { position: 0, evaluation: view.best().evaluation() }
+/// }
+/// ```
+///
+/// Nor can a rank be changed: its position is read through
+/// [`position`](Rank::position), and this compiles:
+///
+/// ```
+/// use gefe_core::RankingView;
+///
+/// fn the_place_of_the_first(view: &RankingView<'_>) -> usize {
+///     view.best().position()
+/// }
+/// ```
+///
+/// And this, which differs in the one line that reads the field, does not:
+///
+/// ```compile_fail
+/// use gefe_core::RankingView;
+///
+/// fn the_place_of_the_first(view: &RankingView<'_>) -> usize {
+///     view.best().position
+/// }
+/// ```
 ///
 /// # A rank has no order of the usual kind
 ///
@@ -310,11 +444,21 @@ impl fmt::Debug for RankingView<'_> {
 ///     }
 /// }
 /// ```
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Rank<'v> {
     position: usize,
     evaluation: &'v Evaluation,
     mark: Mark<'v>,
+}
+
+impl fmt::Debug for Rank<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Without the mark, which says nothing to a reader.
+        f.debug_struct("Rank")
+            .field("position", &self.position)
+            .field("evaluation", &self.evaluation)
+            .finish()
+    }
 }
 
 impl<'v> Rank<'v> {

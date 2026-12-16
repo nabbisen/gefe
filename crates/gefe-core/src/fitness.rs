@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use core::cmp::Ordering;
 use core::fmt;
 
+use crate::objective::Directions;
 use crate::{Direction, Fault, Id, Objectives};
 
 #[cfg(test)]
@@ -156,9 +157,10 @@ impl Ties {
 ///   and itself are.
 /// - **A fitness with another number of values than there are objectives**
 ///   is compared by the values that both have and that have an objective.
-///   Where those are equal, the fitness with fewer of them ranks first.
-///   Inside a search this does not occur: a batch with such a fitness is
-///   refused.
+///   Where those are equal, the fitness with more of them ranks first. So a
+///   fitness that lacks a value loses its ties, and a fitness of no values
+///   ranks after every other fitness, and before every fault. Inside a
+///   search this does not occur: a batch with such a fitness is refused.
 ///
 /// # Examples
 ///
@@ -188,12 +190,22 @@ pub fn rank_order(
     a: (Id, &Evaluation),
     b: (Id, &Evaluation),
 ) -> Ordering {
+    order(&Directions::of(objectives), ties, a, b)
+}
+
+/// [`rank_order`], under the directions of the objectives.
+pub(crate) fn order(
+    directions: &Directions,
+    ties: Ties,
+    a: (Id, &Evaluation),
+    b: (Id, &Evaluation),
+) -> Ordering {
     let by_evaluation = match (a.1, b.1) {
         (Ok(_), Err(_)) => Ordering::Less,
         (Err(_), Ok(_)) => Ordering::Greater,
         // The kind of a fault ranks nothing.
         (Err(_), Err(_)) => Ordering::Equal,
-        (Ok(a), Ok(b)) => by_values(objectives, a, b).then_with(|| by_width(objectives, a, b)),
+        (Ok(a), Ok(b)) => by_values(directions, a, b).then_with(|| by_width(directions, a, b)),
     };
     by_evaluation.then_with(|| match ties {
         Ties::Older => a.0.cmp(&b.0),
@@ -234,15 +246,20 @@ pub fn rank_order(
 /// ```
 #[must_use]
 pub fn better(objectives: &Objectives, a: &Fitness, b: &Fitness) -> bool {
-    by_values(objectives, a, b) == Ordering::Less
+    better_under(&Directions::of(objectives), a, b)
+}
+
+/// [`better`], under the directions of the objectives.
+pub(crate) fn better_under(directions: &Directions, a: &Fitness, b: &Fitness) -> bool {
+    by_values(directions, a, b) == Ordering::Less
 }
 
 /// How the values of `a` rank against those of `b`, as far as both have a
 /// value and an objective: [`Ordering::Less`] when `a` is the better one.
-fn by_values(objectives: &Objectives, a: &Fitness, b: &Fitness) -> Ordering {
+fn by_values(directions: &Directions, a: &Fitness, b: &Fitness) -> Ordering {
     let pairs = a.values().iter().zip(b.values());
-    for (objective, (&a, &b)) in objectives.iter().zip(pairs) {
-        let (first, second) = match objective.direction() {
+    for (direction, (&a, &b)) in directions.iter().zip(pairs) {
+        let (first, second) = match direction {
             Direction::Minimize => (a, b),
             Direction::Maximize => (b, a),
         };
@@ -260,10 +277,12 @@ fn by_values(objectives: &Objectives, a: &Fitness, b: &Fitness) -> Ordering {
     Ordering::Equal
 }
 
-/// The fitness with fewer values that have an objective ranks first. Among
-/// fitnesses of the number of values that the objectives have, which is
-/// every fitness inside a search, this ranks nothing.
-fn by_width(objectives: &Objectives, a: &Fitness, b: &Fitness) -> Ordering {
-    let with_an_objective = |fitness: &Fitness| fitness.values().len().min(objectives.len().get());
-    with_an_objective(a).cmp(&with_an_objective(b))
+/// The fitness with more values that have an objective ranks first: one
+/// that lacks a value loses its ties. Among fitnesses of the number of
+/// values that the objectives have, which is every fitness inside a search,
+/// this ranks nothing.
+fn by_width(directions: &Directions, a: &Fitness, b: &Fitness) -> Ordering {
+    let with_an_objective =
+        |fitness: &Fitness| fitness.values().len().min(directions.count().get());
+    with_an_objective(b).cmp(&with_an_objective(a))
 }

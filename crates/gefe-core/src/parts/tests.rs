@@ -106,7 +106,7 @@ impl<G> Collect<G> for Seen {
     }
 }
 
-fn three_ranked() -> (Objectives, Ranking<char>) {
+fn three_ranked() -> Ranking<char> {
     let objectives = Objectives::single(Objective::minimize("error").unwrap());
     let individuals = [(0, 'a', 3.0), (1, 'b', 1.0), (2, 'c', 2.0)]
         .into_iter()
@@ -114,8 +114,7 @@ fn three_ranked() -> (Objectives, Ranking<char>) {
             Individual::new(Id::new(id), 0, &[], genotype, Fitness::new(&[error]))
         })
         .collect();
-    let ranking = Ranking::sort(&objectives, Ties::Older, individuals);
-    (objectives, ranking)
+    Ranking::sort(&objectives, Ties::Older, individuals)
 }
 
 // ---------------------------------------------------------------------------
@@ -339,16 +338,16 @@ fn a_reference_to_a_part_is_a_part_and_does_the_same() {
 // trace: API-06
 #[test]
 fn a_reference_to_a_selection_is_a_selection_and_a_collector_is_shared_as_mut() {
-    let (objectives, ranking) = three_ranked();
-    fn chosen<S: Select>(select: S, objectives: &Objectives, ranking: &Ranking<char>) -> char {
+    let ranking = three_ranked();
+    fn chosen<S: Select>(select: S, ranking: &Ranking<char>) -> char {
         *ranking
-            .choose(objectives, &select, &mut stream_of(1))
+            .choose(&select, &mut stream_of(1))
             .unwrap()
             .genotype()
     }
     let best = Best(Cell::new(0));
-    assert_eq!(chosen(&best, &objectives, &ranking), 'b');
-    assert_eq!(chosen::<&&Best>(&&best, &objectives, &ranking), 'b');
+    assert_eq!(chosen(&best, &ranking), 'b');
+    assert_eq!(chosen::<&&Best>(&&best, &ranking), 'b');
     assert_eq!(best.0.get(), 2);
 
     fn offered<C: Collect<char>>(mut collect: C, ranking: &Ranking<char>) {
@@ -368,13 +367,19 @@ fn a_reference_to_a_selection_is_a_selection_and_a_collector_is_shared_as_mut() 
 // trace: API-06
 #[test]
 fn a_boxed_selection_is_used_through_choose() {
-    let (objectives, ranking) = three_ranked();
+    let ranking = three_ranked();
     let boxed: Box<dyn Select> = Box::new(Best(Cell::new(0)));
-    let chosen = ranking.choose(&objectives, &*boxed, &mut stream_of(1));
+    let chosen = ranking.choose(&*boxed, &mut stream_of(1));
     assert_eq!(chosen.map(Individual::genotype), Some(&'b'));
+    // And the box itself is a selection, where one is taken by its type.
+    fn chosen_by<S: Select>(select: S, ranking: &Ranking<char>) -> Option<char> {
+        let chosen = ranking.choose(&select, &mut stream_of(1));
+        chosen.map(|individual| *individual.genotype())
+    }
+    assert_eq!(chosen_by(boxed, &ranking), Some('b'));
     // And as a reference to one.
     let by_reference: &dyn Select = &Best(Cell::new(0));
-    let chosen = ranking.choose(&objectives, by_reference, &mut stream_of(1));
+    let chosen = ranking.choose(by_reference, &mut stream_of(1));
     assert_eq!(chosen.map(Individual::genotype), Some(&'b'));
     // The other traits are used as `dyn` too.
     let init: &dyn Init<Vec<u64>> = &Digits;
@@ -394,4 +399,65 @@ fn a_boxed_selection_is_used_through_choose() {
     assert_eq!(mapping.phenotype(&[7]), Ok(7));
     let collect: &mut dyn Collect<char> = &mut Seen(Vec::new());
     collect.offer(&ranking.as_slice()[0]);
+}
+
+// trace: API-06
+#[test]
+fn a_box_of_a_part_is_a_part_and_does_the_same() {
+    // Each function takes its part by type, as a search does, and is given
+    // a box of a part whose type is not known where it is used.
+    fn made<I: Init<Vec<u64>>>(init: I) -> Vec<u64> {
+        init.init(&mut stream_of(3))
+    }
+    let boxed: Box<dyn Init<Vec<u64>>> = Box::new(Digits);
+    assert_eq!(made(boxed), made(Digits));
+
+    fn crossed<C: Crossover<Vec<u64>>>(crossover: C) -> Vec<u64> {
+        crossover.crossover(&std::vec![1, 2], &std::vec![3, 4], &mut stream_of(1))
+    }
+    let boxed: Box<dyn Crossover<Vec<u64>>> = Box::new(Halves);
+    assert_eq!(crossed(boxed), [1, 4]);
+
+    fn mutated<M: Mutate<[u64]>>(mutate: M) -> [u64; 3] {
+        let mut genotype = [1, 2, 3];
+        mutate.mutate(&mut genotype, &mut stream_of(5));
+        genotype
+    }
+    let boxed: Box<dyn Mutate<[u64]>> = Box::new(OnePosition);
+    assert_eq!(mutated(boxed), mutated(OnePosition));
+    assert_ne!(mutated(OnePosition), [1, 2, 3]);
+
+    fn varied<V: Vary<Vec<u64>>>(vary: V) -> (usize, Vec<u64>) {
+        let (a, b) = (std::vec![1, 2, 3], std::vec![10, 20, 30]);
+        (vary.parents(), vary.vary(&[&a, &b], &mut stream_of(1)))
+    }
+    let boxed: Box<dyn Vary<Vec<u64>>> = Box::new(Sum(2));
+    assert_eq!(varied(boxed), (2, std::vec![11, 22, 33]));
+
+    fn mapped<M: Mapping<[u64], Phenotype = u64>>(mapping: M) -> Result<u64, Fault> {
+        mapping.phenotype(&[4, 2])
+    }
+    let boxed: Box<dyn Mapping<[u64], Phenotype = u64>> = Box::new(Decimal);
+    assert_eq!(mapped(boxed), Ok(42));
+
+    fn evaluated<E: Evaluate<f64>>(evaluator: E) -> (Objectives, Evaluation) {
+        (evaluator.objectives(), evaluator.evaluate(&2.0))
+    }
+    let square = minimize(|x: &f64| *x * *x);
+    let boxed: Box<dyn Evaluate<f64>> = Box::new(minimize(|x: &f64| *x * *x));
+    assert_eq!(
+        evaluated(boxed),
+        (square.objectives(), Fitness::new(&[4.0]))
+    );
+
+    fn offered<C: Collect<char>>(mut collect: C, ranking: &Ranking<char>) -> C {
+        for individual in ranking.as_slice() {
+            collect.offer(individual);
+        }
+        collect
+    }
+    let boxed: Box<Seen> = Box::new(Seen(Vec::new()));
+    let seen = offered(boxed, &three_ranked());
+    let numbers: Vec<u64> = seen.0.iter().map(|id| id.get()).collect();
+    assert_eq!(numbers, [1, 2, 0]);
 }

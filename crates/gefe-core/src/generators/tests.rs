@@ -3,8 +3,8 @@ use core::cell::Cell;
 use super::{
     LARGEST, entries, evaluation, objectives, objectives_and_population, population, value,
 };
-use crate::Direction;
 use crate::property_config::check;
+use crate::{Direction, Fault, MAX_OBJECTIVES};
 
 /// Counts the cases of a generator for which `holds` is true.
 fn count<S: proptest::prelude::Strategy>(
@@ -25,6 +25,10 @@ fn count<S: proptest::prelude::Strategy>(
 /// The cases of each count. The interpreter runs fewer, and a class that is
 /// made in one case of some tens is then not owed.
 const CASES: u32 = 2_000;
+
+/// The least count of a value, or of a kind of fault, that is made in one
+/// case of thirty: about 67 of the cases, and four standard deviations less.
+const EDGE: u32 = 35;
 
 /// At least this many of the cases, where all of them are run.
 fn at_least(counted: u32, least: u32, what: &str) {
@@ -60,11 +64,24 @@ fn the_generator_of_values_makes_ties_the_edges_and_what_is_no_number() {
         20,
         "a NaN",
     );
-    at_least(
-        count(0x0500_0004, &strategy, |value| value.is_infinite()),
-        40,
-        "an infinity",
-    );
+    // Each sign of infinity, and each of the smallest and the most negative
+    // numbers, by itself: a count of "one of them" would not notice the
+    // loss of another.
+    let edges = [
+        (0x0500_0004, f64::INFINITY, "the positive infinity"),
+        (0x0500_0008, f64::NEG_INFINITY, "the negative infinity"),
+        (0x0500_0009, 5e-324, "the smallest positive number"),
+        (0x0500_000a, -5e-324, "the smallest negative number"),
+        (0x0500_000b, f64::MIN, "the most negative number"),
+        (0x0500_000c, -1.0, "the value -1"),
+    ];
+    for (seed, edge, what) in edges {
+        at_least(
+            count(seed, &strategy, |value| value.to_bits() == edge.to_bits()),
+            EDGE,
+            what,
+        );
+    }
     at_least(
         count(0x0500_0005, &strategy, |value| {
             value.to_bits() == f64::MAX.to_bits()
@@ -103,13 +120,20 @@ fn the_generator_of_evaluations_makes_each_kind_of_outcome() {
         200,
         "undefined",
     );
-    at_least(
-        count(0x0500_0013, &strategy, |evaluation| {
-            *evaluation == Err(crate::Fault::Budget)
-        }),
-        20,
-        "a stated fault",
-    );
+    // Each kind of fault by itself.
+    let kinds = [
+        (0x0500_0013, Fault::Budget),
+        (0x0500_0015, Fault::Mapping),
+        (0x0500_0016, Fault::Limit),
+        (0x0500_0017, Fault::Infeasible),
+    ];
+    for (seed, kind) in kinds {
+        at_least(
+            count(seed, &strategy, |evaluation| *evaluation == Err(kind)),
+            EDGE,
+            kind.as_str(),
+        );
+    }
     // The width is the one that was asked for, also for none and for one.
     for width in [0, 1, 3] {
         let other = count(0x0500_0014, &evaluation(width), |evaluation| {
@@ -123,17 +147,35 @@ fn the_generator_of_evaluations_makes_each_kind_of_outcome() {
 
 // trace: VER-20
 #[test]
-fn the_generator_of_objectives_makes_one_to_three_in_both_directions() {
+fn the_generator_of_objectives_makes_few_as_a_rule_and_as_many_as_the_ceiling_allows() {
     let strategy = objectives();
     for len in 1..=3 {
         at_least(
             count(0x0500_0021, &strategy, |objectives| {
                 objectives.len().get() == len
             }),
-            300,
+            440,
             "a number of objectives",
         );
     }
+    at_least(
+        count(0x0500_0024, &strategy, |objectives| {
+            (4..MAX_OBJECTIVES).contains(&objectives.len().get())
+        }),
+        140,
+        "more than three objectives, and fewer than the ceiling",
+    );
+    at_least(
+        count(0x0500_0025, &strategy, |objectives| {
+            objectives.len().get() == MAX_OBJECTIVES
+        }),
+        140,
+        "as many objectives as the ceiling allows",
+    );
+    let above = count(0x0500_0026, &strategy, |objectives| {
+        objectives.len().get() > MAX_OBJECTIVES
+    });
+    assert_eq!(above, 0);
     at_least(
         count(0x0500_0022, &strategy, |objectives| {
             objectives.first().direction() == Direction::Maximize
@@ -165,20 +207,41 @@ fn the_generator_of_populations_makes_size_one_all_equal_and_all_invalid() {
         200,
         "a population of one",
     );
-    at_least(count(0x0500_0032, &strategy, all_equal), 200, "all equal");
+    // The thresholds of the classes that a branch of the generator makes on
+    // purpose are near what that branch adds: the other branches make each
+    // class too, and less often. A second reviewer counted, with and
+    // without the branch.
+    let all_invalid = |population: &std::vec::Vec<(crate::Id, crate::Evaluation)>| {
+        population.iter().all(|(_, evaluation)| evaluation.is_err())
+    };
+    at_least(count(0x0500_0032, &strategy, all_equal), 400, "all equal");
     at_least(
-        count(0x0500_0033, &strategy, |population| {
-            population.iter().all(|(_, evaluation)| evaluation.is_err())
-        }),
-        200,
+        count(0x0500_0033, &strategy, all_invalid),
+        440,
         "all invalid",
     );
     at_least(
         count(0x0500_0034, &strategy, |population| {
             all_equal(population) && population[0].1.is_ok()
         }),
-        100,
+        256,
         "all valid and equal",
+    );
+    at_least(
+        count(0x0500_0038, &strategy, |population| {
+            population.len() > 1 && all_invalid(population)
+        }),
+        310,
+        "all invalid, and more than one individual",
+    );
+    // The case in which it matters that the kind of a fault ranks nothing.
+    at_least(
+        count(0x0500_0039, &strategy, |population| {
+            let (_, first) = &population[0];
+            all_invalid(population) && population.iter().any(|(_, other)| other != first)
+        }),
+        160,
+        "all invalid, with more than one kind of fault",
     );
     at_least(
         count(0x0500_0035, &strategy, |population| {

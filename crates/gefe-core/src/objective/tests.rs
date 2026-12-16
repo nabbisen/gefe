@@ -3,7 +3,9 @@ use std::vec::Vec;
 
 use proptest::prelude::prop_assert_eq;
 
-use super::{Direction, MAX_NAME_BYTES, MAX_OBJECTIVES, Objective, Objectives, is_name};
+use super::{
+    Direction, Directions, MAX_NAME_BYTES, MAX_OBJECTIVES, Objective, Objectives, is_name,
+};
 use crate::ConfigError;
 use crate::property_config::check;
 
@@ -152,7 +154,7 @@ fn an_empty_list_of_objectives_is_refused() {
     );
 }
 
-// trace: ENG-15 LIM-objectives
+// trace: ENG-15 LIM-objectives TH-26
 #[test]
 fn as_many_objectives_as_the_ceiling_are_accepted_and_one_more_is_refused() {
     assert_eq!(MAX_OBJECTIVES, 16);
@@ -215,7 +217,7 @@ fn a_name_that_occurs_twice_is_refused_with_the_index_of_the_second() {
 
 /// Too many objectives are refused as too many, whatever their names: the
 /// ceiling bounds the comparison of the names.
-// trace: ENG-15 LIM-objectives
+// trace: ENG-15 LIM-objectives TH-26
 #[test]
 fn a_list_above_the_ceiling_is_refused_for_its_length_before_its_names_are_compared() {
     let same: Vec<Objective> = (0..=MAX_OBJECTIVES)
@@ -264,4 +266,67 @@ fn the_objective_of_the_helpers_is_the_one_with_the_name_fitness() {
         Objective::fitness(Direction::Maximize),
         Objective::maximize("fitness").unwrap()
     );
+}
+
+// trace: ENG-10 LIM-objectives
+#[test]
+fn the_directions_of_objectives_are_theirs_in_their_order_for_every_number_of_them() {
+    for count in 1..=MAX_OBJECTIVES {
+        // Each of the two directions at each place, in two sets.
+        for first in [Direction::Minimize, Direction::Maximize] {
+            let given: Vec<Direction> = (0..count)
+                .map(|at| match (at % 2 == 0, first) {
+                    (true, direction) => direction,
+                    (false, Direction::Minimize) => Direction::Maximize,
+                    (false, Direction::Maximize) => Direction::Minimize,
+                })
+                .collect();
+            let named = given.iter().enumerate().map(|(at, direction)| {
+                let name = std::format!("objective_{at}");
+                match direction {
+                    Direction::Minimize => Objective::minimize(&name).unwrap(),
+                    Direction::Maximize => Objective::maximize(&name).unwrap(),
+                }
+            });
+            let objectives = Objectives::new(named.collect()).unwrap();
+            let directions = Directions::of(&objectives);
+            assert_eq!(directions.count(), objectives.len());
+            assert_eq!(directions.iter().collect::<Vec<_>>(), given);
+            assert_eq!(std::format!("{directions:?}"), std::format!("{given:?}"));
+        }
+    }
+}
+
+#[test]
+fn directions_are_the_same_exactly_where_the_number_and_each_direction_are() {
+    let of = |maximized: &[bool]| {
+        let named = maximized.iter().enumerate().map(|(at, maximized)| {
+            let name = std::format!("objective_{at}");
+            if *maximized {
+                Objective::maximize(&name).unwrap()
+            } else {
+                Objective::minimize(&name).unwrap()
+            }
+        });
+        Directions::of(&Objectives::new(named.collect()).unwrap())
+    };
+    assert_eq!(of(&[false, true]), of(&[false, true]));
+    // Another direction at any place, the last one of sixteen included.
+    assert_ne!(of(&[false, true]), of(&[true, true]));
+    assert_ne!(of(&[false, true]), of(&[false, false]));
+    let mut sixteen = [false; MAX_OBJECTIVES];
+    let all_minimized = of(&sixteen);
+    sixteen[MAX_OBJECTIVES - 1] = true;
+    assert_ne!(of(&sixteen), all_minimized);
+    // Another number: the places that a shorter set does not use are the
+    // direction that a longer one states there, and the two still differ.
+    assert_ne!(of(&[false]), of(&[false, false]));
+    assert_ne!(of(&[true, false]), of(&[true, false, false]));
+    // The names are no part of it.
+    let other_names = Objectives::new(std::vec![
+        Objective::minimize("error").unwrap(),
+        Objective::maximize("score").unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(Directions::of(&other_names), of(&[false, true]));
 }

@@ -6,7 +6,7 @@ use proptest::prelude::{Just, Strategy, prop_assert, prop_assert_eq};
 use super::{Fitness, Form, Ties, better, rank_order};
 use crate::generators::{entries, objectives, objectives_and_population, ties, value};
 use crate::property_config::check;
-use crate::{Direction, Evaluation, Fault, Id, Objective, Objectives};
+use crate::{Direction, Evaluation, Fault, Id, MAX_OBJECTIVES, Objective, Objectives};
 
 const CASES: u32 = 2_000;
 
@@ -17,14 +17,13 @@ fn fitness(values: &[f64]) -> Fitness {
 
 /// The objectives with the given directions, the first the most important.
 fn objectives_of(directions: &[Direction]) -> Objectives {
-    let named =
-        directions
-            .iter()
-            .zip(["a", "b", "c", "d"])
-            .map(|(direction, name)| match direction {
-                Direction::Minimize => Objective::minimize(name).unwrap(),
-                Direction::Maximize => Objective::maximize(name).unwrap(),
-            });
+    let named = directions.iter().enumerate().map(|(at, direction)| {
+        let name = std::format!("objective_{at}");
+        match direction {
+            Direction::Minimize => Objective::minimize(&name).unwrap(),
+            Direction::Maximize => Objective::maximize(&name).unwrap(),
+        }
+    });
     Objectives::new(named.collect()).unwrap()
 }
 
@@ -517,11 +516,12 @@ fn a_fitness_of_another_width_is_compared_by_the_values_that_both_have() {
         (&[2.0], &[1.0, 9.0], false, true, Ordering::Greater),
         (&[1.0, 5.0, 0.0], &[1.0, 4.0], true, false, Ordering::Less),
         // The values that both have are equal: neither is better, and the
-        // one with fewer values that have an objective ranks first.
-        (&[1.0], &[1.0, 9.0], false, false, Ordering::Less),
-        (&[1.0, 9.0], &[1.0], false, false, Ordering::Greater),
-        (&[], &[1.0], false, false, Ordering::Less),
-        (&[], &[1.0, 2.0, 3.0], false, false, Ordering::Less),
+        // one with more values that have an objective ranks first, so one
+        // that lacks a value loses its tie.
+        (&[1.0], &[1.0, 9.0], false, false, Ordering::Greater),
+        (&[1.0, 9.0], &[1.0], false, false, Ordering::Less),
+        (&[], &[1.0], false, false, Ordering::Greater),
+        (&[], &[1.0, 2.0, 3.0], false, false, Ordering::Greater),
         // A value without an objective is not looked at: the identifiers decide.
         (&[1.0, 2.0, 7.0], &[1.0, 2.0], false, false, Ordering::Less),
         (&[1.0, 2.0], &[1.0, 2.0, 7.0], false, false, Ordering::Less),
@@ -549,6 +549,108 @@ fn a_fitness_of_another_width_is_compared_by_the_values_that_both_have() {
             expected.reverse(),
             "{a:?} {b:?}"
         );
+    }
+}
+
+// trace: SAF-22
+#[test]
+fn a_fitness_of_no_values_ranks_after_every_other_fitness_and_before_every_fault() {
+    let none = Ok(fitness(&[]));
+    let fault: Evaluation = Err(Fault::Undefined);
+    for directions in [&[MIN][..], &[MAX], &[MIN, MAX], &[MAX, MAX, MIN]] {
+        let objectives = objectives_of(directions);
+        let others = [
+            &[0.0][..],
+            &[f64::MAX],
+            &[f64::MIN],
+            &[5e-324, 1.0],
+            &[-1.0, 2.0, 3.0],
+            &[1.0, 2.0, 3.0, 4.0],
+        ];
+        for ties in [Ties::Older, Ties::Newer] {
+            // Whichever of the two has the older identifier.
+            for (id_of_none, id_of_other) in [(1, 2), (2, 1)] {
+                let (a, b) = (Id::new(id_of_none), Id::new(id_of_other));
+                for other in others {
+                    let other = Ok(fitness(other));
+                    assert_eq!(
+                        rank_order(&objectives, ties, (a, &none), (b, &other)),
+                        Ordering::Greater,
+                        "{directions:?} {other:?}"
+                    );
+                    assert_eq!(
+                        rank_order(&objectives, ties, (b, &other), (a, &none)),
+                        Ordering::Less,
+                        "{directions:?} {other:?}"
+                    );
+                }
+                assert_eq!(
+                    rank_order(&objectives, ties, (a, &none), (b, &fault)),
+                    Ordering::Less
+                );
+            }
+        }
+    }
+}
+
+// trace: ENG-10 ENG-11 LIM-objectives
+#[test]
+fn each_of_as_many_objectives_as_the_ceiling_allows_decides_where_all_before_it_tie() {
+    let ids = (Id::new(1), Id::new(2));
+    for decides in 0..MAX_OBJECTIVES {
+        for direction in [MIN, MAX] {
+            // The objectives before the one that decides are in both
+            // directions, and those after it would decide the other way.
+            let mut directions = [MIN; MAX_OBJECTIVES];
+            for (at, place) in directions.iter_mut().enumerate() {
+                *place = if at % 2 == 0 { MAX } else { MIN };
+            }
+            directions[decides] = direction;
+            let objectives = objectives_of(&directions);
+            assert_eq!(objectives.len().get(), MAX_OBJECTIVES);
+
+            let mut smaller = [7.0; MAX_OBJECTIVES];
+            let mut larger = [7.0; MAX_OBJECTIVES];
+            larger[decides] = 8.0;
+            for at in decides + 1..MAX_OBJECTIVES {
+                // After the one that decides, each value favours the other
+                // fitness in the direction of its objective.
+                let (for_smaller, for_larger) = match directions[at] {
+                    Direction::Minimize => (9.0, 1.0),
+                    Direction::Maximize => (1.0, 9.0),
+                };
+                smaller[at] = for_smaller;
+                larger[at] = for_larger;
+            }
+            let expected = match direction {
+                Direction::Minimize => Ordering::Less,
+                Direction::Maximize => Ordering::Greater,
+            };
+            let (a, b) = (fitness(&smaller), fitness(&larger));
+            assert_eq!(
+                better(&objectives, &a, &b),
+                expected == Ordering::Less,
+                "{decides}"
+            );
+            assert_eq!(
+                better(&objectives, &b, &a),
+                expected == Ordering::Greater,
+                "{decides}"
+            );
+            let (a, b) = (Ok(a), Ok(b));
+            for ties in [Ties::Older, Ties::Newer] {
+                assert_eq!(
+                    rank_order(&objectives, ties, (ids.0, &a), (ids.1, &b)),
+                    expected,
+                    "{decides} {direction:?}"
+                );
+                assert_eq!(
+                    rank_order(&objectives, ties, (ids.1, &a), (ids.0, &b)),
+                    expected,
+                    "{decides} {direction:?}"
+                );
+            }
+        }
     }
 }
 
