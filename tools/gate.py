@@ -48,6 +48,7 @@ import re
 import stat
 import subprocess
 import sys
+import threading
 
 if sys.version_info < (3, 11):
     sys.exit("gate: Python 3.11 or later is needed, and this is %s" % platform.python_version())
@@ -77,10 +78,21 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CORE_CRATES = ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga")
 NO_STD_TARGET = "thumbv7em-none-eabihf"
 MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
-# Under the interpreter the reference generator of the tests is built as its
-# plain code. Built with the instructions of one kind of processor, one large
-# test of the 32-bit target runs out of addresses by itself (RFC 001, "Gates").
+# Under the interpreter the crate `chacha20` is built as its plain code. It is
+# the reference of the generator of gefe, and it is also the generator with
+# which the library for property tests draws its cases, in every crate. Built
+# with the instructions of one kind of processor, one large property test of
+# the 32-bit target runs out of addresses by itself (RFC 001, "Gates").
+#
+# The flag is passed on the command line and is declared to no compiler: a
+# name that is misspelled here would be ignored in silence. What shows that
+# it has an effect is that large test, which passes with it alone.
 MIRI_FLAGS = '--cfg chacha20_backend="soft"'
+# One test under the interpreter is ended after an hour, and counts as failed.
+# The longest took 17 minutes, on a machine that the guard had slowed down. A
+# test that never ends is not noticed by the interpreter, and would otherwise
+# never be named.
+MIRI_TEST_SECONDS = 60 * 60
 
 # The stress runs: one for each ceiling of a size (RFC 001, "Limits").
 STRESS_RUNS = ("population", "offspring", "tournament", "genotype-length", "objectives")
@@ -618,6 +630,7 @@ class Gate:
         self.compiler = None      # the version line of the compiler that this gate ran with
         self.env = None
         self.notes = []           # what the last line adds
+        self.asked_workspace = None  # what cargo says about the workspace, once it was asked
 
     # -- the toolchain ------------------------------------------------------
 
@@ -755,7 +768,9 @@ class Gate:
 
     def test_programs(self, package):
         """The test programs of a package, each as the options that select it alone."""
-        return test_programs(self.workspace(), package)
+        if self.asked_workspace is None:
+            self.asked_workspace = self.workspace()
+        return test_programs(self.asked_workspace, package)
 
     def packages(self):
         """The packages of the workspace: name -> (folder relative to the root, names it depends on)."""
@@ -991,71 +1006,141 @@ class Gate:
         files = [p for p in pinned.rglob("*") if p.is_file()] if pinned.is_dir() else []
         env = dict(self.env, RUSTFLAGS=MIRI_FLAGS)
         failures = []
-        for target in MIRI_TARGETS:
-            base = ["cargo", "miri", "test", "--locked", "--target", target]
-            passed = ignored = 0
-            for package in CORE_CRATES:
-                for program in self.test_programs(package):
-                    counted = self.each_in_a_process([*base, "-p", package, *program], [], env, failures)
-                    passed, ignored = passed + counted[0], ignored + counted[1]
-            # The examples of the documentation, which are small, in one call.
-            self.run([*base, "--doc", *sum((["-p", name] for name in CORE_CRATES), [])], env=env,
-                     what="the examples of the documentation under the interpreter for %s" % target)
-            ran = 0
-            for program in self.test_programs("joint-tests"):
-                ran += self.each_in_a_process([*base, "-p", "joint-tests", *program], [PINNED_MODULE], env,
-                                              failures)[0]
-            self.notes.append("%s: %d tests, %d ignored, %d pinned runs" % (target, passed, ignored, ran))
-            if not failures:
-                pinned_runs(ran, len(files), target)
+        try:
+            for target in MIRI_TARGETS:
+                base = ["cargo", "miri", "test", "--locked", "--target", target]
+                passed = ignored = 0
+                for package in CORE_CRATES:
+                    programs = self.test_programs(package)
+                    if not programs:
+                        # Its library is a test program, with or without a test in it.
+                        raise Failed("the package %s has no test program, so nothing of it would run" % package)
+                    for program in programs:
+                        counted = self.each_in_a_process([*base, "-p", package, *program], env, failures)
+                        passed, ignored = passed + counted[0], ignored + counted[1]
+                # The examples of the documentation, which are small, in one call.
+                asked = self.run([*base, "--doc", *sum((["-p", name] for name in CORE_CRATES), [])], env=env,
+                                 what="the examples of the documentation under the interpreter for %s" % target)
+                examples = examples_passed(asked.output, CORE_CRATES)
+                if examples is None:
+                    raise Failed("the examples of the documentation did not all run for %s: a heading "
+                                 "`Doc-tests` with a result that says ok is expected for each of %s"
+                                 % (target, ", ".join(CORE_CRATES)))
+                ran = left_out = 0
+                for program in self.test_programs("joint-tests"):
+                    counted = self.each_in_a_process([*base, "-p", "joint-tests", *program], env, failures,
+                                                     only=is_pinned_run)
+                    ran, left_out = ran + counted[0], left_out + counted[1]
+                self.notes.append("%s: %d tests passed, %d ignored, %d examples, %d pinned runs, "
+                                  "%d pinned runs ignored" % (target, passed, ignored, examples, ran, left_out))
+                if not failures:
+                    pinned_runs(ran, len(files), target)
+        except Failed as failed:
+            if failures:
+                raise Failed("%s; and before that, %s" % (failed, did_not_pass(failures)))
+            raise
         if failures:
-            raise Failed("%d tests did not pass under the interpreter, each in a process of its own: %s%s"
-                         % (len(failures), "; ".join(failures[:5]), "; and more" if len(failures) > 5 else ""))
+            raise Failed(did_not_pass(failures))
 
-    def quietly(self, command, env):
+    def quietly(self, command, env, *, limit=None, started=None):
         """Run a command whose output is read here and shown only where it failed."""
         try:
-            return child.run(command, env=env, cwd=self.root, capture=True, echo=False)
+            return child.run(command, env=env, cwd=self.root, capture=True, echo=False, limit=limit,
+                             started=started)
         except OSError as error:
             raise Failed("%s cannot be started: %s" % (command[0], error))
 
-    def each_in_a_process(self, program, filters, env, failures):
+    def listed(self, command, env, what):
+        """The names that a test program lists, where its own count agrees with them."""
+        asked = self.run(command, env=env, what=what)
+        names = listed_tests(asked.output)
+        if names is None:
+            raise Failed("%s was not understood: the names of the tests and the line that counts them "
+                         "do not agree" % what)
+        return names
+
+    def each_in_a_process(self, program, env, failures, only=None):
         """Run each test of one test program in a process of its own.
 
-        `program` is the call of cargo that selects the program. Returns how
+        `program` is the call of cargo that selects the program, and `only`
+        says which of its tests are meant, where not all are. Returns how
         many tests passed and how many are ignored, and adds each test that
-        did not pass to `failures`. Several run at a time: as many as the
-        guard allows on a developer's machine, and as the machine has cores
-        with --ci.
+        did not pass to `failures`. Several run at a time: half the cores of
+        a developer's machine, and all of them with --ci. This method lowers
+        no priority and watches no temperature: on a developer's machine the
+        whole gate is started through the guard (RFC 001, "Gates").
+
+        A request to end this script ends every test that runs, and starts
+        no further one.
         """
         what = " ".join(program[program.index("--target") + 1:])
         # The first call builds the program, and shows that.
-        asked = self.run([*program, "--", "--list", "--format", "terse", *filters], env=env,
-                         what="the list of the tests of %s" % what)
-        names = listed_tests(asked.output)
-        asked = self.run([*program, "--", "--list", "--format", "terse", "--ignored", *filters], env=env,
-                         what="the list of the ignored tests of %s" % what)
-        ignored = listed_tests(asked.output)
+        names = self.listed([*program, "--", "--list"], env, "the list of the tests of %s" % what)
+        ignored = self.listed([*program, "--", "--list", "--ignored"], env,
+                              "the list of the ignored tests of %s" % what)
         unknown = sorted(set(ignored) - set(names))
         if unknown:
             raise Failed("%s lists a test as ignored that it does not list: %s" % (what, unknown[0]))
+        if only is not None:
+            names, ignored = [n for n in names if only(n)], [n for n in ignored if only(n)]
         for name in ignored:
             say("ignored            %s" % name)
         names = [name for name in names if name not in set(ignored)]
         jobs = (os.cpu_count() or 1) if self.ci else heavy.jobs()
+        running, lock, ending = set(), threading.Lock(), threading.Event()
 
         def one(name):
-            return name, self.quietly([*program, "--", "--exact", name], env)
+            mine = []
+
+            def started(process):
+                with lock:
+                    running.add(process)
+                    mine.append(process)
+                if ending.is_set():
+                    child.end(process)
+            if ending.is_set():
+                return None
+            try:
+                return self.quietly([*program, "--", "--exact", name], env, limit=MIRI_TEST_SECONDS,
+                                    started=started)
+            finally:
+                with lock:
+                    running.difference_update(mine)
         passed = 0
-        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-            for name, outcome in pool.map(one, names):
-                if outcome.status == 0 and one_test_passed(outcome.output, name):
-                    passed += 1
-                    say("ok       %7.1f s  %s" % (outcome.seconds, name))
-                else:
-                    failures.append("%s (%s)" % (name, what))
-                    say("FAILED   %7.1f s  %s, with status %d:" % (outcome.seconds, name, outcome.status))
-                    say(outcome.output)
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=jobs)
+        waiting = {}
+        try:
+            waiting = {pool.submit(one, name): name for name in names}
+            while waiting:
+                # A wait that returns, so that a request to end this script is seen here.
+                done, _ = concurrent.futures.wait(waiting, timeout=0.5,
+                                                  return_when=concurrent.futures.FIRST_COMPLETED)
+                for future in done:
+                    name, outcome = waiting.pop(future), future.result()
+                    if outcome.ended:
+                        failures.append("%s (%s), ended after %d minutes" % (name, what, MIRI_TEST_SECONDS // 60))
+                        say("ENDED    %7.1f s  %s, which did not end by itself:" % (outcome.seconds, name))
+                        say(outcome.output)
+                    elif outcome.status == 0 and one_test_passed(outcome.output, name):
+                        passed += 1
+                        say("ok       %7.1f s  %s" % (outcome.seconds, name))
+                    else:
+                        failures.append("%s (%s)" % (name, what))
+                        say("FAILED   %7.1f s  %s, with status %d:" % (outcome.seconds, name, outcome.status))
+                        say(outcome.output)
+                        say("to run it alone: RUSTFLAGS='%s' %s -- --exact '%s'"
+                            % (MIRI_FLAGS, " ".join(program), name))
+        except BaseException:
+            ending.set()
+            for future in waiting:
+                future.cancel()
+            with lock:
+                left = list(running)
+            for process in left:
+                child.end(process)
+            raise
+        finally:
+            pool.shutdown(wait=True)
         return passed, len(ignored)
 
     def latest(self):
@@ -1178,11 +1263,32 @@ def pinned_runs(ran, files, target):
     return ran
 
 
+def did_not_pass(failures):
+    """The tests that did not pass under the interpreter, as the last message of the gate names them."""
+    return ("%d tests did not pass under the interpreter, each in a process of its own: %s%s"
+            % (len(failures), "; ".join(failures[:5]), "; and more" if len(failures) > 5 else ""))
+
+
+def is_pinned_run(name):
+    """Whether a test of the helper package is a pinned run: a test of a module `pinned`."""
+    return PINNED_MODULE.rstrip(":") in name.split("::")[:-1]
+
+
+LIBRARY_KINDS = {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
+
+
 def test_programs(workspace, package):
     """The test programs of a package of the workspace, each as the options of cargo that select it alone.
 
     They are what `cargo test` runs for the package: its library, its
-    programs and its integration tests, where each is tested at all.
+    programs and its integration tests, where each is tested at all. A
+    tested target of another kind, such as an example that its manifest
+    marks as tested, is refused and not passed over.
+
+    Two cases end loudly by themselves. An integration test that needs a
+    feature which is off fails where it is selected by name, although
+    `cargo test` would skip it. A target without the test harness knows no
+    list, and is refused by the reading of its list.
     """
     members = set(workspace["workspace_members"])
     found = [one for one in workspace["packages"] if one["id"] in members and one["name"] == package]
@@ -1190,30 +1296,77 @@ def test_programs(workspace, package):
         raise Failed("the workspace has no package %s, so its tests cannot run" % package)
     programs = []
     for target in found[0]["targets"]:
-        if not target.get("test"):
+        if "test" not in target:
+            raise Failed("cargo does not say whether the target %s of %s is tested" % (target["name"], package))
+        if not target["test"]:
             continue
         kinds = set(target["kind"])
-        if kinds & {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}:
+        if kinds & LIBRARY_KINDS:
             programs.append(["--lib"])
         elif kinds == {"bin"}:
             programs.append(["--bin", target["name"]])
         elif kinds == {"test"}:
             programs.append(["--test", target["name"]])
+        else:
+            raise Failed("the target %s of %s is tested, and of a kind that the interpreter gate does not "
+                         "know: %s" % (target["name"], package, ", ".join(sorted(kinds))))
     return sorted(programs)
 
 
 def listed_tests(output):
-    """The names of the tests in what a test program lists in its short form."""
+    """The names of the tests in what a test program lists, or None where the list is not understood.
+
+    A list ends with a line that counts its tests. Where that line is
+    missing, or counts another number than the names that were read, the
+    form of the list is not the one that is read here, and a program with
+    tests would look like one without.
+    """
     ending = ": test"
-    return [line[:-len(ending)] for line in output.splitlines() if line.endswith(ending)]
+    names = [line[:-len(ending)] for line in output.splitlines() if line.endswith(ending)]
+    counted = re.findall(r"^(\d+) tests?, \d+ benchmarks?$", output, re.M)
+    if len(counted) != 1 or int(counted[0]) != len(names) or "" in names:
+        return None
+    return names
 
 
 def one_test_passed(output, name):
-    """Whether what a test program wrote shows that the test `name` ran alone, and passed."""
+    """Whether what a test program wrote shows that the test `name` ran alone, and passed.
+
+    The name is held by the start of its line, and the result by the result
+    line. Under the interpreter the name is written before the test runs, so
+    whatever the test or the interpreter writes stands between the name and
+    the word `ok`. A test that has to panic has a note after its name.
+    """
     results = re.findall(r"^test result: (.*)$", output, re.M)
+    named = re.findall(r"^test %s(?: - should panic)? \.\.\. " % re.escape(name), output, re.M)
     return (len(results) == 1
             and results[0].startswith("ok. 1 passed; 0 failed; 0 ignored;")
-            and re.search(r"^test %s \.\.\. ok$" % re.escape(name), output, re.M) is not None)
+            and len(named) == 1)
+
+
+def examples_passed(output, crates):
+    """The number of examples of the documentation that passed, or None where not every crate ran its own.
+
+    The status of the call says that nothing failed. It does not say that
+    anything ran: for a target that is not the machine's own, the examples
+    were skipped without a failure for a long time.
+    """
+    passed = {}
+    crate = None
+    for line in output.splitlines():
+        heading = re.match(r"^\s*Doc-tests (\S+)$", line)
+        if heading:
+            crate = heading.group(1)
+            passed.setdefault(crate, [])
+            continue
+        result = re.match(r"^test result: (\S+) (\d+) passed; (\d+) failed;", line)
+        if result and crate is not None:
+            if result.group(1) != "ok." or result.group(3) != "0":
+                return None
+            passed[crate].append(int(result.group(2)))
+    if any(not passed.get(name.replace("-", "_")) for name in crates):
+        return None
+    return sum(sum(numbers) for numbers in passed.values())
 
 
 def mutants_found(output):
