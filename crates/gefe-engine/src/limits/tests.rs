@@ -311,6 +311,28 @@ fn the_target_is_compared_with_the_champion_and_not_with_the_population() {
     for report in &all {
         assert_eq!(limits.check(report), Some(StopReason::TargetReached));
     }
+
+    // A search that does not keep its best: the champion of generation 0
+    // has left the population, whose best is worse than the target.
+    let objectives = Objectives::single(minimized());
+    let of = |id: u64, value: f64| Individual::new(Id::new(id), 0, &[], (), Fitness::new(&[value]));
+    let (champion, other) = (of(0, 1.0), of(1, 5.0));
+    let counts = |evaluation: &Individual<()>| {
+        BatchCounts::check(&objectives, &[()], &[evaluation.evaluation().clone()]).unwrap()
+    };
+    let ranked = |one: &Individual<()>| Ranking::sort(&objectives, Ties::Older, vec![one.clone()]);
+    let first =
+        GenerationReport::first(counts(&champion), &ranked(&champion), Some(&champion), 1).unwrap();
+    let later = first
+        .next(counts(&other), &ranked(&other), Some(&champion), 1)
+        .unwrap();
+    assert_eq!(later.population().best(), Some(5.0));
+    assert_eq!(later.champion().map(|held| held.value()), Some(1.0));
+    assert_eq!(limits.check(&later), Some(StopReason::TargetReached));
+    // And the other way round: a target that the population alone would
+    // not tell from one that is reached is not reached by the champion.
+    let stricter = Limits::through_generation(9).target(0.5).unwrap();
+    assert_eq!(stricter.check(&later), None);
 }
 
 // trace: ENG-07 LIM-generations
@@ -595,7 +617,9 @@ fn seen() -> Seen {
 }
 
 /// The slow statement of what the limits decide, in numbers that are wide
-/// enough for every sum.
+/// enough for every sum. It has the conditions in the order of the code, so
+/// it notices a sum that overflows and a comparison that is changed, and
+/// not an order that is wrong in both: the test of the order holds that.
 fn slow_decision(limits: &Limits, seen: &Seen) -> Option<StopReason> {
     let target_holds = match (limits.target_value(), seen.champion) {
         (Some(target), Some(value)) => match seen.direction {

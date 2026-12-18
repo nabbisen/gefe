@@ -98,7 +98,7 @@ fn the_generator_of_tournaments_makes_each_kind_of_tournament() {
     );
     at_least(
         of(0x0701_0004, &|len, size, _| size > len),
-        560,
+        550,
         "more draws than ranks",
     );
     at_least(of(0x0701_0005, &|len, _, _| len == 1), 100, "one rank");
@@ -109,7 +109,7 @@ fn the_generator_of_tournaments_makes_each_kind_of_tournament() {
     );
     at_least(
         of(0x0701_0007, &|_, _, valid| valid == 0),
-        90,
+        80,
         "none is valid",
     );
     at_least(

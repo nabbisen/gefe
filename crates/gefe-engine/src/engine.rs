@@ -12,6 +12,7 @@ use gefe_core::{
 };
 
 use crate::scheme::{Config, Scheme, Sizes};
+use crate::wide;
 
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,8 @@ mod tests;
 // The checks of the engine, as the error `BrokenInvariant` carries them.
 // Each is a sentence that says what has to hold.
 const SELECTION: &str = "the selection chooses each parent from a population that is not empty";
+// The identifier after those of a batch has to exist, so the largest 64-bit
+// number is never given: a run has one identifier fewer than there are.
 const IDENTIFIERS: &str = "the identifiers of a run do not run out";
 const LINEAGE: &str = "each child of a batch has the parents that the variation asked for";
 const COUNTER: &str = "a report has the number of the generation that the engine counted";
@@ -64,7 +67,10 @@ const COLLECTOR: &str = "the collector returns from every offer";
 /// of its slot. For a child, the selection draws from the stream of the
 /// child's slot, once for each parent, and the variation then draws from
 /// the same stream. So a run is the same whenever it is repeated with the
-/// same seed, the same settings and the same parts, on every platform.
+/// same seed, the same settings, the same parts and the same evaluations,
+/// on every platform: no draw and no label of a stream depends on the width
+/// of a pointer. The conformance values of the streams, and the pinned runs
+/// of the joint tests, are what holds that.
 ///
 /// # What an engine holds
 ///
@@ -356,7 +362,7 @@ where
             let slots = self.sizes.population.get();
             let mut batch = Vec::with_capacity(slots);
             for slot in 0..slots {
-                let mut rng = key.derive(slot as u64).stream();
+                let mut rng = key.derive(wide(slot)).stream();
                 batch.push(self.init.init(&mut rng));
             }
             return Ok(Pending {
@@ -375,7 +381,7 @@ where
         let mut lineage = Vec::new();
         let mut others: Vec<&G> = Vec::new();
         for slot in 0..slots {
-            let mut rng = key.derive(slot as u64).stream();
+            let mut rng = key.derive(wide(slot)).stream();
             // The first parent, and then the others, one after the other.
             let Some(first) = self.population.choose(&self.select, &mut rng) else {
                 return Err(ProtocolError::broken_invariant(SELECTION));

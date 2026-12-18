@@ -142,7 +142,11 @@ fn an_engine_of_parts_that_are_not_sent_is_not_sent() {
 fn the_public_types_are_copied_or_cloned_as_the_design_says() {
     // (the type, whether it can be cloned, whether it can be copied)
     let asked = [
-        // Plain data is copied.
+        // A type that is copied, so that the question can be answered with
+        // yes.
+        ("Ties", Asked::<Ties>::CLONE, Asked::<Ties>::COPY),
+        // Settings are cloned, and not copied: a later version can give
+        // them a field that cannot be.
         ("Config", Asked::<Config>::CLONE, Asked::<Config>::COPY),
         ("Scheme", Asked::<Scheme>::CLONE, Asked::<Scheme>::COPY),
         (
@@ -184,9 +188,10 @@ fn the_public_types_are_copied_or_cloned_as_the_design_says() {
         ),
     ];
     let expected = [
-        ("Config", true, true),
-        ("Scheme", true, true),
-        ("Tournament", true, true),
+        ("Ties", true, true),
+        ("Config", true, false),
+        ("Scheme", true, false),
+        ("Tournament", true, false),
         ("Limits", true, false),
         ("Cross<Part, Part>", true, false),
         ("MutateOnly<Part>", true, false),
@@ -236,7 +241,7 @@ fn an_engine_of_a_callers_own_parts_is_a_search_of_any_genotype() {
     let config = Config::new(3, Scheme::Generational { elites: 1 }, Ties::Older);
     let local = || Local(Rc::new(0));
     let engine = Engine::with_collector(
-        config,
+        config.clone(),
         objectives.clone(),
         Seed(1),
         local(),

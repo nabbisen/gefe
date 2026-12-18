@@ -353,7 +353,7 @@ fn ids(individuals: &[Individual<()>]) -> Vec<u64> {
 /// The identifiers of the next population, in its order, and of those that
 /// leave, sorted.
 fn formed(
-    scheme: Scheme,
+    scheme: &Scheme,
     population: usize,
     current: &[(u64, f64)],
     born: &[(u64, f64)],
@@ -380,7 +380,7 @@ fn in_generation_0_every_scheme_ranks_the_batch() {
         Scheme::Comma { offspring: 9 },
     ] {
         assert_eq!(
-            formed(scheme, 4, &[], &born),
+            formed(&scheme, 4, &[], &born),
             ([1, 3, 0, 2].to_vec(), Vec::new())
         );
     }
@@ -394,7 +394,7 @@ fn generational_keeps_its_first_elites_and_all_offspring() {
     let born = [(4, 3.0), (5, 0.5), (6, 9.0)];
     let scheme = Scheme::Generational { elites: 1 };
     assert_eq!(
-        formed(scheme, 4, &current, &born),
+        formed(&scheme, 4, &current, &born),
         ([5, 0, 4, 6].to_vec(), [1, 2, 3].to_vec())
     );
 
@@ -403,7 +403,7 @@ fn generational_keeps_its_first_elites_and_all_offspring() {
     let worse = [(4, 7.0), (5, 6.0), (6, 9.0), (7, f64::NAN)];
     let scheme = Scheme::Generational { elites: 0 };
     assert_eq!(
-        formed(scheme, 4, &current, &worse),
+        formed(&scheme, 4, &current, &worse),
         ([5, 4, 6, 7].to_vec(), [0, 1, 2, 3].to_vec())
     );
 
@@ -411,7 +411,7 @@ fn generational_keeps_its_first_elites_and_all_offspring() {
     let better = [(4, 0.1), (5, 0.2)];
     let scheme = Scheme::Generational { elites: 2 };
     assert_eq!(
-        formed(scheme, 4, &current, &better),
+        formed(&scheme, 4, &current, &better),
         ([4, 5, 0, 1].to_vec(), [2, 3].to_vec())
     );
 }
@@ -423,7 +423,7 @@ fn plus_keeps_the_best_of_the_population_and_the_offspring_together() {
     let born = [(4, 3.0), (5, 0.5), (6, 9.0)];
     let scheme = Scheme::Plus { offspring: 3 };
     assert_eq!(
-        formed(scheme, 4, &current, &born),
+        formed(&scheme, 4, &current, &born),
         ([5, 0, 1, 4].to_vec(), [2, 3, 6].to_vec())
     );
 
@@ -431,12 +431,12 @@ fn plus_keeps_the_best_of_the_population_and_the_offspring_together() {
     let worse = [(4, 7.0), (5, f64::NAN)];
     let scheme = Scheme::Plus { offspring: 2 };
     assert_eq!(
-        formed(scheme, 4, &current, &worse),
+        formed(&scheme, 4, &current, &worse),
         ([0, 1, 2, 4].to_vec(), [3, 5].to_vec())
     );
     let scheme = Scheme::Plus { offspring: 1 };
     assert_eq!(
-        formed(scheme, 4, &current, &[(4, f64::NAN)]),
+        formed(&scheme, 4, &current, &[(4, f64::NAN)]),
         ([0, 1, 2, 3].to_vec(), [4].to_vec())
     );
 }
@@ -449,14 +449,14 @@ fn comma_keeps_the_best_of_the_offspring_alone() {
     let scheme = Scheme::Comma { offspring: 4 };
     // The whole population leaves, though each of it is better.
     assert_eq!(
-        formed(scheme, 2, &current, &born),
+        formed(&scheme, 2, &current, &born),
         ([3, 5].to_vec(), [0, 1, 2, 4].to_vec())
     );
 
     // As many offspring as the population: they are the next one.
     let scheme = Scheme::Comma { offspring: 2 };
     assert_eq!(
-        formed(scheme, 2, &current, &[(2, 9.0), (3, 8.0)]),
+        formed(&scheme, 2, &current, &[(2, 9.0), (3, 8.0)]),
         ([3, 2].to_vec(), [0, 1].to_vec())
     );
 }
@@ -475,7 +475,7 @@ fn an_individual_is_in_the_next_population_or_leaves_and_never_both_or_neither()
         (Scheme::Comma { offspring: 5 }, 5),
     ] {
         let born = &born[..offspring];
-        let (next, leaving) = formed(scheme, 5, &current, born);
+        let (next, leaving) = formed(&scheme, 5, &current, born);
         assert_eq!(next.len(), 5, "{scheme:?}");
         let mut all: Vec<u64> = next.into_iter().chain(leaving).collect();
         all.sort_unstable();

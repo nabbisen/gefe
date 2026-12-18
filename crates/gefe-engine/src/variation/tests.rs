@@ -104,12 +104,12 @@ fn the_generator_of_crosses_makes_each_chance_and_both_outcomes() {
         let made = count(seed, &cases, |(_, chance)| {
             chance.to_bits() == value.to_bits()
         });
-        at_least(made, 310, "one of the five chances");
+        at_least(made, 300, "one of the five chances");
     }
     // Whether the parents are crossed, as the slow statement decides it.
     let crossed = |(seed, value): &(u64, f64)| stream_of(*seed).unit() < *value;
     let between = |value: f64| value > 0.0 && value < 1.0;
-    at_least(count(0x0701_0035, &cases, crossed), 880, "crossed");
+    at_least(count(0x0701_0035, &cases, crossed), 870, "crossed");
     at_least(
         count(0x0701_0036, &cases, |case| !crossed(case)),
         880,

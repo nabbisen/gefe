@@ -4,6 +4,8 @@ use core::num::NonZeroUsize;
 
 use gefe_core::{ConfigError, Rank, RankingView, Rng, Select};
 
+use crate::wide;
+
 #[cfg(test)]
 mod tests;
 
@@ -32,7 +34,7 @@ pub const MAX_TOURNAMENT_SIZE: usize = 65_536;
 /// assert_eq!(tournament.size(), 2);
 /// # Ok::<(), gefe_core::ConfigError>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Tournament {
     size: NonZeroUsize,
 }
@@ -52,7 +54,7 @@ impl Tournament {
         if size > MAX_TOURNAMENT_SIZE {
             return Err(ConfigError::above_ceiling(
                 "size",
-                MAX_TOURNAMENT_SIZE as u64,
+                wide(MAX_TOURNAMENT_SIZE),
             ));
         }
         Ok(Tournament { size: checked })

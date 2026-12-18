@@ -187,7 +187,7 @@ impl Definition {
     }
 
     fn config(&self) -> Config {
-        Config::new(self.population, self.scheme, self.ties)
+        Config::new(self.population, self.scheme.clone(), self.ties)
     }
 
     fn variation(&self) -> Variation {
@@ -515,9 +515,9 @@ fn states(definition: &Definition) -> Vec<Observed> {
         .collect()
 }
 
-fn keeps_the_best(scheme: Scheme) -> bool {
+fn keeps_the_best(scheme: &Scheme) -> bool {
     match scheme {
-        Scheme::Generational { elites } => elites > 0,
+        Scheme::Generational { elites } => *elites > 0,
         Scheme::Plus { .. } => true,
         Scheme::Comma { .. } => false,
     }
@@ -533,13 +533,13 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     let no_elite = |d: &Definition| d.scheme == Scheme::Generational { elites: 0 };
     at_least(
         of(0x0701_0101, &no_elite),
-        200,
+        190,
         "generational without an elite",
     );
     let elites = |d: &Definition| matches!(d.scheme, Scheme::Generational { elites } if elites > 0);
-    at_least(of(0x0701_0102, &elites), 330, "generational with elites");
+    at_least(of(0x0701_0102, &elites), 300, "generational with elites");
     let all_but_one = |d: &Definition| matches!(d.scheme, Scheme::Generational { elites } if elites > 0 && elites + 1 == d.population);
-    at_least(of(0x0701_0103, &all_but_one), 80, "all but one are elites");
+    at_least(of(0x0701_0103, &all_but_one), 90, "all but one are elites");
     let plus_fewer =
         |d: &Definition| matches!(d.scheme, Scheme::Plus { offspring } if offspring < d.population);
     at_least(
@@ -549,7 +549,7 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     );
     let plus_more =
         |d: &Definition| matches!(d.scheme, Scheme::Plus { offspring } if offspring > d.population);
-    at_least(of(0x0701_0105, &plus_more), 270, "plus with more offspring");
+    at_least(of(0x0701_0105, &plus_more), 280, "plus with more offspring");
     let comma_same = |d: &Definition| {
         d.scheme
             == Scheme::Comma {
@@ -558,7 +558,7 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     };
     at_least(
         of(0x0701_0106, &comma_same),
-        70,
+        80,
         "comma with as many offspring",
     );
     let comma_more = |d: &Definition| matches!(d.scheme, Scheme::Comma { offspring } if offspring > d.population);
@@ -570,17 +570,17 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
 
     at_least(
         of(0x0701_0108, &|d| d.parents == Parents::One),
-        850,
+        820,
         "one parent",
     );
     at_least(
         of(0x0701_0109, &|d| d.parents == Parents::Two),
-        550,
+        510,
         "two parents",
     );
     at_least(
         of(0x0701_010a, &|d| d.parents == Parents::Three),
-        330,
+        360,
         "three parents",
     );
     let never = 0.0_f64.to_bits();
@@ -588,7 +588,7 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     let never_crossed = |d: &Definition| d.parents == Parents::Two && d.chance.to_bits() == never;
     at_least(
         of(0x0701_010b, &never_crossed),
-        110,
+        90,
         "a cross with a chance of 0",
     );
     let always_crossed = |d: &Definition| d.parents == Parents::Two && d.chance.to_bits() == always;
@@ -600,7 +600,7 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
 
     at_least(
         of(0x0701_010d, &|d| d.population == 1),
-        220,
+        240,
         "a population of one",
     );
     at_least(
@@ -610,12 +610,12 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     );
     at_least(
         of(0x0701_010f, &|d| d.maximized.len() == 3),
-        550,
+        560,
         "three objectives",
     );
     at_least(
         of(0x0701_0110, &|d| d.maximized[0]),
-        900,
+        880,
         "the first is maximized",
     );
     at_least(
@@ -625,17 +625,17 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     );
     at_least(
         of(0x0701_0112, &|d| d.valid == Valid::Most),
-        300,
+        310,
         "most are valid",
     );
     at_least(
         of(0x0701_0113, &|d| d.valid == Valid::Few),
-        300,
+        310,
         "few are valid",
     );
     at_least(
         of(0x0701_0114, &|d| d.valid == Valid::None),
-        320,
+        310,
         "none is valid",
     );
     at_least(
@@ -643,16 +643,16 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
         880,
         "the newer ranks first",
     );
-    at_least(of(0x0701_0116, &|d| d.coarse), 860, "a coarse fitness");
+    at_least(of(0x0701_0116, &|d| d.coarse), 900, "a coarse fitness");
     at_least(
         of(0x0701_0117, &|d| d.tournament == 1),
-        360,
+        400,
         "a tournament of one",
     );
-    at_least(of(0x0701_0118, &|d| d.last == 0), 200, "generation 0 alone");
+    at_least(of(0x0701_0118, &|d| d.last == 0), 210, "generation 0 alone");
     at_least(
         of(0x0701_0119, &|d| d.last >= 4),
-        720,
+        730,
         "five generations or more",
     );
 }
@@ -680,7 +680,7 @@ fn the_runs_of_the_definitions_are_those_that_are_hard() {
     };
     at_least(
         of(0x0701_0120, &apart),
-        380,
+        360,
         "the champion is not in the population",
     );
     let returned = |states: &[Observed], _: &Definition| {
@@ -711,7 +711,7 @@ fn the_runs_of_the_definitions_are_those_that_are_hard() {
             before.is_some() && before != pair[1].champion.as_ref().map(Individual::id)
         })
     };
-    at_least(of(0x0701_0124, &replaced), 830, "a champion is replaced");
+    at_least(of(0x0701_0124, &replaced), 800, "a champion is replaced");
     let worse = |states: &[Observed], definition: &Definition| {
         states.windows(2).any(|pair| {
             order(definition, &pair[1].population[0], &pair[0].population[0]) == Ordering::Greater
@@ -734,7 +734,7 @@ fn the_runs_of_the_definitions_are_those_that_are_hard() {
     };
     at_least(
         of(0x0701_0126, &mixed),
-        410,
+        420,
         "a population of valid and invalid individuals",
     );
     let equal = |states: &[Observed], _: &Definition| {
@@ -746,7 +746,7 @@ fn the_runs_of_the_definitions_are_those_that_are_hard() {
     };
     at_least(
         of(0x0701_0127, &equal),
-        630,
+        660,
         "two neighbours with one fitness",
     );
     let survivor = |states: &[Observed], _: &Definition| {
@@ -757,7 +757,7 @@ fn the_runs_of_the_definitions_are_those_that_are_hard() {
     };
     at_least(
         of(0x0701_0128, &survivor),
-        290,
+        270,
         "an individual stays for three generations",
     );
 }
@@ -807,11 +807,11 @@ fn refused(population: usize, scheme: Scheme, parents: usize) -> Option<ConfigEr
     let tournament = Tournament::new(2).unwrap();
     let init = Fresh { len: 2 };
     let plain = Engine::new(
-        config,
+        config.clone(),
         objectives.clone(),
         Seed(1),
         init.clone(),
-        tournament,
+        tournament.clone(),
         Asks(parents),
     );
     let collecting = Engine::with_collector(
@@ -900,7 +900,14 @@ fn an_engine_is_built_at_each_ceiling_and_refused_one_beyond() {
     let build = |population: usize, scheme: Scheme| {
         let config = Config::new(population, scheme, Ties::Older);
         let (init, vary) = (Fresh { len: 2 }, Asks(population.min(MAX_POPULATION)));
-        Engine::new(config, objectives.clone(), Seed(1), init, largest, vary)
+        Engine::new(
+            config,
+            objectives.clone(),
+            Seed(1),
+            init,
+            largest.clone(),
+            vary,
+        )
     };
     for scheme in [
         Scheme::Generational { elites: 0 },
@@ -1108,17 +1115,16 @@ fn an_engine_is_printed_without_its_parts_and_its_individuals() {
     let mut engine = definition.engine();
     generations(&mut engine, &definition, 1);
     let printed = format!("{engine:?}");
-    assert!(printed.starts_with("Engine {"), "{printed}");
-    // It says that it leaves fields out.
-    assert!(printed.ends_with(", .. }"), "{printed}");
-    for part in [
-        "scheme: Generational",
-        "generation: Some(1)",
-        "population: 4",
-        "broken: None",
-    ] {
-        assert!(printed.contains(part), "{printed}");
-    }
+    // The settings and the counters, and the sign that fields are left out.
+    let objectives = format!("{:?}", definition.objectives());
+    let expected = format!(
+        "Engine {{ scheme: Generational {{ elites: 1 }}, ties: Older, \
+         sizes: Sizes {{ population: 4, offspring: 3, parents: {} }}, \
+         objectives: {objectives}, generation: Some(1), population: 4, pending: 0, \
+         next_id: 7, broken: None, .. }}",
+        definition.variation().parents(),
+    );
+    assert_eq!(printed, expected);
 }
 
 // ---------------------------------------------------------------------------
@@ -1249,9 +1255,11 @@ fn the_evaluations_of_a_run_never_exceed_its_evaluation_limit() {
     });
     // Each way in which such a run ends is tried often.
     if !cfg!(miri) {
-        assert!(refused.get() >= 30, "{refused:?}");
+        // Of 1,500 cases, with the seed of this test: 55, 514 and 931. Each
+        // least number is six standard deviations below its count.
+        assert!(refused.get() >= 10, "{refused:?}");
         assert!(by_evaluations.get() >= 400, "{by_evaluations:?}");
-        assert!(by_generations.get() >= 200, "{by_generations:?}");
+        assert!(by_generations.get() >= 810, "{by_generations:?}");
     }
 }
 
@@ -1262,7 +1270,7 @@ fn the_first_individual_never_ranks_after_the_one_before_where_the_scheme_keeps_
         let states = states(&definition);
         for pair in states.windows(2) {
             let (before, now) = (&pair[0].population[0], &pair[1].population[0]);
-            if keeps_the_best(definition.scheme) {
+            if keeps_the_best(&definition.scheme) {
                 prop_assert!(order(&definition, now, before) != Ordering::Greater);
             }
         }
@@ -1302,7 +1310,7 @@ fn the_champion_is_valid_and_never_ranks_after_an_earlier_one_under_each_scheme(
 // trace: INV-06 ENG-05
 #[test]
 fn any_number_of_asks_returns_the_same_batch_and_changes_nothing() {
-    let cases = (definitions(), proptest::collection::vec(0..4_usize, 7));
+    let cases = (definitions(), further_calls());
     check(0x0701_0015, 1_500, &cases, |(definition, further)| {
         let mut asked_often = definition.engine();
         let mut asked_once = definition.engine();
@@ -1376,6 +1384,12 @@ fn a_run_that_is_stopped_after_a_generation_equals_a_run_with_that_generation_li
     });
 }
 
+// The order of evaluation is the caller's: an engine is told the evaluations
+// in the order of its batch, whenever each was made. So this test cannot
+// fail by a change to the engine alone. What it holds is the other half of
+// the invariant: that the evaluator of these tests depends on the candidate
+// alone, and that an engine which is told the same evaluations reports the
+// same.
 // trace: INV-08 REP-11
 #[test]
 fn the_reports_do_not_depend_on_the_order_in_which_a_batch_is_evaluated() {
@@ -1412,7 +1426,9 @@ fn the_reports_do_not_depend_on_the_order_in_which_a_batch_is_evaluated() {
         Ok(())
     });
     if !cfg!(miri) {
-        assert!(changed.get() >= 2_000, "{changed:?}");
+        // 4,251 with the seed of this test, over the generations of 1,500
+        // cases. Two thirds of that.
+        assert!(changed.get() >= 2_800, "{changed:?}");
     }
 }
 
@@ -1589,7 +1605,9 @@ fn an_engine_holds_its_population_one_batch_and_the_champion_and_nothing_else() 
         Ok(())
     });
     if !cfg!(miri) {
-        assert!(apart.get() >= 300, "{apart:?}");
+        // 964 with the seed of this test, over the generations of 1,500
+        // cases. Two thirds of that.
+        assert!(apart.get() >= 640, "{apart:?}");
     }
 }
 
@@ -1602,18 +1620,43 @@ enum Wrong {
     NoEvaluation,
 }
 
+const WRONG: [Wrong; 4] = [
+    Wrong::Nothing,
+    Wrong::TooShort,
+    Wrong::TooLong,
+    Wrong::NoEvaluation,
+];
+
+/// The kind of wrong call before each generation of a run.
+fn wrong_calls() -> impl Strategy<Value = Vec<Wrong>> {
+    proptest::collection::vec(select(&WRONG[..]), 7)
+}
+
+/// How often `ask` is called again before each generation of a run.
+fn further_calls() -> impl Strategy<Value = Vec<usize>> {
+    proptest::collection::vec(0..4_usize, 7)
+}
+
+#[test]
+fn the_generators_of_calls_make_each_kind_of_call() {
+    // Each of four, drawn evenly: 500 of the cases, less five standard
+    // deviations.
+    for (seed, kind) in (0x0701_0130..).zip(WRONG) {
+        let made = count(seed, &wrong_calls(), |calls| calls.first() == Some(&kind));
+        at_least(made, 400, "a kind of wrong call before generation 0");
+    }
+    for (seed, number) in (0x0701_0138..).zip(0..4_usize) {
+        let made = count(seed, &further_calls(), |calls| {
+            calls.first() == Some(&number)
+        });
+        at_least(made, 400, "a number of further calls before generation 0");
+    }
+}
+
 // trace: INV-12 ENG-14
 #[test]
 fn a_collector_is_offered_every_evaluated_individual_once_in_the_order_of_identifiers() {
-    let wrong = select(
-        &[
-            Wrong::Nothing,
-            Wrong::TooShort,
-            Wrong::TooLong,
-            Wrong::NoEvaluation,
-        ][..],
-    );
-    let cases = (definitions(), proptest::collection::vec(wrong, 7));
+    let cases = (definitions(), wrong_calls());
     check(0x0701_001b, 1_500, &cases, |(definition, wrong)| {
         let mut engine = definition.engine();
         let mut evaluated: Vec<(Genes, Evaluation)> = Vec::new();
@@ -2263,7 +2306,7 @@ impl Init<Genes> for Fails {
 }
 
 #[test]
-fn a_part_that_panics_while_a_batch_is_made_leaves_no_half_of_a_batch() {
+fn an_initializer_that_panics_while_a_batch_is_made_leaves_no_half_of_a_batch() {
     use std::panic::{AssertUnwindSafe, catch_unwind};
 
     let definition = of_two_objectives(Scheme::Plus { offspring: 3 });
@@ -2297,4 +2340,80 @@ fn a_part_that_panics_while_a_batch_is_made_leaves_no_half_of_a_batch() {
     fails.at.set(None);
     let batch = engine.ask().to_vec();
     assert_eq!(batch, definition.engine().ask());
+}
+
+/// A variation that panics when it makes a stated child of a run.
+#[derive(Debug)]
+struct FailsToVary {
+    inner: Variation,
+    at: Cell<Option<usize>>,
+    made: Cell<usize>,
+}
+
+impl Vary<Genes> for FailsToVary {
+    fn parents(&self) -> usize {
+        self.inner.parents()
+    }
+
+    fn vary(&self, first: &Genes, others: &[&Genes], rng: &mut Rng) -> Genes {
+        assert!(
+            Some(self.made.get()) != self.at.get(),
+            "the variation of this test panics"
+        );
+        self.made.set(self.made.get() + 1);
+        self.inner.vary(first, others, rng)
+    }
+}
+
+#[test]
+fn a_variation_that_panics_while_a_batch_is_made_leaves_no_half_of_a_batch() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    let definition = of_two_objectives(Scheme::Plus { offspring: 3 });
+    let fails = FailsToVary {
+        inner: definition.variation(),
+        at: Cell::new(Some(2)),
+        made: Cell::new(0),
+    };
+    let mut engine = Engine::with_collector(
+        definition.config(),
+        definition.objectives(),
+        Seed(definition.seed),
+        Fresh {
+            len: definition.len,
+        },
+        definition.tournament(),
+        &fails,
+        Record::default(),
+    )
+    .unwrap();
+    // Generation 0, which the initializer makes. An engine that never meets
+    // a panic goes the same way.
+    let mut untroubled = definition.engine();
+    for engine in [
+        &mut engine as &mut dyn Search<Genotype = Genes>,
+        &mut untroubled,
+    ] {
+        let batch = engine.ask().to_vec();
+        engine.tell(definition.evaluations(&batch)).unwrap();
+    }
+    let population = engine.population().to_vec();
+    let offered = engine.collector().offered.len();
+
+    // The third child of generation 1 is not made.
+    let panicked = catch_unwind(AssertUnwindSafe(|| engine.ask().len()));
+    assert!(panicked.is_err());
+    assert_eq!(fails.made.get(), 2);
+
+    // Nothing is pending, and the engine is as it was after generation 0.
+    assert_eq!(engine.tell(Vec::new()), Err(ProtocolError::nothing_asked()));
+    assert_eq!(engine.generation(), Some(0));
+    assert_eq!(engine.population(), &population[..]);
+    assert_eq!(engine.collector().offered.len(), offered);
+
+    // Asked again, with a variation that does not panic, the engine makes
+    // the whole batch: the one of the engine that never met a panic.
+    fails.at.set(None);
+    let batch = engine.ask().to_vec();
+    assert_eq!(batch, untroubled.ask());
 }

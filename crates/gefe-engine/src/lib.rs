@@ -37,6 +37,12 @@ mod scheme;
 mod tournament;
 mod variation;
 
+/// A length as a 64-bit number. A length has at most 64 bits on every
+/// platform that Rust supports, so nothing is lost.
+pub(crate) fn wide(length: usize) -> u64 {
+    length as u64
+}
+
 pub use engine::Engine;
 pub use limits::Limits;
 pub use scheme::{Config, MAX_OFFSPRING, MAX_POPULATION, Scheme};

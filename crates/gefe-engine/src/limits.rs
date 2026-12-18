@@ -4,6 +4,8 @@ use core::num::{NonZeroU32, NonZeroU64};
 
 use gefe_core::{ChampionSummary, ConfigError, Direction, GenerationReport, Search, StopReason};
 
+use crate::wide;
+
 #[cfg(test)]
 mod tests;
 
@@ -76,8 +78,13 @@ impl Limits {
     }
 
     /// With a limit on the number of evaluations of the run. A run ends
-    /// before a batch that would pass it, so the evaluations of a run never
-    /// exceed it.
+    /// before a batch that would pass it. So the evaluations of a run never
+    /// exceed it, in a run that calls
+    /// [`check_first_batch`](Limits::check_first_batch) before its first
+    /// batch is evaluated, calls [`check`](Limits::check) after each report,
+    /// and evaluates the batch that its search asked for. A loop that leaves
+    /// the first of these out evaluates the whole first batch, whatever the
+    /// limit is.
     ///
     /// # Errors
     ///
@@ -94,7 +101,9 @@ impl Limits {
     }
 
     /// With a limit on stagnation: the run ends when the fitness of the
-    /// champion has not improved for `generations` generations.
+    /// champion has not improved for `generations` generations. Generations
+    /// without a champion count: a run in which no candidate was valid yet
+    /// stagnates from its first generation.
     ///
     /// # Errors
     ///
@@ -161,13 +170,18 @@ impl Limits {
     /// observed, because a search returns the same batch when it is asked
     /// again.
     ///
+    /// It compares the pending batch with the whole limit, and knows nothing
+    /// of evaluations before it. So it is the check of the first batch
+    /// alone: for a later one, `check` is what counts the evaluations so
+    /// far.
+    ///
     /// # Errors
     ///
     /// [`ConfigError::Conflict`] with the field `evaluations`, with
     /// `batch`, if the batch has more candidates than the evaluation limit
     /// allows.
     pub fn check_first_batch<S: Search + ?Sized>(&self, search: &mut S) -> Result<(), ConfigError> {
-        let batch = search.ask().len() as u64;
+        let batch = wide(search.ask().len());
         match self.evaluations {
             Some(limit) if batch > limit.get() => {
                 Err(ConfigError::conflict("evaluations", "batch"))

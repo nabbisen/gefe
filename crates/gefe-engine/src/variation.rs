@@ -106,18 +106,18 @@ where
 /// use gefe_core::{Mutate, Rng, Vary};
 /// use gefe_engine::MutateOnly;
 ///
-/// /// Adds one to every number.
-/// struct AddOne;
+/// /// Flips the lowest bit of every number.
+/// struct FlipLowest;
 ///
-/// impl Mutate<Vec<u8>> for AddOne {
+/// impl Mutate<Vec<u8>> for FlipLowest {
 ///     fn mutate(&self, genotype: &mut Vec<u8>, _rng: &mut Rng) {
 ///         for number in genotype {
-///             *number = number.saturating_add(1);
+///             *number ^= 1;
 ///         }
 ///     }
 /// }
 ///
-/// let vary = MutateOnly::new(AddOne);
+/// let vary = MutateOnly::new(FlipLowest);
 /// assert_eq!(Vary::<Vec<u8>>::parents(&vary), 1);
 /// ```
 #[derive(Debug, Clone)]

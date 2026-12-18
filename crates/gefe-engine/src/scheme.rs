@@ -5,6 +5,8 @@ use core::num::NonZeroUsize;
 
 use gefe_core::{ConfigError, Individual, Objectives, Ranking, Ties};
 
+use crate::wide;
+
 #[cfg(test)]
 mod tests;
 
@@ -13,13 +15,23 @@ mod tests;
 /// The value is provisional: a stress run of this milestone sets it. It
 /// holds alone. A population at this ceiling whose genotypes are also at the
 /// ceiling of their length passes every check, and needs more memory than a
-/// machine has: what two sizes need together is not bounded.
+/// machine has: what two sizes need together is not bounded. The engine
+/// itself holds one such product: for each child of a batch the identifiers
+/// of its parents, and a variation can ask for as many parents as the
+/// population has individuals.
 pub const MAX_POPULATION: usize = 1_048_576;
 
 /// The largest number of offspring in one generation that an engine accepts.
 ///
 /// The value is provisional, and holds alone, as [`MAX_POPULATION`] does.
+/// It is never below `MAX_POPULATION`: the offspring of
+/// [`Scheme::Generational`] are at most the population, and are held to this
+/// ceiling by that.
 pub const MAX_OFFSPRING: usize = 1_048_576;
+
+// The offspring of `Generational` are not compared with their ceiling,
+// because of this.
+const _: () = assert!(MAX_OFFSPRING >= MAX_POPULATION);
 
 /// How an engine forms the next population from the current one and the
 /// offspring of a generation.
@@ -44,7 +56,7 @@ pub const MAX_OFFSPRING: usize = 1_048_576;
 /// is replaced, and its best can be worse than that of the generation
 /// before. The champion of the engine is kept apart, and is never lost
 /// under any scheme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Scheme {
     /// The offspring replace the population, but for its best `elites`.
@@ -86,7 +98,7 @@ pub enum Scheme {
 /// let config = Config::new(100, Scheme::Generational { elites: 1 }, Ties::Older);
 /// assert_eq!(config.population, 100);
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Config {
     /// The number of individuals of the population. At least one, and at
@@ -121,7 +133,7 @@ impl Config {
         if self.population > MAX_POPULATION {
             return Err(ConfigError::above_ceiling(
                 "population",
-                MAX_POPULATION as u64,
+                wide(MAX_POPULATION),
             ));
         }
         let offspring = match self.scheme {
@@ -163,10 +175,7 @@ fn within_the_ceiling(offspring: usize) -> Result<NonZeroUsize, ConfigError> {
         return Err(ConfigError::zero("offspring"));
     };
     if offspring > MAX_OFFSPRING {
-        return Err(ConfigError::above_ceiling(
-            "offspring",
-            MAX_OFFSPRING as u64,
-        ));
+        return Err(ConfigError::above_ceiling("offspring", wide(MAX_OFFSPRING)));
     }
     Ok(checked)
 }
@@ -191,7 +200,7 @@ impl Scheme {
     /// current population, and the batch has `population` individuals: then
     /// every scheme gives the batch, ranked.
     pub(crate) fn form<G>(
-        self,
+        &self,
         population: NonZeroUsize,
         objectives: &Objectives,
         ties: Ties,
@@ -200,7 +209,7 @@ impl Scheme {
     ) -> (Ranking<G>, Vec<Individual<G>>) {
         match self {
             Scheme::Generational { elites } => {
-                let (mut staying, leaving) = first(current, elites);
+                let (mut staying, leaving) = first(current, *elites);
                 staying.extend(born);
                 (Ranking::sort(objectives, ties, staying), leaving)
             }
