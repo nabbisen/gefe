@@ -49,12 +49,13 @@ gefe's own code does not panic on any input ([ADR-0008](0008-faults-and-errors.m
 - **The list as it was, and a panic that the documentation names.** Nothing changes for the author of a variation. It departs from the rule that gefe's code does not panic on any input, in a function that every search calls for every child.
 - **The first parent by itself, as decided.** One more argument. Every variation, the standard ones and a caller's own, can be written without a branch that has nothing to return.
 - **The number of parents in the type,** as an array of that length. A wrong number could not be written at all. The number would then be part of the type of every variation and of every engine, a caller who names the type of an engine would have to state it, and a variation whose number is known only when it is built could not be written. The gain over the option above is a mistake that the standard engine does not make.
+- **The number of parents as a number that cannot be zero,** for `parents()`. The type would say what the documentation says. It was left as a plain number: every author of a variation would write a conversion where they now write `2`, and a variation that says zero is refused where the engine is built, with an error that names the field. The mistake has one place where it shows, and the type would move the care for it into every variation.
 - **A result in place of the child.** Every variation would have an error to return, and `ask`, which calls it, has none to pass on.
 
 ## Consequences
 
 - A variation of a caller's own has one more argument. With one parent it reads `first`; with two, `others.first()`.
-- A variation that is given fewer parents than it asks for returns a child and says nothing. A search that passes too few has a defect that this does not show. The tests of a search are where it shows: the standard engine has a test that every child has as many parents as its variation asks for.
+- A variation that is given fewer parents than it asks for returns a child and says nothing. That is a trade, and no pure gain: where the earlier form gave a panic, a search of a caller's own that passes too few now gets a result without a sign. A search that passes too few has a defect that this does not show. The tests of a search are where it shows: the standard engine has a test that every child has as many parents as its variation asks for.
 - The standard engine chooses the first parent and then the others, from the stream of the slot, in that order. The order of the draws is what it was.
 - Nothing was released with the earlier signature.
 
