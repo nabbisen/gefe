@@ -90,6 +90,7 @@ fn crosses() -> impl Strategy<Value = (u64, f64)> {
     (0..u64::MAX, chances)
 }
 
+// trace: VER-20
 #[test]
 fn the_generator_of_crosses_makes_each_chance_and_both_outcomes() {
     let cases = crosses();

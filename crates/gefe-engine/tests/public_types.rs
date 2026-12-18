@@ -10,13 +10,14 @@ use gefe_core::{
 use gefe_engine::{Config, Cross, Engine, Limits, MutateOnly, Scheme, Tournament};
 
 /// Asks the compiler whether a type can be cloned, copied, sent or shared,
-/// without a build that fails: the constants of the type itself are found first where the
+/// or promises a total equality, without a build that fails: the constants of the type itself are found first where the
 /// type has the trait, and those of `Otherwise` where it has not.
 struct Asked<T>(PhantomData<T>);
 
 trait Otherwise {
     const CLONE: bool = false;
     const COPY: bool = false;
+    const EQ: bool = false;
     const SEND: bool = false;
     const SYNC: bool = false;
 }
@@ -31,6 +32,10 @@ impl<T: Copy> Asked<T> {
     const COPY: bool = true;
 }
 
+impl<T: Eq> Asked<T> {
+    const EQ: bool = true;
+}
+
 impl<T: Send> Asked<T> {
     const SEND: bool = true;
 }
@@ -42,6 +47,8 @@ impl<T: Sync> Asked<T> {
 fn is_send_and_sync<T: Send + Sync>() {}
 
 fn can_be_printed<T: core::fmt::Debug>() {}
+
+fn can_be_compared<T: PartialEq>() {}
 
 /// Parts that are sent and shared, and can be printed.
 #[derive(Debug, Clone)]
@@ -198,6 +205,33 @@ fn the_public_types_are_copied_or_cloned_as_the_design_says() {
         ("MutateOnly<Local>", false, false),
         ("an engine of standard parts", false, false),
         ("an engine of local parts", false, false),
+    ];
+    assert_eq!(asked, expected);
+}
+
+/// The settings are compared, and promise no more: `PartialEq`, and not
+/// `Eq`, which a later field such as a rate could not keep.
+#[test]
+fn the_settings_are_compared_and_promise_no_total_equality() {
+    can_be_compared::<Config>();
+    can_be_compared::<Scheme>();
+    can_be_compared::<Tournament>();
+    can_be_compared::<Limits>();
+    let asked = [
+        // A type that promises it, so that the question can be answered
+        // with yes.
+        ("Ties", Asked::<Ties>::EQ),
+        ("Config", Asked::<Config>::EQ),
+        ("Scheme", Asked::<Scheme>::EQ),
+        ("Tournament", Asked::<Tournament>::EQ),
+        ("Limits", Asked::<Limits>::EQ),
+    ];
+    let expected = [
+        ("Ties", true),
+        ("Config", false),
+        ("Scheme", false),
+        ("Tournament", false),
+        ("Limits", false),
     ];
     assert_eq!(asked, expected);
 }

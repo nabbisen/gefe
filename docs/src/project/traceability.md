@@ -435,7 +435,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
 | VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | — |
-| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 27 |
+| VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 36 |
 | VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
 | VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md), [0040](../adr/0040-nan-results.md) | Q-31 | M1+ | INS | — |
 

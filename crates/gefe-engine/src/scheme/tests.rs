@@ -38,13 +38,13 @@ fn a_configuration_holds_what_it_was_built_with_and_checks_nothing() {
     let mut config = Config::new(10, GENERATIONAL, Ties::Older);
     config.population = 20;
     config.scheme = Scheme::Plus { offspring: 5 };
-    let copy = config;
+    assert_eq!(config.clone(), config);
     assert_eq!(
-        copy,
+        config,
         Config::new(20, Scheme::Plus { offspring: 5 }, Ties::Older)
     );
     assert_ne!(
-        copy,
+        config,
         Config::new(20, Scheme::Plus { offspring: 5 }, Ties::Newer)
     );
 }

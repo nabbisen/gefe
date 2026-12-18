@@ -83,6 +83,7 @@ fn tournaments() -> impl Strategy<Value = (u64, usize, usize, usize)> {
     (0..u64::MAX, 1..=12_usize, 1..=9_usize, 0..=12_usize)
 }
 
+// trace: VER-20
 #[test]
 fn the_generator_of_tournaments_makes_each_kind_of_tournament() {
     let cases = tournaments();

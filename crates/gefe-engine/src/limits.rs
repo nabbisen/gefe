@@ -82,9 +82,10 @@ impl Limits {
     /// exceed it, in a run that calls
     /// [`check_first_batch`](Limits::check_first_batch) before its first
     /// batch is evaluated, calls [`check`](Limits::check) after each report,
-    /// and evaluates the batch that its search asked for. A loop that leaves
-    /// the first of these out evaluates the whole first batch, whatever the
-    /// limit is.
+    /// and evaluates the batch that its search asked for, with a search
+    /// that asks for the batch that its report announced, as the engine
+    /// does. A loop that leaves the first of these out evaluates the whole
+    /// first batch, whatever the limit is.
     ///
     /// # Errors
     ///

@@ -69,8 +69,7 @@ const COLLECTOR: &str = "the collector returns from every offer";
 /// the same stream. So a run is the same whenever it is repeated with the
 /// same seed, the same settings, the same parts and the same evaluations,
 /// on every platform: no draw and no label of a stream depends on the width
-/// of a pointer. The conformance values of the streams, and the pinned runs
-/// of the joint tests, are what holds that.
+/// of a pointer. For the streams, their conformance values hold that.
 ///
 /// # What an engine holds
 ///

@@ -329,8 +329,7 @@ fn the_target_is_compared_with_the_champion_and_not_with_the_population() {
     assert_eq!(later.population().best(), Some(5.0));
     assert_eq!(later.champion().map(|held| held.value()), Some(1.0));
     assert_eq!(limits.check(&later), Some(StopReason::TargetReached));
-    // And the other way round: a target that the population alone would
-    // not tell from one that is reached is not reached by the champion.
+    // A target that the champion has not reached is not reached.
     let stricter = Limits::through_generation(9).target(0.5).unwrap();
     assert_eq!(stricter.check(&later), None);
 }

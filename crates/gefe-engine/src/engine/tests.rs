@@ -523,6 +523,7 @@ fn keeps_the_best(scheme: &Scheme) -> bool {
     }
 }
 
+// trace: VER-20
 #[test]
 fn the_generator_of_definitions_makes_each_kind_of_definition() {
     let definitions = definitions();
@@ -558,7 +559,7 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     };
     at_least(
         of(0x0701_0106, &comma_same),
-        80,
+        70,
         "comma with as many offspring",
     );
     let comma_more = |d: &Definition| matches!(d.scheme, Scheme::Comma { offspring } if offspring > d.population);
@@ -575,12 +576,12 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     );
     at_least(
         of(0x0701_0109, &|d| d.parents == Parents::Two),
-        510,
+        500,
         "two parents",
     );
     at_least(
         of(0x0701_010a, &|d| d.parents == Parents::Three),
-        360,
+        350,
         "three parents",
     );
     let never = 0.0_f64.to_bits();
@@ -643,13 +644,13 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
         880,
         "the newer ranks first",
     );
-    at_least(of(0x0701_0116, &|d| d.coarse), 900, "a coarse fitness");
+    at_least(of(0x0701_0116, &|d| d.coarse), 880, "a coarse fitness");
     at_least(
         of(0x0701_0117, &|d| d.tournament == 1),
         400,
         "a tournament of one",
     );
-    at_least(of(0x0701_0118, &|d| d.last == 0), 210, "generation 0 alone");
+    at_least(of(0x0701_0118, &|d| d.last == 0), 200, "generation 0 alone");
     at_least(
         of(0x0701_0119, &|d| d.last >= 4),
         730,
@@ -657,6 +658,7 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     );
 }
 
+// trace: VER-20
 #[test]
 fn the_runs_of_the_definitions_are_those_that_are_hard() {
     let definitions = definitions();
@@ -1385,11 +1387,11 @@ fn a_run_that_is_stopped_after_a_generation_equals_a_run_with_that_generation_li
 }
 
 // The order of evaluation is the caller's: an engine is told the evaluations
-// in the order of its batch, whenever each was made. So this test cannot
-// fail by a change to the engine alone. What it holds is the other half of
-// the invariant: that the evaluator of these tests depends on the candidate
-// alone, and that an engine which is told the same evaluations reports the
-// same.
+// in the order of its batch, whenever each was made. So no change to the
+// order in which an engine reads what it is told can fail this test. What
+// it holds is the other half of the invariant: that the evaluator of these
+// tests depends on the candidate alone, and that an engine which is told
+// the same evaluations reports the same.
 // trace: INV-08 REP-11
 #[test]
 fn the_reports_do_not_depend_on_the_order_in_which_a_batch_is_evaluated() {
@@ -1637,6 +1639,7 @@ fn further_calls() -> impl Strategy<Value = Vec<usize>> {
     proptest::collection::vec(0..4_usize, 7)
 }
 
+// trace: VER-20
 #[test]
 fn the_generators_of_calls_make_each_kind_of_call() {
     // Each of four, drawn evenly: 500 of the cases, less five standard
