@@ -121,7 +121,7 @@ Until `stress` has a program to run, its three jobs fail and say so, and a run o
 
   The lists are `OUTSIDE_TABLES`, `OUTSIDE_KEYS` and `OUTSIDE_SET_HERE` in `tools/gate.py`. A file that passes is still named, and the last line of the gate says how many there were. The gate `mutants` builds in a copy under the folder for temporary files, and reads the files above that folder too.
 - **The formatter and the linter read the settings of the repository, and no other.** rustfmt looks for a file of settings beside each source, in every folder above it, and in the folders of the user. The gate `fmt` names `rustfmt.toml` at the root to it, and rustfmt then reads no other file. That file sets nothing: gefe is formatted in the default style. Clippy reads a file `.clippy.toml` before `clippy.toml`. The gate `lint` runs nothing where the repository holds a `.clippy.toml` at its root, whether git tracks it or not.
-- **What a caller may ask for is an option.** `--offline`: nothing is fetched, no crate and no list of advisories. `--ci`: for a machine that runs nothing else. A gate then has no guard and names no number of jobs: Cargo takes every core, or the number that a configuration file of that machine names. Without it a gate uses half the cores.
+- **What a caller may ask for is an option.** `--offline`: nothing is fetched, no crate and no list of advisories. `--ci`: for a machine that runs nothing else. A gate then has no guard and names no number of jobs: Cargo takes every core, or the number that a configuration file of that machine names. Without it a gate uses half the cores. The gate `miri` starts its own processes, one for each test: as many at a time as the machine has cores with `--ci`, and half of them without.
 - **A gate says what it checked.** Its first line names the compiler. Its last line names the gate, the result, the commit, the compiler and the platform, and says where the tree held changes that were not committed:
 
 ```text
@@ -161,7 +161,7 @@ The hook also refuses a push of another commit than the one that is checked out,
 
 ## Heavy runs
 
-A stress run, the benchmarks and mutation testing keep a machine busy for long. On a developer's machine they go through a guard, `tools/heavy.py`, and the gates `stress`, `bench` and `mutants` use it by themselves. The guard runs a command
+A stress run, the benchmarks, mutation testing and the tests under the interpreter keep a machine busy for long. On a developer's machine they go through a guard, `tools/heavy.py`. The gates `stress`, `bench` and `mutants` use it by themselves. The gate `miri` runs many processes at a time, on half the cores, and is started through the guard as a whole: `python3 tools/heavy.py -- python3 tools/gate.py miri`. The guard runs a command
 
 - at the lowest priority;
 - on at most half the cores: Cargo and the test harness are told so, and on Linux the run is bound to half of the processors, which holds for every command;
@@ -264,7 +264,12 @@ fn the_root_of_a_square_is_the_number() {
 - **A strategy states the size of a collection.** Where none is stated, the library takes a default range, which it reads from the environment, whatever the configuration of the module says. The check refuses the name of that range. A strategy that takes it without naming it, such as `any::<Vec<u8>>()`, is found by a review.
 - **A package that gets its first property test** copies `src/property_config.rs` and `src/property_config/tests.rs` from a package that has them, as they are. The check compares the copies.
 - **A test that counts what a generator makes** states the least number of each kind that it expects. That number is five standard deviations of a count of that size below the mean, rounded down to tens. Where the ranges of the generator give the chance of a kind, the mean is that chance times the cases. Otherwise it is the mean of the counts of eight seeds: `least_count`, beside `count` in the module of each crate that counts, measures it and gives the number, which is then written into the test. One count is one draw: taken from a single seed, a least number can lie three standard deviations below what the generator makes, and the pass with fresh seeds then fails now and then without a fault. A kind whose least number would be below 10 is made more often by its generator, or counted over more cases. A count that a property test makes of its own cases has the seed of that test alone: its least number keeps a wider distance, and a comment beside it says from what count it was set.
-- **Under the interpreter**, a test runs at most 32 cases. A test that needs more to show anything is marked `#[cfg_attr(miri, ignore)]`, and the gate names each test that is marked so. Each test runs in a process of its own there. The interpreter gives a process of a 32-bit target 4 GiB of addresses and gives none back, so a test has them for itself. One that needs more fails the gate, and is made smaller.
+- **Under the interpreter**, a test runs at most 32 cases. A test that needs more to show anything is marked `#[cfg_attr(miri, ignore)]`, and the gate names each test that is marked so. Each test runs in a process of its own there. The interpreter gives a process of a 32-bit target 4 GiB of addresses and gives none back, so a test has them for itself. One that needs more fails the gate, and is made smaller. The gate builds the crate `chacha20` as its plain code, by a flag: it is the generator from which a property test draws its cases, and with the instructions of one kind of processor a large test of the 32-bit target runs out of addresses. So a test that is repeated by hand needs the same flag, or it is another build with another result. The gate prints the command beside each test that failed; it has this form:
+
+  ```sh
+  RUSTFLAGS='--cfg chacha20_backend="soft"' cargo +"$(python3 tools/gate.py versions nightly)" miri test --locked \
+      --target i686-unknown-linux-gnu -p gefe-core --lib -- --exact 'MODULE::tests::NAME'
+  ```
 
 ## Dependencies of development
 
