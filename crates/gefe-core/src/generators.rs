@@ -38,6 +38,11 @@ pub(crate) fn count<S: Strategy>(
 }
 
 /// At least this many of the cases, where all of them are run.
+///
+/// Each number that a test passes here is five standard deviations of a
+/// count of that size below the mean of the counts of eight seeds, and
+/// rounded down to tens. So a pass with fresh seeds holds too, and a
+/// generator that stops making a kind of case fails here.
 pub(crate) fn at_least(counted: u32, least: u32, what: &str) {
     if cfg!(miri) {
         return;

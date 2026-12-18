@@ -373,9 +373,9 @@ fn the_generator_of_batches_makes_the_batches_that_are_hard() {
     );
 }
 
-/// The least number of batches of each class, of 2,000: what was counted,
-/// less five standard deviations.
-const BATCH_CLASSES: [u32; 6] = [60, 120, 1_220, 90, 240, 50];
+/// The least number of batches of each class, of 2,000: the mean of the
+/// counts of eight seeds, less five standard deviations.
+const BATCH_CLASSES: [u32; 6] = [60, 120, 1_190, 100, 210, 50];
 
 // trace: INV-03 TEL-01
 #[test]
@@ -1814,7 +1814,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
         some(0x0601_0010, &|_, number, all| {
             all[number].population.is_empty()
         }),
-        120,
+        100,
         "a population of no individuals",
     );
     at_least(
@@ -1828,7 +1828,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
         some(0x0601_0012, &|_, number, all| {
             number > 0 && all[number].champion.is_none()
         }),
-        270,
+        250,
         "no champion after generation 0",
     );
     at_least(
@@ -1846,7 +1846,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
                 !ids.into_iter().any(|id| id == champion.id())
             })
         }),
-        980,
+        1_000,
         "a champion that is no longer in the population",
     );
     // The champion of a generation and the one before, where both exist.
@@ -1911,7 +1911,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
             let (valid, _, _, _, _, mean) = summary(objectives, &all[number]);
             valid > 0 && mean.is_none()
         }),
-        180,
+        170,
         "a mean that is absent beside valid individuals",
     );
     at_least(
@@ -1920,7 +1920,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
             let count = f64::from(u32::try_from(count).unwrap());
             count > 0.0 && (sum / count).to_bits() == (-0.0_f64).to_bits()
         }),
-        95,
+        80,
         "a mean that would be a negative zero",
     );
     at_least(
@@ -1928,7 +1928,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
             let (valid, distinct, ..) = summary(objectives, &all[number]);
             1 < distinct && distinct < valid
         }),
-        490,
+        440,
         "fitness values of which some are equal and some are not",
     );
     at_least(
@@ -1946,7 +1946,7 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
                 && valid[0][0].to_bits() == valid[1][0].to_bits()
                 && valid[0] != valid[1]
         }),
-        360,
+        370,
         "a best individual that a later objective alone tells from the next",
     );
     at_least(
@@ -1963,31 +1963,32 @@ fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
                 .count() as u64;
             valid > 0 && valid % 2 == 0 && above == valid / 2
         }),
-        900,
+        910,
         "an even count with two different middle values",
     );
     at_least(
         count(0x0601_001b, &strategy, |run| {
             run.2.last().is_some_and(|(_, _, next)| *next == 0)
         }),
-        220,
+        210,
         "a run that ends with a next batch of 0",
     );
     at_least(
         count(0x0601_001c, &strategy, |run| run.2.len() == 1),
-        270,
+        240,
         "a run of one generation",
     );
     at_least(
         count(0x0601_001d, &strategy, |run| run.2.len() == 6),
-        280,
+        250,
         "a run of six generations",
     );
 }
 
 /// The least number of runs of each class above that has a place here, of
-/// 2,000: what was counted, less five standard deviations.
-const RUN_CLASSES: [u32; 6] = [730, 70, 200, 1_030, 1_500, 40];
+/// 2,000: the mean of the counts of eight seeds, less five standard
+/// deviations.
+const RUN_CLASSES: [u32; 6] = [740, 70, 210, 1_010, 1_510, 40];
 
 // trace: INV-02 INV-03 TEL-01 ENG-12
 #[test]

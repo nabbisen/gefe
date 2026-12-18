@@ -5,8 +5,8 @@ use super::{
 use crate::{Direction, Fault, MAX_OBJECTIVES};
 
 /// The least count of a value, or of a kind of fault, that is made in one
-/// case of thirty: about 67 of the cases, and four standard deviations less.
-const EDGE: u32 = 35;
+/// case of thirty: about 67 of the cases, and five standard deviations less.
+const EDGE: u32 = 20;
 
 // trace: VER-20
 #[test]
@@ -16,7 +16,7 @@ fn the_generator_of_values_makes_ties_the_edges_and_what_is_no_number() {
         count(0x0500_0001, &strategy, |value| {
             value.to_bits() == 1.0_f64.to_bits()
         }),
-        200,
+        240,
         "the value 1",
     );
     at_least(
@@ -58,7 +58,7 @@ fn the_generator_of_values_makes_ties_the_edges_and_what_is_no_number() {
     );
     at_least(
         count(0x0500_0006, &strategy, |value| value.is_subnormal()),
-        40,
+        110,
         "a subnormal",
     );
     // A number that is none of the listed ones.
@@ -66,7 +66,7 @@ fn the_generator_of_values_makes_ties_the_edges_and_what_is_no_number() {
         count(0x0500_0007, &strategy, |value| {
             value.is_normal() && ![1.0, 2.0, -1.0, f64::MAX, f64::MIN].contains(value)
         }),
-        100,
+        210,
         "any other number",
     );
 }
@@ -77,14 +77,14 @@ fn the_generator_of_evaluations_makes_each_kind_of_outcome() {
     let strategy = evaluation(2);
     at_least(
         count(0x0500_0011, &strategy, Result::is_ok),
-        800,
+        1_230,
         "a fitness",
     );
     at_least(
         count(0x0500_0012, &strategy, |evaluation| {
             *evaluation == Err(crate::Fault::Undefined)
         }),
-        200,
+        290,
         "undefined",
     );
     // Of the generator of faults, and not of a value that is not finite:
@@ -130,7 +130,7 @@ fn the_generator_of_objectives_makes_few_as_a_rule_and_as_many_as_the_ceiling_al
             count(0x0500_0021, &strategy, |objectives| {
                 objectives.len().get() == len
             }),
-            440,
+            420,
             "a number of objectives",
         );
     }
@@ -138,14 +138,14 @@ fn the_generator_of_objectives_makes_few_as_a_rule_and_as_many_as_the_ceiling_al
         count(0x0500_0024, &strategy, |objectives| {
             (4..MAX_OBJECTIVES).contains(&objectives.len().get())
         }),
-        140,
+        130,
         "more than three objectives, and fewer than the ceiling",
     );
     at_least(
         count(0x0500_0025, &strategy, |objectives| {
             objectives.len().get() == MAX_OBJECTIVES
         }),
-        140,
+        130,
         "as many objectives as the ceiling allows",
     );
     let above = count(0x0500_0026, &strategy, |objectives| {
@@ -156,7 +156,7 @@ fn the_generator_of_objectives_makes_few_as_a_rule_and_as_many_as_the_ceiling_al
         count(0x0500_0022, &strategy, |objectives| {
             objectives.first().direction() == Direction::Maximize
         }),
-        600,
+        880,
         "the first is maximized",
     );
     at_least(
@@ -165,7 +165,7 @@ fn the_generator_of_objectives_makes_few_as_a_rule_and_as_many_as_the_ceiling_al
             let first = directions.next();
             directions.any(|direction| Some(direction) != first)
         }),
-        300,
+        940,
         "both directions in one set",
     );
 }
@@ -180,7 +180,7 @@ fn the_generator_of_populations_makes_size_one_all_equal_and_all_invalid() {
     };
     at_least(
         count(0x0500_0031, &strategy, |population| population.len() == 1),
-        200,
+        270,
         "a population of one",
     );
     // The thresholds of the classes that a branch of the generator makes on
@@ -190,24 +190,24 @@ fn the_generator_of_populations_makes_size_one_all_equal_and_all_invalid() {
     let all_invalid = |population: &std::vec::Vec<(crate::Id, crate::Evaluation)>| {
         population.iter().all(|(_, evaluation)| evaluation.is_err())
     };
-    at_least(count(0x0500_0032, &strategy, all_equal), 400, "all equal");
+    at_least(count(0x0500_0032, &strategy, all_equal), 370, "all equal");
     at_least(
         count(0x0500_0033, &strategy, all_invalid),
-        440,
+        410,
         "all invalid",
     );
     at_least(
         count(0x0500_0034, &strategy, |population| {
             all_equal(population) && population[0].1.is_ok()
         }),
-        256,
+        240,
         "all valid and equal",
     );
     at_least(
         count(0x0500_0038, &strategy, |population| {
             population.len() > 1 && all_invalid(population)
         }),
-        310,
+        300,
         "all invalid, and more than one individual",
     );
     // The case in which it matters that the kind of a fault ranks nothing.
@@ -223,7 +223,7 @@ fn the_generator_of_populations_makes_size_one_all_equal_and_all_invalid() {
         count(0x0500_0035, &strategy, |population| {
             population.len() == LARGEST
         }),
-        80,
+        90,
         "the largest",
     );
     // Valid and invalid ones together, and two valid ones with one fitness.
@@ -232,7 +232,7 @@ fn the_generator_of_populations_makes_size_one_all_equal_and_all_invalid() {
             population.iter().any(|(_, evaluation)| evaluation.is_ok())
                 && population.iter().any(|(_, evaluation)| evaluation.is_err())
         }),
-        500,
+        600,
         "valid and invalid",
     );
     at_least(
@@ -244,7 +244,7 @@ fn the_generator_of_populations_makes_size_one_all_equal_and_all_invalid() {
                         .any(|(_, earlier)| earlier == evaluation)
             })
         }),
-        500,
+        600,
         "two with one fitness",
     );
 }
@@ -269,14 +269,14 @@ fn a_generated_population_has_identifiers_of_its_own_in_no_order() {
         count(0x0500_0042, &strategy, |population| {
             !numbers(population).is_sorted()
         }),
-        800,
+        1_440,
         "not in the order of the identifiers",
     );
     at_least(
         count(0x0500_0043, &strategy, |population| {
             numbers(population).contains(&0)
         }),
-        300,
+        690,
         "the first identifier",
     );
     at_least(
@@ -285,7 +285,7 @@ fn a_generated_population_has_identifiers_of_its_own_in_no_order() {
                 .iter()
                 .any(|number| *number > u64::MAX - 13)
         }),
-        200,
+        290,
         "near the last identifier",
     );
 }
@@ -330,7 +330,7 @@ fn the_generator_of_entries_makes_shared_identifiers_and_mixed_widths() {
                     .any(|(earlier, other)| earlier == id && other != evaluation)
             })
         }),
-        800,
+        1_500,
         "one identifier with two evaluations",
     );
     at_least(
@@ -340,28 +340,28 @@ fn the_generator_of_entries_makes_shared_identifiers_and_mixed_widths() {
                 .enumerate()
                 .any(|(at, entry)| entries[..at].contains(entry))
         }),
-        100,
+        460,
         "one entry twice",
     );
     at_least(
         count(0x0500_0063, &strategy, |entries| {
             widths(entries).windows(2).any(|pair| pair[0] != pair[1])
         }),
-        1_000,
+        1_510,
         "mixed widths",
     );
     at_least(
         count(0x0500_0064, &strategy, |entries| {
             widths(entries).contains(&0)
         }),
-        300,
+        1_150,
         "a fitness of no values",
     );
     at_least(
         count(0x0500_0065, &strategy, |entries| {
             widths(entries).contains(&4)
         }),
-        300,
+        870,
         "more values than objectives",
     );
 }

@@ -655,14 +655,14 @@ fn the_generator_of_runs_makes_late_champions_and_small_and_large_populations() 
         some(0x0601_0110, &|reports| {
             reports.iter().any(|report| report.batch().valid() == 0)
         }),
-        620,
+        590,
         "a generation in which every candidate is invalid",
     );
     at_least(
         some(0x0601_0111, &|reports| {
             reports.iter().skip(1).any(|r| r.champion().is_none())
         }),
-        160,
+        140,
         "no champion after generation 0",
     );
     at_least(
@@ -678,7 +678,7 @@ fn the_generator_of_runs_makes_late_champions_and_small_and_large_populations() 
         some(0x0601_0113, &|reports| {
             reports.iter().skip(1).any(GenerationReport::improved)
         }),
-        590,
+        530,
         "a champion that improves after generation 0",
     );
     at_least(
@@ -692,22 +692,22 @@ fn the_generator_of_runs_makes_late_champions_and_small_and_large_populations() 
     );
     at_least(
         count(0x0601_0115, &strategy, |run| run.2 < run.3),
-        680,
+        620,
         "a search that keeps fewer than a batch",
     );
     at_least(
         count(0x0601_0116, &strategy, |run| run.2 > run.3),
-        680,
+        630,
         "a search that keeps more than a batch",
     );
     at_least(
         count(0x0601_0117, &strategy, |run| run.5 == 0),
-        290,
+        300,
         "a run of one generation",
     );
     at_least(
         count(0x0601_0118, &strategy, |run| run.0.len().get() > 1),
-        1380,
+        1_350,
         "several objectives",
     );
 }
