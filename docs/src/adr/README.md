@@ -23,7 +23,7 @@ An RFC cites the ADRs it relies on. An ADR never carries work status, scheduling
 - **Decision owner.** Each ADR names who decides: the owner, for matters reserved to the owner; otherwise the architect. An ADR that the owner decides stays `Proposed` until the owner has decided.
 - **Answers and requirements.** An ADR names the design questions it answers and the requirements it designs. The [Traceability Matrix](../project/traceability.md) and [Open Decisions](../project/open-decisions.md) take their ADR references from these two lines.
 - **How it could be misread.** An ADR on something a user sees says how it could be misread, and what prevents that (decision D-05).
-- **No rewriting.** An accepted ADR is changed only in its status and links. A changed decision is a new ADR that supersedes the old one.
+- **No rewriting.** An accepted ADR is changed only in its status and links. A changed decision is a new ADR that supersedes the old one. This holds from the commit that brings the ADR to the main branch. Before that, an ADR is under review together with the unit that it was written for, and that review can still change its text: nothing was built on it, and nobody has read it as settled.
 - **One changed point.** Where a new ADR changes a single point of an accepted one, the new ADR has a line `Supersedes in part` and says in its text what it changes. The earlier ADR stays `Accepted`, keeps its text, and gets a line `Superseded in part by` that names the new ADR and the point. The design pages describe the design as it is now.
 - **Index.** The table below is updated in the same commit as any ADR. It is rewritten from the ADR files by `docs/tools/generate.py`.
 

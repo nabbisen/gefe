@@ -611,4 +611,4 @@ The statements below follow from the design. They are what the property tests of
 9. **Closure.** Every genotype that an initializer or an operator of gefe returns satisfies the invariants of its type, and the limits and the search space of its representation.
 10. **Bounded state.** The memory the engine holds is a function of its configuration, not of how far the run has come. A collector states its own bound.
 11. **Identifiers.** Identifiers are unique within a run and increase in the order of creation.
-12. **Collector.** A collector is offered every evaluated individual exactly once, in the order of identifiers. Where a search breaks on a batch before it has offered any of it, none of that batch is offered, and the search offers nothing from then on.
+12. **Collector.** A collector is offered every evaluated individual exactly once, in the order of identifiers. Where a search breaks on a batch before it has offered any of it, none of that batch is offered. Where a collector does not return from an offer, the rest of that batch is not offered. In both cases the search offers nothing from then on.
