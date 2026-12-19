@@ -6,6 +6,7 @@ that each rule of the guard is tried without heating a machine.
 import io
 import os
 import pathlib
+import signal
 import sys
 import tempfile
 import threading
@@ -33,7 +34,8 @@ GAPS = [sys.executable, "-B", "-c",
         "    longest, last = max(longest, now - last), now\n"
         "print('%.3f' % longest)\n"]
 SHOW = [sys.executable, "-B", "-c",
-        "import os; print(os.environ['CARGO_BUILD_JOBS'], os.environ['RUST_TEST_THREADS'])"]
+        "import os; print(os.environ['CARGO_BUILD_JOBS'], os.environ['RUST_TEST_THREADS'], "
+        "os.environ['GEFE_UNDER_THE_GUARD'])"]
 # A child that starts the program of GAPS in a process group of its own, as a
 # tool does that ends its work by itself, and passes on what that one says.
 GAPS_APART = [sys.executable, "-B", "-c",
@@ -92,7 +94,37 @@ class Guard(unittest.TestCase):
         self.assertLessEqual(heavy.jobs(), max(1, heavy.cores() // 2))
         with tempfile.TemporaryDirectory() as folder:
             outcome, _, _ = guarded(SHOW, folder)
-        self.assertEqual(outcome.output.split(), [str(heavy.jobs())] * 2)
+        # The two numbers of jobs, and the mark by which a run can tell that it is under the guard.
+        self.assertEqual(outcome.output.split(), [str(heavy.jobs())] * 2 + ["1"])
+        self.assertEqual(heavy.UNDER_GUARD, "GEFE_UNDER_THE_GUARD")
+
+    def test_the_guard_says_a_line_at_once(self):
+        with mock.patch("builtins.print") as printed:
+            heavy.tell("a line")
+        printed.assert_called_once_with("a line", flush=True)
+        self.assertIs(heavy.run.__kwdefaults__["say"], heavy.tell)
+
+    @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
+    def test_a_run_is_held_before_the_guard_says_so_and_goes_on_before_the_guard_says_that(self):
+        # A line that cannot be written, as into a full pipe that nobody reads, must not keep a hot run going.
+        events = []
+        real = heavy._signal_family
+
+        def signalled(process, number):
+            events.append(number)
+            real(process, number)
+        with tempfile.TemporaryDirectory() as folder:
+            at_work = os.path.join(folder, "at-work")
+            with mock.patch.object(heavy, "_signal_family", signalled):
+                outcome, _ = heavy.run(GAPS + [at_work], env=dict(os.environ), cwd=HERE, capture=True, echo=False,
+                                       lock_path=pathlib.Path(folder) / "heavy.lock", step=0.2,
+                                       sensor=Since(at_work, 90.0, 60.0), load_of=lambda: 0.0, say=events.append)
+        self.assertEqual(outcome.status, 0)
+
+        def line(words):
+            return next(at for at, event in enumerate(events) if isinstance(event, str) and words in event)
+        self.assertLess(events.index(signal.SIGSTOP), line("paused until below"), events)
+        self.assertLess(events.index(signal.SIGCONT), line("goes on"), events)
 
     def test_the_duration_and_the_peak_temperature_are_reported(self):
         with tempfile.TemporaryDirectory() as folder:

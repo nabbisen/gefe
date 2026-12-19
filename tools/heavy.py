@@ -299,8 +299,10 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
                                 child.end(process)
                                 return
                             stopped = time.monotonic()
-                            say("heavy: %.0f °C, paused until below %.0f °C" % (value, COOL))
+                            # Held first, and said then: a line that cannot be written, as into a pipe
+                            # that nobody reads, leaves the run held and not hot.
                             _signal_family(process, signal.SIGSTOP)
+                            say("heavy: %.0f °C, paused until below %.0f °C" % (value, COOL))
                             while not done.is_set():
                                 value = note(sensor())
                                 if value is None or value < COOL:

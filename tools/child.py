@@ -5,7 +5,10 @@ one place decides how a child is started, measured and ended.
 
 The peak of memory is that of the one process that was started: its resource
 usage on Linux and macOS, and the counters of the process on Windows. The
-usage of all children together would report an earlier and larger run.
+usage of all children together would report an earlier and larger run. On
+Linux the reading is the largest resident memory of any one process among the
+child and those below it that were waited for in their turn: a maximum, and
+no sum.
 
 On Linux a reading is never below the peak of the script that started the
 child, because the system counts the memory that a new process shares with
@@ -187,18 +190,39 @@ def end_on_signals():
     run as a program.
 
     The first request is the one that counts, and every further one is
-    ignored. A terminal that is closed, or a `kill` that is repeated, sends a
-    second one some milliseconds later: raised too, it would interrupt the
-    ending of the child that the first began, and leave the child running.
+    passed over, whether it is a signal to end or the interrupt from the
+    keyboard. A terminal that is closed, a `kill` that is repeated, or a key
+    that is pressed twice sends a second one some milliseconds later: raised
+    too, it would interrupt the ending of the child that the first began, and
+    leave the child running. The handler stays in its place and returns, so
+    nothing is set that a child would inherit.
+
+    A script that does not come to its end after a request can then be ended
+    by SIGKILL alone, and what it started is ended by hand.
+
+    While the script leaves, Python puts the system's own handling back. A
+    request that arrives then ends the script at once, with the status of
+    that signal: its child is ended by then.
+
+    The interrupt from the keyboard is taken only where Python handles it. A
+    process that was started with it ignored, as a job in the background of
+    a shell is, leaves it ignored.
     """
-    numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    asked = []
 
     def ended(number, _frame):
-        for other in numbers:
-            signal.signal(other, signal.SIG_IGN)
+        if asked:
+            return
+        asked.append(number)
+        if number == signal.SIGINT:
+            raise KeyboardInterrupt
         raise Ended(number)
-    for number in numbers:
-        signal.signal(number, ended)
+    for name in ("SIGTERM", "SIGHUP"):
+        number = getattr(signal, name, None)
+        if number is not None:
+            signal.signal(number, ended)
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+        signal.signal(signal.SIGINT, ended)
 
 
 def run(command, *, env, cwd, capture=False, echo=True, started=None, limit=None):

@@ -639,7 +639,7 @@ class Gate:
         self.env = None
         self.notes = []           # what the last line adds
         self.asked_workspace = None  # what cargo says about the workspace, once it was asked
-        self.largest = 0          # the largest memory of one test under the interpreter, in bytes
+        self.largest = 0          # the largest resident memory of one process of a test under the interpreter
 
     # -- the toolchain ------------------------------------------------------
 
@@ -1053,7 +1053,10 @@ class Gate:
                 raise Failed("%s; and before that, %s" % (failed, did_not_pass(failures)))
             raise
         finally:
-            self.notes.append("the largest memory of one test: %d MiB" % (self.largest // 2 ** 20))
+            # What the system reports for a call that was waited for: the largest of its processes, which
+            # is the interpreter, and no sum. It is no number of the addresses of the program in it.
+            self.notes.append("the largest resident memory of one process of a test: %d MiB"
+                              % (self.largest // 2 ** 20))
         if failures:
             raise Failed(did_not_pass(failures))
 
@@ -1324,7 +1327,7 @@ class Awake:
 
     It errs both ways, by little. Each hold counts for one stretch in which
     nothing ran, so a test that was held often has less than its hour of
-    running: by `MIRI_LOOK_SECONDS` for each hold. And a machine so busy
+    running: by `MIRI_LOOK_SECONDS` at most for each hold. And a machine so busy
     that this script does not come to look for that long gives a test more
     than its hour. It never runs faster than the clock: no test is ended
     before its hour by the clock.

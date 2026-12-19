@@ -3,7 +3,6 @@
 The tests run the gates on a small workspace in a temporary folder, and never
 on this repository: a gate that tested itself by running itself would not end.
 """
-import _thread
 import contextlib
 import importlib.util
 import io
@@ -2163,6 +2162,7 @@ class TheInterpreterGate(unittest.TestCase):
         self.assertIn("b (%s -p gefe-math --lib), built again during the run" % gate.MIRI_TARGETS[0], error)
         self.assertRegex(said, r"(?m)^BUILT +\d+\.\d s  b, for which something was built again: ")
         self.assertIn("Compiling gefe-math", said)
+        self.assertEqual(said.count("to run it alone: "), 2)
         self.assertRegex(said, r"(?m)^ok +\d+\.\d s  c$")
         self.assertEqual(len(self.exact(one)), 6)
         # A line of a build is one of cargo, at the start of a line. The word inside what a test wrote is none.
@@ -2385,11 +2385,13 @@ class TheInterpreterGate(unittest.TestCase):
             looks.append(len(self.running(root, slow)))
             if (looks[-1] >= 2 or len(looks) == 1200) and "asked" not in looks:
                 looks.append("asked")
-                _thread.interrupt_main()
+                # As a request to end arrives: raised in the main thread, where the gate looks. No signal
+                # is sent, so nothing depends on how this test was started.
+                raise gate.child.Ended(15)
             return seconds
         with mock.patch.object(gate.os, "cpu_count", return_value=2), mock.patch.object(gate, "Awake", lambda: Moved(at)), \
                 contextlib.redirect_stdout(io.StringIO()):
-            with self.assertRaises(KeyboardInterrupt):
+            with self.assertRaises(gate.child.Ended):
                 one.each_in_a_process(program, dict(os.environ), [])
         started = self.running(root, slow)
         # Two at a time, so the four others were never started.
@@ -2426,7 +2428,9 @@ class TheInterpreterGate(unittest.TestCase):
         real = gate.child.end
 
         def at(seconds):
-            return seconds + (900.0 if self.running(root, slow) else 0.0)
+            # The clock moves while the slow test that runs now has written its file: one file more than
+            # tests were ended. So no process has a time by the clock in which it must have started.
+            return seconds + (900.0 if len(self.running(root, slow)) > len(ended) else 0.0)
 
         def clock():
             clocks.append(Moved(at))
@@ -2468,11 +2472,11 @@ class TheInterpreterGate(unittest.TestCase):
                 seen["looks"] += 1
                 if seen["looks"] == 8 and not seen["asked"]:
                     seen["asked"] = True
-                    _thread.interrupt_main()
+                    raise gate.child.Ended(15)
             return seen["clock"]
         real = gate.Awake
         with mock.patch.object(gate, "Awake", lambda: real(clock=clock)), contextlib.redirect_stdout(said):
-            with self.assertRaises(KeyboardInterrupt):
+            with self.assertRaises(gate.child.Ended):
                 one.each_in_a_process(program, dict(os.environ), failures)
         self.assertTrue(seen["asked"])
         self.assertEqual(failures, [])
@@ -2605,12 +2609,12 @@ class TheInterpreterGate(unittest.TestCase):
         one = self.gate_with({"gefe-math": ["a", "b"], "gefe-core": ["c"]})
         one.peaks = {"a": 5 * 2 ** 20, "b": 7 * 2 ** 20 + 9, "c": 3 * 2 ** 20}
         self.run_it(one)
-        self.assertEqual(one.notes[-1], "the largest memory of one test: 7 MiB")
+        self.assertEqual(one.notes[-1], "the largest resident memory of one process of a test: 7 MiB")
         # Also where the gate failed.
         one = self.gate_with({"gefe-math": ["a"]}, wrote={"a": (101, "")})
         one.peaks = {"a": 2 * 2 ** 20}
         self.assertIsNotNone(self.run_it(one)[1])
-        self.assertEqual(one.notes[-1], "the largest memory of one test: 2 MiB")
+        self.assertEqual(one.notes[-1], "the largest resident memory of one process of a test: 2 MiB")
 
     def test_the_names_of_a_list_are_those_of_its_tests_where_its_count_agrees(self):
         listed = ("   Compiling gefe-core\n     Running unittests src/lib.rs\n"

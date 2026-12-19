@@ -793,10 +793,10 @@ fn what_the_limits_decide_is_the_slow_statement_for_numbers_at_the_ends_of_each_
     }
 
     assert_eq!(all_limits.len(), 96);
-    // The interpreter is slow: it takes one of every eleven limits. Eleven
-    // shares no divisor with the lengths of the loops above, so the nine
-    // limits that it takes have each kind of each limit; one of every twelve
-    // had no limit on stagnation and no target among them. A run without
+    // The interpreter is slow: it takes one of every eleven limits. The nine
+    // that it takes have each kind of each limit among them, which is what
+    // eleven was chosen for; one of every twelve had no limit on stagnation
+    // and no target among them, and the count below shows that. A run without
     // the interpreter takes all of them, and then those nine alone, so that
     // it holds what the interpreter is asked.
     let under_the_interpreter = 11;

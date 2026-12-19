@@ -23,8 +23,11 @@ HOLD = "import sys; held = bytearray(b'\\x01') * int(sys.argv[1]); print(len(hel
 # A child that starts a child of its own in another process group, as a tool
 # does that ends its work by itself. That one writes its process id into the
 # file of the first argument, and both would sleep for a minute.
+# A child that starts a process in a group of its own. That one writes its number into a file, and where it
+# comes to its own end, it says so in a file beside it: a test then knows that nothing ended it, by no clock.
 APART = ("import subprocess, sys, time\n"
-         "inner = 'import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); time.sleep(60)'\n"
+         "inner = ('import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); time.sleep(60); '\n"
+         "         'open(sys.argv[1] + \".ended_by_itself\", \"w\").close()')\n"
          "subprocess.Popen([sys.executable, '-c', inner, sys.argv[1]], process_group=0)\n"
          "time.sleep(60)\n")
 
@@ -42,7 +45,7 @@ def alive(pid):
         return True
 
 
-def gone(pid, patience=10.0):
+def gone(pid, patience=60.0):
     """Whether a process ends within `patience` seconds."""
     until = time.monotonic() + patience
     while alive(pid):
@@ -52,15 +55,21 @@ def gone(pid, patience=10.0):
     return True
 
 
-def written(path, patience=10.0):
-    """The process id that a child wrote into a file."""
+def written(path, patience=60.0):
+    """The process id that a child wrote into a file.
+
+    The bound is far, and the file is read once more after it: a test that
+    was held while its child started does not fail by that.
+    """
     until = time.monotonic() + patience
-    while time.monotonic() < until:
+    while True:
+        late = time.monotonic() >= until
         text = path.read_text() if path.is_file() else ""
         if text.strip().isdigit():
             return int(text)
+        if late:
+            raise AssertionError("the child wrote no process id into %s" % path)
         time.sleep(0.05)
-    raise AssertionError("the child wrote no process id into %s" % path)
 
 
 def python(code, *arguments, **options):
@@ -186,18 +195,23 @@ class OneChild(unittest.TestCase):
     @unittest.skipIf(child.WINDOWS, "the signals are those of POSIX")
     def test_a_second_request_to_end_the_script_does_not_interrupt_the_first(self):
         # The script says when its child runs, is told to end, and is told again at once and some more times:
-        # a second request that were raised too would leave the block that ends the child.
-        script = ("import os, sys\n"
+        # a second request that were raised too would leave the block that ends the child. The interrupt
+        # from the keyboard is one of the requests. The script takes it whatever this test was started with.
+        script = ("import os, signal, sys\n"
                   "sys.path.insert(0, %r)\n"
                   "import child\n"
+                  "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
                   "child.end_on_signals()\n"
                   "try:\n"
                   "    child.run([sys.executable, '-c', %r, sys.argv[1]], env=dict(os.environ), cwd=%r)\n"
                   "except child.Ended as ended:\n"
                   "    sys.exit(128 + ended.number)\n"
+                  "except KeyboardInterrupt:\n"
+                  "    sys.exit(128 + signal.SIGINT)\n"
                   % (str(HERE), APART, str(HERE)))
         for first, second in ((signal.SIGTERM, signal.SIGHUP), (signal.SIGHUP, signal.SIGTERM),
-                              (signal.SIGTERM, signal.SIGTERM)):
+                              (signal.SIGTERM, signal.SIGTERM), (signal.SIGTERM, signal.SIGINT),
+                              (signal.SIGINT, signal.SIGINT), (signal.SIGINT, signal.SIGTERM)):
             with tempfile.TemporaryDirectory() as folder:
                 note = pathlib.Path(folder) / "pid"
                 outer = subprocess.Popen([sys.executable, "-B", "-c", script, str(note)],
@@ -210,11 +224,15 @@ class OneChild(unittest.TestCase):
                             break
                         outer.send_signal(second)
                         time.sleep(0.001)
-                    # Two requests that arrive together are handled in the order of their numbers,
-                    # so the status names one of the two.
-                    self.assertIn(outer.wait(timeout=60), (128 + first, 128 + second))
-                    self.assertTrue(gone(inner), "after the signals %d and %d the process %d still runs"
-                                    % (first, second, inner))
+                    # Two requests that arrive together are handled in the order of their numbers, so
+                    # the status names one of the two. Or the script is ended by a further one while it
+                    # leaves, when its handler is gone: its child was ended before that.
+                    self.assertIn(outer.wait(timeout=60), (128 + first, 128 + second, -first, -second))
+                    self.assertTrue(gone(inner, patience=600.0), "after the signals %d and %d the process "
+                                    "%d still runs" % (first, second, inner))
+                    self.assertFalse(pathlib.Path(folder, "pid.ended_by_itself").exists(),
+                                     "after the signals %d and %d nothing ended the process below the child: "
+                                     "it came to its own end" % (first, second))
                 finally:
                     if outer.poll() is None:
                         outer.kill()
