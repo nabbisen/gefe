@@ -1075,6 +1075,9 @@ class Gate:
         no priority and watches no temperature: on a developer's machine the
         whole gate is started through the guard (RFC 001, "Gates").
 
+        The list call builds the program. A call for one test that builds
+        anything fails: the tree or a setting changed during the run.
+
         A request to end this script ends every test that runs, and starts
         no further one. A test that has not ended after its hour is ended
         and counts as failed; the hour is counted by `Awake`.
@@ -1138,6 +1141,11 @@ class Gate:
                     if ended:
                         failures.append("%s (%s), ended after %d minutes" % (name, what, MIRI_TEST_SECONDS // 60))
                         say("ENDED    %7.1f s  %s, which did not end by itself:" % (outcome.seconds, name))
+                        say(outcome.output)
+                    elif built_again(outcome.output):
+                        failures.append("%s (%s), built again during the run" % (name, what))
+                        say("BUILT    %7.1f s  %s, for which something was built again: a source or a setting "
+                            "changed during the run:" % (outcome.seconds, name))
                         say(outcome.output)
                     elif outcome.status == 0 and one_test_passed(outcome.output, name):
                         passed += 1
@@ -1388,6 +1396,16 @@ def one_test_passed(output, name):
     return (len(results) == 1
             and results[0].startswith("ok. 1 passed; 0 failed; 0 ignored;")
             and len(named) == 1)
+
+
+def built_again(output):
+    """Whether a call for one test built anything, by what cargo wrote.
+
+    The list call before it has built the test program. A call that builds
+    again found another source or another setting, and what it ran is not
+    what the tests before it ran.
+    """
+    return re.search(r"^\s*Compiling ", output, re.M) is not None
 
 
 def examples_passed(output, crates):

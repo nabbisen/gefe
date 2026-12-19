@@ -2101,6 +2101,23 @@ class TheInterpreterGate(unittest.TestCase):
         self.assertIn("to run it alone: RUSTFLAGS='--cfg chacha20_backend=\"soft\"' cargo miri test --locked "
                       "--target %s -p gefe-math --lib -- --exact 'b'" % gate.MIRI_TARGETS[0], said)
 
+    def test_a_test_for_which_something_is_built_again_fails_the_gate_although_it_passed(self):
+        built = (0, "   Compiling gefe-math v0.1.0-dev (/somewhere/crates/gefe-math)\n"
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.10s\n" + PASSED_ALONE % "b")
+        one = self.gate_with({"gefe-math": ["a", "b", "c"]}, wrote={"b": built})
+        said, error = self.run_it(one)
+        self.assertIn("2 tests did not pass", error)
+        self.assertIn("b (%s -p gefe-math --lib), built again during the run" % gate.MIRI_TARGETS[0], error)
+        self.assertRegex(said, r"(?m)^BUILT +\d+\.\d s  b, for which something was built again: ")
+        self.assertIn("Compiling gefe-math", said)
+        self.assertRegex(said, r"(?m)^ok +\d+\.\d s  c$")
+        self.assertEqual(len(self.exact(one)), 6)
+        # A line of a build is one of cargo, at the start of a line. The word inside what a test wrote is none.
+        self.assertTrue(gate.built_again("   Compiling a v0.1.0 (/b)\n"))
+        self.assertTrue(gate.built_again("first\nCompiling a v0.1.0\n"))
+        self.assertFalse(gate.built_again("test a ... it said: Compiling is slow\nok\n"))
+        self.assertFalse(gate.built_again("    Finished `test` profile\n     Running unittests src/lib.rs\n"))
+
     def test_a_process_that_ran_no_test_or_another_one_does_not_count_as_passed(self):
         nothing = "\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out\n"
         another = PASSED_ALONE % "a_longer_name"
