@@ -2221,8 +2221,8 @@ class TheInterpreterGate(unittest.TestCase):
             self.assertTrue(call["capture"], call["command"])
             # What one test writes is shown whole, and only where it failed: several run at a time.
             self.assertEqual(call["echo"], "--exact" not in call["command"], call["command"])
-            # A test has its limit. A build has none.
-            self.assertEqual(call["limit"], gate.MIRI_TEST_SECONDS if "--exact" in call["command"] else None)
+            # No call has a limit by the clock: the gate counts the hour of a test itself.
+            self.assertIsNone(call["limit"], call["command"])
         self.assertEqual(gate.MIRI_TEST_SECONDS, 3600)
 
     def test_the_examples_of_the_documentation_run_in_one_call_for_each_target(self):
@@ -2328,6 +2328,62 @@ class TheInterpreterGate(unittest.TestCase):
         self.assertEqual(failures, ["slow (x), ended after 0 minutes"])
         self.assertRegex(said.getvalue(), r"(?m)^ENDED +\d+\.\d s  slow, which did not end by itself:$")
         self.assertRegex(said.getvalue(), r"(?m)^ok +\d+\.\d s  quick_2$")
+
+    def test_the_limit_of_a_test_begins_where_the_test_starts(self):
+        # One at a time: the second slow test starts when the first was ended, and has its own three seconds.
+        one, _, program = self.stand_in(["slow_a", "slow_b"])
+        failures = []
+        begin = time.monotonic()
+        real = gate.child.end
+        with mock.patch.object(gate, "MIRI_TEST_SECONDS", 3), mock.patch.object(gate.os, "cpu_count", return_value=1), \
+                mock.patch.object(gate.child, "end", side_effect=real) as ended, \
+                contextlib.redirect_stdout(io.StringIO()):
+            counted = one.each_in_a_process(program, dict(os.environ), failures)
+        # The two slow tests were ended, each once. A test that ended by itself is looked at no longer.
+        self.assertEqual(ended.call_count, 2)
+        self.assertGreaterEqual(time.monotonic() - begin, 5.5)
+        self.assertLess(time.monotonic() - begin, 30)
+        self.assertEqual(counted, (2, 0))
+        self.assertEqual(sorted(failures), ["slow_a (x), ended after 0 minutes", "slow_b (x), ended after 0 minutes"])
+
+    def test_the_time_in_which_the_gate_was_held_counts_against_no_test(self):
+        # No stretch counts as time awake here, as if the guard held the gate between every two looks.
+        # By the clock the limit of two seconds is over long before the request to end comes.
+        one, root, program = self.stand_in(["slow"])
+        failures = []
+        said = io.StringIO()
+
+        def interrupt_after_five_seconds():
+            time.sleep(5)
+            _thread.interrupt_main()
+        watcher = threading.Thread(target=interrupt_after_five_seconds, daemon=True)
+        begin = time.monotonic()
+        with mock.patch.object(gate, "MIRI_TEST_SECONDS", 2), mock.patch.object(gate, "MIRI_LOOK_SECONDS", 0.0), \
+                contextlib.redirect_stdout(said):
+            watcher.start()
+            with self.assertRaises(KeyboardInterrupt):
+                one.each_in_a_process(program, dict(os.environ), failures)
+        watcher.join()
+        self.assertGreaterEqual(time.monotonic() - begin, 4.5)
+        self.assertLess(time.monotonic() - begin, 30)
+        self.assertEqual(failures, [])
+        self.assertNotIn("ENDED", said.getvalue())
+        self.assertTrue((root / "slow").is_file())
+
+    def test_a_stretch_without_a_look_counts_as_one_short_one(self):
+        ticks = iter([100.0, 100.5, 101.0, 401.0, 401.5, 404.5, 410.5])
+        awake = gate.Awake(clock=lambda: next(ticks))
+        self.assertEqual(awake.seconds, 0.0)
+        self.assertEqual(awake.look(), 0.5)
+        self.assertEqual(awake.look(), 1.0)
+        # Held for five minutes: one stretch of the longest that counts.
+        self.assertEqual(awake.look(), 1.0 + gate.MIRI_LOOK_SECONDS)
+        self.assertEqual(awake.look(), 6.5)
+        self.assertEqual(awake.look(), 9.5)
+        # A stretch a little longer than the longest counts as the longest.
+        self.assertEqual(awake.look(), 14.5)
+        self.assertEqual(awake.seconds, 14.5)
+        self.assertEqual(gate.MIRI_LOOK_SECONDS, 5.0)
 
     def test_the_test_programs_of_a_package_are_its_library_its_programs_and_its_integration_tests(self):
         def target(kind, name, test=True):

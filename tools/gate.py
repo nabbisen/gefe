@@ -49,6 +49,7 @@ import stat
 import subprocess
 import sys
 import threading
+import time
 
 if sys.version_info < (3, 11):
     sys.exit("gate: Python 3.11 or later is needed, and this is %s" % platform.python_version())
@@ -89,10 +90,14 @@ MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
 # it has an effect is that large test, which passes with it alone.
 MIRI_FLAGS = '--cfg chacha20_backend="soft"'
 # One test under the interpreter is ended after an hour, and counts as failed.
-# The longest took 17 minutes, on a machine that the guard had slowed down. A
-# test that never ends is not noticed by the interpreter, and would otherwise
-# never be named.
+# A test that never ends is not noticed by the interpreter, and would otherwise
+# never be named. The hour is counted in the time in which this script ran
+# (see `Awake`): in the first whole run the slowest test took 44 minutes by
+# the clock, and the guard had held the gate for 61 of every 100 seconds.
 MIRI_TEST_SECONDS = 60 * 60
+# A stretch between two looks at the clock that is longer than this was not
+# spent running: the gate looks twice a second while it waits for its tests.
+MIRI_LOOK_SECONDS = 5.0
 
 # The stress runs: one for each ceiling of a size (RFC 001, "Limits").
 STRESS_RUNS = ("population", "offspring", "tournament", "genotype-length", "objectives")
@@ -1071,7 +1076,8 @@ class Gate:
         whole gate is started through the guard (RFC 001, "Gates").
 
         A request to end this script ends every test that runs, and starts
-        no further one.
+        no further one. A test that has not ended after its hour is ended
+        and counts as failed; the hour is counted by `Awake`.
         """
         what = " ".join(program[program.index("--target") + 1:])
         # The first call builds the program, and shows that.
@@ -1087,25 +1093,30 @@ class Gate:
             say("ignored            %s" % name)
         names = [name for name in names if name not in set(ignored)]
         jobs = (os.cpu_count() or 1) if self.ci else heavy.jobs()
-        running, lock, ending = set(), threading.Lock(), threading.Event()
+        # `running` holds, for each process of a test, the seconds awake at which it started;
+        # `late` holds those that were ended because their hour was over.
+        running, late, lock, ending = {}, set(), threading.Lock(), threading.Event()
+        awake = Awake()
 
         def one(name):
             mine = []
 
             def started(process):
                 with lock:
-                    running.add(process)
+                    running[process] = awake.look()
                     mine.append(process)
                 if ending.is_set():
                     child.end(process)
             if ending.is_set():
                 return None
             try:
-                return self.quietly([*program, "--", "--exact", name], env, limit=MIRI_TEST_SECONDS,
-                                    started=started)
+                outcome = self.quietly([*program, "--", "--exact", name], env, started=started)
             finally:
                 with lock:
-                    running.difference_update(mine)
+                    for process in mine:
+                        running.pop(process, None)
+            with lock:
+                return outcome, any(process in late for process in mine)
         passed = 0
         pool = concurrent.futures.ThreadPoolExecutor(max_workers=jobs)
         waiting = {}
@@ -1115,9 +1126,16 @@ class Gate:
                 # A wait that returns, so that a request to end this script is seen here.
                 done, _ = concurrent.futures.wait(waiting, timeout=0.5,
                                                   return_when=concurrent.futures.FIRST_COMPLETED)
+                with lock:
+                    now = awake.look()
+                    over = [process for process, since in running.items()
+                            if now - since >= MIRI_TEST_SECONDS and process not in late]
+                    late.update(over)
+                for process in over:
+                    child.end(process)
                 for future in done:
-                    name, outcome = waiting.pop(future), future.result()
-                    if outcome.ended:
+                    name, (outcome, ended) = waiting.pop(future), future.result()
+                    if ended:
                         failures.append("%s (%s), ended after %d minutes" % (name, what, MIRI_TEST_SECONDS // 60))
                         say("ENDED    %7.1f s  %s, which did not end by itself:" % (outcome.seconds, name))
                         say(outcome.output)
@@ -1261,6 +1279,34 @@ def pinned_runs(ran, files, target):
         raise Failed("%s holds %d pinned files, and no test of `%s` ran under the interpreter for %s"
                      % (PINNED_FOLDER, files, PINNED_MODULE, target))
     return ran
+
+
+class Awake:
+    """The seconds in which this script ran, as far as it can tell.
+
+    On a developer's machine the guard holds the gate and all that it
+    started while the machine is hot, often for longer than it lets them
+    run. The clock goes on meanwhile, and a limit by the clock would end a
+    test that did nothing wrong. So a stretch between two looks counts for
+    at most `MIRI_LOOK_SECONDS`. Whoever looks more often than that while
+    it runs counts the time in which it ran, and each time in which it was
+    held counts as one such stretch.
+
+    What it errs by, it errs to the longer side: a machine so busy that
+    this script does not come to look for that long gives a test more than
+    its hour, and never less.
+    """
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.last = clock()
+        self.seconds = 0.0
+
+    def look(self):
+        now = self.clock()
+        self.seconds += min(now - self.last, MIRI_LOOK_SECONDS)
+        self.last = now
+        return self.seconds
 
 
 def did_not_pass(failures):
