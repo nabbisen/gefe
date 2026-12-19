@@ -185,13 +185,20 @@ def end_on_signals():
     Without this, a closed terminal or a `kill` would end the script and leave
     the child running, or stopped for ever. Called once, by a script that is
     run as a program.
+
+    The first request is the one that counts, and every further one is
+    ignored. A terminal that is closed, or a `kill` that is repeated, sends a
+    second one some milliseconds later: raised too, it would interrupt the
+    ending of the child that the first began, and leave the child running.
     """
+    numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
+
     def ended(number, _frame):
+        for other in numbers:
+            signal.signal(other, signal.SIG_IGN)
         raise Ended(number)
-    for name in ("SIGTERM", "SIGHUP"):
-        number = getattr(signal, name, None)
-        if number is not None:
-            signal.signal(number, ended)
+    for number in numbers:
+        signal.signal(number, ended)
 
 
 def run(command, *, env, cwd, capture=False, echo=True, started=None, limit=None):

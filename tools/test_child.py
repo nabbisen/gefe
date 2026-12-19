@@ -183,6 +183,42 @@ class OneChild(unittest.TestCase):
                     if outer.poll() is None:
                         outer.kill()
 
+    @unittest.skipIf(child.WINDOWS, "the signals are those of POSIX")
+    def test_a_second_request_to_end_the_script_does_not_interrupt_the_first(self):
+        # The script says when its child runs, is told to end, and is told again at once and some more times:
+        # a second request that were raised too would leave the block that ends the child.
+        script = ("import os, sys\n"
+                  "sys.path.insert(0, %r)\n"
+                  "import child\n"
+                  "child.end_on_signals()\n"
+                  "try:\n"
+                  "    child.run([sys.executable, '-c', %r, sys.argv[1]], env=dict(os.environ), cwd=%r)\n"
+                  "except child.Ended as ended:\n"
+                  "    sys.exit(128 + ended.number)\n"
+                  % (str(HERE), APART, str(HERE)))
+        for first, second in ((signal.SIGTERM, signal.SIGHUP), (signal.SIGHUP, signal.SIGTERM),
+                              (signal.SIGTERM, signal.SIGTERM)):
+            with tempfile.TemporaryDirectory() as folder:
+                note = pathlib.Path(folder) / "pid"
+                outer = subprocess.Popen([sys.executable, "-B", "-c", script, str(note)],
+                                         start_new_session=True)
+                try:
+                    inner = written(note)
+                    outer.send_signal(first)
+                    for _ in range(40):
+                        if outer.poll() is not None:
+                            break
+                        outer.send_signal(second)
+                        time.sleep(0.001)
+                    # Two requests that arrive together are handled in the order of their numbers,
+                    # so the status names one of the two.
+                    self.assertIn(outer.wait(timeout=60), (128 + first, 128 + second))
+                    self.assertTrue(gone(inner), "after the signals %d and %d the process %d still runs"
+                                    % (first, second, inner))
+                finally:
+                    if outer.poll() is None:
+                        outer.kill()
+
     def test_the_time_of_a_child_is_measured(self):
         outcome = python("import time; time.sleep(0.5)")
         self.assertGreaterEqual(outcome.seconds, 0.5)

@@ -4,7 +4,8 @@
     python3 tools/heavy.py [--timing] -- COMMAND [ARGUMENT ...]
 
 A heavy run is one that keeps the machine busy for long: a stress run, the
-benchmarks, mutation testing. The guard runs it
+benchmarks, mutation testing, the tests under the interpreter. The guard
+runs it
 
 - at the lowest priority;
 - on at most half the cores: Cargo and the test harness are told so, and on
@@ -24,7 +25,9 @@ says so and applies its other rules. The temperature is read from the sensors
 that Linux shows under `/sys/class`: the one place where a script of gefe
 reads a path outside the repository, and it only reads.
 
-`gate.py` uses the guard for `stress`, `mutants` and `bench`.
+`gate.py` uses the guard for `stress`, `mutants` and `bench`. The gate `miri`
+starts many processes of its own, and is started through the guard as a whole.
+A run under the guard finds `GEFE_UNDER_THE_GUARD` in its environment.
 
 Standard library only.
 """
@@ -132,7 +135,16 @@ class Lock:
             self.handle = None
 
 
-def lower_priority(say=print):
+# What a run under the guard finds in its environment, so that it can tell.
+UNDER_GUARD = "GEFE_UNDER_THE_GUARD"
+
+
+def tell(text):
+    """Say a line at once: in a file, a line that waits stands far from what it is about."""
+    print(text, flush=True)
+
+
+def lower_priority(say=tell):
     """The lowest priority, for this process and for what it starts. Says so where it cannot."""
     if child.WINDOWS:
         import ctypes
@@ -205,7 +217,7 @@ def _wait_for(condition, patience, step, sleep):
 
 def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None,
         sensor=temperature, load_of=load, lock_path=None, patience=1800.0, step=2.0,
-        say=print, sleep=time.sleep):
+        say=tell, sleep=time.sleep):
     """Run a heavy command under the guard. Returns (child.Outcome or None, Report).
 
     The outcome is None where the run stayed void. Raises Busy where another
@@ -227,6 +239,7 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
         env = dict(env)
         env["CARGO_BUILD_JOBS"] = str(jobs())
         env["RUST_TEST_THREADS"] = str(jobs())
+        env[UNDER_GUARD] = "1"
 
         # Each decision uses one reading.
         waited = 0.0

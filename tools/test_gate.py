@@ -1683,7 +1683,7 @@ class Recorded(gate.Gate):
     def guarded(self, command, *, timing, limit=None):
         return self.run(command), None
 
-    def quietly(self, command, env, *, limit=None, started=None):
+    def quietly(self, command, env, *, started=None):
         return self.run(command)
 
     def test_programs(self, package):
@@ -1934,6 +1934,7 @@ class Scripted(Recorded):
         self.examples = examples or {}
         self.calls = []
         self.barrier = None
+        self.peaks = {}
 
     def test_programs(self, package):
         return self.programs.get(package, [["--lib"]])
@@ -1963,13 +1964,15 @@ class Scripted(Recorded):
                 names = names[target]
             if "--ignored" in command:
                 names = [name for name in names if name in self.ignored] + sorted(self.ignored - self.every_test())
+                return child.Outcome(0, 0.0, 1, listing(names), False)
+            # The first list call of a program builds it.
             return child.Outcome(0, 0.0, 1, "   Compiling a-package\n" + listing(names), False)
         if "--exact" in command:
             name = command[-1]
             if self.barrier is not None:
                 self.barrier.wait()
             status, output = self.wrote.get((target, name), self.wrote.get(name, (0, PASSED_ALONE % name)))
-            return child.Outcome(status, 0.0, 1, output, False)
+            return child.Outcome(status, 0.0, self.peaks.get(name, 1), output, False)
         status, output = self.examples.get(target, (0, EXAMPLES))
         return child.Outcome(status, 0.0, 1, output, False)
 
@@ -1982,12 +1985,18 @@ class Scripted(Recorded):
 
 
 # A program in the place of cargo, for the tests that need processes that run: it lists two quick tests and
-# the slow ones that it is given, and a slow test writes the number of its process and sleeps.
-STAND_IN = r'''
-import os, pathlib, sys, time
-folder, slow = sys.argv[1], sys.argv[2].split(",")
+# the slow ones that it is given. A slow test starts a process of its own, writes the numbers of both into a
+# file of its name, and waits until it is ended. The bound is far, and counted in short sleeps, so that it is
+# of the time in which the program ran: where a slow test or the process below it reaches it, it says so in a
+# further file.
+STAND_IN = r"""
+import os, pathlib, subprocess, sys, time
+# The same lines on every system: the real harness ends a line with one character.
+sys.stdout.reconfigure(newline="\n")
+folder, slow = pathlib.Path(sys.argv[1]), sys.argv[2].split(",")
 asked = sys.argv[sys.argv.index("--") + 1:]
 names = ["quick_1", "quick_2"] + slow
+WAIT = "import time\nfor _ in range(1200):\n    time.sleep(0.1)\n"
 if asked[0] == "--list":
     names = [] if "--ignored" in asked else names
     print("".join("%s: test\n" % name for name in names) + "\n%d tests, 0 benchmarks" % len(names))
@@ -1995,11 +2004,53 @@ else:
     name = asked[1]
     print("\nrunning 1 test\ntest %s ... " % name, end="", flush=True)
     if name in slow:
-        pathlib.Path(folder, name).write_text(str(os.getpid()))
-        time.sleep(45)
+        said = "import pathlib, sys\npathlib.Path(sys.argv[1]).write_text('')\n"
+        below = subprocess.Popen([sys.executable, "-c", WAIT + said, str(folder / (name + ".below_ended_by_itself"))])
+        (folder / (name + ".part")).write_text("%d %d" % (os.getpid(), below.pid))
+        os.replace(folder / (name + ".part"), folder / name)
+        exec(WAIT)
+        (folder / (name + ".ended_by_itself")).write_text("")
     print("ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n")
-'''
+"""
 
+
+def gone(pid, patience=60.0):
+    """Whether a process ends within `patience` seconds. One that ended and was not waited for counts as gone."""
+    until = time.monotonic() + patience
+    while True:
+        try:
+            os.kill(pid, 0)
+            with open("/proc/%d/stat" % pid) as stat:
+                if stat.read().rsplit(")", 1)[1].split()[0] == "Z":
+                    return True
+        except ProcessLookupError:
+            return True
+        except OSError:
+            pass
+        if time.monotonic() > until:
+            return False
+        time.sleep(0.05)
+
+
+class Moved:
+    """The time awake of the gate, as a test moves it: a look gives what `at` makes of the time before.
+
+    `starts` are the times at which a test started: the gate looks once for
+    each, in the thread that starts it. `at` is asked in the main thread
+    alone, where the gate looks while it waits.
+    """
+
+    def __init__(self, at):
+        self.at = at
+        self.seconds = 0.0
+        self.starts = []
+
+    def look(self):
+        if threading.current_thread() is threading.main_thread():
+            self.seconds = self.at(self.seconds)
+        else:
+            self.starts.append(self.seconds)
+        return self.seconds
 
 class TheInterpreterGate(unittest.TestCase):
     """Each test in a process of its own (RFC 001, "Gates")."""
@@ -2098,8 +2149,10 @@ class TheInterpreterGate(unittest.TestCase):
         self.assertIn("the reason", said)
         self.assertRegex(said, r"(?m)^ok +\d+\.\d s  d$")
         # The whole command for that test alone, with the flag that the gate builds with.
-        self.assertIn("to run it alone: RUSTFLAGS='--cfg chacha20_backend=\"soft\"' cargo miri test --locked "
-                      "--target %s -p gefe-math --lib -- --exact 'b'" % gate.MIRI_TARGETS[0], said)
+        self.assertIn("to run it alone: RUSTFLAGS='--cfg chacha20_backend=\"soft\"' cargo +%s miri test --locked "
+                      "--target %s -p gefe-math --lib -- --exact 'b'"
+                      % (one.versions["nightly"], gate.MIRI_TARGETS[0]), said)
+        self.assertRegex(one.versions["nightly"], r"^nightly-\d{4}-\d\d-\d\d$")
 
     def test_a_test_for_which_something_is_built_again_fails_the_gate_although_it_passed(self):
         built = (0, "   Compiling gefe-math v0.1.0-dev (/somewhere/crates/gefe-math)\n"
@@ -2290,14 +2343,15 @@ class TheInterpreterGate(unittest.TestCase):
     def test_several_tests_run_at_a_time(self):
         # Each test waits for a second one that runs beside it. One at a time, none would come.
         one = self.gate_with({"gefe-core": ["t%d" % number for number in range(6)]}, ci=True)
-        one.barrier = threading.Barrier(2, timeout=20)
+        # The bound is far: it is there for a gate that runs one at a time, and not for a machine that is held.
+        one.barrier = threading.Barrier(2, timeout=600)
         with mock.patch.object(gate.os, "cpu_count", return_value=4):
             said, error = self.run_it(one)
         self.assertIsNone(error, said)
         self.assertEqual(len(self.exact(one)), 12)
 
     def stand_in(self, slow):
-        """A gate, and the call of a program in the place of cargo whose slow tests sleep."""
+        """A gate, and the call of a program in the place of cargo whose slow tests wait until they are ended."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         root = workspace(folder.name)
@@ -2305,87 +2359,136 @@ class TheInterpreterGate(unittest.TestCase):
         one = Scripted(root, {}, ci=True)
         return one, root, [sys.executable, "-B", str(root / "stand_in.py"), str(root), ",".join(slow), "--target", "x"]
 
+    def running(self, root, slow):
+        """The slow tests that run or ran: for each name, the numbers of its process and of the one below it."""
+        return {name: [int(number) for number in (root / name).read_text().split()]
+                for name in slow if (root / name).is_file()}
+
+    def assert_ended_and_gone(self, root, started):
+        """No slow test came to its own end, and nothing of one is left."""
+        for name, numbers in started.items():
+            self.assertFalse((root / (name + ".ended_by_itself")).exists(), name)
+            # What a test started was ended with it: the gate did not wait until that came to its own end.
+            self.assertFalse((root / (name + ".below_ended_by_itself")).exists(), name)
+            if not gate.child.WINDOWS:
+                for number in numbers:
+                    self.assertTrue(gone(number), "%s: the process %d still runs" % (name, number))
+
     def test_a_request_to_end_the_gate_ends_the_tests_that_run_and_starts_no_further_one(self):
         slow = ["slow_%d" % number for number in range(6)]
         one, root, program = self.stand_in(slow)
+        looks = []
 
-        def interrupt_once_two_run():
-            # When two run, and at the latest after ten seconds: the test then fails by what it counts.
-            for _ in range(200):
-                if len([name for name in slow if (root / name).is_file()]) >= 2:
-                    break
-                time.sleep(0.05)
-            _thread.interrupt_main()
-        watcher = threading.Thread(target=interrupt_once_two_run, daemon=True)
-        begin = time.monotonic()
-        with mock.patch.object(gate.os, "cpu_count", return_value=2), contextlib.redirect_stdout(io.StringIO()):
-            watcher.start()
+        def at(seconds):
+            # The request comes when two slow tests run. No clock decides it. A gate that never comes to two
+            # is asked after many looks, and the test then fails by what it counts.
+            looks.append(len(self.running(root, slow)))
+            if (looks[-1] >= 2 or len(looks) == 1200) and "asked" not in looks:
+                looks.append("asked")
+                _thread.interrupt_main()
+            return seconds
+        with mock.patch.object(gate.os, "cpu_count", return_value=2), mock.patch.object(gate, "Awake", lambda: Moved(at)), \
+                contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(KeyboardInterrupt):
                 one.each_in_a_process(program, dict(os.environ), [])
-        watcher.join()
-        # Each slow test sleeps for 45 seconds. The gate did not wait for one.
-        self.assertLess(time.monotonic() - begin, 30)
-        started = [name for name in slow if (root / name).is_file()]
+        started = self.running(root, slow)
         # Two at a time, so the four others were never started.
         self.assertEqual(len(started), 2, started)
-        if not gate.child.WINDOWS:
-            for name in started:
-                with self.assertRaises(ProcessLookupError):
-                    os.kill(int((root / name).read_text()), 0)
+        # The gate did not wait for one, and ended each with what it had started.
+        self.assert_ended_and_gone(root, started)
 
     def test_a_test_that_does_not_end_is_ended_after_its_limit_and_named_as_that(self):
-        one, _, program = self.stand_in(["slow"])
-        failures = []
-        said = io.StringIO()
-        begin = time.monotonic()
-        with mock.patch.object(gate, "MIRI_TEST_SECONDS", 2), contextlib.redirect_stdout(said):
-            counted = one.each_in_a_process(program, dict(os.environ), failures)
-        self.assertLess(time.monotonic() - begin, 30)
-        self.assertEqual(counted, (2, 0))
-        self.assertEqual(failures, ["slow (x), ended after 0 minutes"])
-        self.assertRegex(said.getvalue(), r"(?m)^ENDED +\d+\.\d s  slow, which did not end by itself:$")
-        self.assertRegex(said.getvalue(), r"(?m)^ok +\d+\.\d s  quick_2$")
-
-    def test_the_limit_of_a_test_begins_where_the_test_starts(self):
-        # One at a time: the second slow test starts when the first was ended, and has its own three seconds.
-        one, _, program = self.stand_in(["slow_a", "slow_b"])
-        failures = []
-        begin = time.monotonic()
-        real = gate.child.end
-        with mock.patch.object(gate, "MIRI_TEST_SECONDS", 3), mock.patch.object(gate.os, "cpu_count", return_value=1), \
-                mock.patch.object(gate.child, "end", side_effect=real) as ended, \
-                contextlib.redirect_stdout(io.StringIO()):
-            counted = one.each_in_a_process(program, dict(os.environ), failures)
-        # The two slow tests were ended, each once. A test that ended by itself is looked at no longer.
-        self.assertEqual(ended.call_count, 2)
-        self.assertGreaterEqual(time.monotonic() - begin, 5.5)
-        self.assertLess(time.monotonic() - begin, 30)
-        self.assertEqual(counted, (2, 0))
-        self.assertEqual(sorted(failures), ["slow_a (x), ended after 0 minutes", "slow_b (x), ended after 0 minutes"])
-
-    def test_the_time_in_which_the_gate_was_held_counts_against_no_test(self):
-        # No stretch counts as time awake here, as if the guard held the gate between every two looks.
-        # By the clock the limit of two seconds is over long before the request to end comes.
+        # One at a time, so the two quick tests are over when the slow one starts. From there on, each look
+        # of the gate finds a quarter of an hour gone.
         one, root, program = self.stand_in(["slow"])
         failures = []
         said = io.StringIO()
 
-        def interrupt_after_five_seconds():
-            time.sleep(5)
-            _thread.interrupt_main()
-        watcher = threading.Thread(target=interrupt_after_five_seconds, daemon=True)
-        begin = time.monotonic()
-        with mock.patch.object(gate, "MIRI_TEST_SECONDS", 2), mock.patch.object(gate, "MIRI_LOOK_SECONDS", 0.0), \
+        def at(seconds):
+            return seconds + (900.0 if self.running(root, ["slow"]) else 0.0)
+        with mock.patch.object(gate.os, "cpu_count", return_value=1), mock.patch.object(gate, "Awake", lambda: Moved(at)), \
                 contextlib.redirect_stdout(said):
-            watcher.start()
+            counted = one.each_in_a_process(program, dict(os.environ), failures)
+        self.assertEqual(counted, (2, 0))
+        self.assertEqual(failures, ["slow (x), ended after 60 minutes"])
+        self.assertRegex(said.getvalue(), r"(?m)^ENDED +\d+\.\d s  slow, which did not end by itself:$")
+        self.assertRegex(said.getvalue(), r"(?m)^ok +\d+\.\d s  quick_2$")
+        self.assertIn("to run it alone: ", said.getvalue())
+        self.assert_ended_and_gone(root, self.running(root, ["slow"]))
+
+    def test_the_limit_of_a_test_begins_where_the_test_starts(self):
+        # One at a time: the second slow test starts when the first was ended, and has an hour of its own.
+        slow = ["slow_a", "slow_b"]
+        one, root, program = self.stand_in(slow)
+        failures = []
+        clocks = []
+        ended = {}
+        real = gate.child.end
+
+        def at(seconds):
+            return seconds + (900.0 if self.running(root, slow) else 0.0)
+
+        def clock():
+            clocks.append(Moved(at))
+            return clocks[-1]
+
+        def end(process):
+            ended.setdefault(process.pid, clocks[-1].seconds)
+            real(process)
+        with mock.patch.object(gate.os, "cpu_count", return_value=1), mock.patch.object(gate, "Awake", clock), \
+                mock.patch.object(gate.child, "end", end), contextlib.redirect_stdout(io.StringIO()):
+            counted = one.each_in_a_process(program, dict(os.environ), failures)
+        self.assertEqual(counted, (2, 0))
+        self.assertEqual(sorted(failures), ["slow_a (x), ended after 60 minutes", "slow_b (x), ended after 60 minutes"])
+        started = self.running(root, slow)
+        # The two slow tests were ended, and no other: a test that ended by itself is looked at no longer.
+        self.assertEqual(set(ended), {started["slow_a"][0], started["slow_b"][0]})
+        # Four tests started, in the order of the list, and each of the slow ones was ended an hour after
+        # its own start, and not before.
+        starts = clocks[-1].starts
+        self.assertEqual(len(starts), 4, starts)
+        for name, start in zip(slow, starts[2:]):
+            self.assertGreaterEqual(ended[started[name][0]] - start, 3600.0, name)
+            self.assertLess(ended[started[name][0]] - start, 3600.0 + 900.0, name)
+        self.assertGreaterEqual(starts[3], ended[started["slow_a"][0]])
+        self.assert_ended_and_gone(root, started)
+
+    def test_the_time_in_which_the_gate_was_held_counts_against_no_test(self):
+        # The gate's own count of time, on a clock that finds a quarter of an hour gone at every look: as if
+        # the guard held the gate between every two. Eight looks after the slow test started, two hours have
+        # gone by the clock, the request to end comes, and the test was not ended for its limit.
+        one, root, program = self.stand_in(["slow"])
+        failures = []
+        said = io.StringIO()
+        seen = {"clock": 0.0, "looks": 0, "asked": False}
+
+        def clock():
+            seen["clock"] += 900.0
+            if threading.current_thread() is threading.main_thread() and self.running(root, ["slow"]):
+                seen["looks"] += 1
+                if seen["looks"] == 8 and not seen["asked"]:
+                    seen["asked"] = True
+                    _thread.interrupt_main()
+            return seen["clock"]
+        real = gate.Awake
+        with mock.patch.object(gate, "Awake", lambda: real(clock=clock)), contextlib.redirect_stdout(said):
             with self.assertRaises(KeyboardInterrupt):
                 one.each_in_a_process(program, dict(os.environ), failures)
-        watcher.join()
-        self.assertGreaterEqual(time.monotonic() - begin, 4.5)
-        self.assertLess(time.monotonic() - begin, 30)
+        self.assertTrue(seen["asked"])
         self.assertEqual(failures, [])
         self.assertNotIn("ENDED", said.getvalue())
-        self.assertTrue((root / "slow").is_file())
+        self.assert_ended_and_gone(root, self.running(root, ["slow"]))
+
+    def test_the_gate_looks_more_often_than_the_longest_stretch_that_counts(self):
+        # Otherwise every stretch would count as the longest, and the time awake would run ahead of the clock.
+        self.assertLessEqual(2 * gate.MIRI_WAIT_SECONDS, gate.MIRI_LOOK_SECONDS)
+        one = self.gate_with({"gefe-core": ["a", "b"]})
+        real = gate.concurrent.futures.wait
+        with mock.patch.object(gate.concurrent.futures, "wait", side_effect=real) as waited:
+            self.run_it(one)
+        self.assertGreater(waited.call_count, 0)
+        for call in waited.call_args_list:
+            self.assertEqual(call.kwargs["timeout"], gate.MIRI_WAIT_SECONDS)
 
     def test_a_stretch_without_a_look_counts_as_one_short_one(self):
         ticks = iter([100.0, 100.5, 101.0, 401.0, 401.5, 404.5, 410.5])
@@ -2395,12 +2498,12 @@ class TheInterpreterGate(unittest.TestCase):
         self.assertEqual(awake.look(), 1.0)
         # Held for five minutes: one stretch of the longest that counts.
         self.assertEqual(awake.look(), 1.0 + gate.MIRI_LOOK_SECONDS)
-        self.assertEqual(awake.look(), 6.5)
-        self.assertEqual(awake.look(), 9.5)
-        # A stretch a little longer than the longest counts as the longest.
-        self.assertEqual(awake.look(), 14.5)
-        self.assertEqual(awake.seconds, 14.5)
-        self.assertEqual(gate.MIRI_LOOK_SECONDS, 5.0)
+        self.assertEqual(awake.look(), 2.5)
+        # Stretches of three and of six seconds each count as the longest.
+        self.assertEqual(awake.look(), 3.5)
+        self.assertEqual(awake.look(), 4.5)
+        self.assertEqual(awake.seconds, 4.5)
+        self.assertEqual(gate.MIRI_LOOK_SECONDS, 1.0)
 
     def test_the_test_programs_of_a_package_are_its_library_its_programs_and_its_integration_tests(self):
         def target(kind, name, test=True):
@@ -2417,8 +2520,14 @@ class TheInterpreterGate(unittest.TestCase):
                 {"id": "a 9.9.9", "name": "a", "targets": [target("lib", "a")]},
                 {"id": "d 0.1.0", "name": "d", "targets": [target("lib", "d"), target("example", "sphere")]},
                 {"id": "e 0.1.0", "name": "e", "targets": [{"kind": ["lib"], "name": "e"}]},
+                {"id": "f 0.1.0", "name": "f", "targets": [{"kind": ["cdylib", "rlib"], "name": "f", "test": True}]},
+                {"id": "g 0.1.0", "name": "g", "targets": [target("proc-macro", "g")]},
             ],
         }
+        workspace_of["workspace_members"] += ["f 0.1.0", "g 0.1.0"]
+        # A library of any kind is the library of its package.
+        self.assertEqual(gate.test_programs(workspace_of, "f"), [["--lib"]])
+        self.assertEqual(gate.test_programs(workspace_of, "g"), [["--lib"]])
         self.assertEqual(gate.test_programs(workspace_of, "a"),
                          [["--bin", "stress"], ["--lib"], ["--test", "another"], ["--test", "public_types"]])
         self.assertEqual(gate.test_programs(workspace_of, "b"), [])
@@ -2443,6 +2552,8 @@ class TheInterpreterGate(unittest.TestCase):
             if (folder / "src" / "main.rs").is_file():
                 expected.append(["--bin", package])
             self.assertEqual(one.test_programs(package), sorted(expected), package)
+        # Written out once, on purpose: a unit that adds an integration test to this crate changes this line,
+        # and sees that the gate found it.
         self.assertEqual(one.test_programs("gefe-core"), [["--lib"], ["--test", "public_types"]])
 
     def test_the_workspace_is_asked_once_for_the_test_programs_of_all_packages(self):
@@ -2453,6 +2564,53 @@ class TheInterpreterGate(unittest.TestCase):
             for _ in range(3):
                 self.assertEqual(gate.Gate.test_programs(one, "a"), [["--lib"]])
         self.assertEqual(asked.call_count, 1)
+
+    def test_the_second_list_call_of_a_program_that_builds_fails_the_gate(self):
+        built = "   Compiling gefe-core v0.1.0-dev (/somewhere/crates/gefe-core)\n" + listing([])
+        one = self.gate_with({"gefe-math": ["a"], "gefe-core": ["b"]}, lists={("gefe-core", True): (0, built)})
+        said, error = self.run_it(one)
+        self.assertIn("the list of the ignored tests of %s -p gefe-core --lib built something again"
+                      % gate.MIRI_TARGETS[0], error)
+        # The tests of the program before it ran, and none of this one.
+        self.assertEqual([name for _, _, name in self.exact(one)], ["a"])
+        # The first list call of a program builds it: the fixture answers every such call with a line of a
+        # build, here and in every other test of this class, and that fails nothing.
+        self.assertTrue(gate.built_again(listing([]).join(["   Compiling a-package\n", ""])))
+
+    def test_pinned_files_with_nothing_but_an_ignored_pinned_run_fail_the_gate(self):
+        one = self.gate_with({"joint-tests": ["pinned::slow"]}, ignored=["pinned::slow"], pinned_files=1)
+        _, error = self.run_it(one)
+        self.assertIn("holds 1 pinned files", error)
+
+    def test_a_pinned_file_in_a_folder_below_is_a_pinned_file(self):
+        one = self.gate_with({"joint-tests": ["other"]})
+        put(one.root, "joint-tests/pinned/of_a_unit/1.json", "{}\n")
+        _, error = self.run_it(one)
+        self.assertIn("holds 1 pinned files", error)
+
+    def test_the_gate_says_so_where_it_is_started_without_the_guard(self):
+        for ci, caller, expected in ((False, {}, True), (False, {gate.heavy.UNDER_GUARD: "1"}, False),
+                                     (False, {gate.heavy.UNDER_GUARD: "0"}, True), (True, {}, False)):
+            one = self.gate_with({"gefe-core": ["a"]}, ci=ci)
+            one.caller = caller
+            said, error = self.run_it(one)
+            self.assertIsNone(error, said)
+            self.assertEqual("started without the guard" in said, expected, (ci, caller))
+            if expected:
+                self.assertTrue(said.startswith("gate miri: this gate is a heavy run"), said[:80])
+                self.assertIn("`python3 tools/heavy.py -- python3 tools/gate.py miri`", said)
+        self.assertEqual(gate.heavy.UNDER_GUARD, "GEFE_UNDER_THE_GUARD")
+
+    def test_the_last_line_names_the_largest_memory_of_one_test(self):
+        one = self.gate_with({"gefe-math": ["a", "b"], "gefe-core": ["c"]})
+        one.peaks = {"a": 5 * 2 ** 20, "b": 7 * 2 ** 20 + 9, "c": 3 * 2 ** 20}
+        self.run_it(one)
+        self.assertEqual(one.notes[-1], "the largest memory of one test: 7 MiB")
+        # Also where the gate failed.
+        one = self.gate_with({"gefe-math": ["a"]}, wrote={"a": (101, "")})
+        one.peaks = {"a": 2 * 2 ** 20}
+        self.assertIsNotNone(self.run_it(one)[1])
+        self.assertEqual(one.notes[-1], "the largest memory of one test: 2 MiB")
 
     def test_the_names_of_a_list_are_those_of_its_tests_where_its_count_agrees(self):
         listed = ("   Compiling gefe-core\n     Running unittests src/lib.rs\n"

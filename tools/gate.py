@@ -95,9 +95,12 @@ MIRI_FLAGS = '--cfg chacha20_backend="soft"'
 # (see `Awake`): in the first whole run the slowest test took 44 minutes by
 # the clock, and the guard had held the gate for 61 of every 100 seconds.
 MIRI_TEST_SECONDS = 60 * 60
-# A stretch between two looks at the clock that is longer than this was not
-# spent running: the gate looks twice a second while it waits for its tests.
-MIRI_LOOK_SECONDS = 5.0
+# The gate looks at the clock this often while it waits for its tests, and a
+# stretch between two looks that is longer than `MIRI_LOOK_SECONDS` was not
+# spent running. A hold of the guard therefore counts for that much, and not
+# for nothing: in the first whole run the guard held 152 times.
+MIRI_WAIT_SECONDS = 0.5
+MIRI_LOOK_SECONDS = 1.0
 
 # The stress runs: one for each ceiling of a size (RFC 001, "Limits").
 STRESS_RUNS = ("population", "offspring", "tournament", "genotype-length", "objectives")
@@ -110,7 +113,7 @@ FRESH_FLAG = "gefe_fresh_seeds"
 FRESH_PACKAGE = "joint-tests"
 FRESH_MARKER = "fresh_pass::the_fresh_pass_ran"
 
-# The pinned runs of the joint tests are the tests of this module.
+# The pinned runs of the joint tests are the tests of a module of this name, at any depth.
 PINNED_MODULE = "pinned::"
 PINNED_FOLDER = pathlib.PurePosixPath("joint-tests/pinned")
 
@@ -636,6 +639,7 @@ class Gate:
         self.env = None
         self.notes = []           # what the last line adds
         self.asked_workspace = None  # what cargo says about the workspace, once it was asked
+        self.largest = 0          # the largest memory of one test under the interpreter, in bytes
 
     # -- the toolchain ------------------------------------------------------
 
@@ -1011,6 +1015,10 @@ class Gate:
         files = [p for p in pinned.rglob("*") if p.is_file()] if pinned.is_dir() else []
         env = dict(self.env, RUSTFLAGS=MIRI_FLAGS)
         failures = []
+        if not self.ci and self.caller.get(heavy.UNDER_GUARD) != "1":
+            say("gate miri: this gate is a heavy run, and it was started without the guard: it takes half the "
+                "cores at the usual priority, whatever the temperature. On a developer's machine it is started "
+                "as `python3 tools/heavy.py -- python3 tools/gate.py miri`")
         try:
             for target in MIRI_TARGETS:
                 base = ["cargo", "miri", "test", "--locked", "--target", target]
@@ -1044,20 +1052,34 @@ class Gate:
             if failures:
                 raise Failed("%s; and before that, %s" % (failed, did_not_pass(failures)))
             raise
+        finally:
+            self.notes.append("the largest memory of one test: %d MiB" % (self.largest // 2 ** 20))
         if failures:
             raise Failed(did_not_pass(failures))
 
-    def quietly(self, command, env, *, limit=None, started=None):
+    def quietly(self, command, env, *, started=None):
         """Run a command whose output is read here and shown only where it failed."""
         try:
-            return child.run(command, env=env, cwd=self.root, capture=True, echo=False, limit=limit,
-                             started=started)
+            return child.run(command, env=env, cwd=self.root, capture=True, echo=False, started=started)
         except OSError as error:
             raise Failed("%s cannot be started: %s" % (command[0], error))
 
-    def listed(self, command, env, what):
-        """The names that a test program lists, where its own count agrees with them."""
+    def alone(self, program, name):
+        """The command that runs one test as the gate ran it, for one who repeats it by hand."""
+        words = list(program)
+        if words[:1] == ["cargo"]:
+            words[:1] = ["cargo", "+%s" % self.versions["nightly"]]
+        return "RUSTFLAGS='%s' %s -- --exact '%s'" % (MIRI_FLAGS, " ".join(words), name)
+
+    def listed(self, command, env, what, *, built=True):
+        """The names that a test program lists, where its own count agrees with them.
+
+        `built` says whether this call may build: the first list call of a
+        program does, and the second finds it built.
+        """
         asked = self.run(command, env=env, what=what)
+        if not built and built_again(asked.output):
+            raise Failed("%s built something again: a source or a setting changed during the run" % what)
         names = listed_tests(asked.output)
         if names is None:
             raise Failed("%s was not understood: the names of the tests and the line that counts them "
@@ -1086,7 +1108,7 @@ class Gate:
         # The first call builds the program, and shows that.
         names = self.listed([*program, "--", "--list"], env, "the list of the tests of %s" % what)
         ignored = self.listed([*program, "--", "--list", "--ignored"], env,
-                              "the list of the ignored tests of %s" % what)
+                              "the list of the ignored tests of %s" % what, built=False)
         unknown = sorted(set(ignored) - set(names))
         if unknown:
             raise Failed("%s lists a test as ignored that it does not list: %s" % (what, unknown[0]))
@@ -1127,35 +1149,35 @@ class Gate:
             waiting = {pool.submit(one, name): name for name in names}
             while waiting:
                 # A wait that returns, so that a request to end this script is seen here.
-                done, _ = concurrent.futures.wait(waiting, timeout=0.5,
+                done, _ = concurrent.futures.wait(waiting, timeout=MIRI_WAIT_SECONDS,
                                                   return_when=concurrent.futures.FIRST_COMPLETED)
                 with lock:
                     now = awake.look()
-                    over = [process for process, since in running.items()
-                            if now - since >= MIRI_TEST_SECONDS and process not in late]
+                    over = [process for process, since in running.items() if now - since >= MIRI_TEST_SECONDS]
                     late.update(over)
+                # At every look again, until its worker has seen its end: ending one that has ended does nothing.
                 for process in over:
                     child.end(process)
                 for future in done:
                     name, (outcome, ended) = waiting.pop(future), future.result()
+                    self.largest = max(self.largest, outcome.peak or 0)
+                    if outcome.status == 0 and not ended and not built_again(outcome.output) \
+                            and one_test_passed(outcome.output, name):
+                        passed += 1
+                        say("ok       %7.1f s  %s" % (outcome.seconds, name))
+                        continue
                     if ended:
                         failures.append("%s (%s), ended after %d minutes" % (name, what, MIRI_TEST_SECONDS // 60))
                         say("ENDED    %7.1f s  %s, which did not end by itself:" % (outcome.seconds, name))
-                        say(outcome.output)
                     elif built_again(outcome.output):
                         failures.append("%s (%s), built again during the run" % (name, what))
                         say("BUILT    %7.1f s  %s, for which something was built again: a source or a setting "
                             "changed during the run:" % (outcome.seconds, name))
-                        say(outcome.output)
-                    elif outcome.status == 0 and one_test_passed(outcome.output, name):
-                        passed += 1
-                        say("ok       %7.1f s  %s" % (outcome.seconds, name))
                     else:
                         failures.append("%s (%s)" % (name, what))
                         say("FAILED   %7.1f s  %s, with status %d:" % (outcome.seconds, name, outcome.status))
-                        say(outcome.output)
-                        say("to run it alone: RUSTFLAGS='%s' %s -- --exact '%s'"
-                            % (MIRI_FLAGS, " ".join(program), name))
+                    say(outcome.output)
+                    say("to run it alone: %s" % self.alone(program, name))
         except BaseException:
             ending.set()
             for future in waiting:
@@ -1300,9 +1322,12 @@ class Awake:
     it runs counts the time in which it ran, and each time in which it was
     held counts as one such stretch.
 
-    What it errs by, it errs to the longer side: a machine so busy that
-    this script does not come to look for that long gives a test more than
-    its hour, and never less.
+    It errs both ways, by little. Each hold counts for one stretch in which
+    nothing ran, so a test that was held often has less than its hour of
+    running: by `MIRI_LOOK_SECONDS` for each hold. And a machine so busy
+    that this script does not come to look for that long gives a test more
+    than its hour. It never runs faster than the clock: no test is ended
+    before its hour by the clock.
     """
 
     def __init__(self, clock=time.monotonic):
