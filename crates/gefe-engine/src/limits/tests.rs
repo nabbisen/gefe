@@ -793,52 +793,70 @@ fn what_the_limits_decide_is_the_slow_statement_for_numbers_at_the_ends_of_each_
     }
 
     assert_eq!(all_limits.len(), 96);
-    // The interpreter is slow: it takes one of every twelve limits.
-    let stride = if cfg!(miri) { 12 } else { 1 };
-    let mut compared = 0_usize;
-    let mut reasons = [0_u32; 6];
-    for limits in all_limits.iter().step_by(stride) {
-        for generation in small {
-            for evaluations in wide {
-                for next_batch in wide {
-                    for stagnant in small {
-                        for champion in champions {
-                            for direction in directions {
-                                let seen = Seen {
-                                    direction,
-                                    champion,
-                                    generation,
-                                    evaluations,
-                                    next_batch,
-                                    stagnant,
-                                };
-                                let decided = limits.decide(&seen);
-                                assert_eq!(
-                                    decided,
-                                    slow_decision(limits, &seen),
-                                    "{limits:?} {seen:?}"
-                                );
-                                compared += 1;
-                                let at = match decided {
-                                    None => 0,
-                                    Some(StopReason::TargetReached) => 1,
-                                    Some(StopReason::SearchEnded) => 2,
-                                    Some(StopReason::GenerationLimit) => 3,
-                                    Some(StopReason::EvaluationLimit) => 4,
-                                    Some(StopReason::Stagnation) => 5,
-                                    Some(other) => panic!("{other:?} is no reason of a limit"),
-                                };
-                                reasons[at] += 1;
+    // The interpreter is slow: it takes one of every eleven limits. Eleven
+    // shares no divisor with the lengths of the loops above, so the nine
+    // limits that it takes have each kind of each limit; one of every twelve
+    // had no limit on stagnation and no target among them. A run without
+    // the interpreter takes all of them, and then those nine alone, so that
+    // it holds what the interpreter is asked.
+    let under_the_interpreter = 11;
+    let strides: &[usize] = if cfg!(miri) {
+        &[under_the_interpreter]
+    } else {
+        &[1, under_the_interpreter]
+    };
+    for &stride in strides {
+        let mut compared = 0_usize;
+        let mut reasons = [0_u32; 6];
+        for limits in all_limits.iter().step_by(stride) {
+            for generation in small {
+                for evaluations in wide {
+                    for next_batch in wide {
+                        for stagnant in small {
+                            for champion in champions {
+                                for direction in directions {
+                                    let seen = Seen {
+                                        direction,
+                                        champion,
+                                        generation,
+                                        evaluations,
+                                        next_batch,
+                                        stagnant,
+                                    };
+                                    let decided = limits.decide(&seen);
+                                    assert_eq!(
+                                        decided,
+                                        slow_decision(limits, &seen),
+                                        "{limits:?} {seen:?}"
+                                    );
+                                    compared += 1;
+                                    let at = match decided {
+                                        None => 0,
+                                        Some(StopReason::TargetReached) => 1,
+                                        Some(StopReason::SearchEnded) => 2,
+                                        Some(StopReason::GenerationLimit) => 3,
+                                        Some(StopReason::EvaluationLimit) => 4,
+                                        Some(StopReason::Stagnation) => 5,
+                                        Some(other) => panic!("{other:?} is no reason of a limit"),
+                                    };
+                                    reasons[at] += 1;
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        assert_eq!(
+            compared,
+            all_limits.len().div_ceil(stride) * 4 * 6 * 6 * 4 * 3 * 2
+        );
+        // Each answer is given often.
+        assert!(
+            reasons.iter().all(|count| *count > 500),
+            "of every {stride}: {reasons:?}"
+        );
     }
-    assert_eq!(compared, (96 / stride) * 4 * 6 * 6 * 4 * 3 * 2);
-    // Each answer is given often.
-    assert!(reasons.iter().all(|count| *count > 500), "{reasons:?}");
 }
 
 // trace: ENG-07
