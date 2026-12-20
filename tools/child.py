@@ -208,6 +208,11 @@ def end_on_signals(clock=time.monotonic):
     it, and an ending can fail to end: the script can then be asked once
     more, and is not left to SIGKILL, which would leave what it started.
 
+    The time is that of the clock, which goes on while the script is held. A
+    script that is held for longer than that, with a further request waiting,
+    takes that one as a new request when it goes on. It needs a script that
+    is asked itself while a guard above it holds it: ask the guard.
+
     The three requests raise the same exception, so that a script says its
     last line for the interrupt from the keyboard as for the other two.
 

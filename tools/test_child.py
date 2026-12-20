@@ -25,11 +25,17 @@ HOLD = "import sys; held = bytearray(b'\\x01') * int(sys.argv[1]); print(len(hel
 # file of the first argument, and both would sleep for a minute.
 # A child that starts a process in a group of its own. That one writes its number into a file, and where it
 # comes to its own end, it says so in a file beside it: a test then knows that nothing ended it, by no clock.
+# Its minute is slept in short pieces, so that a hold of the test with all that it started uses none of it up.
 APART = ("import subprocess, sys, time\n"
-         "inner = ('import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); time.sleep(60); '\n"
+         "inner = ('import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); '\n"
+         "         '[time.sleep(0.05) for _ in range(1200)]; '\n"
          "         'open(sys.argv[1] + \".ended_by_itself\", \"w\").close()')\n"
          "subprocess.Popen([sys.executable, '-c', inner, sys.argv[1]], process_group=0)\n"
          "time.sleep(60)\n")
+
+
+# The requests that `end_on_signals` takes on this system. A self-test that calls it puts each back.
+REQUESTS = [getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name)]
 
 
 def alive(pid):
@@ -240,7 +246,7 @@ class OneChild(unittest.TestCase):
 
     def test_a_request_counts_again_when_it_comes_clearly_later(self):
         # The handler itself, on a clock of the test. No signal is sent.
-        kept = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGINT)}
+        kept = {number: signal.getsignal(number) for number in REQUESTS}
         now = [100.0]
         try:
             signal.signal(signal.SIGINT, signal.default_int_handler)
@@ -268,7 +274,7 @@ class OneChild(unittest.TestCase):
         self.assertGreaterEqual(child.AGAIN_SECONDS, 5.0)
 
     def test_the_interrupt_from_the_keyboard_stays_ignored_where_the_script_was_started_so(self):
-        kept = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGINT)}
+        kept = {number: signal.getsignal(number) for number in REQUESTS}
         try:
             signal.signal(signal.SIGINT, signal.SIG_IGN)
             child.end_on_signals()

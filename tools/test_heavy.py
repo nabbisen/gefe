@@ -128,9 +128,11 @@ class Guard(unittest.TestCase):
 
     @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
     def test_a_line_that_cannot_be_written_does_not_leave_the_run_held(self):
-        # The guard's lines fail, as into a pipe whose reader has gone. The run is held, goes on, and ends.
-        # A guard whose watcher ended with the first line would leave the run held for ever: the test then
-        # ends that run after many looks, which count the time in which the test itself ran, and fails.
+        # The guard's lines fail, as into a pipe whose reader has gone or into a file that was closed. The
+        # run is hot twice: it is held, goes on, is held again, goes on, and ends. A guard whose watcher
+        # ended with the first line would leave the run held for ever: the test then ends that run after
+        # many looks, which count the time in which the test itself ran, and fails. A watcher that ended
+        # with the second line would not hold the run again.
         seen = {}
         result = {}
         real = heavy._signal_family
@@ -141,14 +143,16 @@ class Guard(unittest.TestCase):
             real(process, number)
 
         def say(text):
-            if "paused" in text or "goes on" in text:
+            if "paused" in text:
                 raise BrokenPipeError(32, "nobody reads")
+            if "goes on" in text:
+                raise ValueError("I/O operation on closed file")
 
         def guarded_run(folder, at_work):
             result["outcome"], result["report"] = heavy.run(
                 GAPS + [at_work], env=dict(os.environ), cwd=HERE, capture=True, echo=False,
-                lock_path=pathlib.Path(folder) / "heavy.lock", step=0.2, sensor=Since(at_work, 90.0, 60.0),
-                load_of=lambda: 0.0, say=say)
+                lock_path=pathlib.Path(folder) / "heavy.lock", step=0.1,
+                sensor=Since(at_work, 90.0, 60.0, 90.0, 60.0), load_of=lambda: 0.0, say=say)
         with tempfile.TemporaryDirectory() as folder:
             at_work = os.path.join(folder, "at-work")
             with mock.patch.object(heavy, "_signal_family", signalled):
@@ -164,7 +168,7 @@ class Guard(unittest.TestCase):
                     run.join(60)
         self.assertFalse(left_held, "the run was left held")
         self.assertEqual(result["outcome"].status, 0)
-        self.assertEqual(seen["signals"], [signal.SIGSTOP, signal.SIGCONT])
+        self.assertEqual(seen["signals"], [signal.SIGSTOP, signal.SIGCONT] * 2)
         self.assertGreater(result["report"].paused, 0.0)
 
     def test_the_duration_and_the_peak_temperature_are_reported(self):
