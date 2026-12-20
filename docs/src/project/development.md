@@ -73,20 +73,20 @@ Each gate is a subcommand of `tools/gate.py`.
 | `fmt` | The formatting of the workspace | With every push; before a push |
 | `lint` | The lints of the workspace and the lists of `clippy.toml`. Every warning is an error: of the compiler, of the linter, and of Cargo about a manifest | With every push, on each platform; before a push, for the changed packages |
 | `test` | Every test, in a debug and in a release build | With every push, on each platform; before a push, for the changed packages |
-| `test --fresh` | The same, with a fresh seed for each property test. It fails where the test that exists only in this pass did not run | Weekly, on each platform |
+| `test --fresh` | The same, with a fresh seed for each property test. It fails where the test that exists only in this pass did not run | With every push to the main branch, on each platform |
 | `nostd` | The four crates of the core layer build for `thumbv7em-none-eabihf`, a target without the standard library | With every push; before a push, when one of them changed |
 | `msrv` | The build and the tests with the minimum Rust version | With every push, on each platform |
 | `rules` | The self-tests of the scripts, and then the checks of `tools/checks/` | With every push, on each platform; before a push |
-| `deny` | Advisories, licenses, sources and bans, with `cargo-deny` and `deny.toml` | With every push; weekly; before a push, when a manifest or the lock file changed |
+| `deny` | Advisories, licenses, sources and bans, with `cargo-deny` and `deny.toml` | With every push; before a push, when a manifest or the lock file changed |
 | `docs` | The tests of the tools of the documentation; the generated pages are up to date; the checks of the documentation; the book builds; the API documentation builds without a warning | With every push; before a push |
-| `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance | Weekly, on each platform |
-| `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target, each test in a process of its own | Weekly |
-| `latest` | The tests with the newest stable compiler that is installed. A notice, and no gate | Weekly |
+| `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance | With every push to the main branch, on each platform, once its program exists |
+| `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target, each test in a process of its own | With every push to the main branch |
+| `latest` | The tests with the newest stable compiler that is installed. A notice, and no gate | With every push to the main branch |
 | `mutants` | Mutation testing of the four crates. It passes only where no mutant was missed | At the end of a milestone |
 | `bench` | The benchmark programs | When measurements are taken |
 | `prepush` | The gate before a push, below | Before a push |
 
-"With every push" and "weekly" are the workflows of CI, below.
+"With every push" and "with every push to the main branch" are the two workflows of CI, below.
 
 A gate that runs a named set fails when a member of the set is missing. `stress` fails until the program of the stress runs exists, and `bench` until there is a benchmark program: a gate that ran nothing does not pass.
 
@@ -97,7 +97,11 @@ Two workflows under `.github/workflows/` run the gates on the service of the rep
 | Workflow | Starts | Jobs |
 |---|---|---|
 | `push.yml` | With every push to any branch and every pull request; by hand | On each of the three platforms `lint`, `test`, `msrv` and `rules`, each as a job of its own. Once, on Linux: `fmt`, `nostd`, `deny`, `docs` |
-| `weekly.yml` | By hand. It gets its weekly schedule when the program of the stress runs exists | On each of the three platforms `stress` and `test --fresh`. Once, on Linux: `miri`, `deny`, `latest` |
+| `long.yml` | With every push to the main branch; by hand | On each of the three platforms `test --fresh`, as a job of its own. Once, on Linux: `miri`, `latest` |
+
+**What starts a job is what can change its result** ([ADR-0046](../adr/0046-what-starts-a-gate.md)). `push.yml` holds the gates that are short enough for every push to every branch. `long.yml` holds the long gates, which take from many minutes to hours: they run for every new state of the main branch, and not for every commit of a branch under work. For a commit that is not on the main branch, `long.yml` is started by hand, on the page Actions of the repository, where the branch is chosen. Nothing starts by the calendar: a week is no property of a gate. A long gate does not block a push, because nobody waits for it before the next one. It blocks a release, which is cut from a commit whose run of `long.yml` passed.
+
+A push of several commits starts one run, on the last of them. No run is ended for a newer one, and `long.yml` has no filter by the files that changed: a filter that is wrong leaves a run out, and a run that did not start fails nothing.
 
 The platforms are the runners `ubuntu-26.04`, `macos-26` and `windows-2025`; [Platforms](../reference/platforms.md) says what differs between them.
 
@@ -107,7 +111,7 @@ The token of a run only reads the repository, and no workflow uses a secret. A p
 
 No job takes anything over from an earlier run: there is no cache. Cargo takes a built file for fresh by the times of the files, so a cache of built files could make a job report the build of another commit. A job builds from nothing, and what it reports is its commit.
 
-Until `stress` has a program to run, its three jobs fail and say so, and a run of `weekly.yml` fails with them. Its other jobs are read one by one.
+A workflow holds no job that cannot pass. `stress` has no program to run yet, so `long.yml` has no job of it: the three jobs come with the program, in the same change. `deny` runs in `push.yml` alone, because a second run on the same commit would say nothing new. A run of the advisories by the calendar comes with the first release, for the releases that are supported ([ADR-0046](../adr/0046-what-starts-a-gate.md)).
 
 ### What holds for every gate
 
@@ -199,10 +203,10 @@ python3 tools/heavy.py --timing -- COMMAND ARGUMENT
 
 The check of the workflows does not look for what is forbidden. It holds lists of what is allowed, in `tools/checks/workflows.py`, and a key, a setting or a word that no list names is refused, also where it would be harmless. The service has many ways to run code or to hide a failure, and a list of them would never be complete.
 
-Each list holds what the two workflows use. A group of self-tests reads the two files as the check reads them, each by itself, and compares: an entry of a list that neither file uses fails it. A second group holds the two files to the table above, which the check cannot know: what starts each workflow; which gate runs on which platform, once there and as a job of its own, so that a gate which fails keeps no other from running; that the name of a job says its gate, and its platform where the gate runs on each; that only the notice may fail; that every job has a time limit; and that the job of the stress runs outlasts what its gate allows them. A workflow that needs more changes the list and the table in the same change.
+Each list holds what the two workflows use. A group of self-tests reads the two files as the check reads them, each by itself, and compares: an entry of a list that neither file uses fails it. A second group holds the two files to the table above, which the check cannot know: what starts each workflow; which gate runs on which platform, once there and as a job of its own, so that a gate which fails keeps no other from running; that the name of a job says its gate, and its platform where the gate runs on each; that only the notice may fail; that every job has a time limit; and that no job calls the stress runs before their program exists. A workflow that needs more changes the list and the table in the same change.
 
 - **Keys.** Of a workflow: `name`, `on`, `permissions`, `defaults`, `jobs`. Of a job: `name`, `runs-on`, `strategy`, `timeout-minutes`, `continue-on-error`, `steps`. Of a strategy: `fail-fast`, `matrix`. Of a step: either `uses` with `with`, or `run` with `name`. There is no `env`, no `if`, no `container`, and no shell or folder of a step. There is no `needs`: the service skips a job whose need failed, and a skipped job is not a failed one. A job says nothing of the token or of the shell; the workflow says both once.
-- **Events.** A push, a pull request, a start by hand without inputs: each as a key of `on`, with nothing below it, so the workflow starts for every branch. A schedule is no event of the list yet. It comes with the schedule of the weekly workflow, as a line `MINUTE HOUR * * DAY` with a day of the week from 0 to 6: a day of a month can be one that never comes.
+- **Events.** A push, a pull request, a start by hand without inputs: each as a key of `on`, with nothing below it, so the workflow starts for every branch. One filter is allowed, and it is how `long.yml` starts: below `push`, `branches` with `main` alone. Every other filter is refused, because a filter can leave every branch out, and a workflow that never starts fails nothing. The name of the main branch stands in the table `MAIN_ALONE` of the check. A schedule is no event of the list: no workflow starts by the calendar.
 - **Runners.** A runner is one of the table `RUNNERS` of the check, where it is named by its version. A name enters the table with the change that first uses it, after it was looked up in the service's list of runners: a name that the service does not know starts nothing and fails nothing.
 - **The shell.** The workflow holds `defaults:` with `run:` and `shell: bash`. Every step then runs in the same shell on the three platforms, and ends at its first command that fails.
 - **Actions.** One: `actions/checkout`, with `persist-credentials: false` and, where the whole history is needed, `fetch-depth: 0`. It is pinned to the 40 digits of a commit, and the commit is one that the table `COMMITS` of the check names for that action, beside the version that it is; the workflow says that version in a comment on the same line. A commit enters the table with the change that first uses it, after it was looked up in the repository of the action: the digits alone do not show whose commit it is.
@@ -210,7 +214,7 @@ Each list holds what the two workflows use. A group of self-tests reads the two 
 - **Expressions.** `${{ matrix.NAME }}`, and nothing else.
 - **A matrix** is lists of plain values, without `include` and `exclude`, in a strategy with `fail-fast: false`: every job runs to its end. The check reads a line once for every value that the service will paste into it.
 - **A line of a step** is one command, without anything of the shell:
-  - `python3 tools/gate.py GATE --ci`, for a gate of the table above except `prepush`, `mutants` and `bench`, which are for a developer's machine; `test` also takes `--fresh`;
+  - `python3 tools/gate.py GATE --ci`, for a gate of the table above except `prepush`, `mutants` and `bench`, which are for a developer's machine, and `stress`, which no workflow calls before its program exists; `test` also takes `--fresh`;
   - `rustup toolchain install "$(python3 tools/gate.py versions NAME)"`, with `--profile minimal`, `--no-self-update`, `--component` for `clippy`, `rustfmt`, `miri` and `rust-src`, and `--target` for `thumbv7em-none-eabihf`;
   - `cargo install --locked NAME --version "$(python3 tools/gate.py versions NAME)"`, for `cargo-deny` or `mdbook`, with the same name twice and nothing else.
 

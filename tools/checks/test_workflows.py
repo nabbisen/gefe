@@ -308,19 +308,19 @@ class Workflows(unittest.TestCase):
             where.mkdir(parents=True)
             (where / "push.yml").write_text(GOOD, encoding="utf-8")
             self.assertEqual(workflows.problems(folder), [])
-            (where / "weekly.yml").write_text(changed("macos-15", "macos-latest"), encoding="utf-8")
+            (where / "second.yml").write_text(changed("macos-15", "macos-latest"), encoding="utf-8")
             (where / "notes.txt").write_text("not a workflow\n", encoding="utf-8")
             problems = workflows.problems(folder)
         self.assertEqual(len(problems), 2, problems)
         self.assertTrue(problems[0].startswith("notes.txt:"), problems)
-        self.assertTrue(problems[1].startswith("weekly.yml:"), problems)
+        self.assertTrue(problems[1].startswith("second.yml:"), problems)
 
 
 GATE = "      - name: The gate\n        run: python3 tools/gate.py ${{ matrix.gate }} --ci\n"
 LAST = "      - run: python3 tools/gate.py test --fresh --ci\n"
 ONCE = "  once:\n    runs-on: ubuntu-24.04\n"
 
-# A job as the weekly run has it: the notice of the newest compiler, which may fail.
+# A job as the long gates have it: the notice of the newest compiler, which may fail.
 NOTICE = """\
   latest:
     runs-on: ubuntu-24.04
@@ -604,7 +604,7 @@ class OnlyWhatIsNamed(unittest.TestCase):
                          "the runner `%s` is not named by its version" % runner)
 
     def test_an_option_of_a_gate_belongs_to_that_gate(self):
-        for gate in ("miri", "lint", "stress"):
+        for gate in ("miri", "lint", "deny"):
             with self.subTest(gate):
                 self.one(changed(LAST, "      - run: python3 tools/gate.py %s --fresh --ci\n" % gate),
                          "`--fresh` is no option of the gate `%s`" % gate)
@@ -649,8 +649,8 @@ class OnlyWhatIsNamed(unittest.TestCase):
         self.one(changed("  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n      gate:\n        type: string\n"),
                  "`workflow_dispatch` takes no input")
 
-    def test_a_schedule_is_no_event_of_the_list_yet(self):
-        # The unit that brings the program of the stress runs adds it (RFC 001).
+    def test_a_schedule_is_no_event_of_the_list(self):
+        # No workflow starts by the calendar (ADR-0046).
         text = changed("  push:\n", "  push:\n  schedule:\n    - cron: '17 3 * * 1'\n")
         self.one(text, "the event `schedule` is not one that a workflow of gefe may start with")
         self.assertEqual(workflows.TRIGGERS, ("push", "pull_request", "workflow_dispatch"))
@@ -661,10 +661,27 @@ class OnlyWhatIsNamed(unittest.TestCase):
             with self.subTest(other):
                 self.some(changed(events, other), "`on` names no event")
 
+    def test_a_push_may_be_held_to_the_main_branch_alone(self):
+        # How the long gates start. The list in brackets and the list of one item are the same to YAML.
+        for below in ("    branches: [main]\n", "    branches:\n      - main\n"):
+            with self.subTest(below):
+                self.assertEqual(found(changed("  push:\n", "  push:\n" + below)), [])
+        self.assertEqual(workflows.MAIN_ALONE, {"branches": ["main"]})
+
     def test_a_workflow_that_starts_for_some_branches_only_is_refused(self):
         # A filter can leave out every branch, and a workflow that never starts fails nothing.
-        for below in ("branches: [main]", "branches-ignore: [main]", "tags: [x]", "paths: [crates]"):
-            self.one(changed("  push:\n", "  push:\n    %s\n" % below), "`push` holds nothing")
+        for below in ("branches: [master]", "branches: [main, next]", "branches: [main, main]", "branches: [Main]",
+                      "branches: []", "branches: main", "branches-ignore: [main]", "tags: [x]", "paths: [crates]",
+                      "paths-ignore: [docs]", "branches: [main]\n    paths: [crates]",
+                      "branches: [main]\n    tags: [x]", "branches: [main]\n    branches-ignore: [next]"):
+            with self.subTest(below):
+                self.one(changed("  push:\n", "  push:\n    %s\n" % below), "`push` holds nothing, or the main branch alone")
+
+    def test_a_pull_request_takes_no_filter_at_all(self):
+        for below in ("branches: [main]", "branches-ignore: [main]", "paths: [crates]", "types: [opened]"):
+            with self.subTest(below):
+                self.one(changed("  pull_request:\n", "  pull_request:\n    %s\n" % below),
+                         "`pull_request` holds nothing")
 
     # What the reader could be made to pass over.
 
@@ -761,7 +778,8 @@ class OnlyWhatIsNamed(unittest.TestCase):
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
         import gate
         # A workflow calls every gate but those of a developer's machine, and installs every tool but theirs.
-        self.assertEqual(set(gate.GATES) - set(workflows.GATES), {"prepush", "mutants", "bench"})
+        # And none calls the stress runs before their program exists: a test below holds that.
+        self.assertEqual(set(gate.GATES) - set(workflows.GATES), {"prepush", "mutants", "bench", "stress"})
         self.assertLessEqual(set(workflows.GATES), set(gate.GATES))
         self.assertEqual((set(gate.VERSION_NAMES) | {"msrv", "latest"}) - set(workflows.TOOLCHAINS) - set(workflows.TOOLS),
                          {"cargo-mutants"})
@@ -1000,7 +1018,7 @@ class TheListsHoldWhatTheWorkflowsUse(unittest.TestCase):
         return set().union(*(used[what] for used in self.used.values()))
 
     def test_the_folder_holds_the_two_workflows_of_the_design_and_nothing_else(self):
-        self.assertEqual(sorted(self.texts), ["push.yml", "weekly.yml"])
+        self.assertEqual(sorted(self.texts), ["long.yml", "push.yml"])
 
     def test_every_gate_is_called_with_every_option_that_it_may_take(self):
         self.assertEqual(self.together("gates"), set(workflows.GATES))
@@ -1037,6 +1055,10 @@ class TheListsHoldWhatTheWorkflowsUse(unittest.TestCase):
     def test_every_event_starts_a_workflow(self):
         self.assertEqual(self.together("events"), set(workflows.TRIGGERS))
 
+    def test_the_filter_of_the_main_branch_is_used(self):
+        pushes = [workflows.read(text)["on"].get("push", "no push") for text in self.texts.values()]
+        self.assertIn(workflows.MAIN_ALONE, pushes)
+
     def test_every_key_is_used(self):
         self.assertEqual(self.together("keys of a workflow"), set(workflows.WORKFLOW_KEYS))
         self.assertEqual(self.together("keys of a job"), set(workflows.JOB_KEYS))
@@ -1057,15 +1079,17 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
     LINUX, MACOS, WINDOWS = "ubuntu-26.04", "macos-26", "windows-2025"
     TABLE = {
         "push.yml": {
-            "events": {"push", "pull_request", "workflow_dispatch"},
+            # Each event with what stands below it: nothing, which is every branch.
+            "events": {"push": None, "pull_request": None, "workflow_dispatch": None},
             "on each platform": {("lint",), ("test",), ("msrv",), ("rules",)},
             "once, on Linux": {("fmt",), ("nostd",), ("deny",), ("docs",)},
         },
-        "weekly.yml": {
-            # Without a schedule until the program of the stress runs exists.
-            "events": {"workflow_dispatch"},
-            "on each platform": {("stress",), ("test", "--fresh")},
-            "once, on Linux": {("miri",), ("deny",), ("latest",)},
+        "long.yml": {
+            # A push to the main branch, and by hand. Nothing by the calendar (ADR-0046).
+            "events": {"push": {"branches": ["main"]}, "workflow_dispatch": None},
+            # And `stress`, from the unit on that brings the program of the stress runs.
+            "on each platform": {("test", "--fresh")},
+            "once, on Linux": {("miri",), ("latest",)},
         },
     }
 
@@ -1080,7 +1104,7 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
     def test_each_workflow_starts_with_the_events_of_the_table(self):
         for name, row in self.TABLE.items():
             with self.subTest(name):
-                self.assertEqual(set(self.trees[name]["on"]), row["events"])
+                self.assertEqual(self.trees[name]["on"], row["events"])
                 self.assertEqual(self.trees[name]["name"] + ".yml", name)
 
     def test_a_job_is_one_gate_on_one_runner(self):
@@ -1121,7 +1145,7 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
     def test_only_the_job_of_the_notice_may_fail(self):
         for name, tree in self.trees.items():
             may_fail = [job for job, below in tree["jobs"].items() if "continue-on-error" in below]
-            self.assertEqual(may_fail, ["latest"] if name == "weekly.yml" else [], name)
+            self.assertEqual(may_fail, ["latest"] if name == "long.yml" else [], name)
 
     def test_every_job_has_a_time_limit(self):
         # Without one a job that hangs holds a runner for the six hours of the service.
@@ -1129,17 +1153,23 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
             for job, below in tree["jobs"].items():
                 self.assertIn("timeout-minutes", below, "%s: %s" % (name, job))
 
-    def test_the_job_of_the_stress_runs_outlasts_what_its_gate_allows(self):
-        # The gate ends a run that takes too long and says which. A job that ends first says nothing.
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-        import gate
-        runs, minutes = len(gate.STRESS_RUNS), gate.STRESS_SECONDS // 60
-        for identifier, shown, runner, calls in used_by(self.trees["weekly.yml"])[1]:
-            if calls == [("stress",)]:
-                with self.subTest(job=shown):
-                    limit = int(self.trees["weekly.yml"]["jobs"][identifier]["timeout-minutes"])
-                    # And half an hour for the copy, the toolchain and the build.
-                    self.assertGreaterEqual(limit, runs * minutes + 30)
+    def test_no_job_calls_the_stress_runs_before_their_program_exists(self):
+        # A workflow holds no job that cannot pass, and the gate `stress` fails while it has nothing
+        # to run (RFC 001, "CI"). The change that brings the program brings the three jobs of `stress`
+        # in `long.yml`, the gate in the list of the check, and the test that the time limit of such a
+        # job outlasts what the gate allows its runs. This test fails then, and is replaced by that one.
+        root = pathlib.Path(__file__).resolve().parent.parent.parent
+        package = root / "joint-tests"
+        programs = sorted(path.name for path in (package / "src" / "bin").glob("stress*")) \
+            if (package / "src" / "bin").is_dir() else []
+        named = re.findall(r'(?m)^\s*name\s*=\s*"stress"', (package / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual((programs, named), ([], []),
+                         "the program of the stress runs exists: `long.yml` gets its jobs of `stress`")
+        self.assertNotIn("stress", workflows.GATES)
+        for name, tree in self.trees.items():
+            for identifier, shown, runner, calls in used_by(tree)[1]:
+                with self.subTest(workflow=name, job=shown):
+                    self.assertNotIn("stress", [call[0] for call in calls])
 
 
 class TheFolder(unittest.TestCase):

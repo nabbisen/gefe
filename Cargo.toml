@@ -44,7 +44,7 @@ unused_must_use = "deny"
 # Every public type can be printed in a message.
 missing_debug_implementations = "deny"
 # A configuration flag that is misspelled is an error. The flags that exist:
-# `gefe_fresh_seeds`, the weekly pass of the property tests with fresh seeds.
+# `gefe_fresh_seeds`, the pass of the property tests with fresh seeds.
 unexpected_cfgs = { level = "deny", check-cfg = ['cfg(gefe_fresh_seeds)'] }
 
 [workspace.lints.clippy]

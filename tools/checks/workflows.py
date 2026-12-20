@@ -33,10 +33,10 @@ The standard library has no reader for YAML. This file reads the small part of
 the language that a workflow of gefe needs, and refuses everything else: a
 construct that it does not know is a problem, and never a pass. What it
 accepts has to be YAML to every other reader too. The service refuses a file
-that is none and creates no job, and a workflow that nothing but a schedule
-starts then never runs and fails nothing. So a value has a form that is named
-here, with
-quotes and without, and so has an item of a list and a block of lines.
+that is none and creates no job. After a push that shows as a run that
+failed, and where nothing shows it the workflow never runs and fails nothing.
+So a value has a form that is named here, with quotes and without, and so has
+an item of a list and a block of lines.
 
 Standard library only.
 """
@@ -311,8 +311,10 @@ STATED = re.compile(r"\d+\.\d+|\b(stable|beta|nightly)\b")
 
 # The gates that a workflow may call, and the options of a call. `--ci` is not
 # an option here: every call has it. `prepush` is for a developer's machine,
-# and `versions` checks nothing.
-GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "stress", "miri", "latest")
+# and `versions` checks nothing. `stress` is not among them yet: a workflow
+# holds no job that cannot pass, and the unit that brings the program of the
+# stress runs adds the job and the gate (RFC 001, "CI").
+GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "miri", "latest")
 GATE_OPTIONS = {"--fresh": ("test",)}
 # The job of this gate may fail without failing the run (RFC 001, "CI").
 NOTICE = "latest"
@@ -332,9 +334,14 @@ SEVERAL = {"--component": COMPONENTS, "--target": TARGETS}
 
 # The keys of each level.
 WORKFLOW_KEYS = ("name", "on", "permissions", "defaults", "jobs")
-# No schedule: the unit that brings the program of the stress runs adds it,
-# with the form of its line (RFC 001).
+# No schedule: no workflow starts by the calendar (ADR-0046).
 TRIGGERS = ("push", "pull_request", "workflow_dispatch")
+# The one filter of an event: a push that is held to the main branch, which is
+# how the long gates start. Every other filter is refused, because a filter
+# can leave every branch out, and a workflow that never starts fails nothing.
+# The name is the one that the main branch has on the service: if that branch
+# is renamed, this line changes in the same change.
+MAIN_ALONE = {"branches": ["main"]}
 # No job waits for another: the service skips a job whose need failed, and a
 # job that is skipped is not a job that failed.
 JOB_KEYS = ("name", "runs-on", "strategy", "timeout-minutes", "continue-on-error", "steps")
@@ -545,8 +552,14 @@ def triggers(value):
         elif name == "workflow_dispatch":
             if below is not None:
                 found.append("`on`: `workflow_dispatch` takes no input")
+        elif name == "push" and below == MAIN_ALONE:
+            pass
+        elif name == "push" and below is not None:
+            found.append("`on`: `push` holds nothing, or the main branch alone, as `branches: [main]`. Every "
+                         "other filter is refused: one can leave every branch out, and the workflow then "
+                         "never starts")
         elif below is not None:
-            # No list of branches: a filter can leave out every branch, and the workflow then never starts.
+            # No filter: one can leave out every branch, and the workflow then never starts.
             found.append("`on`: `%s` holds nothing. The workflow starts for every branch" % name)
     return found
 
