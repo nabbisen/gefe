@@ -290,6 +290,14 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
             done = threading.Event()
 
             def watch(process):
+                def said(text):
+                    # A line that cannot be written at all, as into a pipe whose reader has gone or onto a
+                    # full disk, must not end the watcher: the run would stay held, and the guard with it.
+                    try:
+                        say(text)
+                    except (OSError, ValueError):
+                        pass
+
                 def loop():
                     while not done.is_set():
                         value = note(sensor())
@@ -302,7 +310,7 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
                             # Held first, and said then: a line that cannot be written, as into a pipe
                             # that nobody reads, leaves the run held and not hot.
                             _signal_family(process, signal.SIGSTOP)
-                            say("heavy: %.0f °C, paused until below %.0f °C" % (value, COOL))
+                            said("heavy: %.0f °C, paused until below %.0f °C" % (value, COOL))
                             while not done.is_set():
                                 value = note(sensor())
                                 if value is None or value < COOL:
@@ -310,7 +318,7 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
                                 sleep(step)
                             _signal_family(process, signal.SIGCONT)
                             report.paused += time.monotonic() - stopped
-                            say("heavy: goes on")
+                            said("heavy: goes on")
                         done.wait(step)
                 watcher = threading.Thread(target=loop, daemon=True)
                 watcher.start()

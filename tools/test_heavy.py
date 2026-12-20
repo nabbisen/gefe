@@ -126,6 +126,47 @@ class Guard(unittest.TestCase):
         self.assertLess(events.index(signal.SIGSTOP), line("paused until below"), events)
         self.assertLess(events.index(signal.SIGCONT), line("goes on"), events)
 
+    @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
+    def test_a_line_that_cannot_be_written_does_not_leave_the_run_held(self):
+        # The guard's lines fail, as into a pipe whose reader has gone. The run is held, goes on, and ends.
+        # A guard whose watcher ended with the first line would leave the run held for ever: the test then
+        # ends that run after many looks, which count the time in which the test itself ran, and fails.
+        seen = {}
+        result = {}
+        real = heavy._signal_family
+
+        def signalled(process, number):
+            seen["process"] = process
+            seen.setdefault("signals", []).append(number)
+            real(process, number)
+
+        def say(text):
+            if "paused" in text or "goes on" in text:
+                raise BrokenPipeError(32, "nobody reads")
+
+        def guarded_run(folder, at_work):
+            result["outcome"], result["report"] = heavy.run(
+                GAPS + [at_work], env=dict(os.environ), cwd=HERE, capture=True, echo=False,
+                lock_path=pathlib.Path(folder) / "heavy.lock", step=0.2, sensor=Since(at_work, 90.0, 60.0),
+                load_of=lambda: 0.0, say=say)
+        with tempfile.TemporaryDirectory() as folder:
+            at_work = os.path.join(folder, "at-work")
+            with mock.patch.object(heavy, "_signal_family", signalled):
+                run = threading.Thread(target=guarded_run, args=(folder, at_work), daemon=True)
+                run.start()
+                for _ in range(2400):
+                    run.join(0.05)
+                    if not run.is_alive():
+                        break
+                left_held = run.is_alive()
+                if left_held:
+                    child.end(seen["process"])
+                    run.join(60)
+        self.assertFalse(left_held, "the run was left held")
+        self.assertEqual(result["outcome"].status, 0)
+        self.assertEqual(seen["signals"], [signal.SIGSTOP, signal.SIGCONT])
+        self.assertGreater(result["report"].paused, 0.0)
+
     def test_the_duration_and_the_peak_temperature_are_reported(self):
         with tempfile.TemporaryDirectory() as folder:
             outcome, report, _ = guarded(SLEEP, folder, sensor=Readings(50.0, 61.0, 58.0))

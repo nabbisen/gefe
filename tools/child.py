@@ -182,23 +182,34 @@ def write_as_utf8():
             pass
 
 
-def end_on_signals():
+# A further request to end a script counts again when it comes this long after
+# the one that counted. Those that must not count come within milliseconds, and
+# the slowest ending that was measured took 0.17 s.
+AGAIN_SECONDS = 10.0
+
+
+def end_on_signals(clock=time.monotonic):
     """Make a request to end this script end its child too.
 
     Without this, a closed terminal or a `kill` would end the script and leave
     the child running, or stopped for ever. Called once, by a script that is
     run as a program.
 
-    The first request is the one that counts, and every further one is
-    passed over, whether it is a signal to end or the interrupt from the
-    keyboard. A terminal that is closed, a `kill` that is repeated, or a key
-    that is pressed twice sends a second one some milliseconds later: raised
-    too, it would interrupt the ending of the child that the first began, and
-    leave the child running. The handler stays in its place and returns, so
-    nothing is set that a child would inherit.
+    The first request is the one that counts, and a further one within
+    `AGAIN_SECONDS` is passed over, whether it is a signal to end or the
+    interrupt from the keyboard. A terminal that is closed, a `kill` that is
+    repeated, or a key that is pressed twice sends a second one some
+    milliseconds later: raised too, it would interrupt the ending of the child
+    that the first began, and leave the child running. The handler stays in
+    its place and returns, so nothing is set that a child would inherit.
 
-    A script that does not come to its end after a request can then be ended
-    by SIGKILL alone, and what it started is ended by hand.
+    A request that comes later counts again. An exception that a signal
+    raises can go astray, as inside a destructor, where Python only reports
+    it, and an ending can fail to end: the script can then be asked once
+    more, and is not left to SIGKILL, which would leave what it started.
+
+    The three requests raise the same exception, so that a script says its
+    last line for the interrupt from the keyboard as for the other two.
 
     While the script leaves, Python puts the system's own handling back. A
     request that arrives then ends the script at once, with the status of
@@ -208,14 +219,13 @@ def end_on_signals():
     process that was started with it ignored, as a job in the background of
     a shell is, leaves it ignored.
     """
-    asked = []
+    counted = []
 
     def ended(number, _frame):
-        if asked:
+        now = clock()
+        if counted and now - counted[0] < AGAIN_SECONDS:
             return
-        asked.append(number)
-        if number == signal.SIGINT:
-            raise KeyboardInterrupt
+        counted[:] = [now]
         raise Ended(number)
     for name in ("SIGTERM", "SIGHUP"):
         number = getattr(signal, name, None)

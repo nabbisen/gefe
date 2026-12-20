@@ -46,30 +46,30 @@ def alive(pid):
 
 
 def gone(pid, patience=60.0):
-    """Whether a process ends within `patience` seconds."""
-    until = time.monotonic() + patience
-    while alive(pid):
-        if time.monotonic() > until:
-            return False
+    """Whether a process ends within `patience` seconds of the time in which this test ran.
+
+    The time is counted in looks, and by no clock: a test that is held with
+    all that it started does not use it up.
+    """
+    for _ in range(int(patience / 0.05)):
+        if not alive(pid):
+            return True
         time.sleep(0.05)
-    return True
+    return not alive(pid)
 
 
 def written(path, patience=60.0):
     """The process id that a child wrote into a file.
 
-    The bound is far, and the file is read once more after it: a test that
-    was held while its child started does not fail by that.
+    The bound is far and is counted in looks, by no clock: a test that was
+    held with its child while the child started does not fail by that.
     """
-    until = time.monotonic() + patience
-    while True:
-        late = time.monotonic() >= until
+    for _ in range(int(patience / 0.05) + 1):
         text = path.read_text() if path.is_file() else ""
         if text.strip().isdigit():
             return int(text)
-        if late:
-            raise AssertionError("the child wrote no process id into %s" % path)
         time.sleep(0.05)
+    raise AssertionError("the child wrote no process id into %s" % path)
 
 
 def python(code, *arguments, **options):
@@ -169,16 +169,19 @@ class OneChild(unittest.TestCase):
     @unittest.skipIf(child.WINDOWS, "the signals are those of POSIX")
     def test_a_request_to_end_the_script_ends_its_child_too(self):
         # A script as `gate.py` and `heavy.py` are: it runs a child that would sleep for a minute.
-        script = ("import os, sys\n"
+        # The interrupt from the keyboard is one of the requests, and ends the script by the same exception.
+        # The script takes it whatever this test was started with.
+        script = ("import os, signal, sys\n"
                   "sys.path.insert(0, %r)\n"
                   "import child\n"
+                  "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
                   "child.end_on_signals()\n"
                   "try:\n"
                   "    child.run([sys.executable, '-c', %r, sys.argv[1]], env=dict(os.environ), cwd=%r)\n"
                   "except child.Ended as ended:\n"
                   "    sys.exit(128 + ended.number)\n"
                   % (str(HERE), APART, str(HERE)))
-        for number in (signal.SIGTERM, signal.SIGHUP):
+        for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             with tempfile.TemporaryDirectory() as folder:
                 note = pathlib.Path(folder) / "pid"
                 outer = subprocess.Popen([sys.executable, "-B", "-c", script, str(note)],
@@ -186,7 +189,7 @@ class OneChild(unittest.TestCase):
                 try:
                     inner = written(note)
                     outer.send_signal(number)
-                    self.assertEqual(outer.wait(timeout=20), 128 + number)
+                    self.assertEqual(outer.wait(timeout=600), 128 + number)
                     self.assertTrue(gone(inner), "after signal %d the process %d still runs" % (number, inner))
                 finally:
                     if outer.poll() is None:
@@ -206,8 +209,6 @@ class OneChild(unittest.TestCase):
                   "    child.run([sys.executable, '-c', %r, sys.argv[1]], env=dict(os.environ), cwd=%r)\n"
                   "except child.Ended as ended:\n"
                   "    sys.exit(128 + ended.number)\n"
-                  "except KeyboardInterrupt:\n"
-                  "    sys.exit(128 + signal.SIGINT)\n"
                   % (str(HERE), APART, str(HERE)))
         for first, second in ((signal.SIGTERM, signal.SIGHUP), (signal.SIGHUP, signal.SIGTERM),
                               (signal.SIGTERM, signal.SIGTERM), (signal.SIGTERM, signal.SIGINT),
@@ -227,7 +228,7 @@ class OneChild(unittest.TestCase):
                     # Two requests that arrive together are handled in the order of their numbers, so
                     # the status names one of the two. Or the script is ended by a further one while it
                     # leaves, when its handler is gone: its child was ended before that.
-                    self.assertIn(outer.wait(timeout=60), (128 + first, 128 + second, -first, -second))
+                    self.assertIn(outer.wait(timeout=600), (128 + first, 128 + second, -first, -second))
                     self.assertTrue(gone(inner, patience=600.0), "after the signals %d and %d the process "
                                     "%d still runs" % (first, second, inner))
                     self.assertFalse(pathlib.Path(folder, "pid.ended_by_itself").exists(),
@@ -236,6 +237,46 @@ class OneChild(unittest.TestCase):
                 finally:
                     if outer.poll() is None:
                         outer.kill()
+
+    def test_a_request_counts_again_when_it_comes_clearly_later(self):
+        # The handler itself, on a clock of the test. No signal is sent.
+        kept = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGINT)}
+        now = [100.0]
+        try:
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+            child.end_on_signals(clock=lambda: now[0])
+            handler = signal.getsignal(signal.SIGTERM)
+            self.assertIs(signal.getsignal(signal.SIGINT), handler)
+        finally:
+            for number, before in kept.items():
+                signal.signal(number, before)
+        with self.assertRaises(child.Ended) as first:
+            handler(signal.SIGTERM, None)
+        self.assertEqual(first.exception.number, signal.SIGTERM)
+        # Within the time: passed over, whichever request it is, and the time is counted from the one that
+        # counted, not from the last one that was passed over.
+        for later in (0.001, 5.0, child.AGAIN_SECONDS - 0.001):
+            now[0] = 100.0 + later
+            self.assertIsNone(handler(signal.SIGINT, None))
+            self.assertIsNone(handler(signal.SIGTERM, None))
+        now[0] = 100.0 + child.AGAIN_SECONDS
+        with self.assertRaises(child.Ended) as again:
+            handler(signal.SIGINT, None)
+        self.assertEqual(again.exception.number, signal.SIGINT)
+        now[0] += 1.0
+        self.assertIsNone(handler(signal.SIGTERM, None))
+        self.assertGreaterEqual(child.AGAIN_SECONDS, 5.0)
+
+    def test_the_interrupt_from_the_keyboard_stays_ignored_where_the_script_was_started_so(self):
+        kept = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGINT)}
+        try:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            child.end_on_signals()
+            self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+            self.assertIsNot(signal.getsignal(signal.SIGTERM), kept[signal.SIGTERM])
+        finally:
+            for number, before in kept.items():
+                signal.signal(number, before)
 
     def test_the_time_of_a_child_is_measured(self):
         outcome = python("import time; time.sleep(0.5)")
