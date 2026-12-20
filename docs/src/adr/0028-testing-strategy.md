@@ -6,7 +6,7 @@
 - **Answers:** Q-31
 - **Requirements:** PRN-06, CON-12, VER-01, VER-02, VER-03, VER-07, VER-08, VER-09, VER-10, VER-11, VER-12, VER-13, VER-19, VER-20, VER-21, VER-22, VIS-06
 - **Related:** D-03, D-09; [ADR-0006](0006-random-numbers.md), [ADR-0009](0009-numerics.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0029](0029-code-policies.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0033](0033-ci-and-gates.md); [Testing Strategy](../design/testing.md)
-- **Superseded in part by:** [ADR-0046](0046-what-starts-a-gate.md): the time "on a schedule". The gates that it names start with every push to the main branch and by hand
+- **Superseded in part by:** [ADR-0046](0046-what-starts-a-gate.md): the time "on a schedule", for three of the things that it is said of. The stress tests, fuzzing and the tests under the interpreter start with every push to the main branch and by hand. Mutation testing and the checks of advisories and licenses are no long gates, and that record says in its decision when they run
 
 ## Context
 
