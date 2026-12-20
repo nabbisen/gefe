@@ -6,6 +6,7 @@
 - **Requirements:** VER-15, QLT-10, QLT-11
 - **Related:** D-03, D-09; [ADR-0018](0018-dependencies-and-features.md), [ADR-0026](0026-audit-integrity.md), [ADR-0028](0028-testing-strategy.md), [ADR-0029](0029-code-policies.md), [ADR-0032](0032-measurement-and-allowances.md), [ADR-0034](0034-releases-and-distribution.md)
 - **Supersedes in part:** [ADR-0033](0033-ci-and-gates.md): the role of a platform that is not the reference. It gets every gate that tests gefe's behavior, the stress tests among them, and not only the tests and the comparison of results. [ADR-0032](0032-measurement-and-allowances.md): where a stress run is made and the stress allowance is held. It is each supported platform, and not the reference alone. [ADR-0034](0034-releases-and-distribution.md): rule 10 on the minimum Rust version, and what the release report says about that version and about the platforms
+- **Superseded in part by:** [ADR-0046](0046-what-starts-a-gate.md): the words "weekly schedule" for the stress tests. They start with every push to the main branch and by hand
 
 ## Context
 

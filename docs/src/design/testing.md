@@ -122,8 +122,8 @@ The row on seeds, labels and bounds comes from a trial in this stage: a test wit
 
 | Technique | Targets | When |
 |---|---|---|
-| Fuzzing | Each reader: documents by format, data tables, expressions in text form, grammars. The evaluator, with arbitrary programs and inputs. The checker on receipt, with arbitrary bundles | On a schedule and before a release. The corpus is kept. A finding becomes a regression test |
-| Interpretation for other targets | The tests of the core layer and of the canonical encoding, for a 32-bit and for a big-endian target | On a schedule and before a release |
+| Fuzzing | Each reader: documents by format, data tables, expressions in text form, grammars. The evaluator, with arbitrary programs and inputs. The checker on receipt, with arbitrary bundles | With every push to the main branch, and before a release ([ADR-0046](../adr/0046-what-starts-a-gate.md)). The corpus is kept. A finding becomes a regression test |
+| Interpretation for other targets | The tests of the core layer and of the canonical encoding, for a 32-bit and for a big-endian target | With every push to the main branch, and before a release |
 | Mutation testing | The core layer; limits and their checks; the order on fitness; admission; gates; verification; the checker on receipt | When a crate's tests are first complete, and before a release. A surviving mutant gets a test, or a written reason why no test can tell it from the original |
 
 ## Reporting

@@ -762,13 +762,13 @@ What each milestone has to test is fixed by three things together: the criteria 
 |---|---|---|
 | Unit, property and regression tests | M1 | With every change |
 | Comparison of whole runs across platforms, builds and, from M2, numbers of threads | M1 | With every change |
-| The tests of the core layer, and from M3 of the canonical encoding, under the interpreter, for a big-endian and a 32-bit target | M1 | On a schedule, and before a release |
+| The tests of the core layer, and from M3 of the canonical encoding, under the interpreter, for a big-endian and a 32-bit target | M1 | With every push to the main branch, and before a release ([ADR-0046](../adr/0046-what-starts-a-gate.md)) |
 | Mutation testing | M1 | At the end of each milestone, on what it built or changed. Before a release, on the whole |
-| Stress tests, among them the stress runs, each ceiling of a size by itself | M1 | On a schedule, and before a release, on each supported platform |
+| Stress tests, among them the stress runs, each ceiling of a size by itself | M1 | With every push to the main branch, and before a release, on each supported platform |
 | Smoke tests of each command, with its exit statuses | M3 | With every change |
-| Fuzz targets: results (M3), programs and their text (M4), data tables (M6), grammars (M7), policies and job files (M8), records, progress files and manifests (M9), reviews and bundles (M11), the messages of a worker (M12) | M3 | On a schedule, and before a release. Each target also runs as a property test with every change |
+| Fuzz targets: results (M3), programs and their text (M4), data tables (M6), grammars (M7), policies and job files (M8), records, progress files and manifests (M9), reviews and bundles (M11), the messages of a worker (M12) | M3 | With every push to the main branch, and before a release. Each target also runs as a property test with every change |
 | The first-use path, as a script | M3 | With every change, without a bound on its time |
-| Measurements against the allowances: each sample, each first-use path, a run at the caps | M3 | On a schedule, and before a release, on the reference platform. Also when a milestone is accepted. They are also taken on the two other platforms before a release, where they decide nothing and are recorded ([ADR-0036](../adr/0036-platforms-and-rust-version.md)) |
+| Measurements against the allowances: each sample, each first-use path, a run at the caps | M3 | With every push to the main branch, and before a release, on the reference platform. Also when a milestone is accepted. They are also taken on the two other platforms before a release, where they decide nothing and are recorded ([ADR-0036](../adr/0036-platforms-and-rust-version.md)) |
 
 Where each of these runs is decided in [ADR-0033](../adr/0033-ci-and-gates.md).
 
@@ -800,7 +800,7 @@ No source gives a number. The numbers below were proposed by the architect, and 
 | First use | 5 minutes | — | Each first-use path, from a fresh copy of the repository to its first summary, the build included. A fresh copy is a new clone in which nothing was built and no package was cached |
 | Stress | 30 minutes | 8 GiB | One stress run at the ceiling of one size: that limit at its ceiling and every other setting at its default, for at least two generations after the first evaluation. The figures assume the machine of the hosted service, which was not verified |
 
-Allowances are measured on the reference platform, on the machine of CI, with the release build that CI makes, where everyone can see the result. The stress allowance is held on each supported platform, and the other measurements are also taken on the two other platforms before a release, where they decide nothing. Memory is the peak that the operating system reports for the process. A check of an allowance is a measurement, and not a gate of a push: it depends on the speed of a machine. It runs weekly, before a release, and when a milestone is accepted. A run above its allowance is run once more, and a run that is above it twice is a finding.
+Allowances are measured on the reference platform, on the machine of CI, with the release build that CI makes, where everyone can see the result. The stress allowance is held on each supported platform, and the other measurements are also taken on the two other platforms before a release, where they decide nothing. Memory is the peak that the operating system reports for the process. A check of an allowance is a measurement, and not a gate of a push: it depends on the speed of a machine. It runs with every push to the main branch, before a release, and when a milestone is accepted. A run above its allowance is run once more, and a run that is above it twice is a finding.
 
 A ceiling is of one of two kinds. The ceiling of a size, such as a population or a file, is a value at which a stress run has ended within the stress allowance. The ceiling of a limit on an amount of work, such as a number of generations, follows from the arithmetic: nobody runs the largest number of generations, and the plan claims no run of that length.
 
@@ -845,13 +845,13 @@ Each milestone adds the benchmarks of what it builds, as programs in the reposit
 | Target | Value | Checked |
 |---|---|---|
 | `unsafe` code in gefe's crates | None | By the compiler, in every build |
-| A panic that an input can cause | None known. Lints as errors; a property test for each reader; each fuzz target for 10 minutes on a schedule, and for an hour before a release, without a finding | With every change; on a schedule; at a release review |
-| Known vulnerabilities in the dependency tree | None at a release. An advisory that appears later is handled as a defect of the highest priority | With every change, and weekly; at a release review |
+| A panic that an input can cause | None known. Lints as errors; a property test for each reader; each fuzz target for 10 minutes with every push to the main branch, and for an hour before a release, without a finding | With every change; with every push to the main branch; at a release review |
+| Known vulnerabilities in the dependency tree | None at a release. An advisory that appears later is handled as a defect of the highest priority | With every change; at a release review. From the first release on also by the calendar, for the releases that are supported ([ADR-0046](../adr/0046-what-starts-a-gate.md)) |
 | Licenses outside the allow-list | None | With every change |
 | Third-party packages at run time | None for the library; 5 with its feature; 10 for the commands `gefe` and `gefe-job`; 5 for `gefe-review` and `gefe-check`. A change needs an ADR | A test of the built tree, with every change |
 | Mutants that survive in the core layer and in enforcing code | None without a test or a written reason | At each milestone review, for what the milestone built or changed; before a release, for the whole |
 | Result digests | The same on every platform, build and number of threads of CI | With every change |
-| Limits | Each is tested where the setting is made: accepted at its value, and refused one beyond where a value beyond can be stated. Each ceiling of a size is run by itself | With every change; on a schedule |
+| Limits | Each is tested where the setting is made: accepted at its value, and refused one beyond where a value beyond can be stated. Each ceiling of a size is run by itself | With every change; with every push to the main branch |
 | Threats | Each answer of the Threat Model that is built has a test that names the threat | At a milestone review |
 | Review from outside | The governed path is reviewed by someone outside the project before a release on which others rely for governed results. By the owner's decision D-14, the owner names that release later, and it is version 1.0 at the latest. Until that review, every release that brings governed jobs says that it has not taken place | The owner, at the release review of phase 5, and at each one after it until the release is named |
 | Release duties | A security audit; the Threat Model brought up to date; documents verified | At a release review |

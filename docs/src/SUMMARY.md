@@ -69,6 +69,7 @@
   - [ADR-0043: A root key and a purpose are types of their own](adr/0043-root-keys-and-purposes.md)
   - [ADR-0044: A search that has no further generation ends its run with a reason](adr/0044-a-search-that-ends.md)
   - [ADR-0045: A variation is given its first parent by itself](adr/0045-first-parent-of-a-variation.md)
+  - [ADR-0046: A gate starts with an event that can change its result](adr/0046-what-starts-a-gate.md)
   - [Template](adr/template.md)
 
 # Project
