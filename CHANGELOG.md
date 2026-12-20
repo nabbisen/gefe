@@ -175,4 +175,4 @@ Notable changes to gefe are recorded here. The format follows [Keep a Changelog]
   - The check of the workflows allows one filter of an event: a push that is held to the main branch. Every other filter stays refused, and a schedule is no event of its list.
   - The advisories are checked with every push, as before. A run by the calendar comes with the first release, for the releases that are supported.
   - A run of the long gates that failed does not always name its commit as the cause, and the page for contributors says when. It also says what a start by hand reaches, and that no commit message holds a word of the service for skipping a run.
-  - The check of the workflows refuses a workflow that is a link. A self-test holds that the job of the interpreter outlasts the hour that its gate allows one test.
+  - The check of the workflows refuses a workflow that is a link, and a folder of the workflows that is one. A self-test holds that the job of the interpreter outlasts the hour that its gate allows one test.

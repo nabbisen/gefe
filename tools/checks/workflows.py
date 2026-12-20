@@ -778,6 +778,11 @@ def problems_of(text):
 
 def problems(root):
     folder = pathlib.Path(root) / FOLDER
+    for part in (folder.parent, folder):
+        if part.is_symlink():
+            # As for a file below: this check would read what the link names.
+            return ["%s: a link, and no folder. The workflows of gefe are files of the repository itself"
+                    % part.relative_to(root).as_posix()]
     if not folder.is_dir():
         return []
     found = []

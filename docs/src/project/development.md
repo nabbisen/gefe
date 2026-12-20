@@ -227,7 +227,7 @@ Each list holds what the two workflows use. A group of self-tests reads the two 
 - **Truth values and numbers** stand without quotes, and a time limit is from 1 to 999 minutes. In quotes such a value is a text. What the service makes of a text in the place of a truth value was not tried: the check refuses it.
 - **The text** is ASCII, without a control character, and no line ends in a blank. A quoted text begins and ends on its line and holds no quote of its own kind, no backslash where the quotes are double, and no `#` after a blank. A value without quotes begins with a letter, a digit, `$` or `~`, holds no colon before a blank, and does not end in a colon: a name of a step with a colon in it stands in quotes. An item of a list in brackets is a plain word. An item of a list is a dash and exactly one blank. A block of lines after `|` belongs to `run`, and no line of it stands to the left of its first. Two jobs, or two lists of a matrix, do not differ only in the case of their names.
 
-A file of the folder is `NAME.yml`. The service would also run a `NAME.yaml`, so the check refuses that ending. It refuses a link too: it would read the file that the link names, and a workflow of gefe is a file of its own.
+A file of the folder is `NAME.yml`. The service would also run a `NAME.yaml`, so the check refuses that ending. It refuses a link too, for a workflow and for the folder: it would read what the link names, and the workflows of gefe are files of the repository itself.
 
 A workflow that needs something else adds it to the list in the same change, with a fixture that the check accepts and one that it refuses. Such a change is reviewed before it reaches the main branch.
 

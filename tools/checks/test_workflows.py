@@ -1183,7 +1183,12 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         programs = sorted(path.name for path in (package / "src" / "bin").glob("stress*")) \
             if (package / "src" / "bin").is_dir() else []
         manifest = tomllib.loads((package / "Cargo.toml").read_text(encoding="utf-8"))
-        named = [target.get("name") for target in manifest.get("bin", []) if target.get("name") == "stress"]
+        # By its name, or by the name of its file or of the folder of its `main.rs`.
+        named = []
+        for target in manifest.get("bin", []):
+            path = pathlib.PurePosixPath(str(target.get("path", "")).replace("\\", "/"))
+            if "stress" in (target.get("name"), path.stem, path.parent.name if path.stem == "main" else None):
+                named.append(target)
         self.assertEqual((programs, named), ([], []),
                          "the program of the stress runs exists: `long.yml` gets its jobs of `stress`")
         self.assertNotIn("stress", workflows.GATES)
@@ -1240,6 +1245,22 @@ class TheFolder(unittest.TestCase):
             problems = workflows.problems(root)
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("push.yml: a link, and no file", problems[0])
+
+    def test_a_folder_of_the_workflows_that_is_a_link_is_refused(self):
+        for linked in (workflows.FOLDER.parent, workflows.FOLDER):
+            with self.subTest(linked.as_posix()), tempfile.TemporaryDirectory() as folder:
+                root = pathlib.Path(folder)
+                (root / "elsewhere" / "workflows").mkdir(parents=True)
+                (root / "elsewhere" / "workflows" / "push.yml").write_text(GOOD, encoding="utf-8")
+                target = root / "elsewhere" if linked == workflows.FOLDER.parent else root / "elsewhere" / "workflows"
+                (root / linked).parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.symlink(target, root / linked, target_is_directory=True)
+                except (OSError, NotImplementedError) as error:
+                    self.skipTest("this system makes no link here: %s" % error)
+                problems = workflows.problems(root)
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("%s: a link, and no folder" % linked.as_posix(), problems[0])
 
     def test_a_file_of_another_kind_is_refused(self):
         problems = self.problems("notes.txt", b"notes\n")
