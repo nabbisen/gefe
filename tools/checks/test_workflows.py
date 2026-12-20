@@ -2,10 +2,12 @@
 import contextlib
 import io
 import itertools
+import os
 import pathlib
 import re
 import sys
 import tempfile
+import tomllib
 import unittest
 
 sys.dont_write_bytecode = True
@@ -649,6 +651,10 @@ class OnlyWhatIsNamed(unittest.TestCase):
         self.one(changed("  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n      gate:\n        type: string\n"),
                  "`workflow_dispatch` takes no input")
 
+    def test_a_start_by_hand_takes_no_filter(self):
+        self.one(changed("  workflow_dispatch:\n", "  workflow_dispatch:\n    branches: [main]\n"),
+                 "`workflow_dispatch` takes no input")
+
     def test_a_schedule_is_no_event_of_the_list(self):
         # No workflow starts by the calendar (ADR-0046).
         text = changed("  push:\n", "  push:\n  schedule:\n    - cron: '17 3 * * 1'\n")
@@ -673,7 +679,8 @@ class OnlyWhatIsNamed(unittest.TestCase):
         for below in ("branches: [master]", "branches: [main, next]", "branches: [main, main]", "branches: [Main]",
                       "branches: []", "branches: main", "branches-ignore: [main]", "tags: [x]", "paths: [crates]",
                       "paths-ignore: [docs]", "branches: [main]\n    paths: [crates]",
-                      "branches: [main]\n    tags: [x]", "branches: [main]\n    branches-ignore: [next]"):
+                      "branches: [main]\n    tags: [x]", "branches: [main]\n    branches-ignore: [next]",
+                      "branches: [main]\n    paths: []", "branches: [main]\n    tags: []", "Branches: [main]"):
             with self.subTest(below):
                 self.one(changed("  push:\n", "  push:\n    %s\n" % below), "`push` holds nothing, or the main branch alone")
 
@@ -1153,16 +1160,30 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
             for job, below in tree["jobs"].items():
                 self.assertIn("timeout-minutes", below, "%s: %s" % (name, job))
 
+    def test_the_job_of_the_interpreter_outlasts_what_its_gate_allows_one_test(self):
+        # The gate ends a test that takes too long and says which. A job that ends first says nothing.
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+        import gate
+        jobs = [identifier for identifier, shown, runner, calls in used_by(self.trees["long.yml"])[1]
+                if calls == [("miri",)]]
+        self.assertEqual(len(jobs), 1, jobs)
+        limit = int(self.trees["long.yml"]["jobs"][jobs[0]]["timeout-minutes"])
+        # And half an hour for the copy, the toolchain and the build.
+        self.assertGreaterEqual(limit, gate.MIRI_TEST_SECONDS // 60 + 30)
+
     def test_no_job_calls_the_stress_runs_before_their_program_exists(self):
         # A workflow holds no job that cannot pass, and the gate `stress` fails while it has nothing
         # to run (RFC 001, "CI"). The change that brings the program brings the three jobs of `stress`
         # in `long.yml`, the gate in the list of the check, and the test that the time limit of such a
         # job outlasts what the gate allows its runs. This test fails then, and is replaced by that one.
+        # Cargo finds a program `stress` as a file or a folder of that name under `src/bin`, or as
+        # a binary target that the manifest names, which is read here as Cargo reads it.
         root = pathlib.Path(__file__).resolve().parent.parent.parent
         package = root / "joint-tests"
         programs = sorted(path.name for path in (package / "src" / "bin").glob("stress*")) \
             if (package / "src" / "bin").is_dir() else []
-        named = re.findall(r'(?m)^\s*name\s*=\s*"stress"', (package / "Cargo.toml").read_text(encoding="utf-8"))
+        manifest = tomllib.loads((package / "Cargo.toml").read_text(encoding="utf-8"))
+        named = [target.get("name") for target in manifest.get("bin", []) if target.get("name") == "stress"]
         self.assertEqual((programs, named), ([], []),
                          "the program of the stress runs exists: `long.yml` gets its jobs of `stress`")
         self.assertNotIn("stress", workflows.GATES)
@@ -1205,6 +1226,20 @@ class TheFolder(unittest.TestCase):
         problems = self.problems("third.yaml", GOOD.encode("ascii"))
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("third.yaml: a file in the folder of the workflows that is no workflow of gefe", problems[0])
+
+    def test_a_workflow_that_is_a_link_is_refused(self):
+        # The check would read through the link, and what the service reads there was not tried.
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / workflows.FOLDER).mkdir(parents=True)
+            (root / "elsewhere.yml").write_text(GOOD, encoding="utf-8")
+            try:
+                os.symlink(root / "elsewhere.yml", root / workflows.FOLDER / "push.yml")
+            except (OSError, NotImplementedError) as error:
+                self.skipTest("this system makes no link here: %s" % error)
+            problems = workflows.problems(root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("push.yml: a link, and no file", problems[0])
 
     def test_a_file_of_another_kind_is_refused(self):
         problems = self.problems("notes.txt", b"notes\n")

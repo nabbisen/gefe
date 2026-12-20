@@ -1,7 +1,9 @@
 # Every push and pull request, and by hand: the gates of each platform, and
-# the gates that run once. A step installs a toolchain or a tool at the
-# version of tools/versions, or calls tools/gate.py: this file checks nothing
-# itself. No job takes anything over from an earlier run: there is no cache.
+# the gates that run once. What starts them is what can change their result
+# (ADR-0046): every commit of every branch can, and they are short enough to
+# run for each. A step installs a toolchain or a tool at the version of
+# tools/versions, or calls tools/gate.py: this file checks nothing itself. No
+# job takes anything over from an earlier run: there is no cache.
 # `python3 tools/gate.py rules` holds what this file may contain.
 name: push
 

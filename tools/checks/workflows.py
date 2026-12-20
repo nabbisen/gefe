@@ -788,6 +788,11 @@ def problems(root):
             found.append("%s: a file in the folder of the workflows that is no workflow of gefe: a "
                          "workflow is a file `NAME.yml`" % path.name)
             continue
+        if path.is_symlink():
+            # This check would read the file that the link names. Whether the service does was
+            # not tried, and need not be: a workflow of gefe is a file of the repository itself.
+            found.append("%s: a link, and no file. A workflow of gefe is a file of its own" % path.name)
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
