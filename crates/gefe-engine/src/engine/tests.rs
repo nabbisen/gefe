@@ -523,8 +523,11 @@ fn keeps_the_best(scheme: &Scheme) -> bool {
     }
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_definitions_makes_each_kind_of_definition() {
     let definitions = definitions();
     let of = |seed: u64, holds: &dyn Fn(&Definition) -> bool| count(seed, &definitions, holds);
@@ -658,8 +661,11 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     );
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_runs_of_the_definitions_are_those_that_are_hard() {
     let definitions = definitions();
     let of = |seed: u64, holds: &dyn Fn(&[Observed], &Definition) -> bool| {
@@ -1639,8 +1645,11 @@ fn further_calls() -> impl Strategy<Value = Vec<usize>> {
     proptest::collection::vec(0..4_usize, 7)
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generators_of_calls_make_each_kind_of_call() {
     // Each of four, drawn evenly: 500 of the cases, less five standard
     // deviations.

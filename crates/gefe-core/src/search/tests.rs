@@ -635,8 +635,11 @@ fn runs() -> impl Strategy<Value = Run> {
     )
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_runs_makes_late_champions_and_small_and_large_populations() {
     let strategy = runs();
     // The reports of a run, and whether one of them is as `holds` says.

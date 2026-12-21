@@ -312,8 +312,11 @@ fn slow_best<'a>(objectives: &Objectives, evaluations: &'a [Evaluation]) -> Opti
     valid.iter().copied().find(unbeaten)
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_batches_makes_the_batches_that_are_hard() {
     let strategy = batches();
     let some = |seed: u64, holds: &dyn Fn(&Objectives, &[Evaluation]) -> bool| {
@@ -1794,8 +1797,11 @@ fn generations_of(run: &Run) -> Vec<Generation> {
     generations
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_runs_makes_the_populations_and_champions_that_are_hard() {
     let strategy = runs();
     // Whether a generation of the run is as `holds` says. It is given the

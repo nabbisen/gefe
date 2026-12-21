@@ -83,8 +83,11 @@ fn tournaments() -> impl Strategy<Value = (u64, usize, usize, usize)> {
     (0..u64::MAX, 1..=12_usize, 1..=9_usize, 0..=12_usize)
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_tournaments_makes_each_kind_of_tournament() {
     let cases = tournaments();
     let of = |seed: u64, holds: &dyn Fn(usize, usize, usize) -> bool| {

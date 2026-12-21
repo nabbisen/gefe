@@ -11,8 +11,11 @@ use crate::{Direction, Fault, MAX_OBJECTIVES};
 /// case of thirty: about 67 of the cases, and five standard deviations less.
 const EDGE: u32 = 20;
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_values_makes_ties_the_edges_and_what_is_no_number() {
     let strategy = value();
     at_least(
@@ -173,8 +176,11 @@ fn the_generator_of_objectives_makes_few_as_a_rule_and_as_many_as_the_ceiling_al
     );
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_populations_makes_size_one_all_equal_and_all_invalid() {
     let strategy = population(2);
     let all_equal = |population: &std::vec::Vec<_>| {
@@ -310,8 +316,11 @@ fn the_generator_of_objectives_with_a_population_gives_every_fitness_their_width
     assert_eq!(other, 0);
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_entries_makes_shared_identifiers_and_mixed_widths() {
     let strategy = entries();
     let widths = |entries: &std::vec::Vec<(crate::Id, crate::Evaluation)>| -> std::vec::Vec<usize> {

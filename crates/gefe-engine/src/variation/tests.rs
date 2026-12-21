@@ -90,8 +90,11 @@ fn crosses() -> impl Strategy<Value = (u64, f64)> {
     (0..u64::MAX, chances)
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
+#[cfg_attr(miri, ignore)]
 fn the_generator_of_crosses_makes_each_chance_and_both_outcomes() {
     let cases = crosses();
     // (the seed of the count, the chance): each of the five is made.
