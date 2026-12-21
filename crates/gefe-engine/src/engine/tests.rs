@@ -661,8 +661,9 @@ fn the_generator_of_definitions_makes_each_kind_of_definition() {
     );
 }
 
-// Under the interpreter a count is of 32 cases and is compared with nothing,
-// so this test would hold nothing there.
+// Under the interpreter a count is of 32 cases and is compared with nothing.
+// What this test runs of the library on the way, the property tests of the
+// same generator run there too.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]
