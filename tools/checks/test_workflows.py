@@ -1170,6 +1170,10 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         limit = int(self.trees["long.yml"]["jobs"][jobs[0]]["timeout-minutes"])
         # And half an hour for the copy, the toolchain and the build.
         self.assertGreaterEqual(limit, gate.MIRI_TEST_SECONDS // 60 + 30)
+        # The number itself follows from the time that was measured on the service, and is more than
+        # twice the slowest run that was seen (RFC 001, "CI"). Nothing here can measure that: the number
+        # is held as it is, so that it changes with that paragraph and not by the way.
+        self.assertEqual(limit, 300)
 
     def test_no_job_calls_the_stress_runs_before_their_program_exists(self):
         # A workflow holds no job that cannot pass, and the gate `stress` fails while it has nothing

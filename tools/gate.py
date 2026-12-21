@@ -89,12 +89,18 @@ MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
 # name that is misspelled here would be ignored in silence. What shows that
 # it has an effect is that large test, which passes with it alone.
 MIRI_FLAGS = '--cfg chacha20_backend="soft"'
-# One test under the interpreter is ended after an hour, and counts as failed.
-# A test that never ends is not noticed by the interpreter, and would otherwise
-# never be named. The hour is counted in the time in which this script ran
-# (see `Awake`): in the first whole run the slowest test took 44 minutes by
-# the clock, and the guard had held the gate for 61 of every 100 seconds.
-MIRI_TEST_SECONDS = 60 * 60
+# One test under the interpreter is ended after ninety minutes, and counts as
+# failed. A test that never ends is not noticed by the interpreter, and would
+# otherwise never be named. The time is counted as that in which this script
+# ran (see `Awake`): in the first whole run the slowest test took 44 minutes
+# by the clock, and the guard had held the gate for 61 of every 100 seconds.
+#
+# The number is more than twice the slowest that was seen (RFC 001, "CI"). On
+# the hosted service, where nothing holds the gate, the longest test took 20,
+# 27 and 34 minutes in three runs of one day on the same code: the machines
+# there differ by that much. A limit that a slow machine reaches fails the
+# gate without a fault in the code.
+MIRI_TEST_SECONDS = 90 * 60
 # The gate looks at the clock this often while it waits for its tests, and a
 # stretch between two looks that is longer than `MIRI_LOOK_SECONDS` was not
 # spent running. A hold of the guard therefore counts for that much, and not

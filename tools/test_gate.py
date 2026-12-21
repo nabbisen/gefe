@@ -2291,9 +2291,9 @@ class TheInterpreterGate(unittest.TestCase):
             self.assertTrue(call["capture"], call["command"])
             # What one test writes is shown whole, and only where it failed: several run at a time.
             self.assertEqual(call["echo"], "--exact" not in call["command"], call["command"])
-            # No call has a limit by the clock: the gate counts the hour of a test itself.
+            # No call has a limit by the clock: the gate counts the time of a test itself.
             self.assertIsNone(call["limit"], call["command"])
-        self.assertEqual(gate.MIRI_TEST_SECONDS, 3600)
+        self.assertEqual(gate.MIRI_TEST_SECONDS, 5400)
 
     def test_the_examples_of_the_documentation_run_in_one_call_for_each_target(self):
         one = self.gate_with({})
@@ -2412,14 +2412,14 @@ class TheInterpreterGate(unittest.TestCase):
                 contextlib.redirect_stdout(said):
             counted = one.each_in_a_process(program, dict(os.environ), failures)
         self.assertEqual(counted, (2, 0))
-        self.assertEqual(failures, ["slow (x), ended after 60 minutes"])
+        self.assertEqual(failures, ["slow (x), ended after 90 minutes"])
         self.assertRegex(said.getvalue(), r"(?m)^ENDED +\d+\.\d s  slow, which did not end by itself:$")
         self.assertRegex(said.getvalue(), r"(?m)^ok +\d+\.\d s  quick_2$")
         self.assertIn("to run it alone: ", said.getvalue())
         self.assert_ended_and_gone(root, self.running(root, ["slow"]))
 
     def test_the_limit_of_a_test_begins_where_the_test_starts(self):
-        # One at a time: the second slow test starts when the first was ended, and has an hour of its own.
+        # One at a time: the second slow test starts when the first was ended, and has a limit of its own.
         slow = ["slow_a", "slow_b"]
         one, root, program = self.stand_in(slow)
         failures = []
@@ -2443,17 +2443,17 @@ class TheInterpreterGate(unittest.TestCase):
                 mock.patch.object(gate.child, "end", end), contextlib.redirect_stdout(io.StringIO()):
             counted = one.each_in_a_process(program, dict(os.environ), failures)
         self.assertEqual(counted, (2, 0))
-        self.assertEqual(sorted(failures), ["slow_a (x), ended after 60 minutes", "slow_b (x), ended after 60 minutes"])
+        self.assertEqual(sorted(failures), ["slow_a (x), ended after 90 minutes", "slow_b (x), ended after 90 minutes"])
         started = self.running(root, slow)
         # The two slow tests were ended, and no other: a test that ended by itself is looked at no longer.
         self.assertEqual(set(ended), {started["slow_a"][0], started["slow_b"][0]})
-        # Four tests started, in the order of the list, and each of the slow ones was ended an hour after
-        # its own start, and not before.
+        # Four tests started, in the order of the list, and each of the slow ones was ended ninety minutes
+        # after its own start, and not before.
         starts = clocks[-1].starts
         self.assertEqual(len(starts), 4, starts)
         for name, start in zip(slow, starts[2:]):
-            self.assertGreaterEqual(ended[started[name][0]] - start, 3600.0, name)
-            self.assertLess(ended[started[name][0]] - start, 3600.0 + 900.0, name)
+            self.assertGreaterEqual(ended[started[name][0]] - start, 5400.0, name)
+            self.assertLess(ended[started[name][0]] - start, 5400.0 + 900.0, name)
         self.assertGreaterEqual(starts[3], ended[started["slow_a"][0]])
         self.assert_ended_and_gone(root, started)
 

@@ -38,9 +38,12 @@ jobs:
       - name: The gate
         run: python3 tools/gate.py test --fresh --ci
 
+  # The limit is more than twice the slowest run that was seen: 79, 108 and 139
+  # minutes on one day, on the same tests. Past 150 minutes the job is divided
+  # before the limit is raised again (RFC 001, "CI").
   miri:
     runs-on: ubuntu-26.04
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
