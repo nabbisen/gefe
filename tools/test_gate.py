@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import unittest
 from unittest import mock
 
@@ -2509,7 +2510,8 @@ class TheInterpreterGate(unittest.TestCase):
         self.assertEqual(awake.seconds, 4.5)
         self.assertEqual(gate.MIRI_LOOK_SECONDS, 1.0)
 
-    def test_the_test_programs_of_a_package_are_its_library_its_programs_and_its_integration_tests(self):
+    def test_the_test_programs_of_a_package_are_its_library_its_programs_its_integration_tests_and_a_tested_example(
+            self):
         def target(kind, name, test=True):
             return {"kind": [kind], "name": name, "test": test}
         workspace_of = {
@@ -2522,23 +2524,32 @@ class TheInterpreterGate(unittest.TestCase):
                     target("custom-build", "build-script-build", test=False)]},
                 {"id": "b 0.1.0", "name": "b", "targets": [target("lib", "b", test=False)]},
                 {"id": "a 9.9.9", "name": "a", "targets": [target("lib", "a")]},
-                {"id": "d 0.1.0", "name": "d", "targets": [target("lib", "d"), target("example", "sphere")]},
+                {"id": "d 0.1.0", "name": "d", "targets": [target("lib", "d"), target("example", "sphere-2d"),
+                                                           target("example", "untested", test=False)]},
+                {"id": "h 0.1.0", "name": "h", "targets": [target("lib", "h"), target("bench", "speed")]},
+                # A target that is reported as a program and an example at once is neither alone.
+                {"id": "j 0.1.0", "name": "j", "targets": [{"kind": ["bin", "example"], "name": "j", "test": True}]},
                 {"id": "e 0.1.0", "name": "e", "targets": [{"kind": ["lib"], "name": "e"}]},
                 {"id": "f 0.1.0", "name": "f", "targets": [{"kind": ["cdylib", "rlib"], "name": "f", "test": True}]},
                 {"id": "g 0.1.0", "name": "g", "targets": [target("proc-macro", "g")]},
             ],
         }
-        workspace_of["workspace_members"] += ["f 0.1.0", "g 0.1.0"]
+        workspace_of["workspace_members"] += ["f 0.1.0", "g 0.1.0", "h 0.1.0", "j 0.1.0"]
         # A library of any kind is the library of its package.
         self.assertEqual(gate.test_programs(workspace_of, "f"), [["--lib"]])
         self.assertEqual(gate.test_programs(workspace_of, "g"), [["--lib"]])
         self.assertEqual(gate.test_programs(workspace_of, "a"),
                          [["--bin", "stress"], ["--lib"], ["--test", "another"], ["--test", "public_types"]])
         self.assertEqual(gate.test_programs(workspace_of, "b"), [])
+        # An example that its manifest marks as tested is a test program, and one that it does not mark is none.
+        # It is selected by its name as the manifest has it, with its dash.
+        self.assertEqual(gate.test_programs(workspace_of, "d"), [["--example", "sphere-2d"], ["--lib"]])
         for package, message in (("c", "no package c"),
                                  # A tested target of a kind that is not known is not passed over.
-                                 ("d", "the target sphere of d is tested, and of a kind that the interpreter gate "
-                                       "does not know: example"),
+                                 ("h", "the target speed of h is tested, and of a kind that the interpreter gate "
+                                       "does not know: bench"),
+                                 ("j", "the target j of j is tested, and of a kind that the interpreter gate "
+                                       "does not know: bin, example"),
                                  ("e", "cargo does not say whether the target e of e is tested")):
             with self.assertRaises(gate.Failed) as raised:
                 gate.test_programs(workspace_of, package)
@@ -2555,6 +2566,10 @@ class TheInterpreterGate(unittest.TestCase):
             expected += [["--bin", file.stem] for file in sorted((folder / "src" / "bin").glob("*.rs"))]
             if (folder / "src" / "main.rs").is_file():
                 expected.append(["--bin", package])
+            # An example is a test program where the manifest marks it as tested, and only there.
+            manifest = tomllib.loads((folder / "Cargo.toml").read_text(encoding="utf-8"))
+            expected += [["--example", one_example["name"]] for one_example in manifest.get("example", [])
+                         if one_example.get("test") is True]
             self.assertEqual(one.test_programs(package), sorted(expected), package)
         # Written out once, on purpose: a unit that adds an integration test to this crate changes this line,
         # and sees that the gate found it.

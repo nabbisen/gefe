@@ -1363,13 +1363,16 @@ def test_programs(workspace, package):
     """The test programs of a package of the workspace, each as the options of cargo that select it alone.
 
     They are what `cargo test` runs for the package: its library, its
-    programs and its integration tests, where each is tested at all. A
-    tested target of another kind, such as an example that its manifest
-    marks as tested, is refused and not passed over.
+    programs and its integration tests, where each is tested at all, and
+    an example that its manifest marks as tested. An example is tested
+    only where its manifest says so, and then its tests are tests of the
+    package like any other (RFC 001, "Joint tests, and the example"). A
+    tested target of another kind, such as a benchmark, is refused and
+    not passed over.
 
-    Two cases end loudly by themselves. An integration test that needs a
-    feature which is off fails where it is selected by name, although
-    `cargo test` would skip it. A target without the test harness knows no
+    Two cases end loudly by themselves. A program, an integration test or
+    a tested example that needs a feature which is off fails where it is
+    selected by name, although `cargo test` would skip it. A target without the test harness knows no
     list, and is refused by the reading of its list.
     """
     members = set(workspace["workspace_members"])
@@ -1389,6 +1392,8 @@ def test_programs(workspace, package):
             programs.append(["--bin", target["name"]])
         elif kinds == {"test"}:
             programs.append(["--test", target["name"]])
+        elif kinds == {"example"}:
+            programs.append(["--example", target["name"]])
         else:
             raise Failed("the target %s of %s is tested, and of a kind that the interpreter gate does not "
                          "know: %s" % (target["name"], package, ", ".join(sorted(kinds))))
