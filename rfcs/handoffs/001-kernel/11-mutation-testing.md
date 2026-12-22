@@ -8,6 +8,8 @@ The tests of the four crates are tested themselves: each small change to the cod
 
 The four crates, their tests, the joint tests and the measurements are complete. `gate.py mutants` exists since unit 01, and runs `cargo-mutants` at the version of `tools/versions`, through the guard.
 
+**This unit does not start before one change of the gate,** which is the architect's and is reviewed before the main branch: the tool counts the time in which the guard pauses it, so on a machine that is hot a mutant that a test catches can be reported as out of time (RFC 001, "Open questions").
+
 ## RFC and requirements
 
 - RFC 001, section "Testing and verification", its last two paragraphs.
@@ -17,7 +19,7 @@ The four crates, their tests, the joint tests and the measurements are complete.
 
 ## What changes
 
-Tests in the four crates and in `joint-tests`, where a mutant survived. `docs/src/project/measurements.md`: a section on mutation testing. `CHANGELOG.md`.
+Tests in the four crates, where a mutant survived: a mutant is judged by the tests of the crate that it changes, so a test in `joint-tests` catches none (RFC 001, "Testing and verification"). `.cargo/mutants.toml`, by the mutants that step 4 names. `docs/src/project/measurements.md`: a section on mutation testing. `CHANGELOG.md`.
 
 Reviewed before the main branch: no.
 
@@ -29,7 +31,7 @@ As in the README. This unit adds tests. Where a surviving mutant shows a defect 
 
 1. Run `python3 tools/gate.py mutants` on the four crates, through the guard.
 2. For each mutant that survives: a test that fails with it, beside the code that it changes, with its trace line.
-3. For a mutant that no test can tell from the original: the reason, in words that a reviewer can check. A branch that cannot be reached, and returns `BrokenInvariant`, is such a case, and is listed with it. One is known from the review of unit 07: in `Engine`, the second return of the check of the selection, for a further parent. The population has individuals there, since the first parent was chosen from it just before. So that return is reached only by a selection that answers for the first parent and then, for a further one, with a rank that is not of this ranking: one that goes around the compiler's check of lifetimes, which no test of gefe writes. The check exists for that selection, and it is no dead code; it is a line that no test reaches.
+3. For a mutant whose tests do not end: it is not caught. Where the code lacks a bound that it should have, the code gets the bound, with a regression test, and the request names it as a correction. Where the code is right and only the mutant runs without end, the mutant is named as step 4 says, with that reason. For a mutant that no test can tell from the original: the reason, in words that a reviewer can check. One is known from unit 08: in `draw`, the guard `within`, which does not act while floats are rounded to the nearest (RFC 001, "`gefe-ga`"). A branch that cannot be reached, and returns `BrokenInvariant`, is such a case, and is listed with it. One is known from the review of unit 07: in `Engine`, the second return of the check of the selection, for a further parent. The population has individuals there, since the first parent was chosen from it just before. So that return is reached only by a selection that answers for the first parent and then, for a further one, with a rank that is not of this ranking: one that goes around the compiler's check of lifetimes, which no test of gefe writes. The check exists for that selection, and it is no dead code; it is a line that no test reaches.
 4. Name each such mutant in the configuration of the tool, `.cargo/mutants.toml`, with its reason in a comment beside it. `gate.py mutants` passes only where the tool missed no mutant, so a survivor without a test and without its line there fails the gate.
 5. Run the gate again, until it passes.
 
@@ -39,7 +41,7 @@ The tests of step 2. Each is a test of the design, and not of the mutant: it nam
 
 ## Required documentation
 
-In the page of measurements, a section "Mutation testing": the commit, the date and the duration of the last whole run; the numbers of mutants that were made, caught and not caught, and of those that could not be built or ran out of time; and the list of the mutants that survive, each with its place and its reason.
+In the page of measurements, a section "Mutation testing": the commit, the date and the duration of the last whole run; the numbers of mutants that were made, caught and not caught, and of those that could not be built or ran out of time; and the list of the mutants that survive, each with its place and its reason: those that change nothing, and apart from them those that only run without end.
 
 ## Acceptance criteria
 
@@ -67,7 +69,7 @@ As in the README. The code that enforces is where a surviving mutant matters mos
 ## Known risks
 
 - A whole run takes long. It is a heavy run: one at a time, through the guard, with its duration and its peak temperature in the request.
-- A mutant that runs out of time is not caught. It is listed, and examined: a loop that no longer ends is often a caught mutant, and sometimes a missing bound.
+- A mutant that runs out of time is not caught, and fails the gate. It is examined as step 3 says: a loop that no longer ends is often the mutant alone, and sometimes a missing bound.
 
 ## Required evidence
 

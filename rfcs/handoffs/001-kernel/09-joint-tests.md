@@ -20,7 +20,7 @@ M1 has no driver that applies limits: the drivers are M2. The tests drive a sear
 
 ## What changes
 
-`joint-tests/`: the loop of the tests; the two problems; the tests of the known optima; the pinned runs with their files under `joint-tests/pinned/`; the example `step`, with its test. `Cargo.lock` if it changes. `CHANGELOG.md`.
+`joint-tests/`: the loop of the tests; the two problems; the tests of the known optima; the pinned runs with their files under `joint-tests/pinned/`; the example `step`, with its test. The manifest of the workspace, by the two lines of `gefe-engine` and `gefe-ga` under `[workspace.dependencies]`: this unit is the first whose code uses them. `Cargo.lock` if it changes. `CHANGELOG.md`.
 
 **Reviewed before the main branch: the pinned files.** The request names a commit that the main branch does not hold yet.
 
@@ -85,7 +85,7 @@ Threat TH-30.
 ## Known risks
 
 - A scheme may not reach an optimum with any small setting. The problem, its length and its target are fixed by the RFC, and are not changed without asking. The settings, the seeds and the number of generations are yours to find: say which were tried, and how many.
-- Whether the tests inside an example target run with the others, once the manifest marks the target so, is from reading. If they do not, report it: the function then moves into the library of `joint-tests`, and the example calls it.
+- The tests inside an example target run with the others, once the manifest marks the target so: the development team tried it before the unit, with the compiler of the gates and with the minimum Rust version. The interpreter gate refused such a target then. It counts it among the test programs of a package by a change of the architect's that is on the main branch before this unit starts (RFC 001, "Tools and gates", the row of `miri`). The function of the example stays in the file of the example.
 - The interpreter is slow. If a pinned run does not end there in reasonable time, report the time, and ask before making the run smaller.
 - A difference between two platforms in a pinned file is a defect of the highest kind in this milestone. Stop and ask: do not pin a file for each platform.
 
