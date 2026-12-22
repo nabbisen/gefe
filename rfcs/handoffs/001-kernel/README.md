@@ -2,7 +2,7 @@
 
 **RFC.** [RFC 001, Kernel](../../accepted/001-kernel.md), accepted on 2026-12-15.
 
-**Who builds.** By the owner's decision of 2026-12-15, the architect builds the units of this handoff in the place of the development team, for as long as the owner does not hand the work on ([ADR-0041](../../../docs/src/adr/0041-architect-builds-the-foundation.md)). The handoff holds for whoever builds a unit. Three things differ where the builder is the architect:
+**Who builds.** By the owner's decision of 2026-12-15, the architect built the units of this handoff in the place of the development team, for as long as the owner did not hand the work on ([ADR-0041](../../../docs/src/adr/0041-architect-builds-the-foundation.md)): units 01 to 07. **On 2026-12-22 the owner handed the remaining units, 08 to 11, to the development team,** as point 2 of that record provides. The team builds them in their order, one at a time, and the architect reviews each, as [ADR-0035](../../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it; where a unit cannot be built as written, the team asks, and the architect changes the RFC first. The handoff holds for whoever builds a unit. Three things differ where the builder is the architect:
 
 - **The review.** The one who builds does not review. A second reviewer who did not build the unit reads it, with the unit, the RFC and the code, and not the builder's account. The owner gets the review request of each unit and can review any of them. The outcome below names who built a unit, who read it, and the number of findings.
 - **A question on the design.** The builder does not ask the architect in writing. The RFC is changed first, in a commit of its own that says why, and then the code. A point that is the owner's goes to the owner.
