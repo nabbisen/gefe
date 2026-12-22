@@ -70,6 +70,10 @@ dependencies = [
 [[package]]
 name = "gefe-ga"
 version = "0.1.0-dev"
+dependencies = [
+ "gefe-core",
+ "proptest",
+]
 
 [[package]]
 name = "gefe-math"
