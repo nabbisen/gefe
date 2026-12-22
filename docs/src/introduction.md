@@ -4,7 +4,7 @@ gefe is an evolutionary computation framework for Rust: Genetic Algorithms (GA),
 
 The name joins **ge**notype and **fe**notype (phenotype): what evolution varies, and what gets evaluated.
 
-> **Status: design phase.** There is no released code yet. This book currently holds the project's foundations and its design. The guide and the reference are added as the implementation arrives.
+> **Status: the first milestone is in work.** There is no released code yet. This book holds the project's foundations and its design, the page for contributors, and the first pages of the reference. The guide and the rest of the reference are added as the implementation arrives.
 
 ## How this book is organized
 

@@ -2,13 +2,13 @@
 
 This is gefe's development plan: where the project stands, what comes next, and in what order. The architect maintains it and the owner authorizes it. An item marked **Proposed** does not yet have the owner's authorization.
 
-Last updated: 2026-12-15.
+Last updated: 2026-12-23.
 
 ## Current position
 
 gefe has left its startup phase, and the first milestone is in work. No release exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms, and then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). No decision of the startup stages is open.
 
-**Now:** milestone M1, Kernel. [RFC 001](rfcs/accepted/001-kernel.md), its program design, is accepted, and its [handoff](rfcs/handoffs/001-kernel/README.md) is in work, one unit at a time. On 2026-12-15 the owner gave the word to start, and decided that the architect builds this first foundation in the place of the development team. A second reviewer who did not build a unit reads it ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)). The use of hosted CI is not authorized yet, so the unit that sets it up waits.
+**Now:** milestone M1, Kernel. [RFC 001](rfcs/accepted/001-kernel.md), its program design, is accepted, and its [handoff](rfcs/handoffs/001-kernel/README.md) is in work, one unit at a time. On 2026-12-15 the owner gave the word to start, and decided that the architect builds this first foundation in the place of the development team. Units 01 to 07 were built so, each read by a second reviewer who did not build it ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)), and are on the main branch: the workspace with its gates, hosted CI, and the crates `gefe-math`, `gefe-core` and `gefe-engine`. On 2026-12-22 the owner handed the remaining units, 08 to 11, to the development team, and the architect reviews each. The owner authorized the use of hosted CI on 2026-12-15; it runs on Linux, macOS and Windows, and since the owner's decision of 2026-12-20 no gate starts by the calendar ([ADR-0046](docs/src/adr/0046-what-starts-a-gate.md)).
 
 ## Startup phase
 
@@ -59,7 +59,7 @@ The first cut had five phases. Its first phase is now two, so that the first rel
 
 | Phase | Milestone | Afterwards, one can | Size | State |
 |---|---|---|---|---|
-| 1. GA from Rust | M1 Kernel | Run a genetic algorithm from Rust, one generation at a time, and get the same run from the same seed on every platform | Large | Planned |
+| 1. GA from Rust | M1 Kernel | Run a genetic algorithm from Rust, one generation at a time, and get the same run from the same seed on every platform | Large | In work since 2026-12-15 |
 | | M2 Library | Start a search in a few lines, run it to a stop on one thread or several, limit its time and stop it from outside | Medium | Planned |
 | 2. Experiments from the command line | M3 Results and the experiment command | Run a bundled GA sample with one command, read its summary, keep its result file, and repeat it | Large | Planned |
 | 3. Tree GP and symbolic regression | M4 Expression language | Build, evaluate, print, read and normalize expressions, with a cost that is known beforehand | Large | Planned |
@@ -129,7 +129,7 @@ Eight questions of the design are open. Six are answered by an ADR before the RF
 
 | RFC | Milestone | State |
 |---|---|---|
-| [001 Kernel](rfcs/accepted/001-kernel.md) | M1 | Accepted on 2026-12-15. Its handoff is in work, built by the architect ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)) |
+| [001 Kernel](rfcs/accepted/001-kernel.md) | M1 | Accepted on 2026-12-15. Its handoff is in work: units 01 to 07 were built by the architect ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)) and are on the main branch, and units 08 to 11 are with the development team since 2026-12-22 |
 
 No technical debt is open.
 
@@ -154,8 +154,8 @@ What comes back to the owner next, as far as it is known:
 | What | When |
 |---|---|
 | The word that work on a milestone may start. For M1 it was given on 2026-12-15, and is the authorization of implementation | When the handoff of the milestone is ready |
-| The use of hosted CI: the second unit of M1 waits for it, and no unit after the third is approved before it | Asked on 2026-12-15, with what is known about the service and its cost |
-| The review request of each unit that the architect builds, with the reading of a second reviewer | At the end of each unit of M1 |
+| The use of hosted CI, for which the second unit of M1 waited | Asked on 2026-12-15, with what is known about the service and its cost, and given on the same day |
+| The review request of each unit that the architect built, with the reading of a second reviewer; and of each unit that the development team builds, with the architect's review | At the end of each unit of M1 |
 | Where the development team begins | When the owner hands a unit on |
 | The approval of each release, with the state of every residual risk | At the end of each phase |
 | The record that answers question Q-45: how isolated evaluation limits memory, and what a governed job with a user's own code promises | Before the RFC of M12 is written |
