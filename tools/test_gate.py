@@ -1838,8 +1838,10 @@ class Mutated(Recorded):
         if self.lists:
             (folder / "mutants.out").mkdir()
             for kind in gate.MUTANT_LISTS:
-                (folder / "mutants.out" / ("%s.txt" % kind)).write_text(
-                    "".join("%s\n" % name for name in lists.get(kind, [])), encoding="utf-8")
+                # In bytes, with a line feed at the end of a name, as the gate reads them. Written as
+                # text, the lists would get the line ends of the system that the self-tests run on.
+                (folder / "mutants.out" / ("%s.txt" % kind)).write_bytes(
+                    "".join("%s\n" % name for name in lists.get(kind, [])).encode("utf-8"))
         found = sum(len(names) for names in lists.values()) if self.found is None else self.found
         said = "" if found == "not said" else "Found %d mutants to test\n" % found
         limit = self.limit.pop(0) if isinstance(self.limit, list) else self.limit
