@@ -75,24 +75,30 @@ mod tests;
 ///     }
 /// }
 /// ```
-///
-/// Another crate cannot write a variant itself, because a field may be added:
-///
-/// ```compile_fail
-/// use gefe_ga::SpaceError;
-///
-/// let error = SpaceError::Zero { field: "length" };
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SpaceError {
     /// A number that has to be at least one is zero.
+    ///
+    /// Another crate cannot write this variant, because a field may be added
+    /// to it:
+    ///
+    /// ```compile_fail
+    /// let error = gefe_ga::SpaceError::Zero { field: "length" };
+    /// ```
     #[non_exhaustive]
     Zero {
         /// The setting that was refused.
         field: &'static str,
     },
     /// A value is above the largest that gefe supports.
+    ///
+    /// Another crate cannot write this variant, because a field may be added
+    /// to it:
+    ///
+    /// ```compile_fail
+    /// let error = gefe_ga::SpaceError::AboveCeiling { field: "length", ceiling: 1 };
+    /// ```
     #[non_exhaustive]
     AboveCeiling {
         /// The setting that was refused.
@@ -101,6 +107,13 @@ pub enum SpaceError {
         ceiling: u64,
     },
     /// A number is NaN or infinite.
+    ///
+    /// Another crate cannot write this variant, because a field may be added
+    /// to it:
+    ///
+    /// ```compile_fail
+    /// let error = gefe_ga::SpaceError::NotFinite { field: "lower", position: None };
+    /// ```
     #[non_exhaustive]
     NotFinite {
         /// The setting that was refused.
@@ -110,12 +123,26 @@ pub enum SpaceError {
         position: Option<usize>,
     },
     /// A number is finite, and outside the range that the setting allows.
+    ///
+    /// Another crate cannot write this variant, because a field may be added
+    /// to it:
+    ///
+    /// ```compile_fail
+    /// let error = gefe_ga::SpaceError::OutOfRange { field: "sigma" };
+    /// ```
     #[non_exhaustive]
     OutOfRange {
         /// The setting that was refused.
         field: &'static str,
     },
     /// Two settings do not fit each other.
+    ///
+    /// Another crate cannot write this variant, because a field may be added
+    /// to it:
+    ///
+    /// ```compile_fail
+    /// let error = gefe_ga::SpaceError::Conflict { field: "lower", with: "upper", position: None };
+    /// ```
     #[non_exhaustive]
     Conflict {
         /// The setting that was refused.
@@ -127,6 +154,13 @@ pub enum SpaceError {
         position: Option<usize>,
     },
     /// The difference of the two bounds of one pair is not a finite number.
+    ///
+    /// Another crate cannot write this variant, because a field may be added
+    /// to it:
+    ///
+    /// ```compile_fail
+    /// let error = gefe_ga::SpaceError::TooWide { position: None };
+    /// ```
     #[non_exhaustive]
     TooWide {
         /// The position of the pair of bounds, where there is one.

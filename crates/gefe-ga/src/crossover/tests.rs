@@ -1,4 +1,4 @@
-use core::num::NonZeroU64;
+use core::num::{NonZeroU64, NonZeroUsize};
 use std::string::String;
 use std::vec;
 use std::vec::Vec;
@@ -6,7 +6,7 @@ use std::vec::Vec;
 use gefe_core::{Crossover, Rng};
 use proptest::prelude::{prop_assert, prop_assert_eq};
 
-use super::{OnePointCrossover, TwoPointCrossover, UniformCrossover};
+use super::{OnePointCrossover, TwoPointCrossover, UniformCrossover, after_in_ring};
 use crate::generators::{bit_parents, length, real_parents, stream_of};
 use crate::property_config::check;
 use crate::{BitSpace, RealSpace};
@@ -253,4 +253,19 @@ fn a_crossover_works_for_elements_that_are_cloned_and_not_copied() {
         assert_eq!(child.len(), 4);
         assert!(child.iter().all(|element| element == "a" || element == "b"));
     }
+}
+
+// A child of that many elements cannot be made in a test, so the part that
+// could overflow is asked by itself.
+// trace: SAF-22
+#[test]
+fn the_distance_around_a_ring_is_found_also_where_a_sum_would_pass_the_largest_number() {
+    let ring = NonZeroUsize::new(5).unwrap();
+    let from_three: Vec<usize> = (0..5).map(|at| after_in_ring(at, 3, ring)).collect();
+    assert_eq!(from_three, [2, 3, 4, 0, 1]);
+    let longest = NonZeroUsize::new(usize::MAX).unwrap();
+    let last = usize::MAX - 1;
+    assert_eq!(after_in_ring(last, 0, longest), last);
+    assert_eq!(after_in_ring(0, last, longest), 1);
+    assert_eq!(after_in_ring(last - 1, last, longest), last);
 }
