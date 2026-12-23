@@ -760,7 +760,7 @@ The gates, as subcommands. Unit 01 builds all of them, so that no later unit cha
 | `latest` | The tests with the newest stable compiler that is installed. It ends with a status that is not 0 when they fail. It is a notice and no gate: the job that runs it is marked so that its failure shows and does not fail the run |
 | `prepush` | The gate before a push, below |
 | `versions` | Prints what `tools/versions` holds, and the minimum Rust version of the manifest as `msrv`, for a workflow that installs a toolchain or a tool. With a name, it prints that one value |
-| `mutants` | Mutation testing of the four crates, through the guard. It passes only where no mutant was missed, and none ran out of time. A mutant is judged by the tests of the crate that it changes, and by no other: the tool is called so, and a test of another package that fails with a mutant does not catch it. A mutant that no test can tell from the original is named in the configuration of the tool, with its reason beside it |
+| `mutants` | Mutation testing of the four crates, through the guard. It passes only where no mutant was missed, and none ran out of time. Where the guard paused the run, a mutant that the tool reports as out of time is judged again ("Testing and verification"). A mutant is judged by the tests of the crate that it changes, and by no other: the tool is called so, and a test of another package that fails with a mutant does not catch it. A mutant that no test can tell from the original is named in the configuration of the tool, with its reason beside it |
 | `bench` | The benchmark programs, through the guard: every binary target of `benches` |
 
 What holds for every gate, so that it shows the same thing wherever it runs:
@@ -922,7 +922,26 @@ Mutation testing runs at the end, on the four crates, through the guard. A mutan
 
 **The tests beside the code judge a mutant, and the joint tests do not.** The tests of a crate are to hold its code, each naming the invariant, the limit or the row that a line serves. A pinned run of `joint-tests` changes with nearly every change of the engine or of an operator, so it would catch most mutants and say of none what it broke: mutation testing would then measure the pinned runs. The development team tried the tool at the version of `tools/versions` before the unit: called for a package, it runs the tests of that package alone.
 
-**A mutant whose tests do not end is not caught, and is not passed.** The tool ends its tests after a time limit, reports the mutant as out of time, and ends with a status that fails the gate. Each such mutant is examined. Where the code lacks a bound that it should have, it gets the bound, with a regression test. Where the code is right and only the mutant runs without end, the mutant is named in the configuration of the tool with that reason: a second kind beside the mutant that changes nothing, and listed apart from it in the page of measurements. One thing is open, and is a row of "Open questions": the tool counts the time in which the guard pauses it.
+**A mutant whose tests do not end is not caught, and is not passed.** The tool ends its tests after a time limit, reports the mutant as out of time, and ends with a status that fails the gate. Each such mutant is examined. Where the code lacks a bound that it should have, it gets the bound, with a regression test. Where the code is right and only the mutant runs without end, the mutant is named in the configuration of the tool with that reason: a second kind beside the mutant that changes nothing, and listed apart from it in the page of measurements.
+
+**A pause of the guard is kept out of the tool's time limit by judging again.** The guard holds a hot run still, and the clock of the tool goes on. The development team showed, with a sensor that read hot for 45 seconds, that a mutant which a test catches in 6 seconds is then reported as out of time. A longer limit does not answer it, because a pause has no longest length. No test of the crates reads a clock or waits for a time, so a pause makes no test pass and none fail: it can turn "caught" into "out of time", and nothing else. So the gate takes the tool's word for every mutant but those of one kind: the mutants that the tool names as out of time in a run that the guard paused.
+
+- The gate has those judged again by the tool, in a run of their own that selects them by their exact names. The run has the arguments of the first one, and the time limit that the tool set for the first one as its least: the tool sets a limit from the tests of the packages that it mutates, and a run of few mutants would get a shorter one. Where the tool does not say the limit that it set, the gate fails.
+- What that run says stands: caught, missed, or out of time in a run that the guard did not pause. A mutant that the run before built and this one does not build was judged by no test, and fails the gate.
+- One that is out of time again, in a run that the guard paused again, is judged once more. The gate judges again at most three times: where a mutant is still out of time then, and the guard paused each of those runs, the gate fails and says that this mutant was not judged.
+- A run that the guard did not pause is taken as the tool gives it, and so is every run on a machine without the guard.
+- Where the first run missed a mutant as well, the gate fails at once and says that the others were not judged again: a missed mutant fails it in any case.
+- The gate reads the lists that the tool writes of a paused run in which a mutant ran out of time, and of each run that judges again. It holds that they name as many mutants as the tool found, that a run which judges again judged every mutant that was asked for, and that the status of such a run is the one that its lists give. Where one of these does not hold, it fails.
+- The tool at the version of `tools/versions` selects one kind of mutant whatever names it is given: the mutant that deletes a field from a struct expression, of which the engine's limits have three. What a run that judges again says of a mutant that was not asked for counts like the rest: more that is judged hides nothing.
+- The first run's record stays where it was, and each run that judges again writes its own beside it. The records of an earlier call are removed at the start. Two calls of the gate at a time in one copy of the repository are not served: the tool keeps one record there.
+
+The guard counts a pause before it lets the run go on, and is waited for when a run ends: a run that ends as soon as it goes on has its pause in the report that the gate reads.
+
+The same kind of mutant is not reached by the exclusions of the tool's configuration either. So a mutant that deletes a field is caught by a test. Where no test can tell one from the original, the unit stops and asks: the configuration cannot name it.
+
+The gate fails where the workspace lacks one of the four crates, and where the tool finds no mutant. The tool only warns of a package that it does not find, and ends as if nothing were wrong.
+
+A gate that calls the guard by itself, as `stress`, `bench` and `mutants` do, is not started through the guard, with `--ci` or without: a pause from outside is one that it cannot see. It refuses at once and says so.
 
 ## Acceptance criteria
 
@@ -1005,7 +1024,6 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 | The exact versions of `proptest`, `chacha20` and `libm` | The architect, on the proposal of the unit that adds each | Nothing: the unit proposes the newest version that builds with the minimum Rust version |
 | The date of the nightly toolchain for the interpreter | The architect, on the proposal of unit 01 | Nothing |
 | The variables that a gate passes on to what it runs | The architect, on the proposal of unit 01, for each of the three platforms | Nothing |
-| How the gate `mutants` keeps a pause of the guard out of the time limit of the tool. The development team showed, with a sensor that read hot for 45 seconds, that a mutant which a test catches in 6 seconds is then reported as out of time: on a machine that is hot, a whole run can fail on mutants that are caught, and a longer limit does not answer it, because a pause has no longest length | The architect, by a change of the gate that is reviewed before it reaches the main branch | Unit 11 does not start before it |
 
 ## Outcome
 
