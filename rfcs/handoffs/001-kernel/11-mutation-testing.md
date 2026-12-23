@@ -8,7 +8,7 @@ The tests of the four crates are tested themselves: each small change to the cod
 
 The four crates, their tests, the joint tests and the measurements are complete. `gate.py mutants` exists since unit 01, and runs `cargo-mutants` at the version of `tools/versions`, through the guard.
 
-**This unit does not start before one change of the gate,** which is the architect's and is reviewed before the main branch: the tool counts the time in which the guard pauses it, so on a machine that is hot a mutant that a test catches can be reported as out of time (RFC 001, "Open questions").
+**The gate judges again what ran out of time in a pause of the guard** (RFC 001, "Testing and verification"). The tool counts the time in which the guard pauses it, so on a machine that is hot a mutant that a test catches can be reported as out of time. The gate has such a mutant judged again, in a run of its own, and its last line says how many there were. A mutant that is out of time in a run without a pause is real, and is the unit's to examine as step 3 says. The gate is started plainly, `python3 tools/gate.py mutants`: it calls the guard by itself and refuses to be started through it.
 
 ## RFC and requirements
 
@@ -69,7 +69,8 @@ As in the README. The code that enforces is where a surviving mutant matters mos
 ## Known risks
 
 - A whole run takes long. It is a heavy run: one at a time, through the guard, with its duration and its peak temperature in the request.
-- A mutant that runs out of time is not caught, and fails the gate. It is examined as step 3 says: a loop that no longer ends is often the mutant alone, and sometimes a missing bound.
+- A mutant that runs out of time is not caught, and fails the gate. It is examined as step 3 says: a loop that no longer ends is often the mutant alone, and sometimes a missing bound. Where the gate says "not judged", the guard paused every run that judged a mutant again: the gate is run again when the machine is cooler, and nothing is named in the configuration for it.
+- The tool at the version of `tools/versions` does not apply a name, in a selection or in an exclusion, to a mutant that deletes a field from a struct expression. The engine's limits have three of them (`..self` in `limits.rs`). Each is caught by a test. Where the team finds one that no test can tell from the original, it stops and asks: the configuration cannot name it.
 
 ## Required evidence
 
