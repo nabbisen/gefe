@@ -123,14 +123,7 @@ impl<T: Clone> Crossover<Vec<T>> for TwoPointCrossover {
             .zip(b)
             .enumerate()
             .map(|(position, (first, second))| {
-                // How far the position lies after the start, around the
-                // ring. No sum is taken, so none can pass the largest number.
-                let after = if position >= start {
-                    position - start
-                } else {
-                    length.get() - (start - position)
-                };
-                if after < count {
+                if after_in_ring(position, start, length) < count {
                     second.clone()
                 } else {
                     first.clone()
@@ -155,6 +148,18 @@ impl<T: Clone> Crossover<Vec<T>> for UniformCrossover {
                 }
             })
             .collect()
+    }
+}
+
+/// How far a position lies after the start, going round a ring of `length`
+/// positions, for a position and a start below `length`. No sum is taken, so
+/// none can pass the largest number: elements that take no memory can make a
+/// vector of any length.
+fn after_in_ring(position: usize, start: usize, length: NonZeroUsize) -> usize {
+    if position >= start {
+        position - start
+    } else {
+        length.get() - (start - position)
     }
 }
 
