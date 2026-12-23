@@ -4,7 +4,8 @@ use core::marker::PhantomData;
 
 use gefe_core::{Crossover, Init, Mutate, Probability, Rng};
 use gefe_ga::{
-    BitFlip, BitInit, BitSpace, OnePointCrossover, SpaceError, TwoPointCrossover, UniformCrossover,
+    BitFlip, BitInit, BitSpace, OnePointCrossover, RealGaussian, RealInit, RealReset, RealSpace,
+    SpaceError, TwoPointCrossover, UniformCrossover,
 };
 
 /// Asks the compiler whether a type can be cloned or copied, or promises a
@@ -41,6 +42,10 @@ fn can_be_printed<T: core::fmt::Debug>() {}
 /// threads: none holds a shared pointer or a cell.
 #[test]
 fn every_public_type_is_send_and_sync() {
+    is_send_and_sync::<RealSpace>();
+    is_send_and_sync::<RealInit>();
+    is_send_and_sync::<RealGaussian>();
+    is_send_and_sync::<RealReset>();
     is_send_and_sync::<BitSpace>();
     is_send_and_sync::<BitInit>();
     is_send_and_sync::<BitFlip>();
@@ -52,6 +57,10 @@ fn every_public_type_is_send_and_sync() {
 
 #[test]
 fn every_public_type_can_be_printed_in_a_message() {
+    can_be_printed::<RealSpace>();
+    can_be_printed::<RealInit>();
+    can_be_printed::<RealGaussian>();
+    can_be_printed::<RealReset>();
     can_be_printed::<BitSpace>();
     can_be_printed::<BitInit>();
     can_be_printed::<BitFlip>();
@@ -74,6 +83,26 @@ fn the_spaces_the_parts_and_the_error_are_cloned_and_not_copied() {
             "Probability",
             Asked::<Probability>::CLONE,
             Asked::<Probability>::COPY,
+        ),
+        (
+            "RealSpace",
+            Asked::<RealSpace>::CLONE,
+            Asked::<RealSpace>::COPY,
+        ),
+        (
+            "RealInit",
+            Asked::<RealInit>::CLONE,
+            Asked::<RealInit>::COPY,
+        ),
+        (
+            "RealGaussian",
+            Asked::<RealGaussian>::CLONE,
+            Asked::<RealGaussian>::COPY,
+        ),
+        (
+            "RealReset",
+            Asked::<RealReset>::CLONE,
+            Asked::<RealReset>::COPY,
         ),
         (
             "BitSpace",
@@ -106,6 +135,10 @@ fn the_spaces_the_parts_and_the_error_are_cloned_and_not_copied() {
     let expected = [
         ("Rng", false, false),
         ("Probability", true, true),
+        ("RealSpace", true, false),
+        ("RealInit", true, false),
+        ("RealGaussian", true, false),
+        ("RealReset", true, false),
         ("BitSpace", true, false),
         ("BitInit", true, false),
         ("BitFlip", true, false),
@@ -124,9 +157,17 @@ fn a_space_is_compared_and_promises_no_total_equality() {
         // A type that promises it, so that the question can be answered
         // with yes.
         ("SpaceError", Asked::<SpaceError>::EQ),
+        ("RealSpace", Asked::<RealSpace>::EQ),
         ("BitSpace", Asked::<BitSpace>::EQ),
     ];
-    assert_eq!(asked, [("SpaceError", true), ("BitSpace", false)]);
+    assert_eq!(
+        asked,
+        [
+            ("SpaceError", true),
+            ("RealSpace", false),
+            ("BitSpace", false)
+        ]
+    );
 }
 
 /// A caller's own code reaches the parts through the traits of the core, also
@@ -143,5 +184,25 @@ fn the_parts_are_used_through_the_traits_of_the_core() {
     let (a, b) = (init.init(&mut rng), init.init(&mut rng));
     let mut child = cross.crossover(&a, &b, &mut rng);
     mutate.mutate(&mut child, &mut rng);
+    assert!(space.contains(&child));
+}
+
+#[test]
+fn the_parts_of_real_vectors_are_used_through_the_traits_of_the_core() {
+    let space = RealSpace::new(8, -1.0, 1.0).unwrap();
+    let init: Box<dyn Init<Vec<f64>>> = Box::new(space.initializer());
+    let cross: Box<dyn Crossover<Vec<f64>>> = Box::new(UniformCrossover);
+    let mutations: [Box<dyn Mutate<Vec<f64>>>; 2] = [
+        Box::new(space.gaussian(Probability::HALF, 0.5).unwrap()),
+        Box::new(space.reset(Probability::HALF)),
+    ];
+    let mut rng = gefe_core::RootKey::from_seed(gefe_core::Seed(1))
+        .for_purpose(gefe_core::Purpose::Caller)
+        .stream();
+    let (a, b) = (init.init(&mut rng), init.init(&mut rng));
+    let mut child = cross.crossover(&a, &b, &mut rng);
+    for mutate in &mutations {
+        mutate.mutate(&mut child, &mut rng);
+    }
     assert!(space.contains(&child));
 }

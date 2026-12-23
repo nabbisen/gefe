@@ -5,6 +5,9 @@
 //!
 //! | Item | What it is |
 //! |---|---|
+//! | [`RealSpace`] | The space of real vectors: a length, and bounds for each position |
+//! | [`RealInit`] | Its initializer |
+//! | [`RealGaussian`], [`RealReset`] | Its mutations |
 //! | [`BitSpace`] | The space of bit strings of one length |
 //! | [`BitInit`], [`BitFlip`] | Its initializer and its mutation |
 //! | [`OnePointCrossover`], [`TwoPointCrossover`], [`UniformCrossover`] | The crossovers, for any vector |
@@ -30,12 +33,14 @@ mod error;
 mod generators;
 #[cfg(test)]
 mod property_config;
+mod real;
 
 use core::num::NonZeroUsize;
 
 pub use bits::{BitFlip, BitInit, BitSpace};
 pub use crossover::{OnePointCrossover, TwoPointCrossover, UniformCrossover};
 pub use error::SpaceError;
+pub use real::{RealGaussian, RealInit, RealReset, RealSpace};
 
 /// The largest length of a genotype that a space accepts.
 ///
