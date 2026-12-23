@@ -288,6 +288,7 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
             cool_down()
             passed = threading.Event()
             done = threading.Event()
+            watching = []
 
             def watch(process):
                 def said(text):
@@ -316,18 +317,24 @@ def run(command, *, env, cwd, timing=False, capture=False, echo=True, limit=None
                                 if value is None or value < COOL:
                                     break
                                 sleep(step)
-                            _signal_family(process, signal.SIGCONT)
+                            # Counted first, and let go then: a run that ends as soon as it goes on
+                            # has its pause in the report when the guard returns.
                             report.paused += time.monotonic() - stopped
+                            _signal_family(process, signal.SIGCONT)
                             said("heavy: goes on")
                         done.wait(step)
-                watcher = threading.Thread(target=loop, daemon=True)
-                watcher.start()
+                watching.append(threading.Thread(target=loop, daemon=True))
+                watching[-1].start()
 
             try:
                 outcome = child.run(command, env=env, cwd=cwd, capture=capture, echo=echo,
                                     started=watch, limit=limit)
             finally:
                 done.set()
+                # A run that was ended while it was held: the watcher lets it go and counts the pause.
+                # It is waited for, and not for long, because its line may go where nobody reads.
+                for watcher in watching:
+                    watcher.join(2 * step + 1.0)
             if not passed.is_set():
                 break
             outcome = None

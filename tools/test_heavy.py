@@ -199,6 +199,63 @@ class Guard(unittest.TestCase):
         self.assertIn("paused for", report.line())
 
     @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
+    def test_the_pause_of_a_run_that_ends_as_soon_as_it_goes_on_is_in_the_report(self):
+        # The child writes the file and has a second left. It is held for longer than that, so it
+        # ends at once when it goes on. A gate reads the report as soon as the guard returns.
+        ends = [sys.executable, "-B", "-c",
+                "import pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text('at work')\ntime.sleep(1.0)\n"]
+        for _ in range(2):
+            with tempfile.TemporaryDirectory() as folder:
+                at_work = os.path.join(folder, "at-work")
+                outcome, report, _ = guarded(ends + [at_work], folder, step=0.2,
+                                             sensor=Since(at_work, 90.0, *[80.0] * 7, 60.0))
+            self.assertEqual(outcome.status, 0)
+            self.assertGreaterEqual(report.paused, 1.2)
+            # Counted once: the run stood still for no longer than it took.
+            self.assertLessEqual(report.paused, report.seconds)
+            self.assertIn("paused for", report.line())
+
+    @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
+    def test_a_pause_is_counted_before_the_run_goes_on(self):
+        # What the report holds at the moment at which the run is let go on: a run can end from then.
+        reports, counted = [], []
+        real = heavy._signal_family
+
+        class Kept(heavy.Report):
+            def __init__(self):
+                super().__init__()
+                reports.append(self)
+
+        def signalled(process, number):
+            if number == signal.SIGCONT:
+                counted.append(reports[0].paused)
+            real(process, number)
+
+        with tempfile.TemporaryDirectory() as folder:
+            at_work = os.path.join(folder, "at-work")
+            with mock.patch.object(heavy, "Report", Kept), mock.patch.object(heavy, "_signal_family", signalled):
+                outcome, report, _ = guarded(GAPS + [at_work], folder, step=0.2,
+                                             sensor=Since(at_work, 90.0, 80.0, 75.0, 72.0, 60.0))
+        self.assertEqual(outcome.status, 0)
+        self.assertEqual(len(counted), 1, counted)
+        self.assertGreaterEqual(counted[0], 0.4)
+        self.assertEqual(report.paused, counted[0])
+
+    @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
+    def test_the_pause_of_a_run_that_is_ended_while_it_is_held_is_in_the_report(self):
+        # The sensor never reads cool again, and the run is ended at its limit while it is held. The
+        # watcher counts the pause when it sees that, and the guard waits for it.
+        sleeps = [sys.executable, "-B", "-c",
+                  "import pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text('at work')\ntime.sleep(60)\n"]
+        with tempfile.TemporaryDirectory() as folder:
+            at_work = os.path.join(folder, "at-work")
+            outcome, report, _ = guarded(sleeps + [at_work], folder, step=0.2, limit=3.0,
+                                         sensor=Since(at_work, 90.0, 80.0))
+        self.assertTrue(outcome.ended)
+        self.assertGreaterEqual(report.paused, 1.0)
+        self.assertLessEqual(report.paused, report.seconds)
+
+    @unittest.skipIf(child.WINDOWS, "no reading of the temperature on this system, so nothing is paused")
     def test_a_pause_holds_what_the_run_started_in_another_group(self):
         with tempfile.TemporaryDirectory() as folder:
             at_work = os.path.join(folder, "at-work")

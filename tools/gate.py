@@ -45,6 +45,8 @@ import os
 import pathlib
 import platform
 import re
+import shlex
+import shutil
 import stat
 import subprocess
 import sys
@@ -77,6 +79,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The crates of the core layer that exist (ADR-0002). `nostd`, `miri` and
 # `mutants` run on exactly these, and fail when one is missing.
 CORE_CRATES = ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga")
+
+# What cargo-mutants writes and says. Its lists name each mutant of a run once, by its outcome.
+# It ends with 2 where a mutant was missed, and with 3 where one ran out of time.
+MUTANT_LISTS = ("caught", "missed", "timeout", "unviable")
+MUTANTS_MISSED = 2
+MUTANTS_OUT_OF_TIME = 3
+# A mutant that ran out of time while the guard paused the run is judged again, at most so often.
+JUDGED_AGAIN = 3
 NO_STD_TARGET = "thumbv7em-none-eabihf"
 MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
 # Under the interpreter the crate `chacha20` is built as its plain code. It is
@@ -939,9 +949,20 @@ class Gate:
             raise Failed(missing)
         return found
 
+    def started_plainly(self):
+        """A gate that calls the guard by itself is not started through the guard.
+
+        A pause from outside is one that it cannot see: it would be in a time that the gate measures,
+        or in the time limit of a tool. And the guard inside would wait for the one outside.
+        """
+        if self.caller.get(heavy.UNDER_GUARD) == "1":
+            raise Failed("the gate %s calls the guard by itself, and was started through the guard. "
+                         "Start it plainly: python3 tools/gate.py %s" % (self.name, self.name))
+
     def guarded(self, command, *, timing, limit=None):
         """Run through the guard on a developer's machine, and plainly with --ci."""
-        say("$ %s" % " ".join(str(c) for c in command))
+        # As a shell takes it: the name of a mutant holds blanks, and signs that a shell reads.
+        say("$ %s" % shlex.join(str(c) for c in command))
         if self.ci:
             return child.run(command, env=self.env, cwd=self.root, limit=limit, capture=True), None
         try:
@@ -957,6 +978,7 @@ class Gate:
         return outcome, report
 
     def stress(self):
+        self.started_plainly()
         self.use_stable()
         program = self.programs("joint-tests", ["--bin", "stress"],
                                 "the program `stress` of joint-tests does not exist, or does not build: "
@@ -984,6 +1006,7 @@ class Gate:
         self.notes.append("%d stress runs" % len(rows))
 
     def bench(self):
+        self.started_plainly()
         self.use_stable()
         programs = self.programs("benches", ["--bins"],
                                  "the package of benchmarks has no program, or does not build: "
@@ -995,19 +1018,95 @@ class Gate:
         self.notes.append("%d benchmark programs" % len(programs))
 
     def mutants(self):
+        self.started_plainly()
         self.use_stable()
         self.tool("cargo-mutants", "cargo-mutants", ["cargo", "mutants", "--version"])
-        # The tool ends with 0 only where no mutant was missed. A mutant that changes
-        # nothing is named in the tool's configuration, with the reason beside it.
-        outcome, _ = self.guarded(["cargo", "mutants", *sum((["--package", name] for name in CORE_CRATES), []),
-                                   "--cargo-arg=--locked", "--output", "target", "--no-shuffle",
-                                   "--colors", "never"], timing=False)
+        # The tool only warns of a package that the workspace does not have, and ends with 0.
+        packages = self.packages()
+        absent = [name for name in CORE_CRATES if name not in packages]
+        if absent:
+            raise Failed("the workspace has no package %s, so nothing of it is mutated" % ", ".join(absent))
+        # The record of the runs that judged again, of an earlier call: what is found there after
+        # this call is of this call.
+        again = self.root / "target" / "mutants-again"
+        if again.is_symlink():
+            raise Failed("%s is a link, and the gate does not follow it. Remove it" % again)
+        if again.exists():
+            try:
+                shutil.rmtree(again)
+            except OSError as error:
+                raise Failed("%s is not removed: %s" % (again, error))
+        # The tool ends with 0 only where no mutant was missed and none ran out of time. A mutant
+        # that changes nothing is named in the tool's configuration, with the reason beside it.
+        command = ["cargo", "mutants", *sum((["--package", name] for name in CORE_CRATES), []),
+                   "--cargo-arg=--locked", "--no-shuffle", "--colors", "never"]
+        outcome, report = self.guarded([*command, "--output", "target"], timing=False)
         count = mutants_found(outcome.output)
         self.notes.append("mutants found: %s" % ("not said" if count is None else count))
-        if outcome.status != 0:
+        paused = report is not None and report.paused > 0
+        if outcome.status != 0 and not (paused and outcome.status == MUTANTS_OUT_OF_TIME and count is not None):
             raise Failed("cargo-mutants ended with status %d" % outcome.status)
         if count is None:
             raise Failed("cargo-mutants did not say how many mutants it found, so the run shows nothing")
+        if count == 0:
+            raise Failed("cargo-mutants found no mutant, so the run shows nothing")
+        if outcome.status == 0:
+            return
+        # The guard held the run still, and the clock of the tool went on: a mutant that was in work
+        # then can be named as out of time although a test catches it. Only those mutants are in
+        # doubt, and they are judged again.
+        lists = mutant_lists(self.root / "target" / "mutants.out", count)
+        doubted = lists["timeout"]
+        if lists["missed"] or not doubted:
+            raise Failed("cargo-mutants ended with status %d%s" % (outcome.status, (
+                ". The guard paused the run. Out of time, and not judged again because others were "
+                "missed: %d" % len(doubted)) if doubted else ""))
+        self.notes.append("out of time in a run that the guard paused, and judged again: %d" % len(doubted))
+        # The limit of the first run, for the runs that judge again: the tool sets its limit from the
+        # time of the tests without a mutant, and a run of few mutants runs the tests of fewer packages.
+        limit = time_limit(outcome.output)
+        if limit is None:
+            raise Failed("cargo-mutants did not say the time limit that it set, so a run that judges again "
+                         "would not have the limit of this one")
+        for attempt in range(1, JUDGED_AGAIN + 1):
+            say("the guard paused the run. Judged again, in a run of their own:")
+            for name in doubted:
+                say("  %s" % name)
+            # The tool makes the folder of its record, and not the folder that this one is in.
+            folder = again / str(attempt)
+            try:
+                folder.mkdir(parents=True)
+            except OSError as error:
+                raise Failed("%s is not made: %s" % (folder, error))
+            outcome, report = self.guarded(
+                [*command, "--output", folder.relative_to(self.root).as_posix(),
+                 "--minimum-test-timeout", limit,
+                 *sum((["--re", exactly(name)] for name in doubted), [])], timing=False)
+            if outcome.status not in (0, MUTANTS_MISSED, MUTANTS_OUT_OF_TIME):
+                raise Failed("cargo-mutants ended with status %d" % outcome.status)
+            lists = mutant_lists(folder / "mutants.out", mutants_found(outcome.output))
+            # The tool selects some mutants whatever names it is given. What it says of one that
+            # was not asked for counts like the rest: more that is judged hides nothing.
+            judged = set(sum(lists.values(), []))
+            left_out = [name for name in doubted if name not in judged]
+            if left_out:
+                raise Failed("cargo-mutants was asked to judge again, and did not judge: %s" % shortly(left_out))
+            expected = (MUTANTS_OUT_OF_TIME if lists["timeout"] else MUTANTS_MISSED if lists["missed"] else 0)
+            if outcome.status != expected:
+                raise Failed("cargo-mutants ended with status %d, and its lists say otherwise" % outcome.status)
+            if lists["missed"]:
+                raise Failed("missed, in a run that judged again: %s" % shortly(lists["missed"]))
+            unbuilt = [name for name in lists["unviable"] if name in doubted]
+            if unbuilt:
+                raise Failed("not built where it was judged again, though the run before built it, so no test "
+                             "judged it: %s" % shortly(unbuilt))
+            if not lists["timeout"]:
+                return
+            if not (report is not None and report.paused > 0):
+                raise Failed("out of time in a run that the guard did not pause: %s" % shortly(lists["timeout"]))
+            doubted = lists["timeout"]
+        raise Failed("not judged: out of time in each of %d runs that judged again, and the guard paused each. "
+                     "Run the gate again when the machine is cooler: %s" % (JUDGED_AGAIN, shortly(doubted)))
 
     def miri(self):
         self.use_nightly()
@@ -1464,6 +1563,47 @@ def examples_passed(output, crates):
     if any(not passed.get(name.replace("-", "_")) for name in crates):
         return None
     return sum(sum(numbers) for numbers in passed.values())
+
+
+def mutant_lists(folder, found):
+    """The mutants of a run of cargo-mutants by their outcome, as the lists that it wrote name them.
+
+    The lists have to name as many mutants as the tool said that it found: a list that is missing,
+    or one that this script reads otherwise than the tool wrote it, fails here.
+    """
+    lists = {}
+    for kind in MUTANT_LISTS:
+        try:
+            text = (pathlib.Path(folder) / ("%s.txt" % kind)).read_bytes().decode("utf-8")
+        except (OSError, ValueError) as error:
+            raise Failed("the list %s.txt of cargo-mutants in %s is not read: %s" % (kind, folder, error))
+        # A name to a line, and each line ended: no other sign parts two names.
+        lists[kind] = text.split("\n")[:-1] if text.endswith("\n") else text.split("\n") if text else []
+    named = sum(len(names) for names in lists.values())
+    if found is None or named != found:
+        raise Failed("the lists of cargo-mutants in %s name %d mutants, and the tool %s"
+                     % (folder, named, "did not say how many it found" if found is None
+                        else "found %d" % found))
+    return lists
+
+
+def exactly(name):
+    """The pattern that selects the mutant of this name and no other, for the option `--re` of cargo-mutants.
+
+    Its patterns are those of the crate `regex`: each character that means something there gets a
+    backslash, as the function `escape` of that crate does it.
+    """
+    return "^%s$" % "".join("\\" + c if c in "\\.+*?()|[]{}^$#&-~" else c for c in name)
+
+
+def time_limit(output):
+    """The time limit for the tests of a mutant, in seconds, as cargo-mutants says that it set it.
+
+    None where it does not say. The tool says it in whole seconds, and has no setting of a fixed
+    limit: it sets one from the time of the tests without a mutant.
+    """
+    said = re.search(r"Auto-set test timeout to (\d+(?:\.\d+)?)s\b", output)
+    return said.group(1) if said else None
 
 
 def mutants_found(output):

@@ -82,7 +82,7 @@ Each gate is a subcommand of `tools/gate.py`.
 | `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance | With every push to the main branch, on each platform, once its program exists |
 | `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target, each test in a process of its own | With every push to the main branch |
 | `latest` | The tests with the newest stable compiler that is installed. A notice, and no gate | With every push to the main branch |
-| `mutants` | Mutation testing of the four crates. It passes only where no mutant was missed | At the end of a milestone |
+| `mutants` | Mutation testing of the four crates. It passes only where no mutant was missed and none ran out of time | At the end of a milestone |
 | `bench` | The benchmark programs | When measurements are taken |
 | `prepush` | The gate before a push, below | Before a push |
 
@@ -171,7 +171,7 @@ The hook also refuses a push of another commit than the one that is checked out,
 
 ## Heavy runs
 
-A stress run, the benchmarks, mutation testing and the tests under the interpreter keep a machine busy for long. On a developer's machine they go through a guard, `tools/heavy.py`. The gates `stress`, `bench` and `mutants` use it by themselves. The gate `miri` runs many processes at a time, on half the cores, and is started through the guard as a whole: `python3 tools/heavy.py -- python3 tools/gate.py miri`. The guard runs a command
+A stress run, the benchmarks, mutation testing and the tests under the interpreter keep a machine busy for long. On a developer's machine they go through a guard, `tools/heavy.py`. The gates `stress`, `bench` and `mutants` use it by themselves, and refuse to be started through it, with `--ci` or without: a pause from outside is one that they cannot see. The gate `miri` runs many processes at a time, on half the cores, and is started through the guard as a whole: `python3 tools/heavy.py -- python3 tools/gate.py miri`. The guard runs a command
 
 - at the lowest priority;
 - on at most half the cores: Cargo and the test harness are told so, and on Linux the run is bound to half of the processors, which holds for every command;
@@ -181,6 +181,14 @@ A stress run, the benchmarks, mutation testing and the tests under the interpret
 - and reports the duration and the peak temperature at the end.
 
 A run that measures time is not paused, because the pause would be in its result. It is ended and declared void when the temperature passed the threshold, and repeated after cooling. After three void attempts the gate fails.
+
+Mutation testing is paused like any other run, and its tool counts the time of a pause: a mutant that was in work then can be named as out of time although a test catches it. No test of the crates reads a clock or waits for a time, so a pause makes no test pass and none fail. So the gate `mutants` has the mutants that the tool names as out of time in a paused run judged again, in a run of their own that selects them by their exact names, at most three times. What that run says stands: caught, missed, or out of time in a run that the guard did not pause. A mutant that was built before and is not built there fails the gate, because no test judged it. The last line of the gate says how many mutants were judged again.
+
+- "out of time in a run that the guard did not pause": the mutant runs without end, or for longer than the limit. It is examined.
+- "not judged": the guard paused each of the three runs. Nothing is known of the mutant, and the gate is run again when the machine is cooler.
+- The record of the first run is in `target/mutants.out`. Each run that judges again has its own, `target/mutants-again/1` to `3`, and a new call of the gate removes them. One call of the gate at a time in one copy of the repository.
+- The tool selects a mutant that deletes a field from a struct expression whatever names it is given, so a run that judges again judges those too. Its exclusions by name do not reach such a mutant either.
+- The gate fails where the tool finds no mutant, and where the workspace lacks one of the four crates.
 
 The temperature is read from the sensors that Linux shows under `/sys/class`. Where a system gives no reading of the temperature or of the load, the guard says so and applies its other rules. Any other long command can be run through it:
 

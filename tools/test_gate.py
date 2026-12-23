@@ -10,6 +10,7 @@ import os
 import pathlib
 import py_compile
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1678,10 +1679,13 @@ class Recorded(gate.Gate):
             return child.Outcome(0, 0.0, 1, PASSED_ALONE % "a_test", False)
         if "--doc" in command:
             return child.Outcome(0, 0.0, 1, EXAMPLES, False)
-        return child.Outcome(0, 0.0, 1, "Found 0 mutants to test\ntest result: ok. 0 passed\n", False)
+        return child.Outcome(0, 0.0, 1, "Found 3 mutants to test\ntest result: ok. 0 passed\n", False)
 
     def guarded(self, command, *, timing, limit=None):
         return self.run(command), None
+
+    def packages(self):
+        return {name: (pathlib.PurePosixPath("crates") / name, set()) for name in gate.CORE_CRATES}
 
     def quietly(self, command, env, *, started=None):
         return self.run(command)
@@ -1803,7 +1807,417 @@ class SmallDecisions(unittest.TestCase):
             with contextlib.redirect_stdout(said):
                 status = one.call()
         self.assertEqual(status, 0, said.getvalue())
-        self.assertIn("mutants found: 0", said.getvalue().strip().splitlines()[-1])
+        self.assertIn("mutants found: 3", said.getvalue().strip().splitlines()[-1])
+
+
+class Mutated(Recorded):
+    """The gate `mutants` with runs of the tool that are written down.
+
+    A run is its status, the seconds for which the guard paused it, and its mutants by their
+    outcome. The lists are written where the tool would write them.
+    """
+
+    def __init__(self, root, runs, ci=False):
+        super().__init__("mutants", root)
+        self.ci = ci
+        self.runs = list(runs)
+        self.timings = []
+        self.found = None     # what the tool says that it found, where that is not what its lists name
+        self.lists = True     # whether the tool writes its lists
+        self.limit = "31"     # the time limit that the tool says it set, or None where it says none
+
+    def guarded(self, command, *, timing, limit=None):
+        command = [str(part) for part in command]
+        self.commands.append(command)
+        self.timings.append(timing)
+        status, paused, lists = self.runs.pop(0)
+        folder = self.root / command[command.index("--output") + 1]
+        if not folder.is_dir():
+            # The tool makes the folder of its record, and not the folder that this one is in.
+            raise AssertionError("%s does not exist" % folder)
+        if self.lists:
+            (folder / "mutants.out").mkdir()
+            for kind in gate.MUTANT_LISTS:
+                (folder / "mutants.out" / ("%s.txt" % kind)).write_text(
+                    "".join("%s\n" % name for name in lists.get(kind, [])), encoding="utf-8")
+        found = sum(len(names) for names in lists.values()) if self.found is None else self.found
+        said = "" if found == "not said" else "Found %d mutants to test\n" % found
+        limit = self.limit.pop(0) if isinstance(self.limit, list) else self.limit
+        if limit is not None:
+            said += "ok       Unmutated baseline in 0s build + 6s test\n INFO Auto-set test timeout to %ss\n" % limit
+        report = None
+        if not self.ci:
+            report = gate.heavy.Report()
+            report.paused = paused
+        return child.Outcome(status, 0.0, 1, said, False), report
+
+
+class AMutantOutOfTimeInAPause(unittest.TestCase):
+    """The guard holds a hot run still, and the clock of the tool goes on: a mutant that the tool
+    names as out of time in such a run is judged again, and no other."""
+
+    A = "crates/gefe-core/src/rng.rs:5:11: replace += with *= in Rng::below"
+    B = "crates/gefe-ga/src/real.rs:7:9: replace RealSpace::draw -> f64 with 0.0"
+    C = "crates/gefe-math/src/sum.rs:3:5: replace sum -> f64 with 1.0"
+    # The tool at the version of `tools/versions` selects such a mutant whatever names it is given.
+    FIELD = "crates/gefe-engine/src/limits.rs:99:18: delete field evaluations from struct Limits expression in Limits::evaluations"
+    OUT = gate.MUTANTS_OUT_OF_TIME
+    MISSED = gate.MUTANTS_MISSED
+
+    def run_it(self, runs, ci=False, found=None, lists=True, limit="31", before=None):
+        with tempfile.TemporaryDirectory() as folder:
+            one = Mutated(workspace(folder), runs, ci=ci)
+            (one.root / "target").mkdir()
+            one.found, one.lists, one.limit = found, lists, limit
+            if before:
+                before(one)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                status = one.call()
+            self.assertEqual(one.timings, [False] * len(one.commands))
+            one.records = sorted(path.relative_to(one.root).as_posix() for path in (one.root / "target").rglob("*")
+                                 if path.is_dir())
+            return status, said.getvalue(), one
+
+    def test_a_run_that_the_guard_did_not_pause_is_taken_as_the_tool_gives_it(self):
+        for status in (self.MISSED, self.OUT):
+            ended, said, one = self.run_it([(status, 0.0, {"caught": [self.C], "timeout": [self.A]})])
+            self.assertEqual(ended, 1, said)
+            self.assertIn("gate mutants: cargo-mutants ended with status %d\n" % status, said)
+            self.assertEqual(len(one.commands), 1)
+        ended, said, one = self.run_it([(0, 0.0, {"caught": [self.A]})])
+        self.assertEqual(ended, 0, said)
+        self.assertNotIn("judged again", said)
+
+    def test_a_run_that_passed_is_not_looked_at_again_though_the_guard_paused_it(self):
+        ended, said, one = self.run_it([(0, 45.0, {"caught": [self.A]})], lists=False)
+        self.assertEqual(ended, 0, said)
+        self.assertEqual(len(one.commands), 1)
+
+    def test_a_machine_without_the_guard_takes_the_tool_at_its_word(self):
+        ended, said, one = self.run_it([(self.OUT, 0.0, {"timeout": [self.A]})], ci=True)
+        self.assertEqual(ended, 1, said)
+        self.assertIn("cargo-mutants ended with status 3\n", said)
+        self.assertEqual(len(one.commands), 1)
+
+    def test_the_mutants_out_of_time_in_a_paused_run_are_judged_again_by_their_exact_names(self):
+        ended, said, one = self.run_it([
+            (self.OUT, 45.0, {"caught": [self.C], "timeout": [self.A, self.B], "unviable": ["u"]}),
+            (0, 0.0, {"caught": [self.A, self.B]})])
+        self.assertEqual(ended, 0, said)
+        first, second = one.commands
+        self.assertEqual(first[-2:], ["--output", "target"])
+        self.assertEqual(second[:len(first) - 2], first[:-2])
+        self.assertEqual(second[len(first) - 2:],
+                         ["--output", "target/mutants-again/1",
+                          "--minimum-test-timeout", "31",
+                          "--re", r"^crates/gefe\-core/src/rng\.rs:5:11: replace \+= with \*= in Rng::below$",
+                          "--re", r"^crates/gefe\-ga/src/real\.rs:7:9: replace RealSpace::draw \-> f64 with 0\.0$"])
+        self.assertIn("the guard paused the run. Judged again, in a run of their own:\n  %s\n  %s\n"
+                      % (self.A, self.B), said)
+        last = said.strip().splitlines()[-1]
+        self.assertIn("mutants found: 4", last)
+        self.assertIn("out of time in a run that the guard paused, and judged again: 2", last)
+
+    def test_a_run_that_judges_again_has_the_time_limit_of_the_first_run_as_its_least(self):
+        runs = [(self.OUT, 45.0, {"timeout": [self.A]}), (self.OUT, 4.0, {"timeout": [self.A]}),
+                (0, 0.0, {"caught": [self.A]})]
+        # The tool sets a shorter limit in a run of few mutants: the limit of the first run is passed on.
+        ended, said, one = self.run_it(runs, limit=["126", "20", "20"])
+        self.assertEqual(ended, 0, said)
+        self.assertNotIn("--minimum-test-timeout", one.commands[0])
+        for command in one.commands[1:]:
+            self.assertEqual(command[command.index("--minimum-test-timeout") + 1], "126")
+        ended, said, one = self.run_it(runs, limit=None)
+        self.assertEqual(ended, 1, said)
+        self.assertEqual(len(one.commands), 1)
+        self.assertIn("gate mutants: cargo-mutants did not say the time limit that it set, so a run that judges "
+                      "again would not have the limit of this one\n", said)
+        self.assertEqual(gate.time_limit("Found 2 mutants to test\n INFO Auto-set test timeout to 31s\n"), "31")
+        self.assertEqual(gate.time_limit(" INFO Auto-set test timeout to 20.5s\n"), "20.5")
+        for other in ("Auto-set test timeout to s\n", "Auto-set test timeout to 31\n", "Auto-set test timeout to 31m\n",
+                      "Found 2 mutants to test\n"):
+            self.assertIsNone(gate.time_limit(other), other)
+
+    def test_what_the_tool_judges_beside_what_was_asked_for_counts_like_the_rest(self):
+        first = (self.OUT, 45.0, {"caught": [self.C, self.FIELD], "timeout": [self.A]})
+        ended, said, _ = self.run_it([first, (0, 0.0, {"caught": [self.A, self.FIELD]})])
+        self.assertEqual(ended, 0, said)
+        ended, said, _ = self.run_it([first, (0, 0.0, {"caught": [self.A], "unviable": [self.FIELD]})])
+        self.assertEqual(ended, 0, said)
+        ended, said, _ = self.run_it([first, (self.MISSED, 0.0, {"caught": [self.A], "missed": [self.FIELD]})])
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: missed, in a run that judged again: %s\n" % self.FIELD, said)
+        ended, said, _ = self.run_it([first, (self.OUT, 0.0, {"caught": [self.A], "timeout": [self.FIELD]})])
+        self.assertEqual(ended, 1, said)
+        self.assertIn("out of time in a run that the guard did not pause: %s\n" % self.FIELD, said)
+        ended, said, one = self.run_it([first, (self.OUT, 2.0, {"caught": [self.A], "timeout": [self.FIELD]}),
+                                        (0, 0.0, {"caught": [self.FIELD]})])
+        self.assertEqual(ended, 0, said)
+        self.assertEqual(one.commands[2][-2:], ["--re", gate.exactly(self.FIELD)])
+
+    def test_one_that_was_built_and_is_not_built_where_it_is_judged_again_fails(self):
+        ended, said, _ = self.run_it([(self.OUT, 1.0, {"timeout": [self.A, self.B]}),
+                                      (0, 0.0, {"caught": [self.A], "unviable": [self.B]})])
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: not built where it was judged again, though the run before built it, so no "
+                      "test judged it: %s\n" % self.B, said)
+
+    def test_only_what_is_still_out_of_time_in_a_paused_run_is_judged_once_more(self):
+        ended, said, one = self.run_it([
+            (self.OUT, 45.0, {"timeout": [self.A, self.B]}),
+            (self.OUT, 3.0, {"caught": [self.A], "timeout": [self.B]}),
+            (0, 9.0, {"caught": [self.B]})])
+        self.assertEqual(ended, 0, said)
+        self.assertEqual([command.count("--re") for command in one.commands], [0, 2, 1])
+        self.assertEqual(one.commands[2][-1], gate.exactly(self.B))
+        # Each run that judges again has a record of its own, beside the record of the first run.
+        self.assertEqual(one.records, ["target/mutants-again", "target/mutants-again/1",
+                                       "target/mutants-again/1/mutants.out", "target/mutants-again/2",
+                                       "target/mutants-again/2/mutants.out", "target/mutants.out"])
+
+    def test_out_of_time_in_a_run_that_was_not_paused_fails(self):
+        ended, said, one = self.run_it([
+            (self.OUT, 45.0, {"timeout": [self.A, self.B]}),
+            (self.OUT, 0.0, {"caught": [self.A], "timeout": [self.B]})])
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: out of time in a run that the guard did not pause: %s\n" % self.B, said)
+        self.assertEqual(len(one.commands), 2)
+
+    def test_after_three_paused_runs_that_judged_again_the_gate_fails_and_says_not_judged(self):
+        self.assertEqual(gate.JUDGED_AGAIN, 3)
+        paused = (self.OUT, 5.0, {"timeout": [self.A]})
+        ended, said, one = self.run_it([paused] * 5)
+        self.assertEqual(ended, 1, said)
+        self.assertEqual(len(one.commands), 4)
+        self.assertEqual([command[command.index("--output") + 1] for command in one.commands],
+                         ["target", "target/mutants-again/1", "target/mutants-again/2", "target/mutants-again/3"])
+        self.assertIn("gate mutants: not judged: out of time in each of 3 runs that judged again, and the guard "
+                      "paused each. Run the gate again when the machine is cooler: %s\n" % self.A, said)
+
+    def test_missed_in_the_first_run_fails_at_once_and_says_what_was_not_judged_again(self):
+        ended, said, one = self.run_it([(self.OUT, 45.0, {"missed": [self.C], "timeout": [self.A, self.B]})])
+        self.assertEqual(ended, 1, said)
+        self.assertEqual(len(one.commands), 1)
+        self.assertIn("cargo-mutants ended with status 3. The guard paused the run. Out of time, and not judged "
+                      "again because others were missed: 2\n", said)
+        # The tool ends with 3 wherever a mutant ran out of time: with 2, nothing is in doubt.
+        ended, said, one = self.run_it([(self.MISSED, 45.0, {"missed": [self.C], "timeout": [self.A]})], lists=False)
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: cargo-mutants ended with status 2\n", said)
+        self.assertEqual(len(one.commands), 1)
+
+    def test_missed_where_it_is_judged_again_fails(self):
+        ended, said, _ = self.run_it([(self.OUT, 45.0, {"timeout": [self.A, self.B]}),
+                                      (self.MISSED, 0.0, {"caught": [self.A], "missed": [self.B]})])
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: missed, in a run that judged again: %s\n" % self.B, said)
+
+    def test_a_run_that_left_out_a_mutant_that_was_asked_for_fails(self):
+        for judged in ([self.A], [self.A, self.C], [self.A, self.A], [self.A, self.FIELD, self.C]):
+            ended, said, _ = self.run_it([(self.OUT, 45.0, {"timeout": [self.A, self.B]}),
+                                          (0, 0.0, {"caught": judged})])
+            self.assertEqual(ended, 1, said)
+            self.assertIn("gate mutants: cargo-mutants was asked to judge again, and did not judge: %s\n" % self.B,
+                          said)
+
+    def test_a_status_of_the_tool_that_its_lists_do_not_bear_out_fails(self):
+        first = (self.OUT, 45.0, {"timeout": [self.A]})
+        for status, lists, expected in (
+                (0, {"timeout": [self.A]}, "ended with status 0, and its lists say otherwise"),
+                (0, {"missed": [self.A]}, "ended with status 0, and its lists say otherwise"),
+                (self.OUT, {"caught": [self.A]}, "ended with status 3, and its lists say otherwise"),
+                (self.MISSED, {"caught": [self.A]}, "ended with status 2, and its lists say otherwise"),
+                (self.OUT, {"missed": [self.A]}, "ended with status 3, and its lists say otherwise"),
+                (self.MISSED, {"timeout": [self.A], "missed": [self.C]}, "ended with status 2, and its lists say otherwise"),
+                (4, {"caught": [self.A]}, "cargo-mutants ended with status 4\n"),
+                (1, {"caught": [self.A]}, "cargo-mutants ended with status 1\n")):
+            ended, said, _ = self.run_it([first, (status, 2.0, lists)])
+            self.assertEqual(ended, 1, said)
+            self.assertIn(expected, said)
+        # In the first run: out of time by its status, and by its lists nothing is.
+        ended, said, one = self.run_it([(self.OUT, 45.0, {"caught": [self.A]})])
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: cargo-mutants ended with status 3\n", said)
+
+    def test_another_status_of_the_first_run_fails_as_it_is_though_the_guard_paused(self):
+        for status in (1, self.MISSED, 4, 70, -9):
+            ended, said, one = self.run_it([(status, 45.0, {"timeout": [self.A]})], lists=False)
+            self.assertEqual(ended, 1, said)
+            self.assertIn("gate mutants: cargo-mutants ended with status %d\n" % status, said)
+            self.assertEqual(len(one.commands), 1)
+
+    def test_a_run_that_does_not_say_how_many_mutants_it_found_or_found_none_shows_nothing(self):
+        for status, paused in ((0, 0.0), (0, 45.0)):
+            ended, said, _ = self.run_it([(status, paused, {"caught": [self.A]})], found="not said")
+            self.assertEqual(ended, 1, said)
+            self.assertIn("gate mutants: cargo-mutants did not say how many mutants it found, so the run shows "
+                          "nothing\n", said)
+            self.assertIn("mutants found: not said", said.strip().splitlines()[-1])
+            ended, said, _ = self.run_it([(status, paused, {})])
+            self.assertEqual(ended, 1, said)
+            self.assertIn("gate mutants: cargo-mutants found no mutant, so the run shows nothing\n", said)
+        # The status of the tool comes first, where it does not say the number.
+        ended, said, one = self.run_it([(self.OUT, 45.0, {"timeout": [self.A]})], found="not said")
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: cargo-mutants ended with status 3\n", said)
+        self.assertEqual(len(one.commands), 1)
+        # A run that judges again and does not say the number fails too.
+        with mock.patch.object(gate, "mutants_found", side_effect=[1, None]):
+            ended, said, _ = self.run_it([(self.OUT, 45.0, {"timeout": [self.A]}), (0, 0.0, {"caught": [self.A]})])
+        self.assertEqual(ended, 1, said)
+        self.assertIn("name 1 mutants, and the tool did not say how many it found", said)
+
+    def test_a_crate_that_the_workspace_does_not_have_fails_before_the_tool_runs(self):
+        for absent in gate.CORE_CRATES:
+            def without(one):
+                one.packages = lambda: {name: None for name in gate.CORE_CRATES if name != absent}
+            ended, said, one = self.run_it([(0, 0.0, {"caught": [self.A]})], before=without)
+            self.assertEqual(ended, 1, said)
+            self.assertEqual(one.commands, [])
+            self.assertIn("gate mutants: the workspace has no package %s, so nothing of it is mutated\n" % absent, said)
+
+    def test_the_record_of_an_earlier_call_does_not_stay(self):
+        def stale(one):
+            put(one.root, "target/mutants-again/3/mutants.out/timeout.txt", "of an earlier call\n")
+        ended, said, one = self.run_it([(0, 0.0, {"caught": [self.A]})], before=stale)
+        self.assertEqual(ended, 0, said)
+        self.assertEqual(one.records, ["target/mutants.out"])
+        ended, said, one = self.run_it([(self.OUT, 45.0, {"timeout": [self.A]}), (0, 0.0, {"caught": [self.A]})],
+                                       before=stale)
+        self.assertEqual(ended, 0, said)
+        self.assertEqual(one.records, ["target/mutants-again", "target/mutants-again/1",
+                                       "target/mutants-again/1/mutants.out", "target/mutants.out"])
+
+    def test_a_link_or_a_file_in_the_place_of_the_records_fails_before_the_tool_runs(self):
+        def a_file(one):
+            put(one.root, "target/mutants-again", "a file\n")
+
+        def a_link(one):
+            put(one.root, "elsewhere/kept.txt", "kept\n")
+            (one.root / "target" / "mutants-again").symlink_to(one.root / "elsewhere", target_is_directory=True)
+
+        def a_link_to_nothing(one):
+            (one.root / "target" / "mutants-again").symlink_to(one.root / "nothing")
+        for before, expected in ((a_file, "is not removed: "), (a_link, "is a link, and the gate does not follow it"),
+                                 (a_link_to_nothing, "is a link, and the gate does not follow it")):
+            if before is not a_file and child.WINDOWS:
+                continue
+            ended, said, one = self.run_it([(0, 0.0, {"caught": [self.A]})], before=before)
+            self.assertEqual(ended, 1, said)
+            self.assertEqual(one.commands, [])
+            self.assertIn("mutants-again %s" % expected, said)
+            if before is a_link:
+                self.assertEqual((one.root / "elsewhere").name, "elsewhere")
+        with tempfile.TemporaryDirectory() as folder:
+            one = Mutated(workspace(folder), [(0, 0.0, {"caught": [self.A]})])
+            (one.root / "target").mkdir()
+            if not child.WINDOWS:
+                a_link(one)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(one.call(), 1)
+                self.assertEqual((one.root / "elsewhere" / "kept.txt").read_text(encoding="utf-8"), "kept\n")
+
+    def test_lists_that_are_missing_or_name_another_number_than_the_tool_found_fail(self):
+        runs = [(self.OUT, 45.0, {"caught": [self.C], "timeout": [self.A]}), (0, 0.0, {"caught": [self.A]})]
+        ended, said, one = self.run_it(runs, lists=False)
+        self.assertEqual(ended, 1, said)
+        self.assertIn("the list caught.txt of cargo-mutants in", said)
+        self.assertEqual(len(one.commands), 1)
+        ended, said, one = self.run_it(runs, found=3)
+        self.assertEqual(ended, 1, said)
+        self.assertIn("name 2 mutants, and the tool found 3", said)
+        self.assertEqual(len(one.commands), 1)
+
+    def test_the_lists_are_read_as_the_tool_writes_them(self):
+        odd = "a.rs:1:2: replace <impl Größe for W<'a>>::größe -> &'a str with \"日本\u2028語\x0c\""
+        with tempfile.TemporaryDirectory() as folder:
+            folder = pathlib.Path(folder)
+
+            def write(**texts):
+                for kind in gate.MUTANT_LISTS:
+                    (folder / ("%s.txt" % kind)).write_bytes(texts.get(kind, "").encode("utf-8"))
+            write(caught="%s\n%s\n" % (self.A, odd), timeout="%s\n" % self.B)
+            self.assertEqual(gate.mutant_lists(folder, 3),
+                             {"caught": [self.A, odd], "missed": [], "timeout": [self.B], "unviable": []})
+            for found in (2, 4, None):
+                with self.assertRaises(gate.Failed):
+                    gate.mutant_lists(folder, found)
+            # A line is a name, whatever it holds: a line that is empty or blank is one too many.
+            write(caught="%s\n\n%s\n" % (self.A, self.C))
+            self.assertEqual(gate.mutant_lists(folder, 3)["caught"], [self.A, "", self.C])
+            write(caught="%s\n %s \n" % (self.A, self.C))
+            self.assertEqual(gate.mutant_lists(folder, 2)["caught"], [self.A, " %s " % self.C])
+            write(caught="%s\n%s" % (self.A, self.C))
+            self.assertEqual(gate.mutant_lists(folder, 2)["caught"], [self.A, self.C])
+            (folder / "missed.txt").write_bytes(b"a name that is no text: \xff\n")
+            with self.assertRaises(gate.Failed) as raised:
+                gate.mutant_lists(folder, 3)
+            self.assertIn("missed.txt", str(raised.exception))
+            write(caught="%s\n" % self.A)
+            (folder / "unviable.txt").unlink()
+            with self.assertRaises(gate.Failed) as raised:
+                gate.mutant_lists(folder, 1)
+            self.assertIn("unviable.txt", str(raised.exception))
+        self.assertEqual(gate.MUTANT_LISTS, ("caught", "missed", "timeout", "unviable"))
+
+    def test_a_pattern_selects_one_name_and_takes_no_character_of_it_for_a_sign(self):
+        self.assertEqual(gate.exactly("a.rs:1:2: replace += with *= in f"),
+                         r"^a\.rs:1:2: replace \+= with \*= in f$")
+        name = "a/b.rs:1:2: replace <impl A for B<'a>>::f -> Option<&str> with Some(\"x\") [x|y] {z} ^$ #~ a\\b ?"
+        self.assertEqual(gate.exactly(name),
+                         r"""^a/b\.rs:1:2: replace <impl A for B<'a>>::f \-> Option<\&str> with """
+                         r"""Some\("x"\) \[x\|y\] \{z\} \^\$ \#\~ a\\b \?$""")
+        # Python reads such a pattern as the tool does: it finds the name, and no name beside it.
+        for other in (name, name + "x", "x" + name, name.replace(".", "x"), name.replace("?", "")):
+            self.assertEqual(re.search(gate.exactly(name), other) is not None, other == name, other)
+
+
+class AGateThatCallsTheGuard(unittest.TestCase):
+    """A pause from outside is one that such a gate cannot see: it is not started through the guard."""
+
+    def test_it_refuses_at_once_where_it_was_started_through_the_guard(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            for name in ("stress", "bench", "mutants"):
+                for ci in (False, True):
+                    one = Recorded(name, root)
+                    one.ci = ci
+                    one.caller = {gate.heavy.UNDER_GUARD: "1"}
+                    one.use = mock.Mock(side_effect=AssertionError("it went on"))
+                    said = io.StringIO()
+                    with contextlib.redirect_stdout(said):
+                        status = one.call()
+                    self.assertEqual(status, 1, said.getvalue())
+                    self.assertEqual(one.commands, [])
+                    self.assertTrue(said.getvalue().startswith(
+                        "gate %s: the gate %s calls the guard by itself, and was started through the guard. "
+                        "Start it plainly: python3 tools/gate.py %s\n" % (name, name, name)), said.getvalue())
+
+    def test_it_runs_where_it_was_started_plainly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            (root / "target").mkdir()
+            for caller in ({}, {gate.heavy.UNDER_GUARD: "0"}):
+                one = Recorded("mutants", root)
+                one.caller = caller
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(one.call(), 0)
+                self.assertEqual(len(one.commands), 1)
+
+    def test_the_command_is_said_as_a_shell_takes_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            one = Recorded("mutants", workspace(folder))
+            command = ["cargo", "mutants", "--re", r"^a\.rs:1:2: replace f \-> bool with true$"]
+            report = gate.heavy.Report()
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said), \
+                    mock.patch.object(gate.heavy, "run", return_value=("an outcome", report)) as run:
+                self.assertEqual(gate.Gate.guarded(one, command, timing=False), ("an outcome", report))
+            run.assert_called_once()
+            first = said.getvalue().splitlines()[0]
+            self.assertEqual(first, r"$ cargo mutants --re '^a\.rs:1:2: replace f \-> bool with true$'")
+            self.assertEqual(shlex.split(first[2:]), command)
 
 
 class GeneratedPages(unittest.TestCase):
