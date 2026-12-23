@@ -12,8 +12,10 @@ use proptest::prelude::{Just, Strategy, prop_oneof};
 #[cfg(test)]
 mod tests;
 
-/// The longest genotype that a generator makes.
-pub(crate) const LONGEST: usize = 70;
+/// The longest genotype that a generator makes. Under the interpreter it is
+/// 8: each value of a genotype costs much there, and a test of lengths up to
+/// 70 takes minutes.
+pub(crate) const LONGEST: usize = if cfg!(miri) { 8 } else { 70 };
 
 /// The stream that a test draws from.
 pub(crate) fn stream_of(seed: u64) -> Rng {
