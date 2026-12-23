@@ -7,9 +7,9 @@ use gefe_core::{Crossover, Rng};
 use proptest::prelude::{prop_assert, prop_assert_eq};
 
 use super::{OnePointCrossover, TwoPointCrossover, UniformCrossover};
-use crate::BitSpace;
-use crate::generators::{bit_parents, length, stream_of};
+use crate::generators::{bit_parents, length, real_parents, stream_of};
 use crate::property_config::check;
+use crate::{BitSpace, RealSpace};
 
 /// Two parents of `length` elements that differ in every position, so that
 /// each element of a child says where it came from.
@@ -48,6 +48,21 @@ fn every_child_of_two_bit_strings_of_a_space_lies_in_it() {
     let cases = (bit_parents(), 0..u64::MAX);
     check(0x0801_0301, 2_000, &cases, |((a, b), seed)| {
         let space = BitSpace::new(a.len()).unwrap();
+        let mut rng = stream_of(seed);
+        prop_assert!(space.contains(&OnePointCrossover.crossover(&a, &b, &mut rng)));
+        prop_assert!(space.contains(&TwoPointCrossover.crossover(&a, &b, &mut rng)));
+        prop_assert!(space.contains(&UniformCrossover.crossover(&a, &b, &mut rng)));
+        Ok(())
+    });
+}
+
+// trace: INV-09 GA-03 VER-07
+#[test]
+fn every_child_of_two_real_vectors_of_a_space_lies_in_it() {
+    let cases = (real_parents(), 0..u64::MAX);
+    check(0x0801_0306, 2_000, &cases, |((bounds, a, b), seed)| {
+        let space = RealSpace::with_bounds(bounds).unwrap();
+        prop_assert!(space.contains(&a) && space.contains(&b));
         let mut rng = stream_of(seed);
         prop_assert!(space.contains(&OnePointCrossover.crossover(&a, &b, &mut rng)));
         prop_assert!(space.contains(&TwoPointCrossover.crossover(&a, &b, &mut rng)));
