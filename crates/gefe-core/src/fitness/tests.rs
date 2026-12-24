@@ -300,6 +300,11 @@ fn a_sort_by_the_order_ends_in_the_order_for_whatever_it_is_given() {
     );
 }
 
+/// How many generated lists make one long list. Under the interpreter it is
+/// 10: with 20 this test was the longest there, and took more than half an
+/// hour on a slow machine. Ten lists are 65 entries on average.
+const LISTS_IN_A_LONG_ONE: usize = if cfg!(miri) { 10 } else { 20 };
+
 /// Many entries, of which most share an identifier and many differ in their
 /// width. With an order that is not total, the sort of the standard library
 /// panics on such a list, or ends out of order.
@@ -308,7 +313,7 @@ fn a_sort_by_the_order_ends_in_the_order_for_whatever_it_is_given() {
 fn a_long_list_of_entries_that_no_run_makes_is_sorted_into_the_order() {
     let lists = (
         objectives(),
-        proptest::collection::vec(entries(), 20),
+        proptest::collection::vec(entries(), LISTS_IN_A_LONG_ONE),
         ties(),
     );
     check(0x0501_0015, 200, &lists, |(objectives, lists, ties)| {

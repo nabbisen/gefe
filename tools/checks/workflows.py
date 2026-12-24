@@ -315,7 +315,13 @@ STATED = re.compile(r"\d+\.\d+|\b(stable|beta|nightly)\b")
 # holds no job that cannot pass, and the unit that brings the program of the
 # stress runs adds the job and the gate (RFC 001, "CI").
 GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "miri", "latest")
-GATE_OPTIONS = {"--fresh": ("test",)}
+# The targets of the interpreter, as `tools/gate.py` names them. A job of a
+# workflow runs one of them: the two together take longer than a job of the
+# interpreter may (RFC 001, "CI"). An option is a whole word here, with its
+# value, so that no value is read that this list does not hold.
+MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
+TARGET = "--target="
+GATE_OPTIONS = {"--fresh": ("test",), **{TARGET + target: ("miri",) for target in MIRI_TARGETS}}
 # The job of this gate may fail without failing the run (RFC 001, "CI").
 NOTICE = "latest"
 
@@ -445,6 +451,9 @@ def command_line(words):
                 return "`%s` is no option of the gate `%s` in a workflow" % (option, rest[0])
         if len(set(options)) != len(options):
             return "an option twice"
+        if rest[0] == "miri" and len([option for option in options if option.startswith(TARGET)]) != 1:
+            return ("the gate `miri` is called for one target in a workflow, as `%sTARGET`, with one of %s"
+                    % (TARGET, ", ".join(MIRI_TARGETS)))
         return None
     if words[:3] == ["rustup", "toolchain", "install"]:
         rest = words[3:]

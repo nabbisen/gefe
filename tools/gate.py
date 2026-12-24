@@ -13,7 +13,7 @@
     docs      the documentation: its tools, its generated pages, the book, the API
     stress    each stress run by itself, through the guard
     miri      the tests under the interpreter, for a big-endian and a 32-bit target,
-              each test in a process of its own
+              each test in a process of its own; with --target=TARGET, for that one
     latest    the tests with the newest stable compiler that is installed (a notice)
     prepush   the gate before a push
     mutants   mutation testing of the four crates, through the guard
@@ -638,8 +638,9 @@ def numbers(version):
 class Gate:
     """One call of one gate."""
 
-    def __init__(self, name, *, root=ROOT, ci=False, offline=False, caller=None):
+    def __init__(self, name, *, root=ROOT, ci=False, offline=False, caller=None, targets=MIRI_TARGETS):
         self.name = name
+        self.targets = tuple(targets)  # of the interpreter: all of them, or the one that was asked for
         self.root = pathlib.Path(root)
         self.ci = ci
         self.offline = offline
@@ -1117,9 +1118,10 @@ class Gate:
         if not self.ci and self.caller.get(heavy.UNDER_GUARD) != "1":
             say("gate miri: this gate is a heavy run, and it was started without the guard: it takes half the "
                 "cores at the usual priority, whatever the temperature. On a developer's machine it is started "
-                "as `python3 tools/heavy.py -- python3 tools/gate.py miri`")
+                "as `python3 tools/heavy.py -- python3 tools/gate.py miri%s`"
+                % ("" if self.targets == MIRI_TARGETS else " --target=%s" % self.targets[0]))
         try:
-            for target in MIRI_TARGETS:
+            for target in self.targets:
                 base = ["cargo", "miri", "test", "--locked", "--target", target]
                 passed = ignored = 0
                 for package in CORE_CRATES:
@@ -1715,6 +1717,9 @@ def main(arguments):
         one.add_argument("--offline", action="store_true", help="nothing is fetched")
         if name == "test":
             one.add_argument("--fresh", action="store_true", help="the property tests take fresh seeds")
+        if name == "miri":
+            one.add_argument("--target", choices=MIRI_TARGETS, action="append",
+                             help="this target alone. Without it: each of them, one after the other")
         if name == "prepush":
             one.add_argument("--hook", action="store_true",
                              help="called by the hook of git: reads what is pushed from standard input")
@@ -1730,7 +1735,12 @@ def main(arguments):
         pushed = None
         if options.gate == "prepush" and options.hook:
             pushed = pushed_commits(sys.stdin)
-        gate = Gate(options.gate, ci=options.ci, offline=options.offline)
+        asked = getattr(options, "target", None)
+        if asked and len(asked) > 1:
+            # The last one would win in silence, and the other would not run.
+            raise Failed("`--target` names one target. Without it, each of them runs")
+        gate = Gate(options.gate, ci=options.ci, offline=options.offline,
+                    targets=tuple(asked) if asked else MIRI_TARGETS)
     except Failed as failed:
         say("gate %s: %s" % (options.gate, failed))
         return 2

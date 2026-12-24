@@ -38,7 +38,14 @@ jobs:
       - name: The gate
         run: python3 tools/gate.py test --fresh --ci
 
+  # The interpreter, in a job for each of its targets: the two together passed
+  # the time at which a job is made shorter (RFC 001, "CI").
   miri:
+    name: miri for ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [s390x-unknown-linux-gnu, i686-unknown-linux-gnu]
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     steps:
@@ -48,7 +55,7 @@ jobs:
       - name: The toolchain of the interpreter
         run: rustup toolchain install "$(python3 tools/gate.py versions nightly)" --profile minimal --component miri,rust-src --no-self-update
       - name: The gate
-        run: python3 tools/gate.py miri --ci
+        run: python3 tools/gate.py miri --ci --target=${{ matrix.target }}
 
   # The newest compiler. A failure here shows and does not fail the run.
   latest:

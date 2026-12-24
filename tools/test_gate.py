@@ -3023,6 +3023,79 @@ class TheInterpreterGate(unittest.TestCase):
         _, error = self.run_it(one)
         self.assertIn("holds 1 pinned files", error)
 
+    def test_the_gate_runs_every_target_or_the_one_that_was_asked_for(self):
+        tests = {"gefe-core": ["a"], "gefe-math": ["b"]}
+        one = self.gate_with(tests)
+        self.assertEqual(one.targets, gate.MIRI_TARGETS)
+        # A gate keeps the targets that it is made with.
+        for targets in ((gate.MIRI_TARGETS[0],), (gate.MIRI_TARGETS[1],), gate.MIRI_TARGETS):
+            self.assertEqual(gate.Gate("miri", root=one.root, targets=targets).targets, targets)
+            self.assertEqual(gate.Gate("miri", root=one.root, targets=list(targets)).targets, targets)
+        self.assertEqual(gate.Gate("miri", root=one.root).targets, gate.MIRI_TARGETS)
+        _, error = self.run_it(one)
+        self.assertIsNone(error)
+        self.assertEqual({one.target_of(command) for command in one.commands}, set(gate.MIRI_TARGETS))
+        for target in gate.MIRI_TARGETS:
+            one = self.gate_with(tests)
+            one.targets = (target,)
+            _, error = self.run_it(one)
+            self.assertIsNone(error)
+            # Every call, of the tests and of the examples of the documentation alike.
+            self.assertEqual({one.target_of(command) for command in one.commands}, {target})
+            self.assertEqual(self.exact(one), [(target, "gefe-math", "b"), (target, "gefe-core", "a")])
+            notes = " | ".join(one.notes)
+            self.assertIn("%s: 2 tests passed" % target, notes)
+            for other in set(gate.MIRI_TARGETS) - {target}:
+                self.assertNotIn(other, notes)
+
+    def test_a_target_is_asked_for_on_the_command_line_and_is_one_that_the_gate_knows(self):
+        made = []
+
+        class Kept(gate.Gate):
+            def __init__(self, name, **options):
+                made.append((name, options["targets"]))
+                raise gate.Failed("made, and not run")
+
+        said = io.StringIO()
+
+        def ends(arguments):
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(io.StringIO()), \
+                    mock.patch.object(gate, "Gate", Kept):
+                try:
+                    return gate.main(arguments)
+                except SystemExit as ended:
+                    return "refused: %s" % ended.code
+        for target in gate.MIRI_TARGETS:
+            self.assertEqual(ends(["miri", "--ci", "--target=%s" % target]), 2)
+            self.assertEqual(ends(["miri", "--target", target]), 2)
+            self.assertEqual(made, [("miri", (target,))] * 2)
+            made.clear()
+        self.assertEqual(ends(["miri"]), 2)
+        self.assertEqual(made, [("miri", gate.MIRI_TARGETS)])
+        made.clear()
+        for arguments in (["miri", "--target=x86_64-unknown-linux-gnu"], ["miri", "--target="], ["miri", "--target"],
+                          ["miri", "--target=%s" % ",".join(gate.MIRI_TARGETS)]):
+            self.assertEqual(ends(arguments), "refused: 2", arguments)
+        # It is an option of this gate, and of no other.
+        others = [name for name in gate.GATES if name != "miri"] + ["versions"]
+        self.assertGreater(len(others), 10)
+        for name in others:
+            self.assertEqual(ends([name, "--target=%s" % gate.MIRI_TARGETS[0]]), "refused: 2", name)
+        self.assertEqual(made, [])
+        # Twice: the second would win in silence, and the first would not run.
+        for first, second in ((0, 1), (1, 0), (0, 0)):
+            said.seek(0)
+            said.truncate()
+            for more in ([], ["--ci"], ["--offline"]):
+                said.seek(0)
+                said.truncate()
+                self.assertEqual(ends(["miri", "--target=%s" % gate.MIRI_TARGETS[first], *more,
+                                       "--target", gate.MIRI_TARGETS[second]]), 2)
+                self.assertEqual(said.getvalue(),
+                                 "gate miri: `--target` names one target. Without it, each of them runs\n")
+        self.assertEqual(made, [])
+        self.assertEqual(gate.MIRI_TARGETS, ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu"))
+
     def test_the_gate_says_so_where_it_is_started_without_the_guard(self):
         for ci, caller, expected in ((False, {}, True), (False, {gate.heavy.UNDER_GUARD: "1"}, False),
                                      (False, {gate.heavy.UNDER_GUARD: "0"}, True), (True, {}, False)):
@@ -3034,6 +3107,13 @@ class TheInterpreterGate(unittest.TestCase):
             if expected:
                 self.assertTrue(said.startswith("gate miri: this gate is a heavy run"), said[:80])
                 self.assertIn("`python3 tools/heavy.py -- python3 tools/gate.py miri`", said)
+        # Where one target was asked for, the command that is named asks for it too.
+        for target in gate.MIRI_TARGETS:
+            one = self.gate_with({"gefe-core": ["a"]})
+            one.targets, one.caller = (target,), {}
+            said, error = self.run_it(one)
+            self.assertIsNone(error, said)
+            self.assertIn("`python3 tools/heavy.py -- python3 tools/gate.py miri --target=%s`" % target, said)
         self.assertEqual(gate.heavy.UNDER_GUARD, "GEFE_UNDER_THE_GUARD")
 
     def test_the_last_line_names_the_largest_memory_of_one_test(self):

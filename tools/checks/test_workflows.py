@@ -610,7 +610,32 @@ class OnlyWhatIsNamed(unittest.TestCase):
             with self.subTest(gate):
                 self.one(changed(LAST, "      - run: python3 tools/gate.py %s --fresh --ci\n" % gate),
                          "`--fresh` is no option of the gate `%s`" % gate)
-        self.assertEqual(workflows.GATE_OPTIONS, {"--fresh": ("test",)})
+        self.assertEqual(workflows.GATE_OPTIONS, {"--fresh": ("test",),
+                                                  "--target=s390x-unknown-linux-gnu": ("miri",),
+                                                  "--target=i686-unknown-linux-gnu": ("miri",)})
+
+    def test_the_interpreter_is_called_for_one_target_that_the_gate_knows(self):
+        big, small = ("--target=%s" % target for target in workflows.MIRI_TARGETS)
+        call = "      - run: python3 tools/gate.py miri --ci%s\n"
+        one_target = "the gate `miri` is called for one target in a workflow"
+        for options, expected in (
+                ("", one_target), (" %s %s" % (big, small), one_target), (" %s %s" % (big, big), "an option twice"),
+                (" --target=x86_64-unknown-linux-gnu", "`--target=x86_64-unknown-linux-gnu` is no option of the gate `miri`"),
+                (" --target=", "`--target=` is no option of the gate `miri`"),
+                (" --target %s" % workflows.MIRI_TARGETS[0], "`--target` is no option of the gate `miri`"),
+                (" %s --fresh" % big, "`--fresh` is no option of the gate `miri`")):
+            with self.subTest(options):
+                self.one(changed(LAST, call % options), expected)
+        for target in (big, small):
+            self.assertEqual(found(changed(LAST, call % (" " + target))), [])
+            for gate in ("test", "lint", "latest"):
+                self.one(changed(LAST, "      - run: python3 tools/gate.py %s --ci %s\n" % (gate, target)),
+                         "`%s` is no option of the gate `%s`" % (target, gate))
+
+    def test_the_targets_of_the_interpreter_are_those_of_the_gate(self):
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+        import gate
+        self.assertEqual(workflows.MIRI_TARGETS, gate.MIRI_TARGETS)
 
     def test_a_word_of_a_line_holds_nothing_of_the_shell(self):
         for word in ("A=b", "x=1", "$HOME", "a;b", "a&&b", "`x`", "a|b", ">out", "*"):
@@ -1096,9 +1121,18 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
             "events": {"push": {"branches": ["main"]}, "workflow_dispatch": None},
             # And `stress`, from the unit on that brings the program of the stress runs.
             "on each platform": {("test", "--fresh")},
-            "once, on Linux": {("miri",), ("latest",)},
+            "once, on Linux": {("latest",)},
+            # A job for each target of the interpreter: the two together passed the time at which a
+            # job is made shorter (RFC 001, "CI").
+            "once for each target, on Linux": "miri",
         },
     }
+
+    @staticmethod
+    def for_each_target(row):
+        """The calls of the gate that a workflow runs once for each target of the interpreter."""
+        gate = row.get("once for each target, on Linux")
+        return {(gate, "--target=%s" % target) for target in workflows.MIRI_TARGETS} if gate else set()
 
     @classmethod
     def setUpClass(cls):
@@ -1128,13 +1162,15 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
             for runner in (self.LINUX, self.MACOS, self.WINDOWS):
                 with self.subTest(workflow=name, runner=runner):
                     here = [call for _, _, where, calls in made if where == runner for call in calls]
-                    expected = row["on each platform"] | (row["once, on Linux"] if runner == self.LINUX else set())
+                    expected = row["on each platform"] | ((row["once, on Linux"] | self.for_each_target(row))
+                                                          if runner == self.LINUX else set())
                     # As lists: a gate that runs twice on a runner is not the table.
                     self.assertEqual(sorted(here), sorted(expected))
 
     def test_the_name_of_a_job_says_its_gate_and_where_it_runs(self):
         # A run is read by the names of its jobs. A job that runs once, on Linux, has the name of
-        # its gate. A job of a platform is `GATE on RUNNER`, with words between for an option.
+        # its gate. A job of a platform is `GATE on RUNNER`, with words between for an option. A job
+        # of a target is `GATE for TARGET`.
         for name, row in self.TABLE.items():
             for identifier, shown, runner, calls in used_by(self.trees[name])[1]:
                 with self.subTest(workflow=name, job=shown):
@@ -1144,6 +1180,9 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
                     gate = calls[0][0]
                     if calls[0] in row["once, on Linux"]:
                         self.assertEqual((shown, runner), (gate, self.LINUX))
+                    elif calls[0] in self.for_each_target(row):
+                        self.assertEqual((shown, runner),
+                                         ("%s for %s" % (gate, calls[0][1].partition("=")[2]), self.LINUX))
                     elif calls[0][1:]:
                         self.assertRegex(shown, "^%s [a-z ]+ on %s$" % (gate, re.escape(runner)))
                     else:
@@ -1164,10 +1203,10 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         # The gate ends a test that takes too long and says which. A job that ends first says nothing.
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
         import gate
-        jobs = [identifier for identifier, shown, runner, calls in used_by(self.trees["long.yml"])[1]
-                if calls == [("miri",)]]
+        jobs = {identifier for identifier, shown, runner, calls in used_by(self.trees["long.yml"])[1]
+                if calls[0][0] == "miri"}
         self.assertEqual(len(jobs), 1, jobs)
-        limit = int(self.trees["long.yml"]["jobs"][jobs[0]]["timeout-minutes"])
+        limit = int(self.trees["long.yml"]["jobs"][jobs.pop()]["timeout-minutes"])
         # And half an hour for the copy, the toolchain and the build.
         self.assertGreaterEqual(limit, gate.MIRI_TEST_SECONDS // 60 + 30)
 

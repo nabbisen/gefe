@@ -16,7 +16,7 @@ Linux is the reference, and the word means three things only:
 
 - Work on a milestone starts there. A milestone is accepted when its gates have passed on all three.
 - The numbers that decide something are measured there, because one machine gives numbers that can be compared.
-- A gate that examines the code, and not a platform, runs once, on Linux: the formatting, the checks of the supply chain, the documentation, the build without the standard library, and the runs under the interpreter.
+- A gate that examines the code, and not a platform, runs once, on Linux: the formatting, the checks of the supply chain, the documentation, and the build without the standard library. So do the runs under the interpreter, once for each of their two targets.
 
 [Development](../project/development.md) says what runs in CI, and where a run is read.
 
