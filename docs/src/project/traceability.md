@@ -107,8 +107,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ENG-04 | Representation-agnostic | A2§2, B4, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0004](../adr/0004-core-abstraction.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-02 | M1 | STA, INS | 1 |
 | ENG-05 | Stepwise execution | A2§3, B5, C3.2, C4.1 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 5 |
 | ENG-06 | Generational and steady-state | B5 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M1 | DET | 1 |
-| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET, PBT | 18 |
-| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET | 5 |
+| ENG-07 | Stop conditions | A3§3, A5§1, C2.3 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET, PBT | 23 |
+| ENG-08 | Stop reason | A1§1, A5§2, A5§4, C4.5 | S2 | [0005](../adr/0005-engine-control.md), [0044](../adr/0044-a-search-that-ends.md) | Q-06 | M1+ | DET | 9 |
 | ENG-09 | Elitism invariant | A1§1 | S2 | [0005](../adr/0005-engine-control.md), [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 4 |
 | ENG-10 | Direction | C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | DET, PBT | 7 |
 | ENG-11 | Valid fitness | A3§3, C4.1 | S2 | [0007](../adr/0007-fitness-and-ordering.md) | Q-04 | M1 | PBT | 16 |
@@ -126,8 +126,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
 |---|---|---|---|---|---|---|---|---|
-| GA-01 | GA foundation first | T0, T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1 | REG | — |
-| GA-02 | First slice | B10, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-12, Q-34 | M1 | REG, PBT | 2 |
+| GA-01 | GA foundation first | T0, T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1 | REG | 6 |
+| GA-02 | First slice | B10, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-12, Q-34 | M1 | REG, PBT | 5 |
 | GA-03 | Standard genotypes | C2.1 (FR-GA-01), C4.2 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md), [0031](../adr/0031-milestones.md) | D-13, Q-12 | M1+ | PBT | 7 |
 | GA-04 | Domain mapping | C2.1 (FR-GA-02), C3.2 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-02 | M2 | PBT | — |
 | GA-05 | Operator compatibility | C2.1 (FR-GA-03), C3.3 | S2 | [0013](../adr/0013-ga-genotypes-and-operators.md) | Q-12 | M2 | STA | — |
@@ -171,9 +171,9 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | EVL-02 | Step budget | A1§1, A3§3 | S3 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
 | EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | [0022](../adr/0022-limits.md) | Q-25 | — | — | — |
 | EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS | — |
-| EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT | — |
+| EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT | 2 |
 | EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M12 | — | — |
-| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET | 3 |
+| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET | 5 |
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET | — |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
 | EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET | — |
@@ -229,7 +229,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ID | Requirement | Sources | Design | ADR | Decisions | Milestone | Verify | Tests |
 |---|---|---|---|---|---|---|---|---|
 | REP-01 | Reproducibility | T0, T3, T6 | S2 | [0006](../adr/0006-random-numbers.md), [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | M1+ | DET | — |
-| REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT | 6 |
+| REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT | 7 |
 | REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03 | M1 | STA, INS | 12 |
 | REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA | 2 |
 | REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET | — |
@@ -423,8 +423,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-05 | Acceptance criteria | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
 | VER-06 | Release review | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | INS | — |
 | VER-07 | Properties | A1§1, A1§4, B2, B3, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | PBT | 5 |
-| VER-08 | Regression tests | A1§4, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | REG | — |
-| VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-31, Q-36 | M1+ | SMK | — |
+| VER-08 | Regression tests | A1§4, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | REG | 6 |
+| VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-31, Q-36 | M1+ | SMK | 2 |
 | VER-10 | Workspace-wide | A7§3 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-36 | M1+ | INS | — |
 | VER-11 | Stress tests | A1§2, B10, C2.4 (NFR-CONC-01) | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | STR | — |
 | VER-12 | Known limits | A1§2 | S3 | [0028](../adr/0028-testing-strategy.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-31 | — | DOC | — |
@@ -432,12 +432,12 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-14 | Pass or fail | B10 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
 | VER-15 | CI matrix | B2, B10, C1.4 | S4 | [0033](../adr/0033-ci-and-gates.md), [0036](../adr/0036-platforms-and-rust-version.md), [0046](../adr/0046-what-starts-a-gate.md) | D-06, D-09, Q-36 | M1 | STA | 9 |
 | VER-16 | Benchmarks | C1.4, C2.4 (NFR-PERF-01, NFR-PERF-02), C2.5 | S4 | — | Q-35 | L | BEN | — |
-| VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | — |
+| VER-17 | Standard problems | C1.4, C2.5 | S4 | [0031](../adr/0031-milestones.md) | D-13, Q-35 | M1+ | REG | 6 |
 | VER-18 | Monotonic improvement | B10 | — | — | — | — | — | — |
-| VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | — |
+| VER-19 | Whole-run determinism tests | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | DET | 3 |
 | VER-20 | Generator quality | from A1§2 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | INS | 46 |
 | VER-21 | More techniques | — | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
-| VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md), [0040](../adr/0040-nan-results.md) | Q-31 | M1+ | INS | — |
+| VER-22 | Reference values | — | S3 | [0028](../adr/0028-testing-strategy.md), [0040](../adr/0040-nan-results.md) | Q-31 | M1+ | INS | 3 |
 
 ### QLT: Performance, portability and dependencies
 
@@ -461,7 +461,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 |---|---|---|---|---|---|---|---|---|
 | DOC-01 | Well documented | T0 | S4 | [0031](../adr/0031-milestones.md) | — | M1+ | DOC | — |
 | DOC-02 | Kept current | T5, RULES-G | S4 | [0031](../adr/0031-milestones.md) | — | M1+ | DOC | — |
-| DOC-03 | Usage documentation | B2, B8, B11, C1.4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | DOC | — |
+| DOC-03 | Usage documentation | B2, B8, B11, C1.4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | DOC | 1 |
 
 ## Backward: from source to requirement
 

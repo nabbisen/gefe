@@ -11,3 +11,14 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+gefe-core.workspace = true
+gefe-engine.workspace = true
+gefe-ga.workspace = true
+
+# The example is read by itself, and its test stands in its file. The line
+# `test = true` has its tests run with the others, also under the interpreter.
+[[example]]
+name = "step"
+test = true

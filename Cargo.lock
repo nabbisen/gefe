@@ -98,6 +98,11 @@ dependencies = [
 [[package]]
 name = "joint-tests"
 version = "0.1.0-dev"
+dependencies = [
+ "gefe-core",
+ "gefe-engine",
+ "gefe-ga",
+]
 
 [[package]]
 name = "libc"
