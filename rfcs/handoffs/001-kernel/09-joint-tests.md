@@ -76,7 +76,7 @@ As in the README. `joint-tests` is not published, and nothing depends on it.
 
 ## Compatibility
 
-As in the README. From this unit on, a change that alters a pinned file is a change of results: it is reviewed before the main branch, and is in the changelog as one.
+As in the README. From this unit on, a change that alters a pinned file is a change of results: it is reviewed before the main branch, and is in the changelog as one. A commit that adds, changes or removes a pinned file names the file in the changelog in the same commit: the gate `rules` holds that for each commit by itself. A pinned file that is replaced between two rounds of the review is named in the request, with the reason.
 
 ## Security
 
@@ -86,12 +86,12 @@ Threat TH-30.
 
 - A scheme may not reach an optimum with any small setting. The problem, its length and its target are fixed by the RFC, and are not changed without asking. The settings, the seeds and the number of generations are yours to find: say which were tried, and how many.
 - The tests inside an example target run with the others, once the manifest marks the target so: the development team tried it before the unit, with the compiler of the gates and with the minimum Rust version. The interpreter gate refused such a target then. It counts it among the test programs of a package by a change of the architect's that is on the main branch before this unit starts (RFC 001, "Tools and gates", the row of `miri`). The function of the example stays in the file of the example.
-- The interpreter is slow. If a pinned run does not end there in reasonable time, report the time, and ask before making the run smaller.
+- The interpreter is slow. If a pinned run does not end there in reasonable time, report the time, and ask before making the run smaller. In the run of the main branch that first had the tests of unit 08, the two jobs of the interpreter took 47 and 46 minutes, on machines about as slow as the slowest that was seen (the row of unit 08 in the README). A job so has about 40 minutes to its mark of 90, and a test has its mark of 30. Where the pinned runs take a job or a test past its mark, the request says so, and the builder asks what is made shorter: no pinned run is made smaller or left out to make room.
 - A difference between two platforms in a pinned file is a defect of the highest kind in this milestone. Stop and ask: do not pin a file for each platform.
 
 ## Required evidence
 
-As in the README, and: how each pinned file was made, with the command; the settings and seeds that were tried for the known optima; the time of `gate.py miri`.
+As in the README, and: how each pinned file was made, with the command and the commit on which it was run; the settings and seeds that were tried for the known optima, and how many; the time of `gate.py miri` on the builder's machine for each target, which `--target=TARGET` runs alone; and among the lines changed on purpose, the checks of the loop of the tests, where a limit that is checked too late, or not at all, has to fail a test.
 
 ## Form of the review request
 

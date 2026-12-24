@@ -61,6 +61,7 @@ A unit refers to these parts with "As in the README", and names only what it add
 - **Heavy runs:** A stress run, the benchmarks and mutation testing go through `tools/heavy.py` on a developer's machine: one at a time, and with the duration and the peak temperature in the review request.
 - **Platforms:** A criterion that names every platform is shown on Linux when its unit is reviewed, and on the three platforms from the moment unit 02 is approved. No unit after 03 is approved before that.
 - **Required evidence:** For each check, the command as it was run and its output. For a gate, its last line is enough where it passed: it names the gate, the result, the commit and the compiler. Where a gate failed on the way, the request says so, with what was changed. A check that was not run is listed as not run, with the reason. Nothing is reported as passed that was not executed on the commit that the request names.
+- **Lines changed on purpose:** Before a review is asked, the builder changes the code of the unit in one place at a time, a comparison, a bound, a count or an order of draws, and sees that a test fails; then the change is undone. A change that no test notices is a missing test, or a line that does nothing. The request says how many were tried, and names each that no test noticed. Every unit so far did this.
 - **Form of the review request:** The template [`rfcs/templates/review-request.md`](../../templates/review-request.md). One request for each unit. It is not changed after it is handed over. Requests and reviews are exchanged outside the repository, in the place that the owner names before the work starts.
 
 ## When to stop and ask
@@ -82,7 +83,7 @@ Go on with what does not depend on the answer.
 
 ## Units
 
-In their order, one at a time. One unit may be passed: unit 02 waited for the owner's authorization of the service, which was given on 2026-12-15, and unit 03 may be worked on and reviewed before unit 02 is done. No unit after 03 is approved before unit 02 is. M1 builds no format and no crate of the run or review layer, so it has no check that comes first. The architect fills in the outcome at once after the review of each unit, with any condition.
+In their order, one at a time. **A unit is started when the table below has each unit that it depends on as on the main branch, and from the newest commit of that branch.** The unit, this page and the RFC, as they stand on that commit, are the whole assignment: what a builder needs to know for a unit is written here or there, and not beside the repository. One unit may be passed: unit 02 waited for the owner's authorization of the service, which was given on 2026-12-15, and unit 03 may be worked on and reviewed before unit 02 is done. No unit after 03 is approved before unit 02 is. M1 builds no format and no crate of the run or review layer, so it has no check that comes first. The architect fills in the outcome at once after the review of each unit, with any condition.
 
 | Unit | File | Depends on | Reviewed before the main branch | Outcome of the review |
 |---|---|---|---|---|
@@ -99,6 +100,20 @@ In their order, one at a time. One unit may be passed: unit 02 waited for the ow
 | 001/11 Mutation testing | [11-mutation-testing.md](11-mutation-testing.md) | 10 | No | — |
 
 A unit that is reviewed before the main branch names, in its review request, a commit that the main branch does not hold yet.
+
+## What the reviews found so far
+
+What the reviews of units 01 to 08 found most often, so that a builder can look for it first:
+
+- a sentence of the documentation that says more than a test holds;
+- a property test whose generator never makes the hard case, with no test that counts what the generator makes;
+- a helper of a test that is the code a second time, so that both are wrong together;
+- a value that looks right in a branch that cannot be reached;
+- a comparison of floats that hides a negative zero;
+- a test that returns early, or leaves a part out, under the interpreter, and still counts as run;
+- an example that must not compile, without its twin that does and that differs from it in one line;
+- an edge case of a row of the RFC that no test holds: the empty case, the single case;
+- a trace line that names more than its test holds.
 
 ## What the architect does beside the units
 
