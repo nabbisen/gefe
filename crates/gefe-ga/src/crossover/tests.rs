@@ -193,7 +193,15 @@ fn one_and_two_point_crossover_of_fewer_than_two_elements_copy_and_draw_nothing(
 }
 
 // Uniform crossover has no such rule: its row is one draw for each position,
-// also where there is one.
+// also where there is one, and none where there is none.
+#[test]
+fn uniform_crossover_of_two_empty_vectors_is_empty_and_draws_nothing() {
+    let empty: Vec<usize> = Vec::new();
+    let mut rng = stream_of(1);
+    assert_eq!(UniformCrossover.crossover(&empty, &empty, &mut rng), empty);
+    assert_eq!(rng.next_u64(), stream_of(1).next_u64());
+}
+
 #[test]
 fn uniform_crossover_of_one_element_draws_once_and_can_take_either() {
     let mut taken = [false; 2];

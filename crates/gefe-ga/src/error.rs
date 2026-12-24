@@ -80,11 +80,21 @@ mod tests;
 pub enum SpaceError {
     /// A number that has to be at least one is zero.
     ///
+    /// ```
+    /// use gefe_ga::{BitSpace, SpaceError};
+    ///
+    /// let error = BitSpace::new(0).unwrap_err();
+    /// assert!(matches!(error, SpaceError::Zero { field: "length", .. }));
+    /// ```
+    ///
     /// Another crate cannot write this variant, because a field may be added
     /// to it:
     ///
     /// ```compile_fail
-    /// let error = gefe_ga::SpaceError::Zero { field: "length" };
+    /// use gefe_ga::{BitSpace, SpaceError};
+    ///
+    /// let error = SpaceError::Zero { field: "length" };
+    /// assert!(matches!(error, SpaceError::Zero { field: "length", .. }));
     /// ```
     #[non_exhaustive]
     Zero {
@@ -93,11 +103,21 @@ pub enum SpaceError {
     },
     /// A value is above the largest that gefe supports.
     ///
+    /// ```
+    /// use gefe_ga::{BitSpace, SpaceError};
+    ///
+    /// let error = BitSpace::new(usize::MAX).unwrap_err();
+    /// assert!(matches!(error, SpaceError::AboveCeiling { field: "length", .. }));
+    /// ```
+    ///
     /// Another crate cannot write this variant, because a field may be added
     /// to it:
     ///
     /// ```compile_fail
-    /// let error = gefe_ga::SpaceError::AboveCeiling { field: "length", ceiling: 1 };
+    /// use gefe_ga::{BitSpace, SpaceError};
+    ///
+    /// let error = SpaceError::AboveCeiling { field: "length", ceiling: 1 };
+    /// assert!(matches!(error, SpaceError::AboveCeiling { field: "length", .. }));
     /// ```
     #[non_exhaustive]
     AboveCeiling {
@@ -108,11 +128,21 @@ pub enum SpaceError {
     },
     /// A number is NaN or infinite.
     ///
+    /// ```
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = RealSpace::new(1, f64::NAN, 1.0).unwrap_err();
+    /// assert!(matches!(error, SpaceError::NotFinite { field: "lower", .. }));
+    /// ```
+    ///
     /// Another crate cannot write this variant, because a field may be added
     /// to it:
     ///
     /// ```compile_fail
-    /// let error = gefe_ga::SpaceError::NotFinite { field: "lower", position: None };
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = SpaceError::NotFinite { field: "lower", position: None };
+    /// assert!(matches!(error, SpaceError::NotFinite { field: "lower", .. }));
     /// ```
     #[non_exhaustive]
     NotFinite {
@@ -124,11 +154,21 @@ pub enum SpaceError {
     },
     /// A number is finite, and outside the range that the setting allows.
     ///
+    /// ```
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = RealSpace::new(1, 0.0, 1.0).unwrap().gaussian(gefe_core::Probability::ONE, 0.0).unwrap_err();
+    /// assert!(matches!(error, SpaceError::OutOfRange { field: "sigma", .. }));
+    /// ```
+    ///
     /// Another crate cannot write this variant, because a field may be added
     /// to it:
     ///
     /// ```compile_fail
-    /// let error = gefe_ga::SpaceError::OutOfRange { field: "sigma" };
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = SpaceError::OutOfRange { field: "sigma" };
+    /// assert!(matches!(error, SpaceError::OutOfRange { field: "sigma", .. }));
     /// ```
     #[non_exhaustive]
     OutOfRange {
@@ -137,11 +177,21 @@ pub enum SpaceError {
     },
     /// Two settings do not fit each other.
     ///
+    /// ```
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = RealSpace::new(1, 1.0, 0.0).unwrap_err();
+    /// assert!(matches!(error, SpaceError::Conflict { field: "lower", .. }));
+    /// ```
+    ///
     /// Another crate cannot write this variant, because a field may be added
     /// to it:
     ///
     /// ```compile_fail
-    /// let error = gefe_ga::SpaceError::Conflict { field: "lower", with: "upper", position: None };
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = SpaceError::Conflict { field: "lower", with: "upper", position: None };
+    /// assert!(matches!(error, SpaceError::Conflict { field: "lower", .. }));
     /// ```
     #[non_exhaustive]
     Conflict {
@@ -155,11 +205,21 @@ pub enum SpaceError {
     },
     /// The difference of the two bounds of one pair is not a finite number.
     ///
+    /// ```
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = RealSpace::new(1, -f64::MAX, f64::MAX).unwrap_err();
+    /// assert!(matches!(error, SpaceError::TooWide { position: None, .. }));
+    /// ```
+    ///
     /// Another crate cannot write this variant, because a field may be added
     /// to it:
     ///
     /// ```compile_fail
-    /// let error = gefe_ga::SpaceError::TooWide { position: None };
+    /// use gefe_ga::{RealSpace, SpaceError};
+    ///
+    /// let error = SpaceError::TooWide { position: None };
+    /// assert!(matches!(error, SpaceError::TooWide { position: None, .. }));
     /// ```
     #[non_exhaustive]
     TooWide {

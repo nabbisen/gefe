@@ -30,6 +30,8 @@ fn the_generator_of_lengths_makes_each_kind_of_length() {
     at_least(of(0x0801_0103, &|n| n > 32), 720, "a long genotype");
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]
@@ -46,6 +48,8 @@ fn the_generator_of_chances_makes_never_always_and_in_between() {
     );
 }
 
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]
@@ -63,6 +67,8 @@ fn the_generator_of_bit_parents_makes_parents_that_differ() {
 // kinds made on purpose. Equal bounds come from one of those parts, from two
 // of the seven pairs of the largest magnitudes and from two of the four with
 // a negative zero. The widest bounds are three of the seven.
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]
@@ -101,6 +107,8 @@ fn the_generator_of_bounds_makes_each_kind_of_pair() {
 
 // A length of one comes in one case of eight. The other kinds depend on the
 // length, so their least numbers are measured.
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]
@@ -138,6 +146,8 @@ fn the_generator_of_spaces_makes_each_kind_of_space() {
 // The ranges of the generators give each of these: a bound is one place in
 // six, NaN and each infinity one value in eight, a largest number two, and
 // each end of `sigma` one in eight.
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]
@@ -191,6 +201,8 @@ fn the_generators_of_values_make_their_edge_cases() {
 }
 
 // Both depend on the length, so both least numbers are measured.
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]
@@ -215,6 +227,8 @@ fn the_generator_of_genotypes_makes_values_inside_and_outside_their_bounds() {
 
 // Measured: parents differ where they are not placed alike and their bounds
 // are not all of one value.
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
 // trace: VER-20
 #[test]
 #[cfg_attr(miri, ignore)]

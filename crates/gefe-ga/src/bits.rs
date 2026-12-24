@@ -74,8 +74,8 @@ impl BitSpace {
     /// `per_position`.
     ///
     /// The chance is for each position of a genotype, and not for the
-    /// genotype: with a chance of 0.1 and 64 bits, 6 or 7 bits are inverted
-    /// on average.
+    /// genotype: with a chance of 0.1 and 64 bits, 6.4 bits are inverted on
+    /// average.
     #[must_use]
     pub fn flip(&self, per_position: Probability) -> BitFlip {
         BitFlip {

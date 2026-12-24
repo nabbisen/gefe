@@ -47,15 +47,17 @@ fn a_space_of_no_values_is_refused_with_the_field() {
 
 // trace: LIM-genotype-length TH-26 ENG-15 SAF-22
 #[test]
-fn a_space_is_accepted_at_the_ceiling_of_the_length_and_refused_one_beyond() {
+fn a_length_above_the_ceiling_is_refused() {
     assert_eq!(RealSpace::new(MAX_GENOTYPE_LENGTH + 1, 0.0, 1.0), TOO_LONG);
     assert_eq!(RealSpace::new(usize::MAX, 0.0, 1.0), TOO_LONG);
-    // The interpreter is not asked to hold a space at the ceiling, which has
-    // a pair of bounds for each position: making one takes it minutes.
-    if cfg!(miri) {
-        return;
-    }
+}
 
+// The interpreter is not asked to hold a list at the ceiling, which has a
+// pair of bounds for each position: making one takes it minutes.
+// trace: LIM-genotype-length TH-26 ENG-15 SAF-22
+#[test]
+#[cfg_attr(miri, ignore)]
+fn a_space_is_accepted_at_the_ceiling_of_the_length_and_refused_one_beyond() {
     let largest = RealSpace::new(MAX_GENOTYPE_LENGTH, 0.0, 1.0).unwrap();
     assert_eq!(largest.len().get(), MAX_GENOTYPE_LENGTH);
     assert_eq!(largest.bounds(MAX_GENOTYPE_LENGTH - 1), Some((0.0, 1.0)));
@@ -139,6 +141,18 @@ fn a_sigma_that_is_not_a_positive_number_is_refused_with_the_field() {
     }
 }
 
+// The length of a list is checked before a pair of it is read. The
+// interpreter is not asked to make a list above the ceiling: that takes it
+// minutes.
+// trace: ENG-15
+#[test]
+#[cfg_attr(miri, ignore)]
+fn a_list_above_the_ceiling_is_refused_before_a_pair_is_read() {
+    let mut long = vec![(0.0, 1.0); MAX_GENOTYPE_LENGTH + 1];
+    long[0] = (f64::NAN, f64::NAN);
+    assert_eq!(RealSpace::with_bounds(long), TOO_LONG);
+}
+
 // trace: ENG-15
 #[test]
 fn the_first_thing_that_is_wrong_is_named_in_the_order_of_the_design() {
@@ -148,12 +162,6 @@ fn the_first_thing_that_is_wrong_is_named_in_the_order_of_the_design() {
         RealSpace::new(MAX_GENOTYPE_LENGTH + 1, f64::NAN, f64::NAN),
         TOO_LONG
     );
-    // Not under the interpreter: making a list of that length takes it long.
-    if !cfg!(miri) {
-        let mut long = vec![(0.0, 1.0); MAX_GENOTYPE_LENGTH + 1];
-        long[0] = (f64::NAN, f64::NAN);
-        assert_eq!(RealSpace::with_bounds(long), TOO_LONG);
-    }
     // Within a pair: lower finite, upper finite, the order, the width.
     assert_eq!(
         RealSpace::new(1, f64::NAN, f64::NAN),

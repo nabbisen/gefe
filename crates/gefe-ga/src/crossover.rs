@@ -99,7 +99,7 @@ pub struct UniformCrossover;
 
 impl<T: Clone> Crossover<Vec<T>> for OnePointCrossover {
     fn crossover(&self, a: &Vec<T>, b: &Vec<T>, rng: &mut Rng) -> Vec<T> {
-        let Some(cuts) = cuts(a, b) else {
+        let Some((cuts, _)) = cuts(a, b) else {
             return a.clone();
         };
         let cut = 1 + rng.index(cuts);
@@ -113,8 +113,7 @@ impl<T: Clone> Crossover<Vec<T>> for OnePointCrossover {
 
 impl<T: Clone> Crossover<Vec<T>> for TwoPointCrossover {
     fn crossover(&self, a: &Vec<T>, b: &Vec<T>, rng: &mut Rng) -> Vec<T> {
-        // With a number of cuts, the parents have at least two elements.
-        let (Some(cuts), Some(length)) = (cuts(a, b), NonZeroUsize::new(a.len())) else {
+        let Some((cuts, length)) = cuts(a, b) else {
             return a.clone();
         };
         let start = rng.index(length);
@@ -164,10 +163,12 @@ fn after_in_ring(position: usize, start: usize, length: NonZeroUsize) -> usize {
 }
 
 /// The number of places at which two parents can be cut between their
-/// elements: none where they are shorter than two, or of different lengths.
-fn cuts<T>(a: &[T], b: &[T]) -> Option<NonZeroUsize> {
+/// elements, and their length, which is one more: none where they are shorter
+/// than two, or of different lengths.
+fn cuts<T>(a: &[T], b: &[T]) -> Option<(NonZeroUsize, NonZeroUsize)> {
     if a.len() != b.len() {
         return None;
     }
-    NonZeroUsize::new(a.len().saturating_sub(1))
+    let cuts = NonZeroUsize::new(a.len().saturating_sub(1))?;
+    Some((cuts, cuts.saturating_add(1)))
 }

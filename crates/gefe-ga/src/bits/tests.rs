@@ -9,7 +9,7 @@ use crate::generators::{chance, length, stream_of};
 use crate::property_config::check;
 use crate::{MAX_GENOTYPE_LENGTH, SpaceError};
 
-// trace: ENG-15 LIM-genotype-length
+// trace: ENG-15
 #[test]
 fn a_space_of_no_bits_is_refused_with_the_field() {
     assert_eq!(BitSpace::new(0), Err(SpaceError::Zero { field: "length" }));
