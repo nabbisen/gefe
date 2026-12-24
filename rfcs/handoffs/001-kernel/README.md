@@ -103,7 +103,7 @@ A unit that is reviewed before the main branch names, in its review request, a c
 
 ## What the reviews found so far
 
-What the reviews of units 01 to 08 found most often, so that a builder can look for it first:
+What the reviews of units 01 to 09 found most often, so that a builder can look for it first:
 
 - a sentence of the documentation that says more than a test holds;
 - a property test whose generator never makes the hard case, with no test that counts what the generator makes;
@@ -113,11 +113,15 @@ What the reviews of units 01 to 08 found most often, so that a builder can look 
 - a test that returns early, or leaves a part out, under the interpreter, and still counts as run;
 - an example that must not compile, without its twin that does and that differs from it in one line;
 - an edge case of a row of the RFC that no test holds: the empty case, the single case;
-- a trace line that names more than its test holds.
+- a trace line that names more than its test holds;
+- a test that holds a text or a table against values that are all the same, so that one value in the place of another passes.
 
 ## What the architect does beside the units
 
 - Keeps the generator of the documentation, which reads the trace lines and fills the test column of the matrix and the page of traced tests. Where it misreads a test that is written as the RFC has it, that is the architect's to correct: report it, and do not bend the test.
 - Drafts the contribution policy of the repository for the owner's approval (decision D-11). It is no unit.
 - Reviews each unit, runs the gates for it, and records the outcome in the table above.
+- Before the outcome of the milestone is written, two things that the review of unit 09 showed:
+  - the table of what fails closed, on the page of the safety design, names the requirement row of each of its rows. Rule E3 is read against names, and the builder of unit 09 had to match that table by hand;
+  - the gate `miri` fails where a pinned run is ignored under the interpreter, and where fewer pinned runs passed than there are pinned files. Until then its last line counts both, and a reviewer reads it.
 - Writes the outcome of the milestone into the RFC when every unit is approved.
