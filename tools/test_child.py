@@ -20,18 +20,39 @@ MIB = 2 ** 20
 HOLD = "import sys; held = bytearray(b'\\x01') * int(sys.argv[1]); print(len(held))"
 
 
-# A child that starts a child of its own in another process group, as a tool
-# does that ends its work by itself. That one writes its process id into the
-# file of the first argument, and both would sleep for a minute.
-# A child that starts a process in a group of its own. That one writes its number into a file, and where it
-# comes to its own end, it says so in a file beside it: a test then knows that nothing ended it, by no clock.
-# Its minute is slept in short pieces, so that a hold of the test with all that it started uses none of it up.
-APART = ("import subprocess, sys, time\n"
-         "inner = ('import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); '\n"
-         "         '[time.sleep(0.05) for _ in range(1200)]; '\n"
-         "         'open(sys.argv[1] + \".ended_by_itself\", \"w\").close()')\n"
-         "subprocess.Popen([sys.executable, '-c', inner, sys.argv[1]], process_group=0)\n"
-         "time.sleep(60)\n")
+# What a child starts below itself in these tests. It writes its process id into the file of its first
+# argument. Then it would sleep for a minute, in short pieces, and after each it makes the file `.pieces`
+# beside that one a byte longer. A hold of the test with all that it started uses up one piece at most, so the
+# length of that file is the time in which the process ran, in twentieths of a second and by no clock. Where the
+# process comes to its own end, it says so in a third file, `.ended_by_itself`.
+INNER = ("import os, sys, time\n"
+         "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+         "for _ in range(1200):\n"
+         "    time.sleep(0.05)\n"
+         "    open(sys.argv[1] + '.pieces', 'ab').write(b'.')\n"
+         "open(sys.argv[1] + '.ended_by_itself', 'w').close()\n")
+
+# Half of the minute of that process, in its pieces.
+HALF_A_MINUTE = 600
+
+# How often a run with a limit is made again where the limit came before the process below the child ran.
+MEASURED_AGAIN = 5
+
+
+def with_one_below(apart):
+    """The code of a child that starts `INNER`: in a group of its own if `apart`, and else in the child's.
+
+    The child would sleep for a minute too, in the same short pieces: a hold
+    of a minute does not bring it to its own end.
+    """
+    return ("import subprocess, sys, time\n"
+            "subprocess.Popen([sys.executable, '-c', %r, sys.argv[1]]%s)\n"
+            "for _ in range(1200):\n"
+            "    time.sleep(0.05)\n" % (INNER, ", process_group=0" if apart else ""))
+
+
+APART = with_one_below(True)
+TOGETHER = with_one_below(False)
 
 
 # The requests that `end_on_signals` takes on this system. A self-test that calls it puts each back.
@@ -83,6 +104,46 @@ def python(code, *arguments, **options):
                      env=dict(os.environ), cwd=HERE, capture=True, echo=False, **options)
 
 
+def pieces(note):
+    """How many pieces of its minute the process below a child slept: the time in which it ran."""
+    path = pathlib.Path(str(note) + ".pieces")
+    return path.stat().st_size if path.is_file() else 0
+
+
+def at_rest(note, looks=20):
+    """Whether the process below a child sleeps no further piece while this test looks, for a second."""
+    before = pieces(note)
+    for _ in range(looks):
+        time.sleep(0.05)
+    return pieces(note) == before
+
+
+def ended_at_its_limit(code, folder, limit):
+    """Runs a child that starts `INNER` with a limit, and gives its outcome and the file of the process id.
+
+    The limit is counted by the clock. A hold of the test with all that it
+    started can fall before the process below the child ran: then the limit
+    comes with the end of the hold, the child is ended first, and nothing was
+    measured. Such a run is made again, in a file of its own.
+    """
+    for attempt in range(MEASURED_AGAIN):
+        note = pathlib.Path(folder) / ("pid%d" % attempt)
+        outcome = python(code, note, limit=limit)
+        # In every run, measured or not: the child was ended by its limit, and not before it. A lower
+        # bound by the clock holds under a hold too, which only makes a time longer.
+        if not outcome.ended:
+            raise AssertionError("the child came to an end that was not that of its limit, with status %r "
+                                 "and this output: %r" % (outcome.status, outcome.output))
+        if outcome.seconds < limit:
+            raise AssertionError("the child was ended after %.3f s, before its limit of %.3f s"
+                                 % (outcome.seconds, limit))
+        if note.is_file() and note.read_text().strip().isdigit():
+            return outcome, note
+    raise AssertionError("in each of %d runs the child was ended at its limit, and the process below it had "
+                         "written no process id by then. The output of the last run: %r"
+                         % (MEASURED_AGAIN, outcome.output))
+
+
 class PeakOfMemory(unittest.TestCase):
     def test_a_child_that_holds_a_stated_amount_is_measured_between_that_amount_and_twice_it(self):
         amount = 256 * MIB
@@ -128,24 +189,26 @@ class OneChild(unittest.TestCase):
         self.assertEqual(outcome.output.strip(), "yes None")
 
     def test_a_child_whose_time_is_up_is_ended_with_what_it_started(self):
-        # The child starts a child of its own, and both would sleep for a minute.
-        code = ("import subprocess, sys, time; "
-                "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); time.sleep(60)")
-        outcome = python(code, limit=1.0)
-        self.assertTrue(outcome.ended)
-        self.assertNotEqual(outcome.status, 0)
-        self.assertLess(outcome.seconds, 30)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            outcome, note = ended_at_its_limit(TOGETHER, folder, 1.0)
+            self.assertTrue(outcome.ended)
+            self.assertNotEqual(outcome.status, 0)
+            self.assertTrue(at_rest(note), "the process below the child still runs")
+            # It was ended well before the end of its minute. The time is the one in which it ran, and
+            # no clock is read for it: a test that is held with all that it started takes as long as
+            # the hold.
+            self.assertLess(pieces(note), HALF_A_MINUTE)
 
     @unittest.skipIf(child.WINDOWS, "process groups and sessions are those of POSIX")
     def test_what_a_child_started_in_another_group_is_ended_with_it(self):
-        with tempfile.TemporaryDirectory() as folder:
-            note = pathlib.Path(folder) / "pid"
-            outcome = python(APART, note, limit=1.5)
-            inner = written(note)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            outcome, note = ended_at_its_limit(APART, folder, 1.5)
+            inner = int(note.read_text())
             self.assertTrue(outcome.ended)
-            # Not after the minute that the inner process would sleep: it was ended.
-            self.assertLess(outcome.seconds, 30)
+            self.assertNotEqual(outcome.status, 0)
             self.assertTrue(gone(inner), "the process %d of another group still runs" % inner)
+            # Well before the end of its minute, in the time in which it ran: see the test above.
+            self.assertLess(pieces(note), HALF_A_MINUTE)
 
     @unittest.skipIf(child.WINDOWS, "process groups and sessions are those of POSIX")
     def test_the_family_of_a_child_holds_what_it_started_in_another_group(self):
@@ -285,9 +348,13 @@ class OneChild(unittest.TestCase):
                 signal.signal(number, before)
 
     def test_the_time_of_a_child_is_measured(self):
+        # Between the half second of the child and the time of the whole call, by the same clock. A bound
+        # in seconds would not hold for a test that is held with all that it started.
+        begin = time.monotonic()
         outcome = python("import time; time.sleep(0.5)")
+        whole = time.monotonic() - begin
         self.assertGreaterEqual(outcome.seconds, 0.5)
-        self.assertLess(outcome.seconds, 20)
+        self.assertLessEqual(outcome.seconds, whole)
 
 
 if __name__ == "__main__":
