@@ -15,7 +15,11 @@ use gefe_ga::{BitSpace, OnePointCrossover};
 use super::{RunError, run};
 use crate::problems::{bit_counting, bit_space};
 
-/// An engine of 20 bit strings of length 64, and how often it evaluated.
+/// More evaluations than any test here comes to. A run that passes it did not
+/// end at its limit, and the test fails instead of going on for ever.
+const TOO_MANY: u64 = 10_000;
+
+/// Counts how often it evaluated a bit string of an engine of 20.
 struct Counted {
     calls: Cell<u64>,
     constant: bool,
@@ -28,6 +32,7 @@ impl Evaluate<Vec<bool>> for Counted {
 
     fn evaluate(&self, candidate: &Vec<bool>) -> Evaluation {
         self.calls.set(self.calls.get() + 1);
+        assert!(self.calls.get() <= TOO_MANY, "the run went past its limit");
         if self.constant {
             bit_counting().evaluate(&vec![false; candidate.len()])
         } else {

@@ -143,6 +143,35 @@ mod tests {
         }
     }
 
+    /// A handle whose first write fails, and that takes every later one.
+    #[derive(Default)]
+    struct FailsOnce {
+        failed: bool,
+    }
+
+    impl Write for FailsOnce {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.failed {
+                return Ok(bytes.len());
+            }
+            self.failed = true;
+            Err(ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    // A write that fails ends the run, also where a later one would succeed.
+    // trace: VER-09
+    #[test]
+    fn a_write_that_fails_is_given_back_at_once() {
+        let error = search(&mut FailsOnce::default()).unwrap_err();
+        let error = error.downcast_ref::<io::Error>().unwrap();
+        assert_eq!(error.kind(), ErrorKind::BrokenPipe);
+    }
+
     // trace: VER-09
     #[test]
     fn a_write_that_fails_is_given_back() {
