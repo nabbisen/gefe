@@ -11,6 +11,7 @@
 //! | `known_optima` | Each scheme finds each optimum |
 //! | `definitions` | The runs that are pinned |
 //! | `written` | A champion and a report as text |
+//! | `pinned` | Each pinned run against its file under `pinned/` |
 //! | `determinism` | A run gives the same however it is driven |
 //! | `fresh_pass` | The marker of the pass with fresh seeds |
 //!
@@ -26,6 +27,8 @@ mod driver;
 mod fresh_pass;
 #[cfg(test)]
 mod known_optima;
+#[cfg(test)]
+mod pinned;
 #[cfg(test)]
 mod problems;
 #[cfg(test)]

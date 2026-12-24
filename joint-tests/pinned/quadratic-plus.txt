@@ -1,0 +1,24 @@
+champion 616
+born 19
+parents 489
+genotype 3fe7dd7ed024b590 bfefed9055b7baf0 bfdc704d794642c0 3f6960257bb69000 3fe5cd762756e4a0 3fc6fb8bbf469040 3fe71fdb6f9cae70 bfe402826d894198 bf741fb696312000 3fe3457451c42598
+fitness 400c2c194141dfb8
+generation 19
+direction minimize
+evaluations 640
+batch evaluated 32
+batch valid 32
+batch faults mapping 0 undefined 0 budget 0 limit 0 infeasible 0
+batch best 400c2c194141dfb8
+population valid 32
+population distinct 22
+population best 400c2c194141dfb8
+population median 401b99b455e9a708
+population worst 401f543dce37d73b
+population mean 401adf78e35723a9
+champion id 616
+champion fitness 400c2c194141dfb8
+champion value 400c2c194141dfb8
+improved true
+stagnant 0
+next batch 32

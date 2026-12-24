@@ -1,0 +1,24 @@
+champion 589
+born 18
+parents 545 538
+genotype 1111111011111011110011111110111111111111111111111111011111111111
+fitness 404d000000000000
+generation 19
+direction maximize
+evaluations 624
+batch evaluated 32
+batch valid 32
+batch faults mapping 0 undefined 0 budget 0 limit 0 infeasible 0
+batch best 404c800000000000
+population valid 16
+population distinct 3
+population best 404c800000000000
+population median 404b800000000000
+population worst 404b800000000000
+population mean 404bd80000000000
+champion id 589
+champion fitness 404d000000000000
+champion value 404d000000000000
+improved false
+stagnant 1
+next batch 32
