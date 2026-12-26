@@ -51,7 +51,8 @@ fn optional(value: Option<f64>) -> String {
 }
 
 /// The champion: its identifier, the generation in which it was born, its
-/// parents, its genotype and its evaluation.
+/// parents, its genotype and its fitness. A champion has one: it is the best
+/// valid individual of its search.
 pub(crate) fn champion_text<G: Written>(champion: Option<&Individual<G>>) -> String {
     let Some(champion) = champion else {
         return "champion none\n".to_owned();
@@ -60,15 +61,16 @@ pub(crate) fn champion_text<G: Written>(champion: Option<&Individual<G>>) -> Str
     for parent in champion.parents() {
         write!(parents, " {}", parent.get()).unwrap();
     }
-    let evaluation = match champion.evaluation() {
-        Ok(fitness) => floats(fitness.values()),
-        Err(fault) => fault.as_str().to_owned(),
-    };
+    let fitness = champion
+        .evaluation()
+        .as_ref()
+        .expect("a champion has a fitness");
     format!(
-        "champion {}\nborn {}\nparents{parents}\ngenotype {}\nfitness {evaluation}\n",
+        "champion {}\nborn {}\nparents{parents}\ngenotype {}\nfitness {}\n",
         champion.id().get(),
         champion.born(),
         champion.genotype().written(),
+        floats(fitness.values()),
     )
 }
 
