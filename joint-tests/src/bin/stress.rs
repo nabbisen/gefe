@@ -229,7 +229,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut out = io::stdout().lock();
     writeln!(
         out,
-        "stress {}: the ceiling {}, {} generations completed, {} evaluations, genotypes of length {}, {} objectives",
+        "stress {}: the ceiling {}, {} generations completed, {} evaluations, genotype length {}, objectives {}",
         ceiling.name(),
         ceiling.value(),
         done.generations,
