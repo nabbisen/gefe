@@ -11,3 +11,9 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+gefe-core.workspace = true
+gefe-engine.workspace = true
+gefe-ga.workspace = true
+gefe-math.workspace = true
