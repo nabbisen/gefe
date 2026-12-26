@@ -311,10 +311,8 @@ STATED = re.compile(r"\d+\.\d+|\b(stable|beta|nightly)\b")
 
 # The gates that a workflow may call, and the options of a call. `--ci` is not
 # an option here: every call has it. `prepush` is for a developer's machine,
-# and `versions` checks nothing. `stress` is not among them yet: a workflow
-# holds no job that cannot pass, and the unit that brings the program of the
-# stress runs adds the job and the gate (RFC 001, "CI").
-GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "miri", "latest")
+# and `versions` checks nothing.
+GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "stress", "miri", "latest")
 # The targets of the interpreter, as `tools/gate.py` names them. A job of a
 # workflow runs one of them: the two together take longer than a job of the
 # interpreter may (RFC 001, "CI"). An option is a whole word here, with its

@@ -7,7 +7,6 @@ import pathlib
 import re
 import sys
 import tempfile
-import tomllib
 import unittest
 
 sys.dont_write_bytecode = True
@@ -810,8 +809,7 @@ class OnlyWhatIsNamed(unittest.TestCase):
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
         import gate
         # A workflow calls every gate but those of a developer's machine, and installs every tool but theirs.
-        # And none calls the stress runs before their program exists: a test below holds that.
-        self.assertEqual(set(gate.GATES) - set(workflows.GATES), {"prepush", "mutants", "bench", "stress"})
+        self.assertEqual(set(gate.GATES) - set(workflows.GATES), {"prepush", "mutants", "bench"})
         self.assertLessEqual(set(workflows.GATES), set(gate.GATES))
         self.assertEqual((set(gate.VERSION_NAMES) | {"msrv", "latest"}) - set(workflows.TOOLCHAINS) - set(workflows.TOOLS),
                          {"cargo-mutants"})
@@ -1119,8 +1117,7 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         "long.yml": {
             # A push to the main branch, and by hand. Nothing by the calendar (ADR-0046).
             "events": {"push": {"branches": ["main"]}, "workflow_dispatch": None},
-            # And `stress`, from the unit on that brings the program of the stress runs.
-            "on each platform": {("test", "--fresh")},
+            "on each platform": {("stress",), ("test", "--fresh")},
             "once, on Linux": {("latest",)},
             # A job for each target of the interpreter: the two together passed the time at which a
             # job is made shorter (RFC 001, "CI").
@@ -1210,31 +1207,17 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         # And half an hour for the copy, the toolchain and the build.
         self.assertGreaterEqual(limit, gate.MIRI_TEST_SECONDS // 60 + 30)
 
-    def test_no_job_calls_the_stress_runs_before_their_program_exists(self):
-        # A workflow holds no job that cannot pass, and the gate `stress` fails while it has nothing
-        # to run (RFC 001, "CI"). The change that brings the program brings the three jobs of `stress`
-        # in `long.yml`, the gate in the list of the check, and the test that the time limit of such a
-        # job outlasts what the gate allows its runs. This test fails then, and is replaced by that one.
-        # Cargo finds a program `stress` as a file or a folder of that name under `src/bin`, or as
-        # a binary target that the manifest names, which is read here as Cargo reads it.
-        root = pathlib.Path(__file__).resolve().parent.parent.parent
-        package = root / "joint-tests"
-        programs = sorted(path.name for path in (package / "src" / "bin").glob("stress*")) \
-            if (package / "src" / "bin").is_dir() else []
-        manifest = tomllib.loads((package / "Cargo.toml").read_text(encoding="utf-8"))
-        # By its name, or by the name of its file or of the folder of its `main.rs`.
-        named = []
-        for target in manifest.get("bin", []):
-            path = pathlib.PurePosixPath(str(target.get("path", "")).replace("\\", "/"))
-            if "stress" in (target.get("name"), path.stem, path.parent.name if path.stem == "main" else None):
-                named.append(target)
-        self.assertEqual((programs, named), ([], []),
-                         "the program of the stress runs exists: `long.yml` gets its jobs of `stress`")
-        self.assertNotIn("stress", workflows.GATES)
-        for name, tree in self.trees.items():
-            for identifier, shown, runner, calls in used_by(tree)[1]:
-                with self.subTest(workflow=name, job=shown):
-                    self.assertNotIn("stress", [call[0] for call in calls])
+    def test_the_job_of_the_stress_runs_outlasts_what_its_gate_allows(self):
+        # The gate ends a run that takes too long and says which. A job that ends first says nothing.
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+        import gate
+        runs, minutes = len(gate.STRESS_RUNS), gate.STRESS_SECONDS // 60
+        for identifier, shown, runner, calls in used_by(self.trees["long.yml"])[1]:
+            if calls == [("stress",)]:
+                with self.subTest(job=shown):
+                    limit = int(self.trees["long.yml"]["jobs"][identifier]["timeout-minutes"])
+                    # And half an hour for the copy, the toolchain and the build.
+                    self.assertGreaterEqual(limit, runs * minutes + 30)
 
 
 class TheFolder(unittest.TestCase):

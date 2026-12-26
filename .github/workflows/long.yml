@@ -3,8 +3,6 @@
 # main branch, which is a new state of it, and a start by hand, for a commit
 # that is not there. Nothing starts by the calendar. No run is ended for a
 # newer one, and there is no filter by the files that changed.
-# A job of `stress` comes with the program of the stress runs: a workflow
-# holds no job that cannot pass.
 # `python3 tools/gate.py rules` holds what this file may contain.
 name: long
 
@@ -21,6 +19,24 @@ defaults:
     shell: bash
 
 jobs:
+  stress:
+    name: stress on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-26.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.system }}
+    # The gate gives each of its five runs half an hour, after the build.
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The toolchain of the gates
+        run: rustup toolchain install "$(python3 tools/gate.py versions rust)" --profile minimal --no-self-update
+      - name: The gate
+        run: python3 tools/gate.py stress --ci
+
   fresh:
     name: test with fresh seeds on ${{ matrix.system }}
     strategy:
