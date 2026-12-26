@@ -44,11 +44,13 @@ pub use real::{RealGaussian, RealInit, RealReset, RealSpace};
 
 /// The largest length of a genotype that a space accepts.
 ///
-/// A stress run of its own takes the value, with every other setting at its
-/// base: the table of limits says what that run is. The value holds alone. A
-/// population at its ceiling whose genotypes are also at this one passes every
-/// check, and needs more memory than a machine has: what two sizes need
-/// together is not bounded.
+/// A search over real vectors of this length, and every other setting small,
+/// was run through its first three generations on Linux, macOS and
+/// Windows, and ended within the 30 minutes and 8 GiB of memory that gefe
+/// allows such a run. The table of limits in the documentation of gefe
+/// records the runs. The value holds alone. A population at its ceiling whose
+/// genotypes are also at this one passes every check, and needs more memory
+/// than a machine has: what two sizes need together is not bounded.
 pub const MAX_GENOTYPE_LENGTH: usize = 1_048_576;
 
 /// The length of a space, where it is one that a space accepts.

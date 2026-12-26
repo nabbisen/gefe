@@ -15,8 +15,11 @@ mod tests;
 /// Every size in gefe has a limit, and a setting above it is refused where
 /// it is made: [`Objectives::new`] returns [`ConfigError::AboveCeiling`].
 ///
-/// A stress run of its own takes the value, with every other setting at its
-/// base: the table of limits says what that run is.
+/// A search with this number of objectives, and every other setting small,
+/// was run through its first three generations on Linux, macOS and
+/// Windows, and ended within the 30 minutes and 8 GiB of memory that gefe
+/// allows such a run. The table of limits in the documentation of gefe
+/// records the runs. The value holds alone.
 pub const MAX_OBJECTIVES: usize = 16;
 
 /// The ceiling as the number that an error carries.

@@ -11,8 +11,11 @@ mod tests;
 
 /// The largest size of a tournament.
 ///
-/// A stress run of its own takes the value, with every other setting at its
-/// base: the table of limits says what that run is.
+/// A search whose tournament is of this size, and every other setting small,
+/// was run through its first three generations on Linux, macOS and
+/// Windows, and ended within the 30 minutes and 8 GiB of memory that gefe
+/// allows such a run. The table of limits in the documentation of gefe
+/// records the runs. The value holds alone.
 pub const MAX_TOURNAMENT_SIZE: usize = 65_536;
 
 /// Tournament selection: draws as many ranks as its size says, each with the
