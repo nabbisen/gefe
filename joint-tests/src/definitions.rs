@@ -2,7 +2,8 @@
 //! "Joint tests, and the example".
 //!
 //! Between them they use every scheme, both rules for ties, every part of
-//! `gefe-ga`, both standard variations and an evaluator that gives faults.
+//! `gefe-ga`, both standard variations and an evaluator that gives a fault for
+//! about a quarter of the candidates.
 //! Each is small enough for the interpreter: a population of at most 32 and
 //! at most 20 generations.
 //!
@@ -170,19 +171,29 @@ pub(crate) fn bit_counting_under(ties: Ties) -> Definition<Vec<bool>> {
     )
 }
 
-/// The quadratic problem, in which a candidate whose first value is above 0
-/// is infeasible: a half of the search space.
-struct HalfAllowed;
+/// The quadratic problem, in which about a quarter of all candidates is
+/// infeasible: those for which the lowest two bits of the XOR of the bits of
+/// all their values are both clear.
+///
+/// The rule reads the whole candidate, and not where it lies in the space. A
+/// part of the space that is infeasible would not do: the search leaves it,
+/// and the faults with it. What share the pinned run has is held by a test in
+/// `determinism`.
+struct QuarterInfeasible;
 
-impl Evaluate<Vec<f64>> for HalfAllowed {
+impl Evaluate<Vec<f64>> for QuarterInfeasible {
     fn objectives(&self) -> Objectives {
         quadratic().objectives()
     }
 
     fn evaluate(&self, candidate: &Vec<f64>) -> Evaluation {
-        match candidate.first() {
-            Some(&first) if first > 0.0 => Err(Fault::Infeasible),
-            _ => quadratic().evaluate(candidate),
+        let mixed = candidate
+            .iter()
+            .fold(0, |mixed, value| mixed ^ value.to_bits());
+        if mixed.trailing_zeros() >= 2 {
+            Err(Fault::Infeasible)
+        } else {
+            quadratic().evaluate(candidate)
         }
     }
 }
@@ -193,7 +204,7 @@ pub(crate) fn faulty_evaluator() -> Definition<Vec<f64>> {
     definition(
         Config::new(32, Scheme::Generational { elites: 2 }, Ties::Older),
         0x0901_0008,
-        HalfAllowed,
+        QuarterInfeasible,
         space.initializer(),
         3,
         Cross::new(TwoPointCrossover, chance(0.9), mutate),

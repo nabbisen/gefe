@@ -1,24 +1,24 @@
-champion 556
-born 18
-parents 532 457
-genotype bfc73564b0b0bfc3 bfc8909678480047 3fddf496153a226e bfc1b9178d4a8f31 bfd804c32063f577 bfccb5b852c51fb0 bfdaf621f3fcf556 3fadb6146cd7ddc4 3fb502ac3eefb05a bfd7c6a18dc5f2be
-fitness 3fea63d8e2e19fa2
+champion 593
+born 19
+parents 501 565
+genotype 3fc153a6dcc30cdb 3fb51e259136a5a3 3fb31675fa6c7062 3fc7d96561c4311a bf90b581df3d6f00 bfc25fb341ca5bd4 bfd3eb4a34cce47c 3fcc86ff2ac2dcc8 bfb52f251397bc26 bfcb045567a3cae8
+fitness 3fd23088bd52d5c9
 generation 19
 direction minimize
 evaluations 602
 batch evaluated 30
-batch valid 29
-batch faults mapping 0 undefined 0 budget 0 limit 0 infeasible 1
-batch best 3feb34c85ed0466e
-population valid 31
-population distinct 31
-population best 3fea63d8e2e19fa2
-population median 3ff8ddfe68fe4e21
-population worst 4009643fe8d6adc4
-population mean 3ff970054683de61
-champion id 556
-champion fitness 3fea63d8e2e19fa2
-champion value 3fea63d8e2e19fa2
-improved false
-stagnant 1
+batch valid 22
+batch faults mapping 0 undefined 0 budget 0 limit 0 infeasible 8
+batch best 3fd23088bd52d5c9
+population valid 24
+population distinct 24
+population best 3fd23088bd52d5c9
+population median 3fe5e614bc062395
+population worst 3ffa408e25dea6e1
+population mean 3fe7c5e75d9eb638
+champion id 593
+champion fitness 3fd23088bd52d5c9
+champion value 3fd23088bd52d5c9
+improved true
+stagnant 0
 next batch 30

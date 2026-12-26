@@ -108,18 +108,23 @@ fn the_rule_for_ties_decides_something_in_the_run_that_is_pinned_with_it() {
     assert_ne!(newer, older);
 }
 
+// About a quarter of the candidates is infeasible, by the rule of the
+// evaluator. The run evaluates 602: 32, and then 30 in each generation beside
+// the two elites. A quarter of them is about 150, and the bounds leave more
+// than four standard deviations to each side.
 #[test]
 fn the_run_with_faults_has_them_and_has_valid_candidates() {
     let mut definition = definitions::faulty_evaluator();
+    let mut faults = 0;
+    let mut evaluated = 0;
     for generation in 0..=GENERATIONS {
         let report = step(definition.search.as_mut(), definition.evaluator.as_ref()).unwrap();
-        let faults = report.batch().faults().total();
-        // In generation 0, where every candidate is drawn from the whole
-        // space, a good part of the batch is infeasible, and a good part is
-        // not.
-        if generation == 0 {
-            assert!((8..=24).contains(&faults), "{faults} of 32");
-        }
-        assert!(report.batch().valid() > 0);
+        let batch = report.batch();
+        assert!(batch.faults().total() > 0, "generation {generation}");
+        assert!(batch.valid() > 0, "generation {generation}");
+        faults += batch.faults().total();
+        evaluated += batch.evaluated();
     }
+    assert_eq!(evaluated, 602);
+    assert!((100..=200).contains(&faults), "{faults} of {evaluated}");
 }
