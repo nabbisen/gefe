@@ -7,6 +7,9 @@
 //! at a chance of 0.9. Bit counting flips each bit with a chance of 1/64. The
 //! quadratic problem moves each value with a chance of 0.1 by a normal number
 //! times 0.01.
+//!
+//! The six tests are left out under the interpreter: each runs a search for
+//! many generations, which takes too long there.
 
 use gefe_core::{Evaluate, Individual, Probability, Search, Seed, StopReason, Ties};
 use gefe_engine::{Config, Cross, Engine, Limits, Scheme, Tournament};

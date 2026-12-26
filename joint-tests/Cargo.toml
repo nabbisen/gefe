@@ -17,8 +17,10 @@ gefe-core.workspace = true
 gefe-engine.workspace = true
 gefe-ga.workspace = true
 
-# The example is read by itself, and its test stands in its file. The line
-# `test = true` has its tests run with the others, also under the interpreter.
+# The example is read by itself, and its tests stand in its file. The line
+# `test = true` has them run with the others. The interpreter gate builds that
+# test program and lists its tests, and runs none of them: of this package it
+# runs the pinned runs alone.
 [[example]]
 name = "step"
 test = true
