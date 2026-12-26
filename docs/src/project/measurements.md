@@ -55,7 +55,9 @@ Stage S2 measured the generator and the square root ([Architecture](../design/ar
 | The square root of gefe | 7.1 ns | 5.6 ns | Faster |
 | The square root of the processor | 1.4 ns | 1.52 ns | 9 % slower |
 
-None is worse by more than half. **The bounded draw is the nearest to that line, and why it takes longer than in stage S2 is not known.** The programs of stage S2 are not in the repository, and its bound is not recorded, so the two cannot be compared like for like. Two guesses were tried and neither explains it: hiding the bound from the compiler once for a run, in the place of once for each draw, and building with link-time optimization, each left the time of a bounded draw at about 5.8 ns.
+None is worse by more than half. The bounded draw is the nearest to that line, and **the figure of stage S2 for it is no baseline.** It is the time of one loop of 20 million draws that ran once, without a warm-up, after the loop for the 64-bit values in the same program, on a machine under other load, with a bound of 1,000 that the compiler saw ([Architecture](../design/architecture.md#evidence), check 4). It gave 3.98 ns for a bounded draw and 4.16 ns for a 64-bit value. A bounded draw takes a 64-bit value first, and then multiplies and compares, so the figure is below the cost of a part of what it measures. The method of the bounded draw is the same today as then. **The baseline for a bounded draw is the first result here, 5.8 ns.**
+
+Neither of two guesses at the difference changed the time of a bounded draw, which stayed at about 5.8 ns: hiding the bound from the compiler once for a run, in the place of once for each draw, and building with link-time optimization. The review of these measurements also drew with the bound in sight of the compiler, as stage S2 had it: 5.78 ns, beside 5.84 ns for the draw as the benchmark makes it, in the same run.
 
 ## The output
 

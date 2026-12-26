@@ -17,7 +17,7 @@ A **ceiling** is the largest value of a setting that the code supports. A settin
 | Evaluations | Amount of work | At a check: before the first batch, and after each report, which counts the next batch in advance. A sum that does not fit counts as above the limit | 18,446,744,073,709,551,615 | The arithmetic: the range of 64 bits |
 | Stagnation | Amount of work | At a check: after each report | 4,294,967,295 | The arithmetic: the range of 32 bits |
 
-The checks of the limits on an amount of work are those of `Limits` in `gefe-engine`, which a caller asks: **a loop that does not ask is not held by them.** A limit of this kind has no default ceiling below the range of its type: no larger value can be written.
+The checks of the limits on an amount of work are those of `Limits` in `gefe-engine`, which a caller asks: **a loop that does not ask is not held by them.** Every `Limits` has a limit on the generations, because none is built without one, so a loop that asks one after each report does not go on for ever. A limit of this kind has no default ceiling below the range of its type: no larger value can be written.
 
 **Each ceiling holds alone. A run at two ceilings is not thereby supported.** A population at its ceiling whose genotypes are at the ceiling of their length passes every constructor, and needs more memory than any machine has. gefe does not bound what two sizes need together. That memory is bounded by settings and not capped is [entry 2 of the Residual Risks](../project/residual-risks.md#2-memory-is-not-capped).
 
