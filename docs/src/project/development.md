@@ -79,7 +79,7 @@ Each gate is a subcommand of `tools/gate.py`.
 | `rules` | The self-tests of the scripts, and then the checks of `tools/checks/` | With every push, on each platform; before a push |
 | `deny` | Advisories, licenses, sources and bans, with `cargo-deny` and `deny.toml` | With every push; before a push, when a manifest or the lock file changed |
 | `docs` | The tests of the tools of the documentation; the generated pages are up to date; the checks of the documentation; the book builds; the API documentation builds without a warning | With every push; before a push |
-| `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance | With every push to the main branch, on each platform, once its program exists |
+| `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance | With every push to the main branch, on each platform |
 | `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target, each test in a process of its own. With `--target=TARGET`, that target alone | With every push to the main branch |
 | `latest` | The tests with the newest stable compiler that is installed. A notice, and no gate | With every push to the main branch |
 | `mutants` | Mutation testing of the four crates. It passes only where no mutant was missed and none ran out of time | At the end of a milestone |
@@ -88,7 +88,7 @@ Each gate is a subcommand of `tools/gate.py`.
 
 "With every push" and "with every push to the main branch" are the two workflows of CI, below.
 
-A gate that runs a named set fails when a member of the set is missing. `stress` fails until the program of the stress runs exists, and `bench` until there is a benchmark program: a gate that ran nothing does not pass.
+A gate that runs a named set fails when a member of the set is missing. A gate that ran nothing does not pass.
 
 ### What runs in CI
 
@@ -97,7 +97,7 @@ Two workflows under `.github/workflows/` run the gates on the service of the rep
 | Workflow | Starts | Jobs |
 |---|---|---|
 | `push.yml` | With every push to any branch and every pull request; by hand | On each of the three platforms `lint`, `test`, `msrv` and `rules`, each as a job of its own. Once, on Linux: `fmt`, `nostd`, `deny`, `docs` |
-| `long.yml` | With every push to the main branch; by hand | On each of the three platforms `test --fresh`, as a job of its own. On Linux: `miri` in a job for each of its two targets, and `latest` once |
+| `long.yml` | With every push to the main branch; by hand | On each of the three platforms `test --fresh` and `stress`, each as a job of its own. On Linux: `miri` in a job for each of its two targets, and `latest` once |
 
 **What starts a job is what can change its result** ([ADR-0046](../adr/0046-what-starts-a-gate.md)). `push.yml` holds the gates that are short enough for every push to every branch. `long.yml` holds the long gates, which take from many minutes to hours: they run for every new state of the main branch, and not for every commit of a branch under work. For a branch that is not the main branch, `long.yml` is started by hand, on the page Actions of the repository, where the branch is chosen. Such a start runs the newest commit of that branch with the `long.yml` of that branch, so a branch that was cut before `long.yml` existed needs the main branch in it first. To run a commit once more, use "Re-run" on the page of its run. A pull request from a copy of the repository under another account runs `push.yml`, and its long gates run when it has reached the main branch. Nothing starts by the calendar: a week is no property of a gate. A long gate does not block a push, because nobody waits for it before the next one. It blocks a release: the candidate of a release is a commit whose run of `long.yml` passed.
 
@@ -117,7 +117,7 @@ The token of a run only reads the repository, and no workflow uses a secret. A p
 
 No job takes anything over from an earlier run: there is no cache. Cargo takes a built file for fresh by the times of the files, so a cache of built files could make a job report the build of another commit. A job builds from nothing, and what it reports is its commit.
 
-A workflow holds no job that cannot pass. `stress` has no program to run yet, so `long.yml` has no job of it: the three jobs come with the program, in the same change. `deny` runs in `push.yml` alone, because a second run on the same commit would say nothing new. For a look at the advisories without a push, `push.yml` is started by hand. A run of the advisories by the calendar comes with the first release, for the releases that are supported ([ADR-0046](../adr/0046-what-starts-a-gate.md)).
+A workflow holds no job that cannot pass. `deny` runs in `push.yml` alone, because a second run on the same commit would say nothing new. For a look at the advisories without a push, `push.yml` is started by hand. A run of the advisories by the calendar comes with the first release, for the releases that are supported ([ADR-0046](../adr/0046-what-starts-a-gate.md)).
 
 ### What holds for every gate
 
@@ -190,6 +190,15 @@ Mutation testing is paused like any other run, and its tool counts the time of a
 - The tool selects a mutant that deletes a field from a struct expression whatever names it is given, so a run that judges again judges those too. Its exclusions by name do not reach such a mutant either.
 - The gate fails where the tool finds no mutant, and where the workspace lacks one of the four crates.
 
+The stress runs and the benchmarks are started plainly, not through the guard:
+
+```sh
+python3 tools/gate.py stress
+python3 tools/gate.py bench
+```
+
+`stress` builds the program `stress` of `joint-tests` in a release build and runs it once for each of the five ceilings, each run as a process of its own, and prints the time and the peak of memory of each. A single ceiling is run by hand with `cargo run --release -p joint-tests --bin stress -- NAME`. `bench` builds every program of `benches` and runs each, and each prints a table and a line of JSON for each workload. No other heavy work should run while a measurement is taken.
+
 The temperature is read from the sensors that Linux shows under `/sys/class`. Where a system gives no reading of the temperature or of the load, the guard says so and applies its other rules. Any other long command can be run through it:
 
 ```sh
@@ -217,7 +226,7 @@ python3 tools/heavy.py --timing -- COMMAND ARGUMENT
 
 The check of the workflows does not look for what is forbidden. It holds lists of what is allowed, in `tools/checks/workflows.py`, and a key, a setting or a word that no list names is refused, also where it would be harmless. The service has many ways to run code or to hide a failure, and a list of them would never be complete.
 
-Each list holds what the two workflows use. A group of self-tests reads the two files as the check reads them, each by itself, and compares: an entry of a list that neither file uses fails it. A second group holds the two files to the table above, which the check cannot know: what starts each workflow; which gate runs on which platform, once there and as a job of its own, so that a gate which fails keeps no other from running, and the interpreter once for each of its targets; that the name of a job says its gate, its platform where the gate runs on each, and its target where it is a job of the interpreter; that only the notice may fail; that every job has a time limit; that the job of the interpreter outlasts the hour that its gate allows one test; and that no job calls the stress runs before their program exists. A workflow that needs more changes the list and the table in the same change.
+Each list holds what the two workflows use. A group of self-tests reads the two files as the check reads them, each by itself, and compares: an entry of a list that neither file uses fails it. A second group holds the two files to the table above, which the check cannot know: what starts each workflow; which gate runs on which platform, once there and as a job of its own, so that a gate which fails keeps no other from running, and the interpreter once for each of its targets; that the name of a job says its gate, its platform where the gate runs on each, and its target where it is a job of the interpreter; that only the notice may fail; that every job has a time limit; that the job of the interpreter outlasts the hour that its gate allows one test; and that the job of the stress runs outlasts what its gate allows its runs. A workflow that needs more changes the list and the table in the same change.
 
 - **Keys.** Of a workflow: `name`, `on`, `permissions`, `defaults`, `jobs`. Of a job: `name`, `runs-on`, `strategy`, `timeout-minutes`, `continue-on-error`, `steps`. Of a strategy: `fail-fast`, `matrix`. Of a step: either `uses` with `with`, or `run` with `name`. There is no `env`, no `if`, no `container`, and no shell or folder of a step. There is no `needs`: the service skips a job whose need failed, and a skipped job is not a failed one. A job says nothing of the token or of the shell; the workflow says both once.
 - **Events.** A push, a pull request, a start by hand without inputs: each as a key of `on`, with nothing below it, so the workflow starts for every branch. One filter is allowed, and it is how `long.yml` starts: below `push`, `branches` with `main` alone. Every other filter is refused, because a filter can leave every branch out, and a workflow that never starts fails nothing. The name of the main branch stands in the table `MAIN_ALONE` of the check. A schedule is no event of the list: no workflow starts by the calendar.
@@ -228,7 +237,7 @@ Each list holds what the two workflows use. A group of self-tests reads the two 
 - **Expressions.** `${{ matrix.NAME }}`, and nothing else.
 - **A matrix** is lists of plain values, without `include` and `exclude`, in a strategy with `fail-fast: false`: every job runs to its end. The check reads a line once for every value that the service will paste into it.
 - **A line of a step** is one command, without anything of the shell:
-  - `python3 tools/gate.py GATE --ci`, for a gate of the table above except `prepush`, `mutants` and `bench`, which are for a developer's machine, and `stress`, which no workflow calls before its program exists; `test` also takes `--fresh`, and `miri` is called with `--target=TARGET`, for one of its two targets;
+  - `python3 tools/gate.py GATE --ci`, for a gate of the table above except `prepush`, `mutants` and `bench`, which are for a developer's machine; `test` also takes `--fresh`, and `miri` is called with `--target=TARGET`, for one of its two targets;
   - `rustup toolchain install "$(python3 tools/gate.py versions NAME)"`, with `--profile minimal`, `--no-self-update`, `--component` for `clippy`, `rustfmt`, `miri` and `rust-src`, and `--target` for `thumbv7em-none-eabihf`;
   - `cargo install --locked NAME --version "$(python3 tools/gate.py versions NAME)"`, for `cargo-deny` or `mdbook`, with the same name twice and nothing else.
 

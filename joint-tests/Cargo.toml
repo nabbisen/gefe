@@ -12,7 +12,8 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[dev-dependencies]
+# The program of the stress runs uses them, and so do the tests.
+[dependencies]
 gefe-core.workspace = true
 gefe-engine.workspace = true
 gefe-ga.workspace = true

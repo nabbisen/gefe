@@ -15,7 +15,8 @@
 //! | `determinism` | A run gives the same however it is driven |
 //! | `fresh_pass` | The marker of the pass with fresh seeds |
 //!
-//! The example `step`, under `examples/`, drives a search by hand.
+//! The example `step`, under `examples/`, drives a search by hand. The program
+//! `stress`, under `src/bin/`, is the stress runs of the ceilings.
 
 #[cfg(test)]
 mod definitions;
