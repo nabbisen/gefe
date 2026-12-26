@@ -5,7 +5,7 @@ use std::ffi::OsString;
 
 use gefe_core::{Evaluate, Fitness};
 
-use super::{BASE, Ceiling, Quadratic, Settings, named, run, settings};
+use super::{BASE, Ceiling, Quadratic, Refusal, Settings, named, run, settings};
 
 fn arguments(names: &[&str]) -> Vec<OsString> {
     names.iter().map(OsString::from).collect()
@@ -73,6 +73,10 @@ fn each_run_sets_one_limit_to_its_ceiling_and_leaves_the_others_at_the_base() {
             tournament: 2,
             length: 10,
             objectives: 1,
+            bounds: (-5.0, 5.0),
+            crossover: 0.9,
+            mutation: 0.1,
+            sigma: 0.5,
         }
     );
 }
@@ -118,12 +122,36 @@ fn a_run_takes_each_of_its_settings() {
         .objectives,
         3
     );
-    // A tournament of another size chooses other parents.
-    let tournament = with(Settings {
-        tournament: 9,
-        ..BASE
-    });
-    assert_ne!(tournament, base);
+    // Each of the others ends the run with another champion: a tournament of
+    // another size chooses other parents, and the rest make other genotypes.
+    for other in [
+        Settings {
+            tournament: 9,
+            ..BASE
+        },
+        Settings {
+            bounds: (-1.0, 1.0),
+            ..BASE
+        },
+        Settings {
+            crossover: 0.0,
+            ..BASE
+        },
+        Settings {
+            mutation: 1.0,
+            ..BASE
+        },
+        Settings { sigma: 2.0, ..BASE },
+    ] {
+        assert_ne!(with(other), base, "{other:?}");
+    }
+}
+
+#[test]
+fn a_refusal_is_printed_as_its_message() {
+    let message = named(&arguments(&["nonsense"])).unwrap_err();
+    let printed = format!("{:?}", Refusal(message.clone().into()));
+    assert_eq!(printed, message);
 }
 
 #[test]

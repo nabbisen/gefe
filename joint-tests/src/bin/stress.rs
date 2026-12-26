@@ -18,6 +18,7 @@
 
 use std::error::Error;
 use std::ffi::OsString;
+use std::fmt;
 use std::io::{self, Write};
 
 use gefe_core::{
@@ -78,7 +79,7 @@ impl Ceiling {
 }
 
 /// The settings of a run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Settings {
     population: usize,
     /// The offspring of `Plus`. Without them the scheme is generational, with
@@ -87,6 +88,13 @@ struct Settings {
     tournament: usize,
     length: usize,
     objectives: usize,
+    /// The lower and the upper bound of each value of a genotype.
+    bounds: (f64, f64),
+    /// The chance of a one-point crossover.
+    crossover: f64,
+    /// The chance of a Gaussian mutation at each position, and its `sigma`.
+    mutation: f64,
+    sigma: f64,
 }
 
 const BASE: Settings = Settings {
@@ -95,6 +103,10 @@ const BASE: Settings = Settings {
     tournament: 2,
     length: 10,
     objectives: 1,
+    bounds: (-5.0, 5.0),
+    crossover: 0.9,
+    mutation: 0.1,
+    sigma: 0.5,
 };
 
 /// The base, with the one setting of `ceiling` at its ceiling.
@@ -186,9 +198,10 @@ struct Done {
 
 /// Builds the engine and drives it through generation [`LAST`].
 fn run(settings: Settings) -> Result<Done, Box<dyn Error>> {
-    let space = RealSpace::new(settings.length, -5.0, 5.0)?;
+    let (lower, upper) = settings.bounds;
+    let space = RealSpace::new(settings.length, lower, upper)?;
     let evaluator = Quadratic::new(settings.objectives)?;
-    let mutate = space.gaussian(Probability::new(0.1)?, 0.5)?;
+    let mutate = space.gaussian(Probability::new(settings.mutation)?, settings.sigma)?;
     let scheme = match settings.offspring {
         Some(offspring) => Scheme::Plus { offspring },
         None => Scheme::Generational { elites: 1 },
@@ -199,7 +212,11 @@ fn run(settings: Settings) -> Result<Done, Box<dyn Error>> {
         Seed(1),
         space.initializer(),
         Tournament::new(settings.tournament)?,
-        Cross::new(OnePointCrossover, Probability::new(0.9)?, mutate),
+        Cross::new(
+            OnePointCrossover,
+            Probability::new(settings.crossover)?,
+            mutate,
+        ),
     )?;
     let mut generations = 0;
     let mut evaluations = 0;
@@ -222,7 +239,23 @@ fn run(settings: Settings) -> Result<Done, Box<dyn Error>> {
     })
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+/// Why the program did not go through. `main` returns it, so the status is
+/// not 0, and Rust prints it with `Debug`: here that is the message alone, and
+/// not a string as it is written in code.
+struct Refusal(Box<dyn Error>);
+
+impl fmt::Debug for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+fn main() -> Result<(), Refusal> {
+    stress().map_err(Refusal)
+}
+
+/// Runs the ceiling that the arguments name, and prints what it did.
+fn stress() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
     let ceiling = named(&arguments)?;
     let done = run(settings(ceiling))?;
