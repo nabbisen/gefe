@@ -15,8 +15,8 @@ mod tests;
 /// Every size in gefe has a limit, and a setting above it is refused where
 /// it is made: [`Objectives::new`] returns [`ConfigError::AboveCeiling`].
 ///
-/// The value is provisional until the stress runs of the first milestone
-/// have set it.
+/// A stress run of its own takes the value, with every other setting at its
+/// base: the table of limits says what that run is.
 pub const MAX_OBJECTIVES: usize = 16;
 
 /// The ceiling as the number that an error carries.

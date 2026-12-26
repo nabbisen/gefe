@@ -12,10 +12,11 @@ mod tests;
 
 /// The largest population that an engine accepts.
 ///
-/// The value is provisional: a stress run of this milestone sets it. It
-/// holds alone. A population at this ceiling whose genotypes are also at the
-/// ceiling of their length passes every check, and needs more memory than a
-/// machine has: what two sizes need together is not bounded. The engine
+/// A stress run of its own takes the value, with every other setting at its
+/// base: the table of limits says what that run is. The value holds alone. A
+/// population at this ceiling whose genotypes are also at the ceiling of
+/// their length passes every check, and needs more memory than a machine
+/// has: what two sizes need together is not bounded. The engine
 /// itself holds one such product: for each child of a batch the identifiers
 /// of its parents, and a variation can ask for as many parents as the
 /// population has individuals.
@@ -23,7 +24,8 @@ pub const MAX_POPULATION: usize = 1_048_576;
 
 /// The largest number of offspring in one generation that an engine accepts.
 ///
-/// The value is provisional, and holds alone, as [`MAX_POPULATION`] does.
+/// A stress run of its own takes the value, and it holds alone, as
+/// [`MAX_POPULATION`] does.
 /// It is never below `MAX_POPULATION`: the offspring of
 /// [`Scheme::Generational`] are at most the population, and are held to this
 /// ceiling by that.

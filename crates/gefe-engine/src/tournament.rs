@@ -11,7 +11,8 @@ mod tests;
 
 /// The largest size of a tournament.
 ///
-/// The value is provisional: a stress run of this milestone sets it.
+/// A stress run of its own takes the value, with every other setting at its
+/// base: the table of limits says what that run is.
 pub const MAX_TOURNAMENT_SIZE: usize = 65_536;
 
 /// Tournament selection: draws as many ranks as its size says, each with the
