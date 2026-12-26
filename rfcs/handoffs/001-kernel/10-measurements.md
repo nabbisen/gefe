@@ -83,6 +83,7 @@ Threat TH-26. The macOS runner has less memory than the stress allowance names, 
 - A first result that is worse than the measurement of stage S2 by more than half is examined before the milestone is accepted. Report it, with what you found, and do not tune the benchmark.
 - A stress run on a shared runner varies in time. A run above its allowance is run once more, and one that is above it twice is a finding.
 - If a ceiling has to be lowered far below its provisional value, stop and ask before lowering it: the design of that limit may be wrong, and not its number.
+- The interpreter has little room left. With the pinned runs of unit 09, its two jobs stand at about 60 and 55 minutes at the pace of the slowest machine that was seen (the row of unit 09 in the README), against the mark of 90. The tests of this unit are small beside that: those of the harness, on given numbers. Where a test of this unit would run long under the interpreter, the request says so before the test is made smaller or left out there.
 
 ## Required evidence
 

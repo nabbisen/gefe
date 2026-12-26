@@ -43,7 +43,7 @@ As in the README. No code of the four crates is changed, with one exception: whe
 - **The known optima** (`// trace: GA-01 GA-02 VER-17`): under each of the three schemes, bit counting reaches 64 and the quadratic problem reaches its target, from the fixed seeds. The stop reason is `target_reached`. The expected values are properties of the problems, and the tests say so.
 - **The pinned runs** (`// trace: REP-02 REP-09 TH-30`): each definition against its file. The test labels the values as pinned: gefe made them, and they guard against change, not against a first mistake.
 - **The run with faults** has them in the stated share: a test counts the faults of the whole run, and those of each generation, against bounds that follow from the share.
-- **The text of a champion and of a report**, which the pinned files are made of, against text that is written by hand: from an individual and a report in which no two values are the same, so that a value in the place of another one fails the test; and for what a report does not have, and for a fault.
+- **The text of a champion and of a report**, which the pinned files are made of, against text that is written by hand: from an individual and a report in which no two values are the same, so that a value in the place of another one fails the test; and for what a report does not have. The text of a champion has no form for a fault: a champion is valid, and the function that writes it ends with a message where it is given an individual that is not.
 - **Deterministic** (`// trace: VER-19 INV-07 INV-08`):
   - a run twice gives the same text;
   - a run that is stopped after generation `n` equals a run with the generation limit `n`;
