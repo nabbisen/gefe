@@ -26,7 +26,7 @@ Changed: the values of the five public constants of the ceilings in `gefe-core`,
 
 ## What must not change
 
-As in the README. Apart from the constants of the ceilings, the four crates are not changed. No script under `tools/` is changed, but for the check of the workflows as item 5 says.
+As in the README. Apart from the constants of the ceilings and the documentation of each, the four crates are not changed. The documentation of a constant says what its stress run showed, and no longer that the value is provisional. No script under `tools/` is changed, but for the check of the workflows as item 5 says.
 
 ## Required implementation
 
@@ -43,14 +43,15 @@ As in the README. Apart from the constants of the ceilings, the four crates are 
 
 - **The stress runs**, one for each of the five ceilings, each as a process of its own, through `gate.py stress`: on the developer's machine through the guard, and on the three platforms through `long.yml`, started by hand on the branch of the unit.
 - **`stress` with a name that it does not know** ends with an error. `gate.py stress` fails when one of the five runs did not run, and when a run is above the stress allowance.
-- **The harness**: its median and its spread, on given numbers: an odd count, an even count, one time alone, and times that are equal.
+- **The harness**: its median and its spread, on given numbers: an odd count, an even count, one time alone, and times that are equal. And that it measures: a workload that sleeps for a stated time has times of at least that, in nanoseconds. No test bounds a time from above by a clock, because the guard may hold a run still.
+- **A workload runs what its name says**: each function of the platform on a value that tells the two apart; each workload of `math` with its function and with whose code it is, which decides the rounding; the evaluator of the engine's workload, which returns the first value.
 - **The benchmarks** through `gate.py bench`, through the guard. A run in which the temperature passed the threshold is void, and is repeated after cooling.
 - **Each ceiling again, at its final value** (`// trace: LIM-population` and the others): the tests of units 05, 07 and 08 that accept the ceiling and refuse one beyond pass with the constants as they now are.
 
 ## Required documentation
 
-- **`docs/src/reference/limits.md`, the table of limits**: for each of the eight limits its kind, its mechanism, its value, and what set it: the stress run with its time and its peak of memory on each platform, or the arithmetic. It says that each ceiling holds alone, and that a run at two ceilings is not thereby supported. It names entry 2 of the [Residual Risks](../../../docs/src/project/residual-risks.md).
-- **`docs/src/project/measurements.md`, the page of measurements**: each benchmark with its result, the commit, the date, and the machine it was taken on, described without a name that identifies it. The comparison with the measurements of stage S2 for the generator and the square root ([Architecture](../../../docs/src/design/architecture.md#evidence)).
+- **`docs/src/reference/limits.md`, the table of limits**: for each of the eight limits its kind, its mechanism, its value, and what set it: the stress run with its time and its peak of memory on each platform, or the arithmetic. It says that each ceiling holds alone, and that a run at two ceilings is not thereby supported. It says that a limit on an amount of work is held where a loop asks `Limits`, that a loop which does not ask is not held by it, and that every `Limits` has a limit on the generations, because none is built without one. It names entry 2 of the [Residual Risks](../../../docs/src/project/residual-risks.md).
+- **`docs/src/project/measurements.md`, the page of measurements**: each benchmark with its result, the commit, the date, and the machine it was taken on, described without a name that identifies it. The comparison with the measurements of stage S2 for the generator and the square root ([Architecture](../../../docs/src/design/architecture.md#evidence)), with what that page says of how stage S2 took a figure where the comparison rests on it.
 - In the page for contributors: how the benchmarks and the stress runs are started.
 
 ## Acceptance criteria
@@ -83,7 +84,7 @@ Threat TH-26. The macOS runner has less memory than the stress allowance names, 
 - A first result that is worse than the measurement of stage S2 by more than half is examined before the milestone is accepted. Report it, with what you found, and do not tune the benchmark.
 - A stress run on a shared runner varies in time. A run above its allowance is run once more, and one that is above it twice is a finding.
 - If a ceiling has to be lowered far below its provisional value, stop and ask before lowering it: the design of that limit may be wrong, and not its number.
-- The interpreter has little room left. With the pinned runs of unit 09, its two jobs stand at about 60 and 55 minutes at the pace of the slowest machine that was seen (the row of unit 09 in the README), against the mark of 90. The tests of this unit are small beside that: those of the harness, on given numbers. Where a test of this unit would run long under the interpreter, the request says so before the test is made smaller or left out there.
+- The interpreter runs no test of this unit: the gate `miri` runs the tests of the four crates and the pinned runs of `joint-tests`, and builds nothing of `benches`. It has little room left all the same. With the pinned runs of unit 09, its two jobs stand at about 60 and 55 minutes at the pace of the slowest machine that was seen (the row of unit 09 in the README), against the mark of 90, and the request names their three times as for every unit.
 
 ## Required evidence
 
