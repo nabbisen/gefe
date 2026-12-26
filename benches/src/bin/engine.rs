@@ -38,12 +38,17 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// The evaluator of the workload: the first value of a genotype, to be
+/// minimized. It is one read and no arithmetic, so the fitness values differ
+/// and the ranking sorts as it does in a search.
+fn evaluator() -> impl Evaluate<Vec<f64>> {
+    minimize(|values: &Vec<f64>| values[0])
+}
+
 /// Builds the engine and drives it, and returns the evaluations that it made.
 fn run(population: usize) -> Result<NonZeroU64, Box<dyn Error>> {
     let space = RealSpace::new(10, -5.0, 5.0)?;
-    // One read and no arithmetic, so the fitness values differ and the
-    // ranking sorts as it does in a search.
-    let evaluator = minimize(|values: &Vec<f64>| values[0]);
+    let evaluator = evaluator();
     let mutate = space.gaussian(Probability::new(0.1)?, 0.5)?;
     let mut engine = Engine::new(
         Config::new(population, Scheme::Generational { elites: 1 }, Ties::Older),

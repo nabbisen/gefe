@@ -1,7 +1,9 @@
 //! The median and the spread on numbers that are given, the rounding of the
-//! time of one operation, and what a report holds.
+//! time of one operation, that a time is read, and what a report holds.
 
 use std::num::NonZeroU64;
+use std::thread;
+use std::time::Duration;
 
 use super::{Measurement, RUNS, Spread, WARM_UP, Whose, measure, report, spread};
 
@@ -74,6 +76,23 @@ fn a_workload_is_warmed_up_and_then_timed() {
     assert_eq!(measured.operations.get(), calls);
     assert!(measured.spread.lowest <= measured.spread.median);
     assert!(measured.spread.median <= measured.spread.highest);
+}
+
+// A time has a lower bound that no machine can undercut: a sleep never ends
+// early. It has no upper bound, because a guard may hold a run still.
+#[test]
+fn a_time_is_read_in_nanoseconds() {
+    let pause = Duration::from_millis(2);
+    let measured = measure("w", Whose::Gefe, || {
+        thread::sleep(pause);
+        Ok::<_, ()>(NonZeroU64::MIN)
+    })
+    .unwrap();
+    assert!(
+        measured.spread.lowest >= pause.as_nanos(),
+        "{:?}",
+        measured.spread
+    );
 }
 
 #[test]

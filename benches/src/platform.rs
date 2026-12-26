@@ -3,6 +3,9 @@
 //! gefe never calls them: they differ between platforms. This module is the
 //! one that does, for the benchmarks alone.
 
+#[cfg(test)]
+mod tests;
+
 /// The square root of the platform.
 #[expect(
     clippy::disallowed_methods,
