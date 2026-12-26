@@ -11,6 +11,7 @@
 - [API and Functional Specifications]()
 - [Glossary](reference/glossary.md)
 - [Platforms](reference/platforms.md)
+- [Table of Limits](reference/limits.md)
 
 # Design
 
@@ -83,6 +84,7 @@
 - [Open Decisions](project/open-decisions.md)
 - [Implementation Plan](project/implementation-plan.md)
 - [Development](project/development.md)
+- [Measurements](project/measurements.md)
 - [Source Materials Review](project/source-materials.md)
 - [Initial Investigation](project/investigation.md)
   - [Project Inventory](project/inventory.md)
