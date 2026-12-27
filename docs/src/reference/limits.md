@@ -29,13 +29,13 @@ A value stays where its run ends within the **stress allowance**, 30 minutes and
 
 | Run | Linux | macOS | Windows |
 |---|---|---|---|
-| Population | 3.7 s, 0.55 GiB | 4.1 s, 0.62 GiB | 4.3 s, 0.49 GiB |
-| Offspring | 2.1 s, 0.35 GiB | 1.8 s, 0.32 GiB | 2.6 s, 0.35 GiB |
-| Size of a tournament | 0.4 s, 0.02 GiB | 0.3 s, under 0.01 GiB | 0.4 s, under 0.01 GiB |
-| Length of a genotype | 5.7 s, 1.60 GiB | 7.2 s, 1.61 GiB | 6.3 s, 1.61 GiB |
+| Population | 3.0 s, 0.55 GiB | 4.5 s, 0.54 GiB | 4.5 s, 0.49 GiB |
+| Offspring | 1.8 s, 0.35 GiB | 2.1 s, 0.32 GiB | 2.6 s, 0.35 GiB |
+| Size of a tournament | 0.2 s, 0.02 GiB | 0.3 s, under 0.01 GiB | 0.4 s, under 0.01 GiB |
+| Length of a genotype | 4.1 s, 1.60 GiB | 6.3 s, 1.59 GiB | 6.1 s, 1.61 GiB |
 | Number of objectives | under 0.1 s, 0.02 GiB | under 0.1 s, under 0.01 GiB | under 0.1 s, under 0.01 GiB |
 
-Taken with `python3 tools/gate.py stress --ci` on the commit `e5503c8`, on 2026-12-26, by [run 51927068256 of `long.yml`](https://github.com/nabbisen/gefe/actions/runs/51927068256), on `ubuntu-26.04`, `macos-26` and `windows-2025`. The same five runs on the machine of [Measurements](../project/measurements.md), through the guard, stayed within the allowance too.
+Taken with `python3 tools/gate.py stress --ci` on the commit `f88c399`, on 2026-12-27, by [run 52019311949 of `long.yml`](https://github.com/nabbisen/gefe/actions/runs/52019311949), on `ubuntu-26.04`, `macos-26` and `windows-2025`. The same five runs on the machine of [Measurements](../project/measurements.md), through the guard, stayed within the allowance too.
 
 On Linux a peak that is read is never below the peak of the script that started the program, which is some megabytes, so a small figure says little more than that the run is small.
 
