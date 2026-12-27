@@ -41,7 +41,7 @@ The tests of step 2. Each is a test of the design, and not of the mutant: it nam
 
 ## Required documentation
 
-In the page of measurements, a section "Mutation testing": the commit, the date and the duration of the last whole run; the numbers of mutants that were made, caught and not caught, and of those that could not be built or ran out of time; and the list of the mutants that survive, each with its place and its reason: those that change nothing, and apart from them those that only run without end.
+In the page of measurements, a section "Mutation testing": the commit, the date and the duration of the last whole run, the commit named as the README says of records; the numbers of mutants that were made, caught and not caught, and of those that could not be built or ran out of time; and the list of the mutants that survive, each with its place and its reason: those that change nothing, and apart from them those that only run without end.
 
 ## Acceptance criteria
 
