@@ -311,12 +311,19 @@ fn a_reference_to_a_part_is_a_part_and_does_the_same() {
     assert_eq!(crossed(&Halves), [1, 2, 7, 8]);
     assert_eq!(crossed(&Halves), crossed(Halves));
 
+    // The mutation writes a number below ten, so from 99 every write is
+    // seen: a reference that did nothing is told from one that mutates.
     fn mutated<M: Mutate<[u64]>>(mutate: M, seed: u64) -> Vec<u64> {
-        let mut genotype = std::vec![0, 0, 0, 0, 0, 0];
+        let mut genotype = std::vec![99; 6];
         mutate.mutate(&mut genotype, &mut stream_of(seed));
         genotype
     }
-    assert_eq!(mutated(&OnePosition, 5), mutated(OnePosition, 5));
+    assert_ne!(mutated(OnePosition, 5), [99; 6]);
+    // The type is written out where a reference is what is tried.
+    assert_eq!(
+        mutated::<&OnePosition>(&OnePosition, 5),
+        mutated(OnePosition, 5)
+    );
 
     fn varied<V: Vary<Vec<u64>>>(vary: V) -> (usize, Vec<u64>) {
         let parents = [std::vec![1, 2, 3], std::vec![10, 20, 30]];

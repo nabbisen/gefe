@@ -334,14 +334,20 @@ fn generations(engine: &mut Tested, definition: &Definition, last: u32) -> Vec<G
 /// The small loop of these tests: a run under limits, as the design
 /// describes it. It checks the first batch, and after each generation it
 /// checks the limits before it asks again.
+///
+/// Every run of these tests has a limit on its generations far below
+/// `TOO_MANY`. A run that is not stopped by then fails the test: without
+/// that bound, a limit that does not hold would be a test that does not end,
+/// and no test would have failed.
 fn run(
     engine: &mut Tested,
     definition: &Definition,
     limits: &Limits,
 ) -> Result<(Vec<GenerationReport>, StopReason), ConfigError> {
+    const TOO_MANY: u32 = 64;
     limits.check_first_batch(engine)?;
     let mut reports = Vec::new();
-    loop {
+    for _ in 0..TOO_MANY {
         let report = generation(engine, definition);
         let reason = limits.check(&report);
         reports.push(report);
@@ -349,6 +355,7 @@ fn run(
             return Ok((reports, reason));
         }
     }
+    panic!("the limits did not stop a run within {TOO_MANY} generations");
 }
 
 /// What can be observed of an engine without changing it.

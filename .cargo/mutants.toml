@@ -1,0 +1,121 @@
+# The mutants that no test is asked to catch, each with its reason (RFC 001,
+# "Testing and verification"). `gate.py mutants` passes only where the tool
+# missed none, so a mutant that survives has a test, or a line here.
+#
+# A line is a pattern of the name that the tool gives a mutant. It names the
+# file, the column, the change and the function, and leaves out the line, so
+# that it holds where code moves. Where the line of code itself is changed, a
+# pattern can stop meeting its mutant: the mutant is then left to the tests,
+# the gate fails, and the reason is read again. The page of measurements lists
+# the same mutants with the same reasons.
+
+# Mutants that change nothing: no test can tell them from the original.
+exclude_re = [
+    # `median` is given the values of fitnesses. A fitness holds no negative
+    # zero and no number that is not finite, so two values that compare as
+    # equal are the same bits: `<` and `<=` give the same number.
+    'gefe-core/src/report\.rs:\d+:40: replace < with <= in median$',
+    # `next_u64` joins two 32-bit words in different halves of 64 bits. No
+    # bit is set in both, so `|` and `^` give the same number.
+    'gefe-core/src/rng\.rs:\d+:24: replace \| with \^ in Rng::next_u64$',
+    # The first comparison of `below`, at column 30: where the low half
+    # equals the bound, the threshold is computed, and it is below the bound,
+    # so the loop that follows does not run. The result is the same.
+    'gefe-core/src/rng\.rs:\d+:30: replace < with <= in Rng::below$',
+
+    # The check of the floating-point environment. A test can't change the
+    # environment: that is outside the language, and needs `unsafe` or a
+    # foreign library. The decision is tested with given results, and the
+    # computations with the default environment (RFC 001, "Testing and
+    # verification", "What cannot be tested").
+    'gefe-math/src/float_environment\.rs:\d+:5: replace float_environment_is_default -> bool with true$',
+
+    # `ln` at the upper word 0x00100000, the smallest normal numbers. Taken as
+    # subnormal, the argument is scaled by 2^54 and 54 is taken from `k`,
+    # which gives the same reduced argument and the same `k`, bit for bit.
+    'gefe-math/src/ln\.rs:\d+:12: replace < with <= in ln$',
+    # The shortcut for exactly 1, at column 39. Without it, 1 takes the
+    # general path, and that gives positive zero too.
+    'gefe-math/src/ln\.rs:\d+:39: replace << with >> in ln$',
+    # The upper word, shifted to the upper 32 bits, and the lower word share
+    # no bit, so `|` and `^` give the same number.
+    'gefe-math/src/ln\.rs:\d+:32: replace \| with \^ in ln$',
+
+    # The mask of the exponent: the bit of the sign and the bits of the
+    # significand share no bit. A constant has no function in its name, so
+    # the line stands here.
+    'gefe-math/src/sqrt\.rs:69:35: replace \| with \^$',
+    # Positive infinity, whose bits are `EXP_MASK`, has returned before this
+    # comparison is reached, so `>` and `>=` meet the same arguments.
+    'gefe-math/src/sqrt\.rs:\d+:15: replace > with >= in sqrt$',
+    # The last lines of `sqrt` add `t` to the root `y`. `t` is zero, 2^-1022
+    # or -2^-1022, and `y` is at least 2^-537: rounded to nearest, `y + t`
+    # and `y - t` are `y`, whatever `tiny` is made of. The origin adds `t` to
+    # raise the flags of the floating-point environment, which Rust does not
+    # read. These five change `t`, or the sign of its addition.
+    'gefe-math/src/sqrt\.rs:\d+:26: replace == with != in sqrt$',
+    'gefe-math/src/sqrt\.rs:\d+:10: replace \|= with &= in sqrt$',
+    'gefe-math/src/sqrt\.rs:\d+:17: replace \^ with \| in sqrt$',
+    'gefe-math/src/sqrt\.rs:\d+:17: replace \^ with & in sqrt$',
+    'gefe-math/src/sqrt\.rs:\d+:7: replace \+ with - in sqrt$',
+    # The only call of `goldschmidt` with `final_set` has two rounds. In the
+    # second, `i + 1 < count` is false and `i + 1 > count` is false too, and
+    # in the first `i > 0` is false. Without `final_set`, the comparison is
+    # not reached.
+    'gefe-math/src/sqrt\.rs:\d+:42: replace < with > in goldschmidt$',
+
+    # Mutants that only run without end. All are of the generator. Two of its
+    # routines draw until a draw is accepted: `below`, and through it
+    # `index`, `pick`, `shuffle` and `choose`, which accepts at least one
+    # draw in two, and `normal`, about four in five. Neither has a bound, and
+    # the code needs none. With one of these changes the draws are never
+    # accepted, or so rarely that a test does not end. Under most of them
+    # other tests fail, and the program of the tests still waits for the ones
+    # that do not end, so the tool cannot count the mutant as caught.
+
+    # The stream gives one word for ever.
+    'gefe-core/src/rng\.rs:\d+:9: replace Rng::next_word -> u32 with [01]$',
+    'gefe-core/src/rng\.rs:\d+:23: replace \+= with \*= in Rng::next_word$',
+    'gefe-core/src/rng/block\.rs:\d+:5: replace block -> \[u32; WORDS\] with \[[01]; WORDS\]$',
+    # A block no longer mixes its words: they are the input with a fixed
+    # number added, and from one block to the next only the counter changes.
+    'gefe-core/src/rng/block\.rs:\d+:5: replace quarter_round -> \(u32, u32, u32, u32\) with \([01], [01], [01], [01]\)$',
+    # The counter does not enter a block: a stream repeats its first block.
+    'gefe-core/src/rng/block\.rs:\d+:5: replace halves -> \(u32, u32\) with \([01], [01]\)$',
+
+    # A 64-bit draw is 0 or 1, or has only the bits of its low word, so a
+    # number from 0 to 1 is below 2^-32 and `normal` accepts no pair.
+    'gefe-core/src/rng\.rs:\d+:9: replace Rng::next_u64 -> u64 with [01]$',
+    'gefe-core/src/rng\.rs:\d+:24: replace \| with & in Rng::next_u64$',
+    'gefe-core/src/rng\.rs:\d+:43: replace << with >> in Rng::next_u64$',
+
+    # `below` reads a low half of the product that is 0 or 1 whatever was
+    # drawn, so it draws again for ever where the threshold is above it.
+    'gefe-core/src/rng\.rs:\d+:5: replace two_halves -> \(u64, u64\) with \([01], [01]\)$',
+    'gefe-core/src/rng\.rs:\d+:5: replace low_half -> u64 with [01]$',
+    # `below` draws again while the low half is above the threshold, at column
+    # 37, which nearly every draw is.
+    'gefe-core/src/rng\.rs:\d+:37: replace < with > in Rng::below$',
+    # A draw that `below` repeats gives the draw divided by the bound, and not
+    # multiplied, which stays below the threshold for a large bound. The first
+    # draw has the same change at the same column, and is caught: so the line
+    # stands here.
+    'gefe-core/src/rng\.rs:328:55: replace \* with / in Rng::below$',
+
+    # `unit` gives one number, or numbers far above 1, so `normal` accepts no
+    # pair. With the shift to the left, its numbers reach up to 2048, and a
+    # pair is accepted about once in five million.
+    'gefe-core/src/rng\.rs:\d+:9: replace Rng::unit -> f64 with (0|1|-1)\.0$',
+    'gefe-core/src/rng\.rs:\d+:15: replace \* with [+/] in Rng::unit$',
+    'gefe-core/src/rng\.rs:\d+:37: replace >> with << in Rng::unit$',
+
+    # The pair of `normal`: a coordinate that is never below 1.
+    'gefe-core/src/rng\.rs:\d+:39: replace - with \+ in Rng::normal$',
+    'gefe-core/src/rng\.rs:\d+:25: replace \* with [+/] in Rng::normal$',
+    # The sum of the squares, with a square that is 1.
+    'gefe-core/src/rng\.rs:\d+:(23|31): replace \* with / in Rng::normal$',
+    # A pair is taken only where its sum of squares is 0 and below 1, below 0,
+    # or exactly 1.
+    'gefe-core/src/rng\.rs:\d+:18: replace > with (==|<) in Rng::normal$',
+    'gefe-core/src/rng\.rs:\d+:29: replace < with == in Rng::normal$',
+]
