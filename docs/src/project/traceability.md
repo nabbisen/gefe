@@ -173,11 +173,11 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS | — |
 | EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT | 2 |
 | EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-25, Q-45, Q-46 | M12 | — | — |
-| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-02 | M1 | DET | 5 |
+| EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md) | Q-02 | M1 | DET | 5 |
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET | — |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
-| EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M2 | DET | — |
-| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08, Q-47 | M2 | DET, PBT | — |
+| EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md) | D-08 | M2 | DET | — |
+| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md) | D-08, Q-47 | M2 | DET, PBT | — |
 
 ### SR: Symbolic regression
 
@@ -230,14 +230,14 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 |---|---|---|---|---|---|---|---|---|
 | REP-01 | Reproducibility | T0, T3, T6 | S2 | [0006](../adr/0006-random-numbers.md), [0017](../adr/0017-artifacts-and-persistence.md) | D-03 | M1+ | DET | 8 |
 | REP-02 | Same seed, same run | A1§1 | S2 | [0006](../adr/0006-random-numbers.md) | D-03 | M1 | DET, PBT | 15 |
-| REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03 | M1 | STA, INS | 12 |
+| REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md), [0043](../adr/0043-root-keys-and-purposes.md), [0047](../adr/0047-the-check-sample.md) | Q-03 | M1 | STA, INS | 12 |
 | REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA | 2 |
 | REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET | — |
 | REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET | — |
 | REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
 | REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md) | D-03 | M1+ | DOC, DET | 8 |
-| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03 | M1+ | DET | 35 |
+| REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md), [0043](../adr/0043-root-keys-and-purposes.md), [0047](../adr/0047-the-check-sample.md) | Q-03 | M1+ | DET | 35 |
 | REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03, Q-16 | M1 | DET | 11 |
 | REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
 | REP-13 | No hidden inputs | — | S2 | [0006](../adr/0006-random-numbers.md), [0007](../adr/0007-fitness-and-ordering.md), [0009](../adr/0009-numerics.md), [0029](../adr/0029-code-policies.md) | Q-03 | M1+ | DET, INS | 1 |
@@ -714,7 +714,7 @@ The reverse of the Decisions column: how many requirements depend on each decisi
 | Q-44 | Open (before the RFC of M3) | 1 | GRD-04 |
 | Q-45 | Open (before the RFC of M12) | 2 | EVL-06, JOB-08 |
 | Q-46 | Open (before the RFC of M3) | 2 | EVL-06, JOB-08 |
-| Q-47 | Open (before the RFC of M2) | 1 | EVL-11 |
+| Q-47 | Answered: [0047](../adr/0047-the-check-sample.md) | 1 | EVL-11 |
 
 D-01 and D-02 concern every row. D-07, D-11, D-12, D-14, Q-01 and Q-38 are not tied to single rows.
 

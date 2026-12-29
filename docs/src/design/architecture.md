@@ -146,7 +146,7 @@ definition + seed
    artifact (gefe-artifact) ---> summary (gefe-report)
 ```
 
-1. A run starts from a definition and a seed. Every random choice in it draws from a stream that is derived from the seed, the generation and the slot of the individual concerned.
+1. A run starts from a definition and a seed. Every random choice in it draws from a stream that is derived from the seed, the generation and the slot of the individual concerned; the choice of the candidate that a driver evaluates a second time, from the seed and the generation ([ADR-0047](../adr/0047-the-check-sample.md)).
 2. The engine proposes a batch of genotypes. The driver maps and evaluates them; a candidate that fails is invalid and counted, and the run goes on.
 3. The engine is told the evaluations, offers every evaluated individual to its collector, forms the next population by its scheme, and returns a report.
 4. The driver checks the stop rules that the run counts itself, and the two that come from outside: the clock and a stop request.

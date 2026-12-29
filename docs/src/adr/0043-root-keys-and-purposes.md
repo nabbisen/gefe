@@ -5,6 +5,7 @@
 - **Decision owner:** Architect
 - **Requirements:** REP-03, REP-10, REP-11
 - **Supersedes in part:** [ADR-0006](0006-random-numbers.md): points 3 and 4 of "Seed, keys and streams", as far as they hold for a root key. A root key has no child by a number and no stream
+- **Superseded in part by:** [ADR-0047](0047-the-check-sample.md): a seventh purpose, of the check sample, with the label 7
 - **Related:** [ADR-0006](0006-random-numbers.md), [ADR-0041](0041-architect-builds-the-foundation.md); [Core Model](../design/core-model.md#random-streams); [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)
 
 ## Context

@@ -52,7 +52,7 @@ impl RootKey {
 }
 
 /// What a key below a root key is for. Not exhaustive.
-pub enum Purpose { Initialization, Variation, DataSplit, Caller, DomainPoints, TestVectors }
+pub enum Purpose { Initialization, Variation, DataSplit, Caller, DomainPoints, TestVectors, CheckSample }
 
 pub struct Key { /* 256 bits */ }
 
@@ -113,7 +113,7 @@ No routine panics. A draw from an empty range cannot be written, because the bou
 
 ### Who draws from which stream
 
-A seed has one root key, and so has the identity of a candidate. A stream of a search is derived from a root key by purpose, then by generation, then by slot: `root.for_purpose(purpose).derive(generation).derive(slot).stream()`. The other streams are derived by purpose alone: `root.for_purpose(purpose).stream()`.
+A seed has one root key, and so has the identity of a candidate. A stream of a search is derived from a root key by purpose, then by generation, then by slot: `root.for_purpose(purpose).derive(generation).derive(slot).stream()`. The stream of a check sample is derived by purpose and by generation, by a driver and not by the search ([ADR-0047](../adr/0047-the-check-sample.md)). The other streams are derived by purpose alone: `root.for_purpose(purpose).stream()`.
 
 | Purpose | Label | Root key of | Below the purpose | Used for |
 |---|---:|---|---|---|
@@ -123,6 +123,7 @@ A seed has one root key, and so has the identity of a candidate. A stream of a s
 | The caller's own use | 4 | The seed of the run | Whatever the caller derives | Anything a user's code needs that is not one of the above |
 | Domain points | 5 | The identity of a candidate | — | The points at which gates check a declared domain, and then those on the margin around it ([ADR-0024](../adr/0024-validation-gates.md)) |
 | Test vectors | 6 | The identity of a candidate | — | The inputs of the test vectors of a bundle ([ADR-0027](../adr/0027-handoff.md)) |
+| Check sample | 7 | The seed of the run | Generation | Choosing the candidate of a batch that a driver of the library evaluates a second time ([ADR-0047](../adr/0047-the-check-sample.md)). Built with the drivers |
 
 Nothing in the table mentions a thread.
 
@@ -232,6 +233,9 @@ pub trait Mapping<G: ?Sized> {
 pub trait Evaluate<T: ?Sized> {
     fn objectives(&self) -> Objectives;
     fn evaluate(&self, candidate: &T) -> Evaluation;
+    /// The fault that this evaluator gives a candidate by itself, without
+    /// reaching the evaluator that it stands in front of, if it does.
+    fn fault_in_front(&self, candidate: &T) -> Option<Fault> { None }
 }
 
 pub trait Select {
@@ -303,7 +307,7 @@ Contracts that the types do not express, and that property tests check for every
 |---|---|
 | `Init`, `Crossover`, `Mutate`, `Vary` | The result satisfies the invariants of its type, and the limits and the search space of its representation. The result depends only on the part itself, which does not change, on the arguments, and on what is drawn from `rng` |
 | `Mapping` | Deterministic. Does not panic for any genotype that satisfies its invariants |
-| `Evaluate` | Deterministic: the same candidate gives the same evaluation, on every call, on every thread and in every process. `objectives()` returns the same list every time. An evaluator that needs randomness derives it from the candidate. The two drivers of the library check a part of this contract in every run, by evaluating a sample of candidates twice ([Execution](execution.md#the-loop)) |
+| `Evaluate` | Deterministic: the same candidate gives the same evaluation, on every call, on every thread and in every process. `objectives()` returns the same list every time. An evaluator that needs randomness derives it from the candidate. The two drivers of the library check a part of this contract in every run, by evaluating a sample of candidates twice ([Execution](execution.md#the-loop)). `fault_in_front` is deterministic too, and it is no early exit: a driver evaluates every candidate of a batch. A candidate for which it names a fault has that fault as its evaluation, and whatever holds an evaluator passes that call on, as the forms for a reference and for a box do. It is built with the drivers ([ADR-0047](../adr/0047-the-check-sample.md)) |
 | `Select` | The result depends only on the part itself, which does not change, on the arguments, and on what is drawn from `rng` |
 | `Collect` | What it keeps is bounded by a rule that it states, and depends only on the individuals it was offered and their order |
 
@@ -312,7 +316,7 @@ Helpers in `gefe-core`:
 | Helper | What it is |
 |---|---|
 | `minimize(f)`, `maximize(f)` | An evaluator with one objective, from a function that returns a number: a `OneObjective<F>`. A result that is not finite is the fault `undefined` |
-| `Mapped { mapping, evaluator }` | An evaluator of genotypes, from a mapping and an evaluator of its phenotype. A failed mapping is the candidate's fault |
+| `Mapped { mapping, evaluator }` | An evaluator of genotypes, from a mapping and an evaluator of its phenotype. A failed mapping is the candidate's fault, and `fault_in_front` names it, or what the evaluator behind names for the phenotype ([ADR-0047](../adr/0047-the-check-sample.md)) |
 | `()` as a collector | Keeps nothing |
 | Implementations for references | Each trait is implemented for a reference to an implementor, so parts can be shared without being moved |
 | Implementations for boxes | Each trait is implemented for a `Box` of an implementor, so a part that is chosen at run time, such as a `Box<dyn Select>`, is a part |
@@ -361,6 +365,9 @@ pub trait Search {
 
     fn objectives(&self) -> &Objectives;
 
+    /// The seed of the run: the one that this search was built with.
+    fn seed(&self) -> Seed;
+
     /// The genotypes that await evaluation.
     fn ask(&mut self) -> &[Self::Genotype];
 
@@ -391,9 +398,10 @@ Rules of the protocol:
 3. Nothing but a successful `tell` changes what `population`, `champion` and `generation` return.
 4. Generations are numbered from 0, and generation 0 is the initial population. How far a search has come is always given as the number of its last completed generation, never as a count of generations. The number has 32 bits. When the generation with the largest number is completed, the search has no further one: `ask` returns an empty batch, and `tell` is refused and changes nothing. A search of a caller's own that ends earlier, by its own plan, does the same. The report of the last generation has a next batch of 0, and that is the sign of it. A run ends there: with the stop reason `search_ended`, or with `target_reached` where the target was reached in that generation.
 5. A search is given its objectives when it is built, and an evaluator declares its own. The safe way to build a search is from the objectives that its evaluator states. `step`, and every driver, compares the two before anything is evaluated, and refuses a difference.
-6. `step` calls the evaluator once for each candidate that is evaluated, and makes no check evaluation. The checks that the drivers of the library make on an evaluator are then the caller's, and the documentation of `step` says so ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
+6. `step` calls the evaluator once for each candidate of a batch, and makes no check evaluation. The checks that the drivers of the library make on an evaluator are then the caller's, and the documentation of `step` says so ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)).
 7. Every individual of the population, and the champion, is a candidate of a batch of this search, with the evaluation that it was told. The champion has the fitness of the best valid candidate so far. A search that takes in individuals which were evaluated elsewhere is outside this protocol.
 8. A check inside a search that fails is the error `BrokenInvariant`, and never a value that looks right. `tell` returns it. `ask` has no error: a search that meets it there returns an empty batch, and its next `tell` returns the error, as does every `tell` after it ([ADR-0008](../adr/0008-faults-and-errors.md)). A search that has returned this error is broken, which is the one case in which an error of `tell` does not leave it as it was: it asks for nothing more, and `ask` returns an empty batch from then on.
+9. A search names the seed that it was built with, and the same one for as long as it lives. Every search has one, also a search that draws nothing. A driver of the library draws the sample of its second check from it, and no driver takes a seed from its caller ([ADR-0047](../adr/0047-the-check-sample.md)). `fault_in_front` and `seed` are built with the drivers: the kernel as it stands has neither.
 
 ## The generation report
 

@@ -166,7 +166,7 @@ On 2026-12-15 the owner decided that the reports come in the release that brings
 | Risk | What changed | What remains |
 |---|---|---|
 | R-17 | Seven phases in the place of eight. Phase 5 holds four milestones, three of them large, as the one exception to the rule of three | Phase 5 is the longest stretch between two releases, and shows the most at once. Each of its milestones is accepted by itself |
-| R-31 | The same nine milestones start by reading their design against working code. The design of the reports is needed earlier, before the RFC of M10 (Q-42) | Six points of the design are open: Q-42 to Q-47 |
+| R-31 | The same nine milestones start by reading their design against working code. The design of the reports is needed earlier, before the RFC of M10 (Q-42) | Six points of the design were open: Q-42 to Q-47. Q-47 is answered since 2026-12-30 ([ADR-0047](../adr/0047-the-check-sample.md)), and five are open |
 | R-35 | Governed jobs reach users one milestone later than before, because their release waits for the reports | No pace is known, so nothing is claimed about how long that is |
 | R-36 | Six releases before the viewer in the place of seven, and so one version line fewer. Every job has a release of its own line that makes every view of it | What a report can show for a result file of an earlier line is open (Q-42) |
 

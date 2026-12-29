@@ -25,6 +25,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Ceiling | The largest value of a limit that the code supports. No setting and no policy goes above it |
 | Champion | The best valid individual a run has seen, by the order of the run. There is none until a valid individual has been seen |
 | Check evaluation | A call to an evaluator that gefe makes to check it, and not for the search: for an answer that the caller stated, or a second time for a candidate. Counted by itself, and stated in every result |
+| Check sample | The candidates of a batch that a driver of the library evaluates a second time: a fixed, small number at most in the first batch of a run, and one or none in each later batch |
 | Collector | A part of the engine that is offered every evaluated individual and keeps some of them, within a bound that it states |
 | Complexity | Of an expression: the number of operations, inputs and constants in it when written out in full. A shared part counts each time it is used |
 | Condition | A structured part of a conditional adoption: where the rule applies, what it gives elsewhere, and the date to review by |
@@ -49,6 +50,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Exact | Of a simplification rule: its result is the same as its input on every row |
 | Experiment | A run started by the experiment command |
 | Fault | Why one candidate has no fitness. The run goes on |
+| Fault in front | The fault that an evaluator gives a candidate by itself, without reaching the evaluator that it holds: for a genotype without a phenotype, or for one outside its space. A candidate with one is not taken for the check sample |
 | File digest | The SHA-256 digest of the bytes of a file |
 | Fitness | How good a candidate is: one finite number for each objective, checked when it is made |
 | Front | Candidates of which none is better than another in every respect. In symbolic regression: a measure of error against complexity |

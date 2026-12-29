@@ -2,7 +2,7 @@
 
 This is gefe's development plan: where the project stands, what comes next, and in what order. The architect maintains it and the owner authorizes it. An item marked **Proposed** does not yet have the owner's authorization.
 
-Last updated: 2026-12-29.
+Last updated: 2026-12-30.
 
 ## Current position
 
@@ -10,7 +10,7 @@ gefe has left its startup phase, and its first milestone is built. No release ex
 
 **Now:** between the milestones M1 and M2. **M1, Kernel, ended on 2026-12-29.** [RFC 001](rfcs/done/001-kernel.md), its program design, is implemented and has the outcome of the milestone: what was delivered, the deviations, the debt, the limits, the evidence and the reviews. Every criterion is met, the outcome names the commits that show it, and nothing is released by it. Its [handoff](rfcs/handoffs/001-kernel/README.md) holds the outcome of each review. On 2026-12-15 the owner gave the word to start, and decided that the architect builds this first foundation in the place of the development team. Units 01 to 07 were built so, each read by a second reviewer who did not build it ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)), and are on the main branch: the workspace with its gates, hosted CI, and the crates `gefe-math`, `gefe-core` and `gefe-engine`. On 2026-12-22 the owner handed the remaining units, 08 to 11, to the development team, and the architect reviews each. Unit 08, the crate `gefe-ga`, is on the main branch since 2026-12-24, unit 09, the joint tests with the pinned runs and the example, since 2026-12-26, and unit 10, the first measurements and the stress runs of the five ceilings, since 2026-12-27: no ceiling was lowered. Unit 11, mutation testing of the four crates, is on the main branch since 2026-12-29: no mutant is left that a test misses, 69 are named with the reason why no test is asked for them, and no code of the crates changed. So every unit is on the main branch. The five changes that the architect owed before the outcome, to three gates and to one page, are on the main branch since 2026-12-29, and the handoff lists them. The owner authorized the use of hosted CI on 2026-12-15; it runs on Linux, macOS and Windows, and since the owner's decision of 2026-12-20 no gate starts by the calendar ([ADR-0046](docs/src/adr/0046-what-starts-a-gate.md)).
 
-**Next:** the answer to question Q-47, by an ADR, and then the RFC of M2, Library, with its handoff. Work on M2 starts on the owner's word. The review at the end of M1 is under "Development plan" below.
+Question Q-47, on what the second check of an evaluator needs, is answered since 2026-12-30 ([ADR-0047](docs/src/adr/0047-the-check-sample.md)); four points of that record touch what the owner decided, and it lists them for the owner. **Next:** the RFC of M2, Library, with its handoff. Work on M2 starts on the owner's word. The review at the end of M1 is under "Development plan" below.
 
 ## Startup phase
 
@@ -47,7 +47,7 @@ A phase is the work up to one release. It is cut so that what is costly to chang
 
 | Phase | First shows | At its end, one can | Needs before it starts | Release |
 |---|---|---|---|---|
-| 1. GA from Rust | The Rust API | Run a seeded, bounded genetic algorithm from Rust, alike on Linux, macOS and Windows, with gefe's checks on one's own fitness function | The owner's word that work may start. The answer to Q-47, before its second milestone | 0.1.0 |
+| 1. GA from Rust | The Rust API | Run a seeded, bounded genetic algorithm from Rust, alike on Linux, macOS and Windows, with gefe's checks on one's own fitness function | The owner's word that work may start. The answer to Q-47, before its second milestone: given on 2026-12-30 | 0.1.0 |
 | 2. Experiments from the command line | The result format, and a command | Run a bundled sample with one command, read its summary, keep its result, and repeat it | The answers to Q-44 and Q-46 | 0.2.0 |
 | 3. Tree GP and symbolic regression | The text form of an expression, and the reading of a data file | Fit a formula to data, from Rust and from the command line, and see which checks each candidate passed | — | 0.3.0 |
 | 4. More GP representations | The format of a grammar | Search with each of the four GP forms | — | 0.4.0 |
@@ -62,7 +62,7 @@ The first cut had five phases. Its first phase is now two, so that the first rel
 | Phase | Milestone | Afterwards, one can | Size | State |
 |---|---|---|---|---|
 | 1. GA from Rust | M1 Kernel | Run a genetic algorithm from Rust, one generation at a time, and get the same run from the same seed on every platform | Large | Done on 2026-12-29, and unreleased. [RFC 001](rfcs/done/001-kernel.md) has the outcome |
-| | M2 Library | Start a search in a few lines, run it to a stop on one thread or several, limit its time and stop it from outside | Medium | Planned. Next: its RFC is written after the answer to Q-47 |
+| | M2 Library | Start a search in a few lines, run it to a stop on one thread or several, limit its time and stop it from outside | Medium | Planned. Next: its RFC, now that Q-47 is answered |
 | 2. Experiments from the command line | M3 Results and the experiment command | Run a bundled GA sample with one command, read its summary, keep its result file, and repeat it | Large | Planned |
 | 3. Tree GP and symbolic regression | M4 Expression language | Build, evaluate, print, read and normalize expressions, with a cost that is known beforehand | Large | Planned |
 | | M5 Tree GP and symbolic regression | Fit a formula to data in memory from Rust, and get a front of candidates | Large | Planned |
@@ -94,7 +94,7 @@ Made by the architect on 2026-12-29, of the six things that the review at the en
 - **Open debt.** Nine items, listed under "RFCs" below. Four are resolved with M2, one of them before its first unit adds tests under the interpreter: on the slowest machine that was seen a job of the interpreter takes about an hour, and its mark is 90 minutes. **Proposed:** the RFC of M2 takes these four into its units.
 - **Results of the tests.** The gates of a push and the long gates pass on the commit `f6e7b75`, on each of the three platforms. Mutation testing misses none of the 852 mutants that it tests there, and 69 are left out, each with its reason. The measurements are those of the commit `f88c399`. No defect is known in the four crates.
 - **Security risks.** M1 builds no reader, no file and no command. The twelve entries of the ledger stand as the owner accepted them, and none changed its state. The policy for reporting vulnerabilities is not in the repository yet, and is due before release 0.1.0 (D-11).
-- **Decisions on record.** M1 added six records, ADR-0041 to ADR-0046, and no accepted record was rewritten after it had reached the main branch. Question Q-47 is the next to be answered, by an ADR, before the RFC of M2.
+- **Decisions on record.** M1 added six records, ADR-0041 to ADR-0046, and no accepted record was rewritten after it had reached the main branch. Question Q-47 was the next to be answered, before the RFC of M2, and [ADR-0047](docs/src/adr/0047-the-check-sample.md) answers it since 2026-12-30.
 - **The milestones ahead.** Nothing that M1 showed speaks for another order: M2 follows. Three things are carried into it. M2 brings threads and time limits, which meet the interpreter and the guard for heavy runs, so the gates are expected to change again, each change read by a second reviewer before the main branch. The service has few machines for macOS, and a push to the main branch asks for 25 jobs: few pushes, and none in a burst. One machine does the heavy runs beside other work, and a whole run of mutation testing took eight hours there and then three, half of that time or more paused: the release review of phase 1, which runs it on the whole code again, is planned with that time.
 
 What the plan leaves out, and where each part would go, is in [Deferred Functionality](docs/src/design/deferred.md) and in the backlog rows of the [Requirements](docs/src/project/requirements.md).
@@ -139,7 +139,7 @@ Four entries are for a time, and each comes back to the owner at a stated point:
 
 One RFC for each milestone, with the milestone's title, and one handoff for it with a file for each unit of work ([ADR-0035](docs/src/adr/0035-rfcs-handoffs-and-reviews.md)). An RFC is written one milestone ahead: the RFC of M1 when the plan is authorized, each later one while the milestone before it is under review. Work on a milestone starts on the owner's word, when its handoff is ready. Numbers are given when an RFC is written, so the planned RFCs are listed here by milestone, and in the [RFC index](rfcs/README.md) by number once they exist.
 
-Eight questions of the design are open. Six are answered by an ADR before the RFC that needs it is written: what the second check of an evaluator needs of a driver (Q-47), before M2; what a validation record names when no job made it (Q-44) and what isolated evaluation needs of the formats (Q-46), before M3; bundled problems in a job (Q-43), before M8; reports (Q-42), before M10; evaluation in a worker process (Q-45), before M12. Two belong to work that is not planned in detail: the design of the viewer (Q-40) and external listeners (Q-41).
+Seven questions of the design are open. Five are answered by an ADR before the RFC that needs it is written: what a validation record names when no job made it (Q-44) and what isolated evaluation needs of the formats (Q-46), before M3; bundled problems in a job (Q-43), before M8; reports (Q-42), before M10; evaluation in a worker process (Q-45), before M12. Two belong to work that is not planned in detail: the design of the viewer (Q-40) and external listeners (Q-41).
 
 | RFC | Milestone | State |
 |---|---|---|
@@ -188,6 +188,7 @@ What comes back to the owner next, as far as it is known:
 | The release before which the review from outside is needed (D-14) | At each release review from phase 5 on |
 | Reserving the names on a package registry (D-07) | When the first crate exists, which is now: the four crates of M1 are on the main branch. The project publishes nothing without the owner's word |
 | Whether the roadmap gets dates | Proposed in the review at the end of M1: at the end of M2 |
+| Four points of [ADR-0047](docs/src/adr/0047-the-check-sample.md), where it touches the owner's record on the checks of an evaluator or a criterion of M2: the reading of the criterion on the two counts; "for whatever reason", and a line for the list of what the checks do not find; "from the seed"; and the sentence of a summary | Put on 2026-12-30, with the report on that record. None holds up the RFC of M2, which carries the first as the wording of its criterion |
 | The policy for reporting vulnerabilities (D-11) | Before release 0.1.0 |
 | Publishing on a package registry | Asked for by itself, at the review of the first release |
 
