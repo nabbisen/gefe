@@ -186,7 +186,7 @@ Mutation testing is paused like any other run, and its tool counts the time of a
 
 - "out of time in a run that the guard did not pause": the mutant runs without end, or for longer than the limit. It is examined.
 - "not judged": the guard paused each of the three runs. Nothing is known of the mutant, and the gate is run again when the machine is cooler.
-- The record of the first run is in `target/mutants.out`. Each run that judges again has its own, `target/mutants-again/1` to `3`, and a new call of the gate removes them. One call of the gate at a time in one copy of the repository.
+- The record of the first run is in `target/mutants.out`. Each run that judges again has its own, `target/mutants-again/1` to `3`, and a new call of the gate removes them. One call of the gate at a time in one copy of the repository: a call holds `target/mutants.lock` from its start to its end, and a second call is refused at once, before it removes anything.
 - The tool selects a mutant that deletes a field from a struct expression whatever names it is given, so a run that judges again judges those too. Its exclusions by name do not reach such a mutant either.
 - The gate fails where the tool finds no mutant, and where the workspace lacks one of the four crates.
 - **The tool builds in `target/mutants-build`, and nowhere else.** It builds its copy of the tree, with a mutant in it, and in the folder of the other gates Cargo would take such a build for the build of the working copy. The gate empties that folder before each run of the tool, so each run builds from nothing.

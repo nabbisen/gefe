@@ -92,11 +92,13 @@ JUDGED_AGAIN = 3
 # the other gates Cargo took such a build for the build of the working copy, whose sources are
 # older, and the next gate tested a mutant (RFC 001, "Testing and verification").
 MUTANTS_BUILD = pathlib.PurePosixPath("target/mutants-build")
+# What a call of the gate `mutants` holds from its start to its end.
+MUTANTS_LOCK = pathlib.PurePosixPath("target/mutants.lock")
 # The configuration of the tool, and its one line that states how many mutants its patterns
 # leave out. A pattern names no line of code, so it can meet a mutant that nobody examined:
 # the gate counts what is left out, and fails at another number than this one.
 MUTANTS_SETTINGS = pathlib.PurePosixPath(".cargo/mutants.toml")
-MUTANTS_LEFT_OUT = re.compile(r"# Mutants left out: (\d+)")
+MUTANTS_LEFT_OUT = re.compile(r"# Mutants left out: ([0-9]+)")
 NO_STD_TARGET = "thumbv7em-none-eabihf"
 MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
 # Under the interpreter the crate `chacha20` is built as its plain code. It is
@@ -1045,6 +1047,21 @@ class Gate:
         absent = [name for name in CORE_CRATES if name not in packages]
         if absent:
             raise Failed("the workspace has no package %s, so nothing of it is mutated" % ", ".join(absent))
+        # One call of this gate at a time in one copy of the repository, and the second does not
+        # wait: it would remove the records of the first, and the folder in which the first builds.
+        # A mutant whose build fails so is named as one that does not build, and no test judges it.
+        # The lock is held before anything is removed, and the system gives it back with its holder.
+        lock = heavy.Lock(self.root.joinpath(*MUTANTS_LOCK.parts))
+        if not lock.take():
+            raise Failed("another call of the gate mutants is at work in this copy of the repository: it "
+                         "holds %s. Nothing was removed, and nothing was run" % MUTANTS_LOCK)
+        try:
+            self.mutants_alone()
+        finally:
+            lock.give_back()
+
+    def mutants_alone(self):
+        """The gate `mutants`, where it holds its lock."""
         # The record of the runs that judged again, of an earlier call: what is found there after
         # this call is of this call.
         again = self.root / "target" / "mutants-again"
@@ -1490,8 +1507,8 @@ def pinned_runs(ran, ignored, files, target):
 
 def stress_line(output, name):
     """Whether a stress run wrote its line: the one line that begins with `stress `, for the ceiling `name`."""
-    wanted = re.compile(r"stress %s: the ceiling \d+, %d generations completed, \d+ evaluations, "
-                        r"genotype length \d+, objectives \d+" % (re.escape(name), STRESS_GENERATIONS))
+    wanted = re.compile(r"stress %s: the ceiling [0-9]+, %d generations completed, [0-9]+ evaluations, "
+                        r"genotype length [0-9]+, objectives [0-9]+" % (re.escape(name), STRESS_GENERATIONS))
     lines = [line for line in (output or "").split("\n") if line.startswith("stress ")]
     return len(lines) == 1 and wanted.fullmatch(lines[0].rstrip("\r")) is not None
 

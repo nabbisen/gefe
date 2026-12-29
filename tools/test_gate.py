@@ -1820,6 +1820,8 @@ class SmallDecisions(unittest.TestCase):
         self.assertTrue(gate.stress_line("warming up\n%sdone\n" % line, "population"))
         self.assertTrue(gate.stress_line(line.replace("\n", "\r\n"), "population"))
         self.assertTrue(gate.stress_line(STRESS_LINE % "genotype-length", "genotype-length"))
+        # A line that begins with the word and not with the word and a blank is no second line.
+        self.assertTrue(gate.stress_line(line + "stressful, and done\n", "population"))
         for other in ("", None, "\n", "nothing of the kind\n",
                       # The line of another ceiling, a line twice, and a second line that begins like one.
                       STRESS_LINE % "offspring", line + line, line + "stress population: failed\n",
@@ -1829,7 +1831,15 @@ class SmallDecisions(unittest.TestCase):
                       line.replace("3 generations", "13 generations"), line.replace(", objectives 1", ""),
                       line.replace("objectives 1\n", "objectives 1, and more\n"), line.replace("ceiling 7", "ceiling"),
                       line.replace("ceiling 7", "ceiling -7"), "  " + line, line.replace("stress ", "Stress "),
-                      line.replace("population:", "population"), line.replace("21 evaluations", "no evaluations")):
+                      line.replace("population:", "population"), line.replace("21 evaluations", "no evaluations"),
+                      # A blank at the end, a number that is none, digits of another script, and a sign
+                      # that parts lines for some readers and not for the program.
+                      line.replace("\n", " \n"), line.replace("\n", "\t\n"), line.replace("ceiling 7", "ceiling "),
+                      line.replace("ceiling 7", "ceiling \u0667"), line.replace("3 generations", "\u0663 generations"),
+                      line.replace("21 evaluations", "\u0662\u0661 evaluations"), line.replace("length 10", "length \u0661\u0660"),
+                      line.replace("objectives 1", "objectives \u0661"), line.replace("objectives 1", "objectives "),
+                      line.replace("\n", "\x0cmore\n"), line.replace("\n", "\u2028more\n"),
+                      line.replace("\n", "\rmore\n")):
             self.assertFalse(gate.stress_line(other, "population"), other)
         # A name is taken as it is, and not as a pattern.
         self.assertFalse(gate.stress_line(STRESS_LINE % "genotype-length", "genotype.length"))
@@ -1867,6 +1877,12 @@ class SmallDecisions(unittest.TestCase):
                                    ("# Mutants left out: -1\n", "states nowhere"),
                                    ("# Mutants left out: many\n", "states nowhere"),
                                    ("# mutants left out: 69\n", "states nowhere"),
+                                   ("# Mutants left out: \u0666\u0669\n", "states nowhere"),
+                                   # A line ends with a line feed, and with nothing else that a reader may
+                                   # take for the end of one.
+                                   ("# a reason\u2028# Mutants left out: 5\n", "states nowhere"),
+                                   ("# a reason\x0c# Mutants left out: 5\n", "states nowhere"),
+                                   ("# a reason\r# Mutants left out: 5\r", "states nowhere"),
                                    ("# Mutants left out: 69\n# Mutants left out: 69\n", "states in 2 lines")):
                 file.write_bytes(text.encode("utf-8"))
                 with self.assertRaises(gate.Failed) as raised:
@@ -1877,6 +1893,18 @@ class SmallDecisions(unittest.TestCase):
             with self.assertRaises(gate.Failed) as raised:
                 gate.stated_left_out(root)
             self.assertIn(".cargo/mutants.toml is not read", str(raised.exception))
+            # A file that is there and cannot be read is not a file that is not there.
+            file.unlink()
+            file.mkdir()
+            with self.assertRaises(gate.Failed) as raised:
+                gate.stated_left_out(root)
+            self.assertIn(".cargo/mutants.toml is not read", str(raised.exception))
+            file.rmdir()
+            file.write_bytes(b"# Mutants left out: 1\n")
+            with mock.patch.object(gate.pathlib.Path, "read_bytes", side_effect=PermissionError("refused")), \
+                    self.assertRaises(gate.Failed) as raised:
+                gate.stated_left_out(root)
+            self.assertIn(".cargo/mutants.toml is not read: refused", str(raised.exception))
 
     def test_the_configuration_of_this_repository_states_its_number(self):
         # Whether it is the right number is held by the gate `mutants`, which needs the tool.
@@ -2302,9 +2330,9 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
     OUT = gate.MUTANTS_OUT_OF_TIME
     PASSES = [(0, 0.0, {"caught": [A, B]})]
 
-    def run_it(self, runs, before=None):
+    def run_it(self, runs, before=None, ci=False, patched=None):
         with tempfile.TemporaryDirectory() as folder:
-            one = Mutated(workspace(folder), runs)
+            one = Mutated(workspace(folder), runs, ci=ci)
             (one.root / "target").mkdir()
             # A gate has the folders of every gate, until the gate `mutants` sets its own.
             one.env = {"CARGO_TARGET_DIR": str(one.root / "target"),
@@ -2312,9 +2340,13 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
             if before:
                 before(one)
             said = io.StringIO()
-            with contextlib.redirect_stdout(said):
+            with contextlib.redirect_stdout(said), (patched or contextlib.nullcontext()):
                 status = one.call()
             one.left = sorted(path.relative_to(one.root).as_posix() for path in (one.root / "target").rglob("*"))
+            # The lock of the call is given back, however the call ended.
+            lock = gate.heavy.Lock(one.root / "target" / "mutants.lock")
+            self.assertTrue(lock.take(), said.getvalue())
+            lock.give_back()
             return status, said.getvalue(), one
 
     def test_every_run_of_the_tool_builds_in_the_folder_of_this_gate_and_nowhere_else(self):
@@ -2353,6 +2385,66 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
         self.assertIn("target/mutants-build/debug/the-build-of-the-last-mutant-of-run-3", one.left)
         self.assertNotIn("target/mutants-build/debug/the-build-of-the-last-mutant-of-run-2", one.left)
         self.assertIn("target/debug/the-build-of-another-gate", one.left)
+
+    def test_every_run_that_judges_again_starts_from_nothing_up_to_the_last(self):
+        def leaves(one):
+            one.leaves = True
+        self.assertEqual(gate.JUDGED_AGAIN, 3)
+        runs = [(self.OUT, 45.0, {"timeout": [self.A, self.B]}), (self.OUT, 3.0, {"caught": [self.A], "timeout": [self.B]}),
+                (self.OUT, 2.0, {"timeout": [self.B]}), (0, 0.0, {"caught": [self.B]})]
+        ended, said, one = self.run_it(runs, before=leaves)
+        self.assertEqual(ended, 0, said)
+        self.assertEqual(one.builds, [None, None, None, None])
+
+    def test_a_machine_without_the_guard_builds_in_the_same_folder_and_from_nothing(self):
+        def an_earlier_call(one):
+            put(one.root, "target/mutants-build/debug/the-build-of-an-earlier-call", "a build\n")
+        ended, said, one = self.run_it(list(self.PASSES), before=an_earlier_call, ci=True)
+        self.assertEqual(ended, 0, said)
+        build = str(one.root / "target" / "mutants-build")
+        self.assertEqual(one.envs, [{"CARGO_TARGET_DIR": build, "CARGO_BUILD_BUILD_DIR": build, "KEPT": "as it was"}])
+        self.assertEqual(one.builds, [None])
+        self.assertIn("left out by the configuration: 0", said.strip().splitlines()[-1])
+
+    def test_a_folder_of_builds_that_is_not_removed_whole_fails_before_the_tool_runs(self):
+        def an_earlier_call(one):
+            put(one.root, "target/mutants-build/debug/the-build-of-an-earlier-call", "a build\n")
+        for error in (PermissionError("a part may not be removed"), OSError("busy")):
+            refused = mock.patch.object(gate.shutil, "rmtree", side_effect=error)
+            ended, said, one = self.run_it(list(self.PASSES), before=an_earlier_call, patched=refused)
+            self.assertEqual(ended, 1, said)
+            self.assertEqual(one.commands, [])
+            self.assertIn("mutants-build is not removed: %s\n" % error, said)
+            self.assertIn("target/mutants-build/debug/the-build-of-an-earlier-call", one.left)
+
+    def test_a_second_call_in_the_same_copy_is_refused_before_it_removes_anything(self):
+        def at_work(one):
+            # What the first call wrote so far, and the lock that it holds.
+            put(one.root, "target/mutants-build/debug/what-the-first-call-builds", "a build\n")
+            put(one.root, "target/mutants-again/1/mutants.out/caught.txt", "of the first call\n")
+            one.first = gate.heavy.Lock(one.root / "target" / "mutants.lock")
+            self.assertTrue(one.first.take())
+            self.addCleanup(one.first.give_back)
+        with tempfile.TemporaryDirectory() as folder:
+            one = Mutated(workspace(folder), list(self.PASSES))
+            (one.root / "target").mkdir()
+            at_work(one)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(one.call(), 1)
+            self.assertIn("gate mutants: another call of the gate mutants is at work in this copy of the repository: "
+                          "it holds target/mutants.lock. Nothing was removed, and nothing was run\n", said.getvalue())
+            # No list was asked for, no run was started, and both folders are as the first call has them.
+            self.assertEqual((one.asked, one.commands), ([], []))
+            for kept in ("target/mutants-build/debug/what-the-first-call-builds",
+                         "target/mutants-again/1/mutants.out/caught.txt"):
+                self.assertTrue((one.root / kept).is_file(), kept)
+            # Once the first call has ended, the next one runs.
+            one.first.give_back()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(one.call(), 0)
+            self.assertEqual(len(one.commands), 1)
+        self.assertEqual(gate.MUTANTS_LOCK.as_posix(), "target/mutants.lock")
 
     def test_a_link_or_a_file_in_the_place_of_the_builds_fails_before_the_tool_runs(self):
         def a_file(one):
@@ -2394,13 +2486,13 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
                     link.unlink()
                 self.assertEqual((root / "kept" / "file.txt").read_text(encoding="utf-8"), "kept\n")
 
-    def configured(self, stated, listed, without, text=None):
+    def configured(self, stated, listed, without, text=None, runs=None):
         def before(one):
             if stated is not None or text is not None:
                 put(one.root, ".cargo/mutants.toml",
                     text if text is not None else "# The reasons.\n# Mutants left out: %d\nexclude_re = []\n" % stated)
             one.listed, one.without = listed, without
-        return self.run_it(list(self.PASSES), before=before)
+        return self.run_it(list(runs or self.PASSES), before=before)
 
     def test_the_gate_counts_what_the_configuration_leaves_out_and_says_the_number(self):
         ended, said, one = self.configured(2, [self.A, self.B], [self.A, "x", self.B, "y"])
@@ -2445,6 +2537,7 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
         self.assertEqual(ended, 1, said)
         self.assertEqual(one.commands, [])
         self.assertIn("gate mutants: 1 mutants are left out, and there is no .cargo/mutants.toml", said)
+        self.assertIn("left out           x\n", said)
 
     def test_a_mutant_that_only_the_list_with_the_configuration_names_fails(self):
         ended, said, one = self.configured(1, [self.A, self.B], [self.A, "x", "y"])
@@ -2460,6 +2553,13 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
             self.assertEqual(len(one.commands), 1)
             self.assertIn("gate mutants: cargo-mutants found 2 mutants in its run, and its list before the run "
                           "named %d: the tree or the configuration changed on the way\n" % len(listed), said)
+        # Also where the guard paused the run and the tool named a mutant as out of time: nothing is judged again.
+        paused = [(self.OUT, 45.0, {"caught": [self.A], "timeout": [self.B]}), (0, 0.0, {"caught": [self.B]})]
+        ended, said, one = self.configured(None, [self.A], [self.A], runs=paused)
+        self.assertEqual(ended, 1, said)
+        self.assertEqual(len(one.commands), 1)
+        self.assertIn("gate mutants: cargo-mutants found 2 mutants in its run, and its list before the run named 1",
+                      said)
 
     def test_the_tool_is_asked_for_its_list_with_the_configuration_and_without(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -2472,9 +2572,11 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
                         mock.patch.object(gate.subprocess, "run", return_value=answer) as run:
                     self.assertEqual(one.mutant_names(command, configured), ["a", "b"])
                 run.assert_called_once()
-                self.assertEqual(run.call_args.args[0], command + more)
-                self.assertEqual(run.call_args.kwargs["env"], {"OF": "the gate"})
-                self.assertEqual(run.call_args.kwargs["cwd"], str(one.root))
+                self.assertEqual(run.call_args.args, (command + more,))
+                # What the tool writes to standard error is kept apart from its list, and it reads nothing.
+                self.assertEqual(run.call_args.kwargs, {
+                    "env": {"OF": "the gate"}, "cwd": str(one.root), "stdin": subprocess.DEVNULL,
+                    "capture_output": True, "text": True, "encoding": "utf-8"})
             failed = subprocess.CompletedProcess([], 1, stdout="", stderr="error: no such package\n")
             for patched, expected in (({"return_value": failed}, "ended with status 1 where it was asked for its "
                                                                  "list: error: no such package"),
@@ -2619,6 +2721,24 @@ fn main() {
             self.assertRegex(said, r"stress %s +\d+\.\d s .* status 0" % name)
             self.assertIn("%s: ended with status 0 and did not write its line, so it counts as not run" % name, said)
         self.assertNotIn("5 stress runs", said.strip().splitlines()[-1])
+
+    def test_a_run_through_the_guard_is_held_to_its_line_too(self):
+        class Silent(Recorded):
+            def run(self, command, **options):
+                if command[0] == "stress" and len(command) == 2:
+                    self.commands.append([str(part) for part in command])
+                    return child.Outcome(0, 0.0, 1, "", False)
+                return super().run(command, **options)
+        for kind, expected in ((Recorded, 0), (Silent, 1)):
+            with tempfile.TemporaryDirectory() as folder:
+                one = kind("stress", workspace(folder))
+                self.assertFalse(one.ci)
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(one.call(), expected, said.getvalue())
+                self.assertEqual([command[1] for command in one.commands if command[0] == "stress"],
+                                 list(gate.STRESS_RUNS))
+                self.assertEqual("did not write its line" in said.getvalue(), expected == 1)
 
     def test_the_line_of_a_run_is_passed_on(self):
         status, said = self.run_with("none")

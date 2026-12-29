@@ -12,8 +12,8 @@
 # A pattern without its line can also meet a mutant that is written later and
 # that nobody examined. So the gate counts what this file leaves out, as the
 # tool's list without the file less its list with it, and fails where that is
-# not the number of the next line. The gate reads that line, and expects it
-# once. Whoever adds or removes a pattern changes the number with it.
+# not the number below. The gate reads the line of that number, and expects
+# it once. Whoever adds or removes a pattern changes the number with it.
 #
 # Mutants left out: 69
 
