@@ -8,6 +8,14 @@
 # pattern can stop meeting its mutant: the mutant is then left to the tests,
 # the gate fails, and the reason is read again. The page of measurements lists
 # the same mutants with the same reasons.
+#
+# A pattern without its line can also meet a mutant that is written later and
+# that nobody examined. So the gate counts what this file leaves out, as the
+# tool's list without the file less its list with it, and fails where that is
+# not the number of the next line. The gate reads that line, and expects it
+# once. Whoever adds or removes a pattern changes the number with it.
+#
+# Mutants left out: 69
 
 # Mutants that change nothing: no test can tell them from the original.
 exclude_re = [

@@ -79,10 +79,10 @@ Each gate is a subcommand of `tools/gate.py`.
 | `rules` | The self-tests of the scripts, and then the checks of `tools/checks/` | With every push, on each platform; before a push |
 | `deny` | Advisories, licenses, sources and bans, with `cargo-deny` and `deny.toml` | With every push; before a push, when a manifest or the lock file changed |
 | `docs` | The tests of the tools of the documentation; the generated pages are up to date; the checks of the documentation; the book builds; the API documentation builds without a warning | With every push; before a push |
-| `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance | With every push to the main branch, on each platform |
-| `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target, each test in a process of its own. With `--target=TARGET`, that target alone | With every push to the main branch |
+| `stress` | Each stress run by itself, as a process of its own, with its time and its peak of memory against the stress allowance. A run counts only where it wrote its line, for the ceiling that was asked for and with three generations completed | With every push to the main branch, on each platform |
+| `miri` | The tests of the four crates and the pinned runs under the interpreter, for a big-endian and for a 32-bit target, each test in a process of its own. With `--target=TARGET`, that target alone. It fails where a pinned run is ignored there, and where fewer pinned runs passed than there are pinned files | With every push to the main branch |
 | `latest` | The tests with the newest stable compiler that is installed. A notice, and no gate | With every push to the main branch |
-| `mutants` | Mutation testing of the four crates. It passes only where no mutant was missed and none ran out of time | At the end of a milestone |
+| `mutants` | Mutation testing of the four crates. It passes only where no mutant was missed and none ran out of time, and where the configuration of the tool leaves out as many mutants as it states | At the end of a milestone |
 | `bench` | The benchmark programs | When measurements are taken |
 | `prepush` | The gate before a push, below | Before a push |
 
@@ -189,6 +189,8 @@ Mutation testing is paused like any other run, and its tool counts the time of a
 - The record of the first run is in `target/mutants.out`. Each run that judges again has its own, `target/mutants-again/1` to `3`, and a new call of the gate removes them. One call of the gate at a time in one copy of the repository.
 - The tool selects a mutant that deletes a field from a struct expression whatever names it is given, so a run that judges again judges those too. Its exclusions by name do not reach such a mutant either.
 - The gate fails where the tool finds no mutant, and where the workspace lacks one of the four crates.
+- **The tool builds in `target/mutants-build`, and nowhere else.** It builds its copy of the tree, with a mutant in it, and in the folder of the other gates Cargo would take such a build for the build of the working copy. The gate empties that folder before each run of the tool, so each run builds from nothing.
+- **The gate counts what `.cargo/mutants.toml` leaves out.** A mutant that no test is asked to catch is named there by a pattern, with its reason. The file states how many mutants its patterns leave out, in one line of the form `# Mutants left out: 69`. Before the run the gate takes the tool's list with the file and without it, and fails where the two differ by another number: it prints the names that are left out then. Whoever adds or removes a pattern changes the number in the same commit. The last line of the gate says the number.
 
 The stress runs and the benchmarks are started plainly, not through the guard:
 

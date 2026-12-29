@@ -6,6 +6,7 @@ on this repository: a gate that tested itself by running itself would not end.
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import pathlib
 import py_compile
@@ -1649,6 +1650,10 @@ PASSED_ALONE = ("\nrunning 1 test\ntest %s ... ok\n\n"
                 "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.10s\n")
 
 
+# The line of a stress run, as the program of `joint-tests` writes it.
+STRESS_LINE = "stress %s: the ceiling 7, 3 generations completed, 21 evaluations, genotype length 10, objectives 1\n"
+
+
 class Recorded(gate.Gate):
     """A gate that runs nothing, and keeps the commands that it would run."""
 
@@ -1679,10 +1684,18 @@ class Recorded(gate.Gate):
             return child.Outcome(0, 0.0, 1, PASSED_ALONE % "a_test", False)
         if "--doc" in command:
             return child.Outcome(0, 0.0, 1, EXAMPLES, False)
+        if command[0] == "stress" and len(command) == 2:
+            # A stress run, and not the benchmarks, whose programs this gate gets by the same name.
+            return child.Outcome(0, 0.0, 1, STRESS_LINE % command[1], False)
         return child.Outcome(0, 0.0, 1, "Found 3 mutants to test\ntest result: ok. 0 passed\n", False)
 
     def guarded(self, command, *, timing, limit=None):
         return self.run(command), None
+
+    def mutant_names(self, command, configured):
+        # As many as `run` says that the tool found, and the same with the configuration and without.
+        self.commands.append([str(part) for part in command] + ["--list", "--json"])
+        return ["a mutant", "another", "a third"]
 
     def packages(self):
         return {name: (pathlib.PurePosixPath("crates") / name, set()) for name in gate.CORE_CRATES}
@@ -1779,14 +1792,96 @@ class SmallDecisions(unittest.TestCase):
         with self.assertRaises(gate.Failed):
             gate.pushed_commits(["refs/heads/main %s refs/heads/main\n" % ("a" * 40)])
 
-    def test_pinned_files_without_a_pinned_run_fail_the_interpreter_gate(self):
-        self.assertEqual(gate.pinned_runs(0, 0, "a-target"), 0)
-        self.assertEqual(gate.pinned_runs(2, 4, "a-target"), 2)
-        self.assertEqual(gate.pinned_runs(2, 0, "a-target"), 2)
-        with self.assertRaises(gate.Failed) as raised:
-            gate.pinned_runs(0, 4, "a-target")
-        self.assertIn("4 pinned files", str(raised.exception))
-        self.assertIn("a-target", str(raised.exception))
+    def test_fewer_pinned_runs_than_pinned_files_fail_the_interpreter_gate(self):
+        self.assertEqual(gate.pinned_runs(0, 0, 0, "a-target"), 0)
+        self.assertEqual(gate.pinned_runs(4, 0, 4, "a-target"), 4)
+        self.assertEqual(gate.pinned_runs(5, 0, 4, "a-target"), 5)
+        self.assertEqual(gate.pinned_runs(2, 0, 0, "a-target"), 2)
+        for ran in (0, 1, 3):
+            with self.assertRaises(gate.Failed) as raised:
+                gate.pinned_runs(ran, 0, 4, "a-target")
+            self.assertEqual(str(raised.exception), "joint-tests/pinned holds 4 pinned files, and %d tests of "
+                             "`pinned::` passed under the interpreter for a-target" % ran)
+
+    def test_a_pinned_run_that_is_ignored_under_the_interpreter_fails_its_gate(self):
+        # Also where as many passed as there are files, and where there is no file.
+        for ran, ignored, files in ((4, 1, 4), (8, 2, 4), (0, 1, 0), (0, 3, 3)):
+            with self.assertRaises(gate.Failed) as raised:
+                gate.pinned_runs(ran, ignored, files, "a-target")
+            self.assertTrue(str(raised.exception).startswith(
+                "%d pinned runs are ignored under the interpreter for a-target, which are tests of `pinned::`"
+                % ignored), raised.exception)
+
+    def test_a_stress_run_counts_where_it_wrote_its_one_line(self):
+        line = STRESS_LINE % "population"
+        self.assertEqual(gate.STRESS_GENERATIONS, 3)
+        self.assertTrue(gate.stress_line(line, "population"))
+        # Other lines beside it, and the line ends of Windows.
+        self.assertTrue(gate.stress_line("warming up\n%sdone\n" % line, "population"))
+        self.assertTrue(gate.stress_line(line.replace("\n", "\r\n"), "population"))
+        self.assertTrue(gate.stress_line(STRESS_LINE % "genotype-length", "genotype-length"))
+        for other in ("", None, "\n", "nothing of the kind\n",
+                      # The line of another ceiling, a line twice, and a second line that begins like one.
+                      STRESS_LINE % "offspring", line + line, line + "stress population: failed\n",
+                      line + STRESS_LINE % "offspring",
+                      # Other generations than the three, and a line that is cut short or goes on.
+                      line.replace("3 generations", "2 generations"), line.replace("3 generations", "30 generations"),
+                      line.replace("3 generations", "13 generations"), line.replace(", objectives 1", ""),
+                      line.replace("objectives 1\n", "objectives 1, and more\n"), line.replace("ceiling 7", "ceiling"),
+                      line.replace("ceiling 7", "ceiling -7"), "  " + line, line.replace("stress ", "Stress "),
+                      line.replace("population:", "population"), line.replace("21 evaluations", "no evaluations")):
+            self.assertFalse(gate.stress_line(other, "population"), other)
+        # A name is taken as it is, and not as a pattern.
+        self.assertFalse(gate.stress_line(STRESS_LINE % "genotype-length", "genotype.length"))
+        self.assertFalse(gate.stress_line(STRESS_LINE % "genotypeXlength", "genotype.length"))
+
+    def test_the_list_of_the_mutants_is_read_as_the_names_of_its_entries(self):
+        def text(*names):
+            return json.dumps([{"name": name, "package": "p", "genre": "FnValue"} for name in names])
+        self.assertEqual(gate.listed_mutants(text("b", "a: replace < with \u2028\n")),
+                         ["b", "a: replace < with \u2028\n"])
+        self.assertEqual(gate.listed_mutants("[]"), [])
+        for other, expected in (("", "is not read"), ("a\nb\n", "is not read"), ('{"name": "a"}', "is no list"),
+                                ('["a", "b"]', "is no list"), ('[{"name": "a"}, {"file": "b"}]', "is no list"),
+                                ('[{"name": 1}]', "is no list"), ("null", "is no list"),
+                                (text("a", "b", "a"), "names a mutant twice: a")):
+            with self.assertRaises(gate.Failed) as raised:
+                gate.listed_mutants(other)
+            self.assertIn(expected, str(raised.exception), other)
+
+    def test_the_number_that_the_configuration_states_is_read_from_its_one_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            self.assertIsNone(gate.stated_left_out(root))
+            file = root / ".cargo" / "mutants.toml"
+            file.parent.mkdir()
+            for text, expected in (("# Mutants left out: 69\n", 69), ("# Mutants left out: 0\nexclude_re = []\n", 0),
+                                   ("# a reason\r\n# Mutants left out: 7\r\nexclude_re = [\r\n]\r\n", 7),
+                                   ("exclude_re = [\n    '# Mutants left out: 3',\n]\n# Mutants left out: 12", 12)):
+                file.write_bytes(text.encode("utf-8"))
+                self.assertEqual(gate.stated_left_out(root), expected, text)
+            for text, expected in (("", "states nowhere"), ("exclude_re = []\n", "states nowhere"),
+                                   ("# Mutants left out: 69 \n", "states nowhere"),
+                                   (" # Mutants left out: 69\n", "states nowhere"),
+                                   ("#Mutants left out: 69\n", "states nowhere"),
+                                   ("# Mutants left out: -1\n", "states nowhere"),
+                                   ("# Mutants left out: many\n", "states nowhere"),
+                                   ("# mutants left out: 69\n", "states nowhere"),
+                                   ("# Mutants left out: 69\n# Mutants left out: 69\n", "states in 2 lines")):
+                file.write_bytes(text.encode("utf-8"))
+                with self.assertRaises(gate.Failed) as raised:
+                    gate.stated_left_out(root)
+                self.assertIn(".cargo/mutants.toml %s how many mutants its patterns leave out" % expected,
+                              str(raised.exception), text)
+            file.write_bytes(b"# Mutants left out: 1\n# \xff\n")
+            with self.assertRaises(gate.Failed) as raised:
+                gate.stated_left_out(root)
+            self.assertIn(".cargo/mutants.toml is not read", str(raised.exception))
+
+    def test_the_configuration_of_this_repository_states_its_number(self):
+        # Whether it is the right number is held by the gate `mutants`, which needs the tool.
+        self.assertGreaterEqual(gate.stated_left_out(gate.ROOT), 0)
+        self.assertEqual(gate.MUTANTS_SETTINGS.as_posix(), ".cargo/mutants.toml")
 
     def test_the_number_of_mutants_is_read_from_what_the_tool_says(self):
         self.assertEqual(gate.mutants_found("Found 233 mutants to test\nok\n"), 233)
@@ -1808,6 +1903,7 @@ class SmallDecisions(unittest.TestCase):
                 status = one.call()
         self.assertEqual(status, 0, said.getvalue())
         self.assertIn("mutants found: 3", said.getvalue().strip().splitlines()[-1])
+        self.assertIn("left out by the configuration: 0", said.getvalue().strip().splitlines()[-1])
 
 
 class Mutated(Recorded):
@@ -1825,11 +1921,34 @@ class Mutated(Recorded):
         self.found = None     # what the tool says that it found, where that is not what its lists name
         self.lists = True     # whether the tool writes its lists
         self.limit = "31"     # the time limit that the tool says it set, or None where it says none
+        self.listed = None    # the names of its list with the configuration, where not those of the first run
+        self.without = None   # the names of its list without the configuration, where not the same ones
+        self.asked = []       # the calls for a list: (the command, whether with the configuration)
+        self.envs = []        # the environment of each run of the tool
+        self.leaves = False   # whether a run leaves a build behind, as the tool does
+        self.builds = []      # what each run of the tool found in the folder of its builds
+
+    def mutant_names(self, command, configured):
+        self.asked.append(([str(part) for part in command], configured))
+        if self.listed is not None:
+            names = list(self.listed)
+        elif isinstance(self.found, int):
+            names = ["mutant %d of the list" % number for number in range(self.found)]
+        else:
+            names = [name for kind in gate.MUTANT_LISTS for name in self.runs[0][2].get(kind, [])]
+        return names if configured or self.without is None else list(self.without)
 
     def guarded(self, command, *, timing, limit=None):
         command = [str(part) for part in command]
         self.commands.append(command)
         self.timings.append(timing)
+        self.envs.append(dict(self.env))
+        build = self.root / "target" / "mutants-build"
+        self.builds.append(sorted(path.relative_to(build).as_posix() for path in build.rglob("*"))
+                           if build.exists() else None)
+        if self.leaves:
+            put(self.root, "target/mutants-build/debug/the-build-of-the-last-mutant-of-run-%d" % len(self.commands),
+                "a build\n")
         status, paused, lists = self.runs.pop(0)
         folder = self.root / command[command.index("--output") + 1]
         if not folder.is_dir():
@@ -2175,6 +2294,198 @@ class AMutantOutOfTimeInAPause(unittest.TestCase):
             self.assertEqual(re.search(gate.exactly(name), other) is not None, other == name, other)
 
 
+class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
+    """The tool builds in a folder of the gate's own, from nothing at each call; and the gate counts
+    what the configuration of the tool leaves out (RFC 001, "Testing and verification")."""
+
+    A, B, C = AMutantOutOfTimeInAPause.A, AMutantOutOfTimeInAPause.B, AMutantOutOfTimeInAPause.C
+    OUT = gate.MUTANTS_OUT_OF_TIME
+    PASSES = [(0, 0.0, {"caught": [A, B]})]
+
+    def run_it(self, runs, before=None):
+        with tempfile.TemporaryDirectory() as folder:
+            one = Mutated(workspace(folder), runs)
+            (one.root / "target").mkdir()
+            # A gate has the folders of every gate, until the gate `mutants` sets its own.
+            one.env = {"CARGO_TARGET_DIR": str(one.root / "target"),
+                       "CARGO_BUILD_BUILD_DIR": str(one.root / "target"), "KEPT": "as it was"}
+            if before:
+                before(one)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                status = one.call()
+            one.left = sorted(path.relative_to(one.root).as_posix() for path in (one.root / "target").rglob("*"))
+            return status, said.getvalue(), one
+
+    def test_every_run_of_the_tool_builds_in_the_folder_of_this_gate_and_nowhere_else(self):
+        runs = [(self.OUT, 45.0, {"timeout": [self.A, self.B]}), (self.OUT, 3.0, {"caught": [self.A], "timeout": [self.B]}),
+                (0, 0.0, {"caught": [self.B]})]
+        ended, said, one = self.run_it(runs)
+        self.assertEqual(ended, 0, said)
+        self.assertEqual(len(one.envs), 3)
+        build = str(one.root / "target" / "mutants-build")
+        for env in one.envs:
+            self.assertEqual(env, {"CARGO_TARGET_DIR": build, "CARGO_BUILD_BUILD_DIR": build, "KEPT": "as it was"})
+        self.assertEqual(gate.MUTANTS_BUILD.as_posix(), "target/mutants-build")
+        # The records stay where they were.
+        self.assertEqual([command[command.index("--output") + 1] for command in one.commands],
+                         ["target", "target/mutants-again/1", "target/mutants-again/2"])
+
+    def test_the_environment_of_another_gate_keeps_the_folder_of_every_gate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = workspace(folder)
+            env = gate.environment({}, "1.0.0", jobs=None, offline=True, root=root)
+        self.assertEqual(env["CARGO_TARGET_DIR"], str(root / "target"))
+        self.assertEqual(env["CARGO_BUILD_BUILD_DIR"], str(root / "target"))
+
+    def test_each_run_of_the_tool_finds_its_folder_without_the_build_of_a_run_before(self):
+        def an_earlier_call(one):
+            one.leaves = True
+            put(one.root, "target/mutants-build/debug/the-build-of-an-earlier-call", "a build\n")
+            put(one.root, "target/debug/the-build-of-another-gate", "a build\n")
+        runs = [(self.OUT, 45.0, {"timeout": [self.A, self.B]}), (self.OUT, 3.0, {"caught": [self.A], "timeout": [self.B]}),
+                (0, 0.0, {"caught": [self.B]})]
+        ended, said, one = self.run_it(runs, before=an_earlier_call)
+        self.assertEqual(ended, 0, said)
+        # None of the three found anything there: not the build of the earlier call, and not that of the run before.
+        self.assertEqual(one.builds, [None, None, None])
+        # What the last run left stays, and the build of another gate was not touched.
+        self.assertIn("target/mutants-build/debug/the-build-of-the-last-mutant-of-run-3", one.left)
+        self.assertNotIn("target/mutants-build/debug/the-build-of-the-last-mutant-of-run-2", one.left)
+        self.assertIn("target/debug/the-build-of-another-gate", one.left)
+
+    def test_a_link_or_a_file_in_the_place_of_the_builds_fails_before_the_tool_runs(self):
+        def a_file(one):
+            put(one.root, "target/mutants-build", "a file\n")
+
+        def a_link(one):
+            put(one.root, "elsewhere/kept.txt", "kept\n")
+            (one.root / "target" / "mutants-build").symlink_to(one.root / "elsewhere", target_is_directory=True)
+        for before, expected in ((a_file, "is not removed: "), (a_link, "is a link, and the gate does not follow it")):
+            if before is a_link and child.WINDOWS:
+                continue
+            with tempfile.TemporaryDirectory() as folder:
+                one = Mutated(workspace(folder), list(self.PASSES))
+                (one.root / "target").mkdir()
+                before(one)
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(one.call(), 1)
+                self.assertEqual(one.commands, [])
+                self.assertIn("mutants-build %s" % expected, said.getvalue())
+                if before is a_link:
+                    self.assertEqual((one.root / "elsewhere" / "kept.txt").read_text(encoding="utf-8"), "kept\n")
+
+    def test_a_folder_of_the_gate_is_removed_with_what_it_holds_and_a_link_is_not_followed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            gate.emptied(root / "not there")
+            put(root, "its/own/deep/file.txt", "x\n")
+            gate.emptied(root / "its")
+            self.assertFalse((root / "its").exists())
+            if not child.WINDOWS:
+                put(root, "kept/file.txt", "kept\n")
+                for target in (root / "kept", root / "nothing"):
+                    link = root / "a-link"
+                    link.symlink_to(target)
+                    with self.assertRaises(gate.Failed) as raised:
+                        gate.emptied(link)
+                    self.assertIn("is a link, and the gate does not follow it", str(raised.exception))
+                    link.unlink()
+                self.assertEqual((root / "kept" / "file.txt").read_text(encoding="utf-8"), "kept\n")
+
+    def configured(self, stated, listed, without, text=None):
+        def before(one):
+            if stated is not None or text is not None:
+                put(one.root, ".cargo/mutants.toml",
+                    text if text is not None else "# The reasons.\n# Mutants left out: %d\nexclude_re = []\n" % stated)
+            one.listed, one.without = listed, without
+        return self.run_it(list(self.PASSES), before=before)
+
+    def test_the_gate_counts_what_the_configuration_leaves_out_and_says_the_number(self):
+        ended, said, one = self.configured(2, [self.A, self.B], [self.A, "x", self.B, "y"])
+        self.assertEqual(ended, 0, said)
+        self.assertIn("left out by the configuration: 2", said.strip().splitlines()[-1])
+        # Both lists are asked for before the tool runs, with the command of the run.
+        self.assertEqual([configured for _, configured in one.asked], [True, False])
+        for command, _ in one.asked:
+            self.assertEqual(command, one.commands[0][:-2])
+        self.assertLess(said.index("left out"), said.index("mutants found"))
+        # Without a configuration nothing is left out, and nothing is stated.
+        ended, said, _ = self.configured(None, [self.A, self.B], [self.A, self.B])
+        self.assertEqual(ended, 0, said)
+        self.assertIn("left out by the configuration: 0", said.strip().splitlines()[-1])
+        ended, said, _ = self.configured(0, [self.A, self.B], [self.B, self.A])
+        self.assertEqual(ended, 0, said)
+
+    def test_another_number_than_the_configuration_states_fails_before_the_tool_runs(self):
+        for stated, without in ((1, [self.A, "x", self.B, "y"]), (3, [self.A, "x", self.B, "y"]),
+                                (0, [self.A, self.B, "x"]), (1, [self.A, self.B])):
+            ended, said, one = self.configured(stated, [self.A, self.B], without)
+            self.assertEqual(ended, 1, said)
+            self.assertEqual(one.commands, [])
+            left = sorted(set(without) - {self.A, self.B})
+            self.assertIn("gate mutants: .cargo/mutants.toml leaves out %d mutants, and states %d. "
+                          % (len(left), stated), said)
+            # The names of what is left out are said, each in a line.
+            for name in left:
+                self.assertIn("left out           %s\n" % name, said)
+            self.assertNotIn("left out by the configuration", said.strip().splitlines()[-1])
+
+    def test_a_configuration_that_states_no_number_or_two_fails_before_the_tool_runs(self):
+        for text, expected in (("exclude_re = []\n", "states nowhere"),
+                               ("# Mutants left out: 2\n# Mutants left out: 2\n", "states in 2 lines")):
+            ended, said, one = self.configured(None, [self.A, self.B], [self.A, "x", self.B, "y"], text=text)
+            self.assertEqual(ended, 1, said)
+            self.assertEqual(one.commands, [])
+            self.assertIn("gate mutants: .cargo/mutants.toml %s how many mutants" % expected, said)
+
+    def test_mutants_that_are_left_out_without_a_configuration_fail(self):
+        ended, said, one = self.configured(None, [self.A, self.B], [self.A, self.B, "x"])
+        self.assertEqual(ended, 1, said)
+        self.assertEqual(one.commands, [])
+        self.assertIn("gate mutants: 1 mutants are left out, and there is no .cargo/mutants.toml", said)
+
+    def test_a_mutant_that_only_the_list_with_the_configuration_names_fails(self):
+        ended, said, one = self.configured(1, [self.A, self.B], [self.A, "x", "y"])
+        self.assertEqual(ended, 1, said)
+        self.assertEqual(one.commands, [])
+        self.assertIn("gate mutants: with its configuration cargo-mutants lists a mutant that it does not list "
+                      "without: %s\n" % self.B, said)
+
+    def test_a_run_that_finds_another_number_of_mutants_than_its_list_named_fails(self):
+        for listed in ([self.A], [self.A, self.B, self.C]):
+            ended, said, one = self.configured(None, listed, listed)
+            self.assertEqual(ended, 1, said)
+            self.assertEqual(len(one.commands), 1)
+            self.assertIn("gate mutants: cargo-mutants found 2 mutants in its run, and its list before the run "
+                          "named %d: the tree or the configuration changed on the way\n" % len(listed), said)
+
+    def test_the_tool_is_asked_for_its_list_with_the_configuration_and_without(self):
+        with tempfile.TemporaryDirectory() as folder:
+            one = gate.Gate("mutants", root=workspace(folder), offline=True, caller={})
+            one.env = {"OF": "the gate"}
+            command = ["cargo", "mutants", "--package", "gefe-math"]
+            answer = subprocess.CompletedProcess([], 0, stdout='[{"name": "a"}, {"name": "b"}]', stderr="a warning\n")
+            for configured, more in ((True, ["--list", "--json"]), (False, ["--list", "--json", "--no-config"])):
+                with contextlib.redirect_stdout(io.StringIO()), \
+                        mock.patch.object(gate.subprocess, "run", return_value=answer) as run:
+                    self.assertEqual(one.mutant_names(command, configured), ["a", "b"])
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args[0], command + more)
+                self.assertEqual(run.call_args.kwargs["env"], {"OF": "the gate"})
+                self.assertEqual(run.call_args.kwargs["cwd"], str(one.root))
+            failed = subprocess.CompletedProcess([], 1, stdout="", stderr="error: no such package\n")
+            for patched, expected in (({"return_value": failed}, "ended with status 1 where it was asked for its "
+                                                                 "list: error: no such package"),
+                                      ({"side_effect": OSError("not found")}, "the list of the mutants is not had: "
+                                                                              "not found")):
+                with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(gate.subprocess, "run", **patched), \
+                        self.assertRaises(gate.Failed) as raised:
+                    one.mutant_names(command, True)
+                self.assertIn(expected, str(raised.exception))
+
+
 class AGateThatCallsTheGuard(unittest.TestCase):
     """A pause from outside is one that such a gate cannot see: it is not started through the guard."""
 
@@ -2205,7 +2516,8 @@ class AGateThatCallsTheGuard(unittest.TestCase):
                 one.caller = caller
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(one.call(), 0)
-                self.assertEqual(len(one.commands), 1)
+                # Two calls for a list, and the one run.
+                self.assertEqual(["--list" in command for command in one.commands], [True, True, False])
 
     def test_the_command_is_said_as_a_shell_takes_it(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -2268,14 +2580,18 @@ fn main() {
     if std::env::var_os("NEVER_SET").is_none() && name == FAILS {
         std::process::exit(3);
     }
+    if WRITES {
+        println!("stress {name}: the ceiling 7, 3 generations completed, 21 evaluations, genotype length 10, objectives 1");
+    }
 }
 """
 
-    def run_with(self, fails):
+    def run_with(self, fails, writes=True):
         with tempfile.TemporaryDirectory() as folder:
             root = workspace(folder)
             put(root, "joint-tests/src/bin/stress.rs",
-                self.PROGRAM + 'const FAILS: &str = "%s";\n' % fails)
+                self.PROGRAM + 'const FAILS: &str = "%s";\nconst WRITES: bool = %s;\n'
+                % (fails, "true" if writes else "false"))
             fixtures.commit(root, "a stand-in")
             said = io.StringIO()
             with contextlib.redirect_stdout(said):
@@ -2295,6 +2611,20 @@ fn main() {
         self.assertEqual(status, 1, said)
         self.assertIn("tournament: ended with status 3", said)
         self.assertRegex(said, r"stress objectives +\d+\.\d s .* status 0")
+
+    def test_a_run_that_ends_with_0_and_did_not_write_its_line_counts_as_not_run(self):
+        status, said = self.run_with("none", writes=False)
+        self.assertEqual(status, 1, said)
+        for name in gate.STRESS_RUNS:
+            self.assertRegex(said, r"stress %s +\d+\.\d s .* status 0" % name)
+            self.assertIn("%s: ended with status 0 and did not write its line, so it counts as not run" % name, said)
+        self.assertNotIn("5 stress runs", said.strip().splitlines()[-1])
+
+    def test_the_line_of_a_run_is_passed_on(self):
+        status, said = self.run_with("none")
+        self.assertEqual(status, 0, said)
+        for name in gate.STRESS_RUNS:
+            self.assertIn(STRESS_LINE % name, said)
 
     def test_a_peak_of_memory_above_the_allowance_fails_the_gate(self):
         with mock.patch.object(gate, "STRESS_BYTES", 1024):
@@ -2640,7 +2970,8 @@ class TheInterpreterGate(unittest.TestCase):
         one = self.gate_with({"joint-tests": ["pinned::run", "pinned::slow", "other::slow"]},
                              ignored=["pinned::slow", "other::slow"])
         said, error = self.run_it(one)
-        self.assertIsNone(error, said)
+        # An ignored pinned run fails the gate, after the others ran: also where no pinned file is there.
+        self.assertIn("1 pinned runs are ignored under the interpreter for %s" % gate.MIRI_TARGETS[0], error)
         self.assertRegex(said, r"(?m)^ignored +pinned::slow$")
         self.assertNotIn("other::slow", said)
         self.assertEqual({name for _, _, name in self.exact(one)}, {"pinned::run"})
@@ -2681,9 +3012,15 @@ class TheInterpreterGate(unittest.TestCase):
     def test_pinned_files_without_a_pinned_run_fail_the_gate(self):
         one = self.gate_with({"gefe-core": ["a"], "joint-tests": ["other"]}, pinned_files=2)
         _, error = self.run_it(one)
-        self.assertIn("holds 2 pinned files", error)
+        self.assertIn("holds 2 pinned files, and 0 tests", error)
+        # One run for two files is one too few: each file is that of a run of its own.
         one = self.gate_with({"gefe-core": ["a"], "joint-tests": ["pinned::run"]}, pinned_files=2)
-        self.assertIsNone(self.run_it(one)[1])
+        _, error = self.run_it(one)
+        self.assertIn("holds 2 pinned files, and 1 tests of `pinned::` passed under the interpreter for %s"
+                      % gate.MIRI_TARGETS[0], error)
+        for runs in (["pinned::run", "pinned::other"], ["pinned::run", "pinned::other", "pinned::third"]):
+            one = self.gate_with({"gefe-core": ["a"], "joint-tests": runs}, pinned_files=2)
+            self.assertIsNone(self.run_it(one)[1])
 
     def test_pinned_files_without_a_pinned_run_for_one_target_fail_the_gate(self):
         first, second = gate.MIRI_TARGETS
@@ -3012,10 +3349,15 @@ class TheInterpreterGate(unittest.TestCase):
         # build, here and in every other test of this class, and that fails nothing.
         self.assertTrue(gate.built_again(listing([]).join(["   Compiling a-package\n", ""])))
 
-    def test_pinned_files_with_nothing_but_an_ignored_pinned_run_fail_the_gate(self):
+    def test_an_ignored_pinned_run_fails_the_gate_whatever_else_passed(self):
         one = self.gate_with({"joint-tests": ["pinned::slow"]}, ignored=["pinned::slow"], pinned_files=1)
         _, error = self.run_it(one)
-        self.assertIn("holds 1 pinned files", error)
+        self.assertIn("1 pinned runs are ignored under the interpreter", error)
+        # As many pass as there are files, and one more is ignored: that fails too.
+        one = self.gate_with({"joint-tests": ["pinned::run", "pinned::slow"]}, ignored=["pinned::slow"],
+                             pinned_files=1)
+        _, error = self.run_it(one)
+        self.assertIn("1 pinned runs are ignored under the interpreter", error)
 
     def test_a_pinned_file_in_a_folder_below_is_a_pinned_file(self):
         one = self.gate_with({"joint-tests": ["other"]})

@@ -87,6 +87,16 @@ MUTANTS_MISSED = 2
 MUTANTS_OUT_OF_TIME = 3
 # A mutant that ran out of time while the guard paused the run is judged again, at most so often.
 JUDGED_AGAIN = 3
+# Where the tool builds: a folder that no other gate builds in, and that is emptied before each
+# call of the tool. The tool builds its copy of the tree, with a mutant in it. In the folder of
+# the other gates Cargo took such a build for the build of the working copy, whose sources are
+# older, and the next gate tested a mutant (RFC 001, "Testing and verification").
+MUTANTS_BUILD = pathlib.PurePosixPath("target/mutants-build")
+# The configuration of the tool, and its one line that states how many mutants its patterns
+# leave out. A pattern names no line of code, so it can meet a mutant that nobody examined:
+# the gate counts what is left out, and fails at another number than this one.
+MUTANTS_SETTINGS = pathlib.PurePosixPath(".cargo/mutants.toml")
+MUTANTS_LEFT_OUT = re.compile(r"# Mutants left out: (\d+)")
 NO_STD_TARGET = "thumbv7em-none-eabihf"
 MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
 # Under the interpreter the crate `chacha20` is built as its plain code. It is
@@ -117,6 +127,8 @@ STRESS_RUNS = ("population", "offspring", "tournament", "genotype-length", "obje
 # The stress allowance (ADR-0032): 30 minutes and 8 GiB for one run.
 STRESS_SECONDS = 30 * 60
 STRESS_BYTES = 8 * 2 ** 30
+# The generations that a stress run completes, generation 0 among them, as its line says.
+STRESS_GENERATIONS = 3
 
 # The test that exists only in the fresh pass, in the package of joint tests.
 FRESH_FLAG = "gefe_fresh_seeds"
@@ -996,6 +1008,12 @@ class Gate:
                                 (name, STRESS_SECONDS // 60))
             elif outcome.status != 0:
                 failures.append("%s: ended with status %d" % (name, outcome.status))
+            elif not stress_line(outcome.output, name):
+                # A program that did nothing ends with status 0 too, in no time and with little memory.
+                failures.append("%s: ended with status 0 and did not write its line, so it counts as not run. "
+                                "Exactly one line that begins with `stress ` is expected: `stress %s: the "
+                                "ceiling N, %d generations completed, N evaluations, genotype length N, "
+                                "objectives N`" % (name, name, STRESS_GENERATIONS))
             elif outcome.peak is None:
                 failures.append("%s: the peak of memory could not be read" % name)
             elif outcome.peak > STRESS_BYTES:
@@ -1030,17 +1048,18 @@ class Gate:
         # The record of the runs that judged again, of an earlier call: what is found there after
         # this call is of this call.
         again = self.root / "target" / "mutants-again"
-        if again.is_symlink():
-            raise Failed("%s is a link, and the gate does not follow it. Remove it" % again)
-        if again.exists():
-            try:
-                shutil.rmtree(again)
-            except OSError as error:
-                raise Failed("%s is not removed: %s" % (again, error))
+        emptied(again)
         # The tool ends with 0 only where no mutant was missed and none ran out of time. A mutant
         # that changes nothing is named in the tool's configuration, with the reason beside it.
         command = ["cargo", "mutants", *sum((["--package", name] for name in CORE_CRATES), []),
                    "--cargo-arg=--locked", "--no-shuffle", "--colors", "never"]
+        # What the configuration leaves out, before the hours of the run.
+        left_out, listed = self.left_out(command)
+        self.notes.append("left out by the configuration: %d" % left_out)
+        # Every call of the tool builds in the folder of this gate, from nothing.
+        build = self.root.joinpath(*MUTANTS_BUILD.parts)
+        self.env = dict(self.env, CARGO_TARGET_DIR=str(build), CARGO_BUILD_BUILD_DIR=str(build))
+        emptied(build)
         outcome, report = self.guarded([*command, "--output", "target"], timing=False)
         count = mutants_found(outcome.output)
         self.notes.append("mutants found: %s" % ("not said" if count is None else count))
@@ -1051,6 +1070,9 @@ class Gate:
             raise Failed("cargo-mutants did not say how many mutants it found, so the run shows nothing")
         if count == 0:
             raise Failed("cargo-mutants found no mutant, so the run shows nothing")
+        if count != listed:
+            raise Failed("cargo-mutants found %d mutants in its run, and its list before the run named %d: "
+                         "the tree or the configuration changed on the way" % (count, listed))
         if outcome.status == 0:
             return
         # The guard held the run still, and the clock of the tool went on: a mutant that was in work
@@ -1079,6 +1101,8 @@ class Gate:
                 folder.mkdir(parents=True)
             except OSError as error:
                 raise Failed("%s is not made: %s" % (folder, error))
+            # From nothing again: the build that the run before left is that of its last mutant.
+            emptied(build)
             outcome, report = self.guarded(
                 [*command, "--output", folder.relative_to(self.root).as_posix(),
                  "--minimum-test-timeout", limit,
@@ -1108,6 +1132,47 @@ class Gate:
             doubted = lists["timeout"]
         raise Failed("not judged: out of time in each of %d runs that judged again, and the guard paused each. "
                      "Run the gate again when the machine is cooler: %s" % (JUDGED_AGAIN, shortly(doubted)))
+
+    def mutant_names(self, command, configured):
+        """The names of the mutants that the tool lists, with the configuration of the repository or without."""
+        asked = [*command, "--list", "--json", *([] if configured else ["--no-config"])]
+        say("$ %s" % shlex.join(asked))
+        try:
+            # What it writes to standard error is kept apart: the list is what it writes to standard output.
+            done = subprocess.run(asked, env=self.env, cwd=str(self.root), stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, encoding="utf-8")
+        except (OSError, ValueError) as error:
+            raise Failed("the list of the mutants is not had: %s" % error)
+        if done.returncode != 0:
+            raise Failed("cargo-mutants ended with status %d where it was asked for its list: %s"
+                         % (done.returncode, done.stderr.strip()))
+        return listed_mutants(done.stdout)
+
+    def left_out(self, command):
+        """How many mutants the configuration leaves out, and how many the tool lists with it.
+
+        Fails where the number is not the one that the configuration states. The names are
+        printed then: the count says how many are left out, and not which.
+        """
+        with_it = self.mutant_names(command, True)
+        without = self.mutant_names(command, False)
+        added = sorted(set(with_it) - set(without))
+        if added:
+            raise Failed("with its configuration cargo-mutants lists a mutant that it does not list without: %s"
+                         % shortly(added))
+        left = sorted(set(without) - set(with_it))
+        stated = stated_left_out(self.root)
+        if len(left) != (stated or 0):
+            for name in left:
+                say("left out           %s" % name)
+            if stated is None:
+                raise Failed("%d mutants are left out, and there is no %s that names them with their reasons"
+                             % (len(left), MUTANTS_SETTINGS))
+            raise Failed("%s leaves out %d mutants, and states %d. Its patterns name no line of code: one of "
+                         "them meets a mutant that was not examined, or no longer meets its own. The names "
+                         "are above. Each that is left out has its reason in that file, and the number there "
+                         "changes with the patterns" % (MUTANTS_SETTINGS, len(left), stated))
+        return len(left), len(with_it)
 
     def miri(self):
         self.use_nightly()
@@ -1148,7 +1213,7 @@ class Gate:
                 self.notes.append("%s: %d tests passed, %d ignored, %d examples, %d pinned runs, "
                                   "%d pinned runs ignored" % (target, passed, ignored, examples, ran, left_out))
                 if not failures:
-                    pinned_runs(ran, len(files), target)
+                    pinned_runs(ran, left_out, len(files), target)
         except Failed as failed:
             if failures:
                 raise Failed("%s; and before that, %s" % (failed, did_not_pass(failures)))
@@ -1407,12 +1472,28 @@ def fresh_marker_ran(output):
             and re.search(r"^test result: ok\. 1 passed; 0 failed", output, re.M) is not None)
 
 
-def pinned_runs(ran, files, target):
-    """Fails where pinned files exist and no pinned run passed under the interpreter."""
-    if files and ran == 0:
-        raise Failed("%s holds %d pinned files, and no test of `%s` ran under the interpreter for %s"
-                     % (PINNED_FOLDER, files, PINNED_MODULE, target))
+def pinned_runs(ran, ignored, files, target):
+    """Fails where a pinned run is ignored under the interpreter, or fewer passed than there are pinned files.
+
+    A pinned run is made small enough for the interpreter, and is not left out there; and each
+    pinned file is the file of a run of its own.
+    """
+    if ignored:
+        raise Failed("%d pinned runs are ignored under the interpreter for %s, which are tests of `%s`: a "
+                     "pinned run is made small enough for the interpreter, and is not left out there"
+                     % (ignored, target, PINNED_MODULE))
+    if ran < files:
+        raise Failed("%s holds %d pinned files, and %d tests of `%s` passed under the interpreter for %s"
+                     % (PINNED_FOLDER, files, ran, PINNED_MODULE, target))
     return ran
+
+
+def stress_line(output, name):
+    """Whether a stress run wrote its line: the one line that begins with `stress `, for the ceiling `name`."""
+    wanted = re.compile(r"stress %s: the ceiling \d+, %d generations completed, \d+ evaluations, "
+                        r"genotype length \d+, objectives \d+" % (re.escape(name), STRESS_GENERATIONS))
+    lines = [line for line in (output or "").split("\n") if line.startswith("stress ")]
+    return len(lines) == 1 and wanted.fullmatch(lines[0].rstrip("\r")) is not None
 
 
 class Awake:
@@ -1565,6 +1646,57 @@ def examples_passed(output, crates):
     if any(not passed.get(name.replace("-", "_")) for name in crates):
         return None
     return sum(sum(numbers) for numbers in passed.values())
+
+
+def emptied(folder):
+    """Remove a folder of the gate's own, with what it holds. A link is not followed: it fails."""
+    if folder.is_symlink():
+        raise Failed("%s is a link, and the gate does not follow it. Remove it" % folder)
+    if folder.exists():
+        try:
+            shutil.rmtree(folder)
+        except OSError as error:
+            raise Failed("%s is not removed: %s" % (folder, error))
+
+
+def listed_mutants(text):
+    """The names of the mutants in what `cargo mutants --list --json` wrote, each once."""
+    try:
+        listed = json.loads(text)
+    except ValueError as error:
+        raise Failed("the list of the mutants of cargo-mutants is not read: %s" % error)
+    if not isinstance(listed, list) or not all(isinstance(one, dict) and isinstance(one.get("name"), str)
+                                               for one in listed):
+        raise Failed("the list of the mutants of cargo-mutants is no list of mutants with a name each")
+    names = [one["name"] for one in listed]
+    seen, twice = set(), set()
+    for name in names:
+        (twice if name in seen else seen).add(name)
+    if twice:
+        # The count is a difference of two sets of names.
+        raise Failed("the list of the mutants of cargo-mutants names a mutant twice: %s" % shortly(sorted(twice)))
+    return names
+
+
+def stated_left_out(root):
+    """How many mutants the configuration of the tool says that its patterns leave out.
+
+    None where the repository has no such file. A file that states no number, or two, fails.
+    """
+    path = pathlib.Path(root).joinpath(*MUTANTS_SETTINGS.parts)
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        raise Failed("%s is not read: %s" % (MUTANTS_SETTINGS, error))
+    stated = [found.group(1) for found in (MUTANTS_LEFT_OUT.fullmatch(line.rstrip("\r"))
+                                           for line in text.split("\n")) if found]
+    if len(stated) != 1:
+        raise Failed("%s states %s how many mutants its patterns leave out: exactly one line of the form "
+                     "`# Mutants left out: 69` is expected" % (MUTANTS_SETTINGS,
+                                                              "in %d lines" % len(stated) if stated else "nowhere"))
+    return int(stated[0])
 
 
 def mutant_lists(folder, found):
