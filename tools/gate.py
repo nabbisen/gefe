@@ -92,9 +92,11 @@ JUDGED_AGAIN = 3
 # the other gates Cargo took such a build for the build of the working copy, whose sources are
 # older, and the next gate tested a mutant (RFC 001, "Testing and verification").
 MUTANTS_BUILD = pathlib.PurePosixPath("target/mutants-build")
-# How a source tells the tool to make no mutant of a function: the path of an attribute, also
-# inside `cfg_attr`. The tool reads it as text, so it needs no crate of that name.
-MUTANTS_SKIP = re.compile(r"\bmutants\s*::\s*skip\b")
+# A source tells the tool to make no mutant of a function with the path `mutants::skip` in an
+# attribute, also inside `cfg_attr`, and also with blanks or a comment between the parts of the
+# path. The tool reads it as text, so it needs no crate of that name. The gate refuses the first
+# word of the path wherever it stands in a source that the tool mutates.
+MUTANTS_WORD = re.compile(r"\bmutants\b")
 # What a call of the gate `mutants` holds from its start to its end.
 MUTANTS_LOCK = pathlib.PurePosixPath("target/mutants.lock")
 # The configuration of the tool, and its one line that states how many mutants its patterns
@@ -1066,20 +1068,12 @@ class Gate:
             raise Failed("another call of the gate mutants is at work in this copy of the repository: it "
                          "holds %s. Nothing was removed, and nothing was run" % MUTANTS_LOCK)
         try:
-            self.mutants_alone([packages[name][0] for name in CORE_CRATES])
+            self.mutants_alone()
         finally:
             lock.give_back()
 
-    def mutants_alone(self, folders):
-        """The gate `mutants`, where it holds its lock. `folders` are those of the crates that it mutates."""
-        # The tool makes no mutant of a function that a source marks so, with the configuration and
-        # without it: the count below does not see such a function. So no source marks one.
-        marked = marked_to_skip(self.root, folders)
-        if marked:
-            raise Failed("a source tells cargo-mutants to make no mutant of a function, with `mutants::skip`: %s. "
-                         "The count of what the configuration leaves out does not see such a function. A mutant "
-                         "for which no test is asked is named in %s, with its reason"
-                         % (shortly(marked), MUTANTS_SETTINGS))
+    def mutants_alone(self):
+        """The gate `mutants`, where it holds its lock."""
         # The record of the runs that judged again, of an earlier call: what is found there after
         # this call is of this call.
         again = self.root / "target" / "mutants-again"
@@ -1088,6 +1082,16 @@ class Gate:
         # that changes nothing is named in the tool's configuration, with the reason beside it.
         command = ["cargo", "mutants", *sum((["--package", name] for name in CORE_CRATES), []),
                    "--cargo-arg=--locked", "--no-shuffle", "--colors", "never"]
+        # The tool makes no mutant of a function that a source marks with `mutants::skip`, with the
+        # configuration and without it: the count below does not see such a function. So no source
+        # that the tool mutates holds the word. The sources are those that the tool itself names.
+        marked = marked_to_skip(self.root, self.mutated_files(command))
+        if marked:
+            raise Failed("a source that cargo-mutants mutates holds the word `mutants`: %s. With `mutants::skip` "
+                         "a source tells the tool to make no mutant of a function, and the count of what the "
+                         "configuration leaves out does not see such a function. So the word is refused wherever "
+                         "it stands in such a source, also in a comment. A mutant for which no test is asked is "
+                         "named in %s, with its reason" % (shortly(marked), MUTANTS_SETTINGS))
         # What the configuration leaves out, before the hours of the run.
         left_out, listed = self.left_out(command)
         self.notes.append("left out by the configuration: %d" % left_out)
@@ -1168,20 +1172,30 @@ class Gate:
         raise Failed("not judged: out of time in each of %d runs that judged again, and the guard paused each. "
                      "Run the gate again when the machine is cooler: %s" % (JUDGED_AGAIN, shortly(doubted)))
 
-    def mutant_names(self, command, configured):
-        """The names of the mutants that the tool lists, with the configuration of the repository or without."""
-        asked = [*command, "--list", "--json", *([] if configured else ["--no-config"])]
+    def list_of_the_tool(self, asked):
+        """What the tool writes to standard output where it is asked for a list. It builds nothing for one."""
         say("$ %s" % shlex.join(asked))
         try:
             # What it writes to standard error is kept apart: the list is what it writes to standard output.
             done = subprocess.run(asked, env=self.env, cwd=str(self.root), stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, encoding="utf-8")
         except (OSError, ValueError) as error:
-            raise Failed("the list of the mutants is not had: %s" % error)
+            raise Failed("the list of cargo-mutants is not had: %s" % error)
         if done.returncode != 0:
-            raise Failed("cargo-mutants ended with status %d where it was asked for its list: %s"
+            raise Failed("cargo-mutants ended with status %d where it was asked for a list: %s"
                          % (done.returncode, done.stderr.strip()))
-        return listed_mutants(done.stdout)
+        return done.stdout
+
+    def mutant_names(self, command, configured):
+        """The names of the mutants that the tool lists, with the configuration of the repository or without."""
+        return listed_mutants(self.list_of_the_tool(
+            [*command, "--list", "--json", *([] if configured else ["--no-config"])]))
+
+    def mutated_files(self, command):
+        """The sources that the tool mutates, as it names them itself: without the configuration, which can
+        leave a file out. A source that an attribute places outside its crate, or under another name, is among
+        them, and a source that the tool does not reach is not."""
+        return listed_files(self.list_of_the_tool([*command, "--list-files", "--json", "--no-config"]))
 
     def left_out(self, command):
         """How many mutants the configuration leaves out, and how many the tool lists with it.
@@ -1694,26 +1708,35 @@ def emptied(folder):
             raise Failed("%s is not removed: %s" % (folder, error))
 
 
-def marked_to_skip(root, folders):
-    """Where a Rust source of the crates in `folders` names `mutants::skip`: each as `file:line`.
+def marked_to_skip(root, files):
+    """Where a source among `files` holds the word `mutants`: each place as `file:line`.
 
-    The sources are read as text: a comment or a string that holds the path is named too, and a
-    path with a comment between its parts is not seen.
+    `files` are named from the root, as the tool names them. A source that is not read fails: it is
+    no source without the word.
     """
     found = []
-    for folder in folders:
-        base = pathlib.Path(root).joinpath(*folder.parts)
-        for path in sorted(base.rglob("*.rs")):
-            inside = path.relative_to(base)
-            if inside.parts[0] in ("target", ".git") or not path.is_file():
-                continue
-            try:
-                text = path.read_bytes().decode("utf-8")
-            except (OSError, ValueError) as error:
-                raise Failed("%s is not read: %s" % (path.relative_to(root).as_posix(), error))
-            found += ["%s:%d" % (path.relative_to(root).as_posix(), text.count("\n", 0, one.start()) + 1)
-                      for one in MUTANTS_SKIP.finditer(text)]
+    for name in files:
+        path = pathlib.Path(root).joinpath(*pathlib.PurePosixPath(name).parts)
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except (OSError, ValueError) as error:
+            raise Failed("%s, a source that cargo-mutants names, is not read: %s" % (name, error))
+        found += ["%s:%d" % (name, text.count("\n", 0, one.start()) + 1) for one in MUTANTS_WORD.finditer(text)]
     return found
+
+
+def listed_files(text):
+    """The sources in what `cargo mutants --list-files --json` wrote, each once, in its order."""
+    try:
+        listed = json.loads(text)
+    except ValueError as error:
+        raise Failed("the list of the sources of cargo-mutants is not read: %s" % error)
+    if not isinstance(listed, list) or not all(
+            isinstance(one, dict) and isinstance(one.get("path"), str) and one["path"] for one in listed):
+        raise Failed("the list of the sources of cargo-mutants is not a list of entries with a path")
+    if not listed:
+        raise Failed("cargo-mutants names no source that it mutates, so the run would show nothing")
+    return list(dict.fromkeys(one["path"] for one in listed))
 
 
 def listed_mutants(text):

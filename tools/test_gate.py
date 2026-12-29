@@ -1697,6 +1697,10 @@ class Recorded(gate.Gate):
         self.commands.append([str(part) for part in command] + ["--list", "--json"])
         return ["a mutant", "another", "a third"]
 
+    def mutated_files(self, command):
+        self.commands.append([str(part) for part in command] + ["--list-files", "--json", "--no-config"])
+        return []
+
     def packages(self):
         return {name: (pathlib.PurePosixPath("crates") / name, set()) for name in gate.CORE_CRATES}
 
@@ -1907,29 +1911,53 @@ class SmallDecisions(unittest.TestCase):
                 gate.stated_left_out(root)
             self.assertIn(".cargo/mutants.toml is not read: refused", str(raised.exception))
 
-    def test_the_places_that_tell_the_tool_to_skip_are_named_by_file_and_line(self):
+    def test_the_places_of_the_word_are_named_by_file_and_line(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
-            crate, other = pathlib.PurePosixPath("crates/one"), pathlib.PurePosixPath("crates/two")
             put(root, "crates/one/src/lib.rs", "fn a() {}\n#[mutants::skip]\nfn b() {}\n\n#[cfg_attr(any(), mutants::skip)]\n")
-            put(root, "crates/one/src/b/c.rs", "// A doc that says mutants::skip is refused too.\n")
-            put(root, "crates/one/target/debug/built.rs", "#[mutants::skip]\n")
-            put(root, "crates/two/src/lib.rs", "#[mutants::skip]\n")
-            put(root, "crates/one/src/clean.rs", "fn mutants() {}\nfn skip() {}\n")
-            self.assertEqual(gate.marked_to_skip(root, [crate]),
-                             ["crates/one/src/b/c.rs:1", "crates/one/src/lib.rs:2", "crates/one/src/lib.rs:5"])
-            self.assertEqual(gate.marked_to_skip(root, [crate, other])[-1], "crates/two/src/lib.rs:1")
+            put(root, "crates/one/src/b/c.rs", "// A sentence on mutants is refused too.\n")
+            put(root, "crates/two/src/lib.rs", "#[mutants\n::skip]\n")
+            put(root, "crates/one/src/clean.rs", "fn mutant() {}\nfn skip() {}\nfn mutants_of() {}\nfn the_mutants() {}\n")
+            self.assertEqual(gate.marked_to_skip(root, ["crates/one/src/lib.rs", "crates/one/src/clean.rs",
+                                                        "crates/one/src/b/c.rs"]),
+                             ["crates/one/src/lib.rs:2", "crates/one/src/lib.rs:5", "crates/one/src/b/c.rs:1"])
+            self.assertEqual(gate.marked_to_skip(root, ["crates/one/src/../../two/src/lib.rs"]),
+                             ["crates/one/src/../../two/src/lib.rs:1"])
+            self.assertEqual(gate.marked_to_skip(root, ["crates/one/src/clean.rs"]), [])
             self.assertEqual(gate.marked_to_skip(root, []), [])
-            # A source that is not read is no source without the mark.
+            # A source that is not read is no source without the word.
             (root / "crates/one/src/bad.rs").write_bytes(b"fn a() {}\n// \xff\n")
-            with self.assertRaises(gate.Failed) as raised:
-                gate.marked_to_skip(root, [crate])
-            self.assertIn("crates/one/src/bad.rs is not read", str(raised.exception))
+            for name in ("crates/one/src/bad.rs", "crates/one/src/gone.rs", "crates/one/src"):
+                with self.assertRaises(gate.Failed) as raised:
+                    gate.marked_to_skip(root, ["crates/one/src/clean.rs", name])
+                self.assertIn("%s, a source that cargo-mutants names, is not read" % name, str(raised.exception))
 
-    def test_no_source_of_this_repository_tells_the_tool_to_skip(self):
-        folders = [pathlib.PurePosixPath("crates") / name for name in gate.CORE_CRATES]
-        self.assertTrue(all((gate.ROOT / folder).is_dir() for folder in folders))
-        self.assertEqual(gate.marked_to_skip(gate.ROOT, folders), [])
+    def test_the_sources_of_the_tool_are_read_from_its_list(self):
+        listed = json.dumps([{"package": "a", "path": "crates/a/src/lib.rs"},
+                             {"package": "a", "path": "crates/a/src/../../shared/x.rs"},
+                             {"package": "b", "path": "crates/b/src/other.inc"},
+                             {"package": "b", "path": "crates/a/src/lib.rs"}])
+        self.assertEqual(gate.listed_files(listed),
+                         ["crates/a/src/lib.rs", "crates/a/src/../../shared/x.rs", "crates/b/src/other.inc"])
+        for text, expected in (("", "is not read"), ("no list", "is not read"),
+                               ("{}", "is not a list of entries with a path"),
+                               ('["crates/a/src/lib.rs"]', "is not a list of entries with a path"),
+                               ('[{"package": "a"}]', "is not a list of entries with a path"),
+                               ('[{"path": 3}]', "is not a list of entries with a path"),
+                               ('[{"path": ""}]', "is not a list of entries with a path"),
+                               ('[{"path": "a.rs"}, 3]', "is not a list of entries with a path"),
+                               # A tool that names no source would have every source pass.
+                               ("[]", "names no source that it mutates")):
+            with self.assertRaises(gate.Failed) as raised:
+                gate.listed_files(text)
+            self.assertIn(expected, str(raised.exception), text)
+
+    def test_no_source_of_the_crates_of_this_repository_holds_the_word(self):
+        # The gate reads the sources that the tool names. Without the tool: every Rust source of the four crates.
+        files = sorted(path.relative_to(gate.ROOT).as_posix() for name in gate.CORE_CRATES
+                       for path in (gate.ROOT / "crates" / name).rglob("*.rs"))
+        self.assertGreater(len(files), 20)
+        self.assertEqual(gate.marked_to_skip(gate.ROOT, files), [])
 
     def test_the_configuration_of_this_repository_states_its_number(self):
         # Whether it is the right number is held by the gate `mutants`, which needs the tool.
@@ -1981,10 +2009,15 @@ class Mutated(Recorded):
         self.leaves = False   # whether a run leaves a build behind, as the tool does
         self.builds = []      # what each run of the tool found in the folder of its builds
         self.free = []        # whether the lock of the gate was to be had, at each list and each run
+        self.files = None     # the sources that the tool names, where not every source of the crates
+        self.asked_files = [] # the calls for the sources: the command
 
-    def packages(self):
-        # With a package that is not mutated, as the workspace has them.
-        return dict(super().packages(), **{"joint-tests": (pathlib.PurePosixPath("joint-tests"), set())})
+    def mutated_files(self, command):
+        self.free.append(self.lock_is_free())
+        self.asked_files.append([str(part) for part in command])
+        if self.files is not None:
+            return list(self.files)
+        return sorted(path.relative_to(self.root).as_posix() for path in (self.root / "crates").rglob("*.rs"))
 
     def lock_is_free(self):
         other = gate.heavy.Lock(self.root / "target" / "mutants.lock")
@@ -2480,7 +2513,7 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
                               said.getvalue())
                 self.assertIn("gate mutants: FAILED", said.getvalue().strip().splitlines()[-1])
                 # No list was asked for, no run was started, and both folders are as the first call has them.
-                self.assertEqual((one.asked, one.commands), ([], []))
+                self.assertEqual((one.asked_files, one.asked, one.commands), ([], [], []))
                 for kept in ("target/mutants-build/debug/what-the-first-call-builds",
                              "target/mutants-again/1/mutants.out/caught.txt"):
                     self.assertTrue((one.root / kept).is_file(), kept)
@@ -2496,11 +2529,11 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
         for ci, runs in ((False, runs), (True, list(self.PASSES))):
             ended, said, one = self.run_it(list(runs), ci=ci)
             self.assertEqual(ended, 0, said)
-            # Two lists, and then each run of the tool: at none of them was the lock to be had.
-            self.assertEqual(one.free, [False] * (2 + len(runs)))
+            # The sources, two lists, and then each run of the tool: at none of them was the lock to be had.
+            self.assertEqual(one.free, [False] * (3 + len(runs)))
         # A call that fails gives it back too, which `run_it` asks after every call.
         ended, said, one = self.run_it([(gate.MUTANTS_MISSED, 0.0, {"missed": [self.A]})])
-        self.assertEqual((ended, one.free), (1, [False, False, False]), said)
+        self.assertEqual((ended, one.free), (1, [False, False, False, False]), said)
 
     def test_a_target_without_the_folder_gets_it_with_the_lock(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -2508,7 +2541,7 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
             self.assertFalse((one.root / "target").exists())
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(one.call(), 0)
-            self.assertEqual(one.free, [False, False, False])
+            self.assertEqual(one.free, [False, False, False, False])
 
     def test_a_lock_that_is_a_link_or_is_not_opened_fails_and_nothing_is_touched(self):
         def a_link_to_nothing(root):
@@ -2543,7 +2576,7 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
                     self.assertEqual(one.call(), 1, state.__name__)
                 self.assertIn("gate mutants: %s" % expected, said.getvalue(), state.__name__)
                 self.assertIn("gate mutants: FAILED", said.getvalue().strip().splitlines()[-1])
-                self.assertEqual((one.asked, one.commands), ([], []), state.__name__)
+                self.assertEqual((one.asked_files, one.asked, one.commands), ([], [], []), state.__name__)
                 self.assertFalse((one.root / "elsewhere" / "made-by-the-gate").exists())
                 if state is a_link_to_a_file:
                     self.assertEqual((one.root / "elsewhere" / "a-file").read_text(encoding="utf-8"), "as it was\n")
@@ -2553,34 +2586,56 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()) as said:
                 self.assertEqual(one.call(), 1)
             self.assertIn("gate mutants: target/mutants.lock is not opened: may not be opened\n", said.getvalue())
-            self.assertEqual((one.asked, one.commands), ([], []))
+            self.assertEqual((one.asked_files, one.asked, one.commands), ([], [], []))
 
-    def test_a_source_that_tells_the_tool_to_skip_a_function_fails_before_a_list_is_asked_for(self):
+    def test_a_source_that_holds_the_word_of_the_attribute_fails_before_a_list_is_asked_for(self):
         marks = ("#[mutants::skip]\nfn one() {}\n",
                  # The compiler passes over this one, in a crate that is no procedural macro, and the tool reads it.
                  "#[cfg_attr(proc_macro, mutants::skip)]\nfn one() {}\n",
                  "#[cfg_attr(test, mutants :: skip)]\nfn one() {}\n",
                  "#[mutants::\n    skip]\nfn one() {}\n",
-                 "#[::mutants::skip]\nfn one() {}\n")
+                 "#[::mutants::skip]\nfn one() {}\n",
+                 # The tool reads the path with a comment between its parts too.
+                 "#[cfg_attr(proc_macro, mutants /* between */ :: skip)]\nfn one() {}\n",
+                 "#[cfg_attr(proc_macro, mutants // between\n::skip)]\nfn one() {}\n",
+                 "// No function here is marked for mutants.\n")
+        # A source of a crate, one under a name that is no `.rs`, and one that an attribute places outside
+        # the folder of its crate: the gate reads what the tool names, as the tool names it.
+        places = ("crates/gefe-core/src/deep/inside.rs", "crates/gefe-ga/src/other.inc",
+                  "crates/gefe-engine/src/../../shared/x.rs")
         for mark in marks:
-            for crate in gate.CORE_CRATES:
-                def marked(one, crate=crate, mark=mark):
-                    put(one.root, "crates/%s/src/deep/inside.rs" % crate, "// A module.\n\n%s" % mark)
+            for place in places:
+                def marked(one, place=place, mark=mark):
+                    put(one.root, place, "// A module.\n\n%s" % mark)
+                    one.files = ["crates/gefe-math/src/lib.rs", place]
                 ended, said, one = self.run_it(list(self.PASSES), before=marked)
-                self.assertEqual(ended, 1, (mark, said))
+                self.assertEqual(ended, 1, (mark, place, said))
+                self.assertEqual(len(one.asked_files), 1)
                 self.assertEqual((one.asked, one.commands), ([], []))
-                self.assertIn("gate mutants: a source tells cargo-mutants to make no mutant of a function, with "
-                              "`mutants::skip`: crates/%s/src/deep/inside.rs:3. The count of what the configuration "
-                              "leaves out does not see such a function" % crate, said)
+                self.assertIn("gate mutants: a source that cargo-mutants mutates holds the word `mutants`: %s:3. With "
+                              "`mutants::skip` a source tells the tool to make no mutant of a function" % place, said)
+                self.assertIn("gate mutants: FAILED", said.strip().splitlines()[-1])
 
-        # What only looks like it, and a source of a package that is not mutated.
+        # What only looks like it; and a source that the tool does not name is not read.
         def not_marked(one):
             put(one.root, "crates/gefe-core/src/near.rs",
-                "use my_mutants::skip;\nfn mutants_skip() {}\n// mutants: skip nothing, and mutants::skipped\n")
+                "use my_mutants::skip;\nfn mutants_skip() {}\n// mutant: skip nothing, and mutantsx::skip\n")
             put(one.root, "joint-tests/src/marked.rs", "#[mutants::skip]\nfn one() {}\n")
-            put(one.root, "crates/gefe-core/notes.txt", "#[mutants::skip]\n")
+            put(one.root, "crates/gefe-core/src/not_reached.rs", "#[mutants::skip]\nfn one() {}\n")
+            one.files = ["crates/gefe-core/src/lib.rs", "crates/gefe-core/src/near.rs"]
         ended, said, one = self.run_it(list(self.PASSES), before=not_marked)
         self.assertEqual(ended, 0, said)
+        # The sources are asked for with the command of the run, before the lists.
+        self.assertEqual(one.asked_files, [one.asked[0][0]])
+
+    def test_a_source_that_the_tool_names_and_that_is_not_read_fails(self):
+        def named_and_not_there(one):
+            one.files = ["crates/gefe-core/src/lib.rs", "crates/gefe-core/src/gone.rs"]
+        ended, said, one = self.run_it(list(self.PASSES), before=named_and_not_there)
+        self.assertEqual(ended, 1, said)
+        self.assertIn("gate mutants: crates/gefe-core/src/gone.rs, a source that cargo-mutants names, is not read: ",
+                      said)
+        self.assertEqual((one.asked, one.commands), ([], []))
 
     def test_a_link_or_a_file_in_the_place_of_the_builds_fails_before_the_tool_runs(self):
         def a_file(one):
@@ -2713,15 +2768,30 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs, {
                     "env": {"OF": "the gate"}, "cwd": str(one.root), "stdin": subprocess.DEVNULL,
                     "capture_output": True, "text": True, "encoding": "utf-8"})
+            # The sources are asked for without the configuration, which can leave a file out.
+            files = subprocess.CompletedProcess([], 0, stdout='[{"package": "p", "path": "crates/p/src/lib.rs"}]',
+                                                stderr="a warning\n")
+            with contextlib.redirect_stdout(io.StringIO()) as said, \
+                    mock.patch.object(gate.subprocess, "run", return_value=files) as run:
+                self.assertEqual(one.mutated_files(command), ["crates/p/src/lib.rs"])
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args, (command + ["--list-files", "--json", "--no-config"],))
+            self.assertEqual(run.call_args.kwargs, {
+                "env": {"OF": "the gate"}, "cwd": str(one.root), "stdin": subprocess.DEVNULL,
+                "capture_output": True, "text": True, "encoding": "utf-8"})
+            self.assertEqual(said.getvalue(),
+                             "$ cargo mutants --package gefe-math --list-files --json --no-config\n")
             failed = subprocess.CompletedProcess([], 1, stdout="", stderr="error: no such package\n")
-            for patched, expected in (({"return_value": failed}, "ended with status 1 where it was asked for its "
+            for patched, expected in (({"return_value": failed}, "ended with status 1 where it was asked for a "
                                                                  "list: error: no such package"),
-                                      ({"side_effect": OSError("not found")}, "the list of the mutants is not had: "
+                                      ({"side_effect": OSError("not found")}, "the list of cargo-mutants is not had: "
                                                                               "not found")):
-                with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(gate.subprocess, "run", **patched), \
-                        self.assertRaises(gate.Failed) as raised:
-                    one.mutant_names(command, True)
-                self.assertIn(expected, str(raised.exception))
+                for ask in (lambda: one.mutant_names(command, True), lambda: one.mutated_files(command)):
+                    with contextlib.redirect_stdout(io.StringIO()), \
+                            mock.patch.object(gate.subprocess, "run", **patched), \
+                            self.assertRaises(gate.Failed) as raised:
+                        ask()
+                    self.assertIn(expected, str(raised.exception))
 
 
 class AGateThatCallsTheGuard(unittest.TestCase):
@@ -2754,8 +2824,9 @@ class AGateThatCallsTheGuard(unittest.TestCase):
                 one.caller = caller
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(one.call(), 0)
-                # Two calls for a list, and the one run.
-                self.assertEqual(["--list" in command for command in one.commands], [True, True, False])
+                # The call for the sources, two calls for a list, and the one run.
+                self.assertEqual([[word for word in ("--list-files", "--list") if word in command]
+                                  for command in one.commands], [["--list-files"], ["--list"], ["--list"], []])
 
     def test_the_command_is_said_as_a_shell_takes_it(self):
         with tempfile.TemporaryDirectory() as folder:
