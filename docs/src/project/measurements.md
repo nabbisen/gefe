@@ -1,6 +1,6 @@
 # Measurements
 
-*Started with unit 001/10 of [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/accepted/001-kernel.md), on 2026-12-26. It holds the first measurements of gefe. A claim about speed rests on a benchmark of the repository, and on a result of it that this page records (QLT-03, [ADR-0032](../adr/0032-measurement-and-allowances.md)). No target is set yet: the first measurements are the baseline.*
+*Started with unit 001/10 of [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/done/001-kernel.md), on 2026-12-26. It holds the first measurements of gefe. A claim about speed rests on a benchmark of the repository, and on a result of it that this page records (QLT-03, [ADR-0032](../adr/0032-measurement-and-allowances.md)). No target is set yet: the first measurements are the baseline.*
 
 ## How they are taken
 

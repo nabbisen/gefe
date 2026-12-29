@@ -1,6 +1,6 @@
 # Contributing to gefe
 
-Thank you for your interest. gefe is at its start: the design is written down, and the first milestone is being built. This page says what helps now, and how to send it.
+Thank you for your interest. gefe is at its start: the design is written down, and the first of its milestones is built. This page says what helps now, and how to send it.
 
 ## What helps now
 

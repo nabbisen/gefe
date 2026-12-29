@@ -1,6 +1,6 @@
 # Development
 
-*Written with the first unit of the first milestone, by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/accepted/001-kernel.md). Status: **in force**. This page is for someone who changes gefe: how to build and test it, what each gate checks, and which tools are needed. It describes the repository as it is.*
+*Written with the first unit of the first milestone, by [RFC 001](https://github.com/nabbisen/gefe/blob/main/rfcs/done/001-kernel.md). Status: **in force**. This page is for someone who changes gefe: how to build and test it, what each gate checks, and which tools are needed. It describes the repository as it is.*
 
 Every check of gefe is a script in the repository. CI calls the same script as a developer, so a result means the same in both places. A workflow of CI contains no check of its own ([ADR-0033](../adr/0033-ci-and-gates.md)).
 

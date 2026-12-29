@@ -39,15 +39,14 @@ None.
 
 ### Accepted
 
-| ID | Title | Milestone | Handoff |
-|----|-------|-----------|---------|
-| 001 | [Kernel](accepted/001-kernel.md) | M1 | [`handoffs/001-kernel/`](handoffs/001-kernel/README.md). In work since 2026-12-15 |
+None.
 
 ### Implemented
 
 | ID | Title | Shipped in |
 |----|-------|------------|
 | 000 | [RFC lifecycle policy](done/000-rfc-lifecycle-policy.md) | In effect since project initialization; precedes the first release |
+| 001 | [Kernel](done/001-kernel.md) | Unreleased. Milestone M1, which ended on 2026-12-29: the RFC has its outcome, and [`handoffs/001-kernel/`](handoffs/001-kernel/README.md) the outcome of each review |
 
 ### Archive
 

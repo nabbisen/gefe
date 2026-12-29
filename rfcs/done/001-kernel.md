@@ -1,6 +1,6 @@
 # RFC 001 — Kernel
 
-**Status.** Accepted on 2026-12-15, as [ADR-0041](../../docs/src/adr/0041-architect-builds-the-foundation.md) has it for a milestone that the architect builds: a second reviewer read it together with its handoff, the findings were taken up, no open question blocks a unit, and the owner said that the work may start. The corrections that followed that reading were not read a second time; the review of each unit reads the part of the RFC that the unit builds.
+**Status.** Implemented (unreleased). The milestone ended on 2026-12-29, and its outcome is the last section of this RFC. It was accepted on 2026-12-15, as [ADR-0041](../../docs/src/adr/0041-architect-builds-the-foundation.md) has it for a milestone that the architect builds: a second reviewer read it together with its handoff, the findings were taken up, no open question blocked a unit, and the owner said that the work may start. The corrections that followed that reading were not read a second time; the review of each unit read the part of the RFC that the unit built.
 **Tracks.** Milestone M1, Kernel, of the [implementation plan](../../docs/src/project/implementation-plan.md#m1-kernel): the first milestone of phase 1, GA from Rust.
 **Touches.** The workspace and its tools; CI; the crates `gefe-math`, `gefe-core`, `gefe-engine` and `gefe-ga`; the packages of joint tests and of benchmarks; the documentation for contributors and the reference.
 
@@ -1041,13 +1041,89 @@ Rule 13 of the plan, a check first, does not apply: M1 builds no format and no c
 
 ## Outcome
 
-Written by the architect when the milestone ends.
+*Written by the architect on 2026-12-29, when every unit was approved. The milestone was checked as a whole on the commit `f6e7b75` of the main branch, of 2026-12-29. The rows of the [handoff](../handoffs/001-kernel/README.md) hold the outcome of each review in full; this section is the summary that lasts.*
+
+**The milestone is met.** Each of the thirteen criteria, and each of the twelve rules that hold for every milestone, is shown by what its row under "Acceptance criteria" names: on `f6e7b75`, or for the measurements on the commit that the evidence below names. Nothing of the scope was left out or moved. Nothing is released by it: the library that a user calls is M2.
 
 - **Delivered:**
-- **Deviations from the approved design:**
-- **Technical debt:**
-- **Limits:**
-- **Targets:**
+  - *The four crates,* each `#![no_std]`, without a third-party dependency at run time, without `unsafe`, a build script, a procedural macro or a Cargo feature. `gefe-math`: the square root and the natural logarithm in software, with the bits of their references, the check of the floating-point environment, and the record of carried code. `gefe-core`: seeds, keys, streams and sampling; objectives, fitness and the order; faults and the errors; the traits of a search, with the collector that keeps nothing; individuals and the ranking with its view; the protocol with `step`; the generation report; seven stop reasons. `gefe-engine`: the engine with its three schemes, tournament selection, the two standard variations, and the limits that a run counts. `gefe-ga`: real vectors and bit strings, with their spaces, initializers and operators.
+  - *Around them:* the package of joint tests, with the known optima, eight pinned runs, the example that drives a search with `step`, and the program of the stress runs; the package of benchmarks; the gates of `tools/gate.py` with the guard for heavy runs, seven checks and their self-tests; two workflows on Linux, macOS and Windows, of 16 and of 9 jobs.
+  - *Documentation:* the API documentation with its examples; the pages for contributors, of the measurements, of the limits and of the platforms; the test column of the matrix and the page of traced tests, which are generated from the trace lines; the contribution policy of the repository (decision D-11).
+  - *What a run shows:* from one seed a search gives the same champion and the same reports, bit for bit, on the three platforms, in a debug and in a release build, and under the interpreter for a big-endian and for a 32-bit target.
+  - *The three open questions of this RFC* were decided with their units: `proptest` 1.12.0, `chacha20` 0.10.2 and `libm` 0.2.16, for tests only; the nightly toolchain of 2026-11-21 for the interpreter; and the fixed list of variables that a gate passes on, under "Tools and gates".
+- **Deviations from the approved design:** six, each with its record.
+  - [ADR-0041](../../docs/src/adr/0041-architect-builds-the-foundation.md): the architect built units 01 to 07, and a second reviewer who did not build a unit read it. From 2026-12-22 the development team built units 08 to 11, as that record provides, and the architect reviewed each.
+  - [ADR-0042](../../docs/src/adr/0042-reference-of-the-generator.md): the reference of the generator is the `chacha20` crate, for tests only.
+  - [ADR-0043](../../docs/src/adr/0043-root-keys-and-purposes.md): a root key and a purpose are types of their own.
+  - [ADR-0044](../../docs/src/adr/0044-a-search-that-ends.md): a search that has no further generation ends its run with a seventh stop reason.
+  - [ADR-0045](../../docs/src/adr/0045-first-parent-of-a-variation.md): a variation is given its first parent by itself.
+  - [ADR-0046](../../docs/src/adr/0046-what-starts-a-gate.md): no gate starts by the calendar alone. The long gates start with every push to the main branch.
+  - *This RFC changed with its units, and those changes have no record of their own.* It is the program design, and where building or reading a unit showed a sentence of it to be wrong, unclear or not held, the sentence was corrected before the code, in a commit of its own. The history of this file has each such commit, and the row of the unit in the handoff says what the review changed. [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) asks for an ADR where an approved design changes. The architect read these as changes of the program design, inside what the design pages and the records decide, and the owner can read one of them otherwise. The larger ones: a ranking remembers the directions that it was sorted under; a report holds the champion to the best valid candidate of the batches; the gate of the interpreter runs each test in a process of its own, in a job for each target, and leaves out the tests that the rule under "Tests, and how they are traced" names; the gates `mutants`, `stress` and `miri` hold what a reviewer had read by hand. Decisions of units 06 and 07 that were made after this RFC was accepted are named in their rows of the handoff as ones that the owner can reopen.
+- **Technical debt:** nine items. None is a defect that is known in the four crates. The [roadmap](../../ROADMAP.md#rfcs) lists them while they are open. They are what asks for work, or stays as a gap that is known; every condition of a review is in the row of its unit in the handoff.
+
+  | # | What is owed | Resolved with, or why it stays |
+  |---|---|---|
+  | 1 | The limit on evaluations holds for a loop that checks the first batch before it evaluates it, and nothing makes that check impossible to forget (unit 07) | M2: the drivers of the library hold the loop |
+  | 2 | A report that says that the champion improved is held by four of the pinned runs, and by no test of the text that the pinned files are made of (unit 09) | M2, with the unit that adds its pinned runs |
+  | 3 | The page of measurements rounds its percentages against gefe, by a point at most, and does not say so (unit 10) | M2, with its measurements |
+  | 4 | The measurements are from one machine that does other work beside them, so that a figure is compared only with one that was taken beside it (unit 10) | It stays while the project has the one machine. The release review of phase 1 takes the measurements again, and compares them ([ADR-0034](../../docs/src/adr/0034-releases-and-distribution.md)) |
+  | 5 | The two marks of the interpreter's jobs are sentences, and nothing fails when one is passed. The last line of the gate `miri` names neither its time nor its longest test (unit 01) | M2, before its first unit adds tests under the interpreter: on the slowest machine that was seen a job takes about an hour, and its mark is 90 minutes |
+  | 6 | An example that must not compile cannot say why it does not. Its twin differs from it in one line, and a typing error in that line together with a missing mark still passes (unit 08) | It stays: the compiler of the gates does not hold such an example to a reason. A review reads the line |
+  | 7 | Under 13 mutants of the generator no test fails by itself: each draws for ever, and a test that ends cannot see that. The guard in `draw` of a real space has no test, because it does not act while floats are rounded to the nearest (units 08 and 11) | It stays: a generator that is wrong in one of these ways hangs, and does not go on with wrong numbers. The 13 are among the 54 that the configuration of the tool names with that reason |
+  | 8 | What the reviews derived a second way is not in the repository, and nothing makes it again: the eight pinned files from the batches themselves, the eleven mutants of `gefe-math` that give the bits of the original, the two loops with a bound (units 09 and 11) | It stays: a second derivation in the repository would be the code a second time. A pinned file that is added or changed is derived again in its review |
+  | 9 | Of the gates: self-tests are skipped on macOS and on Windows, two and twenty-three on the machines of the service, and those of a link where a user can make none; a few changes of the guard's lines fail no self-test; the gates `mutants` and `bench` have run on Linux only; the tool of mutation testing makes no mutant of some things, which the count of the gate does not see; no run of CI by a pull request exists; and the further conditions of the gates in the rows of units 01 and 02 | With the next change of each gate, which a second reviewer reads; the last with the first contribution from outside |
+- **Limits:** all eight have their value, and no provisional one is left. The [table of limits](../../docs/src/reference/limits.md) is the record.
+
+  | Limit | Value | What set it |
+  |---|---|---|
+  | Population | 1,048,576 | Its stress run: 4.5 s and 0.55 GiB at most on the three platforms |
+  | Offspring in one generation | 1,048,576 | Its stress run: 2.6 s and 0.35 GiB at most |
+  | Size of a tournament | 65,536 | Its stress run: 0.4 s and 0.02 GiB at most |
+  | Length of a GA genotype | 1,048,576 | Its stress run: 6.3 s and 1.61 GiB at most |
+  | Number of objectives | 16 | Its stress run: under 0.1 s and 0.02 GiB at most |
+  | Generations | 4,294,967,295 | The arithmetic: the range of 32 bits |
+  | Evaluations | 18,446,744,073,709,551,615 | The arithmetic: the range of 64 bits |
+  | Stagnation | 4,294,967,295 | The arithmetic: the range of 32 bits |
+
+  The figures are those of the table, from the runs of the service on the commit `f88c399`. A run differs with its machine: on `f6e7b75` the run of the length took 9.1 seconds on macOS. The stress allowance is 30 minutes and 8 GiB. Each of the five values of a size held far inside it, and none was lowered. Whether a value could be higher was not asked: a ceiling is where gefe refuses, and no user has met one. Each ceiling holds alone, and a run at two ceilings is not thereby supported.
+- **Targets:** M1 sets no target of speed. Its measurements are the first, and they are the baseline ([Measurements](../../docs/src/project/measurements.md), on the commit `f88c399`).
+  - A 64-bit draw takes 3.643 ns and a bounded draw 5.778 ns. gefe's square root takes 5.748 ns and its logarithm 4.114 ns, about 3.7 and 2.3 times the platform's, rounded up as the page has it. The engine's own time for an individual and generation is 257.530, 283.434 and 322.215 ns at populations of 100, 1,000 and 10,000.
+  - Against the figures of stage S2, none is worse by more than half, which is the line at which a first result is examined ([ADR-0032](../../docs/src/adr/0032-measurement-and-allowances.md)). The bounded draw is 46 % slower than its figure of stage S2, and was examined all the same: that figure is no baseline, and the page says why.
+  - The two marks of the interpreter's jobs, 90 minutes for a job and 30 for a test, held on `f6e7b75`. The jobs took 31 and 41 minutes and their longest tests 9 and 12, with the yardstick at 565.8 and 618.1 seconds. Read the second way of "CI", at the pace of the slowest machine that was seen, that is 59 and 57 minutes for the jobs and 18 and 16 for the tests, against the limits of 180 and 60. Both marks were passed once, on 2026-12-23, by a job of 94 minutes: since 2026-12-24 the interpreter has a job for each target, and the test that was longest is shorter under it.
 - **Risks that remain, and next steps:**
-- **Evidence:**
-- **Reviews:**
+  - *The residual risks* are the twelve entries of the [ledger](../../docs/src/project/residual-risks.md), and M1 changes the state of none. It gives entry 2, memory that is bounded by settings and not capped, its first numbers: a run at one ceiling took 1.61 GiB at most, and a run at two ceilings is not supported. The architect found no risk that the ledger does not hold.
+  - *Security.* M1 builds no reader, no file and no command, and takes nothing from a network. The three third-party crates that the packages name, and what those bring with them, are for tests only, and the checks of the supply chain pass on the commit.
+  - *R-17, R-35, the pace.* The work of the milestone took fifteen days, from the owner's word on 2026-12-15 to its last change on the main branch on 2026-12-29, and 169 commits after the one that accepted this RFC. It is one point, and the plan gets no dates from it. What it taught:
+    - The reviews set the pace, and not the building. A unit went through one to eight rounds. What the reviews found most often is given to a builder first now, in the handoff.
+    - The gates took more rounds than any crate: eight for unit 01, and six changes after its approval, each because a later unit or a run met a gate as it was. One of the six failed the job `rules` on Windows for a day, and was corrected. M2 brings threads and time limits, which meet the interpreter and the guard, and the same is expected there.
+    - The service is slow to start. A push to the main branch asks for 25 jobs, and machines for macOS are scarce: jobs were cancelled by the service without having had a machine, on the push of `f6e7b75` one of them three times, and it passed 76 minutes after the push. Few pushes, and none in a burst.
+    - On the slowest machine that was seen, a job of the interpreter takes about an hour, and its mark is 90 minutes. What M2 adds under the interpreter has that room, and nothing fails when it is used up (debt 5).
+    - One machine of the project does the heavy runs, beside other work, and the guard pauses a run while that machine is hot. The whole run of mutation testing took 7 h 54 min for unit 11, 6 h 26 min of it paused, and 2 h 52 min, 1 h 27 min of it paused, on `f6e7b75`.
+  - *R-29, carried code.* `gefe-math` carries code under a second license. Its record, `crates/gefe-math/CARRIED.md`, and `NOTICE` hold it, and the check of the licenses passes.
+  - *R-02, R-26, the platforms.* No difference between the three is known in gefe itself. Those of the tools are rows of the [table of platform differences](../../docs/src/reference/platforms.md).
+  - *The minimum Rust version* was looked at, as at the end of every milestone, and stays at 1.89. Nothing of M1 needs a later one: the code builds and passes its tests with 1.89 on the three platforms. What holds the number there, the file locks of the standard library, is still ahead.
+  - *Next:* question Q-47 is answered by an ADR, and then the RFC of M2 is written, with its handoff. Work on M2 starts on the owner's word.
+- **Evidence:** on the commit `f6e7b75` of the main branch.
+  - `python3 tools/gate.py prepush`, on the machine of the project: passed, with `fmt`, `rules`, `docs`, `lint`, `test` and `nostd`. `test` ran 686 tests and examples in a debug build and as many in a release build, and none was ignored.
+  - [`push.yml`](https://github.com/nabbisen/gefe/actions/runs/52491383943): its 16 jobs passed on Linux, macOS and Windows, on a fourth attempt for want of a machine of macOS. Among them are `test`, `lint`, `rules` and the build and tests with the minimum Rust version on each of the three, and `deny`, `docs`, `fmt` and `nostd` on Linux.
+  - [`long.yml`](https://github.com/nabbisen/gefe/actions/runs/52491383730): its 9 jobs passed on the first attempt. The tests with fresh seeds and the five stress runs passed on each of the three platforms. Under the interpreter, for each of the two targets, 472 tests and 118 examples of the four crates passed, and the 8 pinned runs; no pinned run was ignored. The gate names the 42 tests of the four crates that are ignored there. Of the joint tests it runs the pinned runs alone. What the interpreter leaves out runs with every push without it.
+  - `python3 tools/gate.py mutants`, on the machine of the project: passed. The configuration leaves out 69 of the 921 mutants of the tool, which is the number that stands beside its patterns. Of the 852 that were tested, 618 were caught and 234 could not be built; none was missed, and none ran out of time. The run took 2 h 52 min, of which the guard had it paused for 1 h 27 min, at 97 °C at most. Afterwards the gate `test` passed in the same copy, with no source touched: the builds of the mutants were in the folder of their own.
+  - `python3 tools/gate.py bench`, on the commit `f88c399`: the page of measurements. Since that commit only tests changed in the four crates, and nothing in the package of benchmarks.
+  - Rules E3 and E10, by names: each of the twelve invariants, the eight limits and the eleven threats that this RFC names has a test that names it, between 1 and 151 of them, and so has each fail-closed row that M1 builds. Of the 72 requirement rows that this RFC names, 54 are named by tests, and the matrix verifies the other 18 by a static check, an inspection, a stress run, a benchmark or the documentation.
+- **Reviews:** every unit is approved and on the main branch. The joint tests and mutation testing changed no code of the four crates. What the reviews found most often is listed in the handoff, under "What the reviews found so far".
+
+  | Unit | Built by | On the main branch since | Review |
+  |---|---|---|---|
+  | 01 The workspace and the gates | The architect | 2026-12-16 | Approved after eight rounds of second reviewers. Six changes after the approval, each read by a second reviewer before the main branch, the last on 2026-12-29 in four rounds, and one correction of the fourth, after the job `rules` had failed on Windows |
+  | 02 CI | The architect | 2026-12-16 | Approved after three rounds. One change after the approval, by ADR-0046, read in two rounds |
+  | 03 `gefe-math` | The architect | 2026-12-16 | Approved after two reads |
+  | 04 Random streams | The architect | 2026-12-16 | Approved after two reads and a confirmation. Two findings changed the design (ADR-0043) |
+  | 05 The vocabulary of a search | The architect | 2026-12-16 | Approved after one read, whose take-up a second reviewer confirmed after the merge. One finding changed the design |
+  | 06 The protocol and the report | The architect | 2026-12-19 | Approved after three reads. The second changed the design (ADR-0044) |
+  | 07 `gefe-engine` | The architect | 2026-12-19 | Approved after two reads. Building it changed the design (ADR-0045) |
+  | 08 `gefe-ga` | The development team | 2026-12-24 | Approved by the architect in the third round, after six corrections |
+  | 09 Joint tests | The development team | 2026-12-26 | Approved by the architect in the second round, after four corrections |
+  | 10 Measurements and limits | The development team | 2026-12-27 | Approved by the architect in the third round, after five corrections, and one that the architect had caused |
+  | 11 Mutation testing | The development team | 2026-12-29 | Approved by the architect in one round, with no correction |
+
+  The owner has the review requests, and can reopen any unit.

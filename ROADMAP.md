@@ -2,13 +2,15 @@
 
 This is gefe's development plan: where the project stands, what comes next, and in what order. The architect maintains it and the owner authorizes it. An item marked **Proposed** does not yet have the owner's authorization.
 
-Last updated: 2026-12-23.
+Last updated: 2026-12-29.
 
 ## Current position
 
-gefe has left its startup phase, and the first milestone is in work. No release exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms, and then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). No decision of the startup stages is open.
+gefe has left its startup phase, and its first milestone is built. No release exists. The four stages of design and planning are documented: the requirements, the architecture, the security and quality foundations, and the implementation plan. On 2026-12-14 the owner approved the requirements baseline and took the six decisions that the architecture needed. On 2026-12-15 the owner reviewed the design and the plan, authorized the plan, and took the remaining eight decisions, two of them on a revised request: how gefe guards a user's own code, and how accepted risks are kept. The owner also confirmed the cut into eight phases and the rules for the three platforms, and then decided that the reports come in the release that brings review, which makes the phases seven ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). No decision of the startup stages is open.
 
-**Now:** milestone M1, Kernel. [RFC 001](rfcs/accepted/001-kernel.md), its program design, is accepted, and its [handoff](rfcs/handoffs/001-kernel/README.md) is in work, one unit at a time. On 2026-12-15 the owner gave the word to start, and decided that the architect builds this first foundation in the place of the development team. Units 01 to 07 were built so, each read by a second reviewer who did not build it ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)), and are on the main branch: the workspace with its gates, hosted CI, and the crates `gefe-math`, `gefe-core` and `gefe-engine`. On 2026-12-22 the owner handed the remaining units, 08 to 11, to the development team, and the architect reviews each. Unit 08, the crate `gefe-ga`, is on the main branch since 2026-12-24, unit 09, the joint tests with the pinned runs and the example, since 2026-12-26, and unit 10, the first measurements and the stress runs of the five ceilings, since 2026-12-27: no ceiling was lowered. Unit 11, mutation testing of the four crates, is on the main branch since 2026-12-29: no mutant is left that a test misses, 69 are named with the reason why no test is asked for them, and no code of the crates changed. So every unit is on the main branch. The five changes that the architect owed before the outcome, to three gates and to one page, are on the main branch since 2026-12-29, and the handoff lists them. The outcome of the milestone is not written yet. The owner authorized the use of hosted CI on 2026-12-15; it runs on Linux, macOS and Windows, and since the owner's decision of 2026-12-20 no gate starts by the calendar ([ADR-0046](docs/src/adr/0046-what-starts-a-gate.md)).
+**Now:** between the milestones M1 and M2. **M1, Kernel, ended on 2026-12-29.** [RFC 001](rfcs/done/001-kernel.md), its program design, is implemented and has the outcome of the milestone: what was delivered, the deviations, the debt, the limits, the evidence and the reviews. Every criterion is met, the outcome names the commits that show it, and nothing is released by it. Its [handoff](rfcs/handoffs/001-kernel/README.md) holds the outcome of each review. On 2026-12-15 the owner gave the word to start, and decided that the architect builds this first foundation in the place of the development team. Units 01 to 07 were built so, each read by a second reviewer who did not build it ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)), and are on the main branch: the workspace with its gates, hosted CI, and the crates `gefe-math`, `gefe-core` and `gefe-engine`. On 2026-12-22 the owner handed the remaining units, 08 to 11, to the development team, and the architect reviews each. Unit 08, the crate `gefe-ga`, is on the main branch since 2026-12-24, unit 09, the joint tests with the pinned runs and the example, since 2026-12-26, and unit 10, the first measurements and the stress runs of the five ceilings, since 2026-12-27: no ceiling was lowered. Unit 11, mutation testing of the four crates, is on the main branch since 2026-12-29: no mutant is left that a test misses, 69 are named with the reason why no test is asked for them, and no code of the crates changed. So every unit is on the main branch. The five changes that the architect owed before the outcome, to three gates and to one page, are on the main branch since 2026-12-29, and the handoff lists them. The owner authorized the use of hosted CI on 2026-12-15; it runs on Linux, macOS and Windows, and since the owner's decision of 2026-12-20 no gate starts by the calendar ([ADR-0046](docs/src/adr/0046-what-starts-a-gate.md)).
+
+**Next:** the answer to question Q-47, by an ADR, and then the RFC of M2, Library, with its handoff. Work on M2 starts on the owner's word. The review at the end of M1 is under "Development plan" below.
 
 ## Startup phase
 
@@ -37,7 +39,7 @@ One point of this staging was cut differently in the plan. The staged tasks name
 
 ## Development plan
 
-**Authorized by the owner on 2026-12-15** (decision D-13). The cut is seven phases: the owner confirmed eight on the same day, and then moved the reports into the phase of review ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). Thirteen milestones, in the owner's order. What each milestone delivers, and the criteria by which it is accepted, are in the [Implementation Plan](docs/src/project/implementation-plan.md). The plan has an order and relative sizes. It has no dates, because no pace has been measured: the first milestone gives one.
+**Authorized by the owner on 2026-12-15** (decision D-13). The cut is seven phases: the owner confirmed eight on the same day, and then moved the reports into the phase of review ([ADR-0039](docs/src/adr/0039-reports-with-review.md)). Thirteen milestones, in the owner's order. What each milestone delivers, and the criteria by which it is accepted, are in the [Implementation Plan](docs/src/project/implementation-plan.md). The plan has an order and relative sizes. It has no dates. The first milestone gave the first measure of pace, and the review at its end, below, says what follows from one point.
 
 ### The phases
 
@@ -59,8 +61,8 @@ The first cut had five phases. Its first phase is now two, so that the first rel
 
 | Phase | Milestone | Afterwards, one can | Size | State |
 |---|---|---|---|---|
-| 1. GA from Rust | M1 Kernel | Run a genetic algorithm from Rust, one generation at a time, and get the same run from the same seed on every platform | Large | In work since 2026-12-15 |
-| | M2 Library | Start a search in a few lines, run it to a stop on one thread or several, limit its time and stop it from outside | Medium | Planned |
+| 1. GA from Rust | M1 Kernel | Run a genetic algorithm from Rust, one generation at a time, and get the same run from the same seed on every platform | Large | Done on 2026-12-29, and unreleased. [RFC 001](rfcs/done/001-kernel.md) has the outcome |
+| | M2 Library | Start a search in a few lines, run it to a stop on one thread or several, limit its time and stop it from outside | Medium | Planned. Next: its RFC is written after the answer to Q-47 |
 | 2. Experiments from the command line | M3 Results and the experiment command | Run a bundled GA sample with one command, read its summary, keep its result file, and repeat it | Large | Planned |
 | 3. Tree GP and symbolic regression | M4 Expression language | Build, evaluate, print, read and normalize expressions, with a cost that is known beforehand | Large | Planned |
 | | M5 Tree GP and symbolic regression | Fit a formula to data in memory from Rust, and get a front of candidates | Large | Planned |
@@ -82,6 +84,18 @@ The review of stage S3 attached three conditions to the plan, and the plan carri
 1. Each milestone that builds a format, or the first code of a crate of the run or review layer, begins by reading its design records against working code: M2, M3, M6, M7, M8, M9, M10, M11 and M12, and M13 when it is planned.
 2. Every limit gets its number by measurement, in the milestone that introduces it. One class is an exception, which the owner accepted with the plan: the ceiling of a limit on an amount of work, such as a number of generations, follows from the arithmetic, because nobody runs that many ([ADR-0032](docs/src/adr/0032-measurement-and-allowances.md)).
 3. Before a release on which other people rely for governed results, someone outside the project reviews the governed path. The owner names that release later, and it is version 1.0 at the latest (decision D-14). Until that review, every release that brings governed jobs says that it has not taken place.
+
+### The review at the end of M1
+
+Made by the architect on 2026-12-29, of the six things that the review at the end of a milestone looks at. The outcome of [RFC 001](rfcs/done/001-kernel.md) has the facts, and this is what they mean for the plan. What is marked **Proposed** waits for the owner.
+
+- **Pace.** The work of M1, of the size Large, took fifteen days, from the owner's word on 2026-12-15 to its last change on the main branch on 2026-12-29. The reviews set the pace, and not the building: a unit went through one to eight rounds, and the gates took more of them than any crate. One milestone is one point, and a date that is derived from it has little basis. **Proposed:** the roadmap stays without dates until M2 has ended, and gets a first range for release 0.1.0 then, if the owner wants dates.
+- **Requirements that are not yet met.** Each of the 72 requirement rows that RFC 001 names has its tests or its other verification in the matrix, as far as M1 builds the row. What a row leaves to a later milestone, and the rows of the later milestones, are open as planned.
+- **Open debt.** Nine items, listed under "RFCs" below. Four are resolved with M2, one of them before its first unit adds tests under the interpreter: on the slowest machine that was seen a job of the interpreter takes about an hour, and its mark is 90 minutes. **Proposed:** the RFC of M2 takes these four into its units.
+- **Results of the tests.** The gates of a push and the long gates pass on the commit `f6e7b75`, on each of the three platforms. Mutation testing misses none of the 852 mutants that it tests there, and 69 are left out, each with its reason. The measurements are those of the commit `f88c399`. No defect is known in the four crates.
+- **Security risks.** M1 builds no reader, no file and no command. The twelve entries of the ledger stand as the owner accepted them, and none changed its state. The policy for reporting vulnerabilities is not in the repository yet, and is due before release 0.1.0 (D-11).
+- **Decisions on record.** M1 added six records, ADR-0041 to ADR-0046, and no accepted record was rewritten after it had reached the main branch. Question Q-47 is the next to be answered, by an ADR, before the RFC of M2.
+- **The milestones ahead.** Nothing that M1 showed speaks for another order: M2 follows. Three things are carried into it. M2 brings threads and time limits, which meet the interpreter and the guard for heavy runs, so the gates are expected to change again, each change read by a second reviewer before the main branch. The service has few machines for macOS, and a push to the main branch asks for 25 jobs: few pushes, and none in a burst. One machine does the heavy runs beside other work, and a whole run of mutation testing took eight hours there and then three, half of that time or more paused: the release review of phase 1, which runs it on the whole code again, is planned with that time.
 
 What the plan leaves out, and where each part would go, is in [Deferred Functionality](docs/src/design/deferred.md) and in the backlog rows of the [Requirements](docs/src/project/requirements.md).
 
@@ -129,9 +143,21 @@ Eight questions of the design are open. Six are answered by an ADR before the RF
 
 | RFC | Milestone | State |
 |---|---|---|
-| [001 Kernel](rfcs/accepted/001-kernel.md) | M1 | Accepted on 2026-12-15. Its handoff is in work: units 01 to 07 were built by the architect ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)) and are on the main branch, and units 08 to 11 were built by the development team from 2026-12-22 and are on the main branch since 2026-12-29. The outcome of the milestone is not written yet |
+| [001 Kernel](rfcs/done/001-kernel.md) | M1 | Implemented, and unreleased. Accepted on 2026-12-15. Units 01 to 07 were built by the architect ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)), and units 08 to 11 by the development team from 2026-12-22. The milestone ended on 2026-12-29, and the RFC has its outcome |
 
-No technical debt is open.
+**Open technical debt.** Nine items of M1. The outcome of [RFC 001](rfcs/done/001-kernel.md) has each in full, with its unit. None is a defect that is known in the four crates.
+
+| # | What is owed | Resolved with, or why it stays |
+|---|---|---|
+| 1 | Nothing makes it impossible to forget the check of the first batch against the limit on evaluations | M2: the drivers of the library hold the loop |
+| 2 | No test of the text of a pinned file has a report that says that the champion improved; four pinned runs hold it | M2, with the unit that adds its pinned runs |
+| 3 | The page of measurements rounds its percentages against gefe, and does not say so | M2, with its measurements |
+| 4 | The measurements are from one machine that does other work beside them | It stays while the project has the one machine. The release review of phase 1 takes them again, and compares |
+| 5 | Nothing fails when a job or a test of the interpreter passes its mark of time | M2, before its first unit adds tests under the interpreter |
+| 6 | An example that must not compile cannot say why it does not | It stays: a review reads the one line in which it differs from its twin |
+| 7 | Under 13 mutants of the generator no test fails by itself, and one guard of a real space has no test | It stays: such a generator hangs, and does not go on with wrong numbers |
+| 8 | What the reviews derived a second way is not in the repository | It stays: a pinned file that is added or changed is derived again in its review |
+| 9 | Gaps of the gates' own tests and runs: self-tests that macOS and Windows skip, lines of the guard that no self-test holds, the gates `mutants` and `bench` on Linux only, what the tool of mutation testing makes no mutant of, no run of CI by a pull request | With the next change of each gate; the last with the first contribution from outside |
 
 ## Decisions of the owner
 
@@ -153,14 +179,16 @@ What comes back to the owner next, as far as it is known:
 
 | What | When |
 |---|---|
-| The word that work on a milestone may start. For M1 it was given on 2026-12-15, and is the authorization of implementation | When the handoff of the milestone is ready |
+| The word that work on a milestone may start. For M1 it was given on 2026-12-15, and is the authorization of implementation. For M2 it is asked next | When the handoff of the milestone is ready |
 | The use of hosted CI, for which the second unit of M1 waited | Asked on 2026-12-15, with what is known about the service and its cost, and given on the same day |
 | The review request of each unit that the architect built, with the reading of a second reviewer; and of each unit that the development team builds, with the architect's review | At the end of each unit of M1 |
 | Where the development team begins | When the owner hands a unit on |
 | The approval of each release, with the state of every residual risk | At the end of each phase |
 | The record that answers question Q-45: how isolated evaluation limits memory, and what a governed job with a user's own code promises | Before the RFC of M12 is written |
 | The release before which the review from outside is needed (D-14) | At each release review from phase 5 on |
-| Reserving the names on a package registry (D-07) | When the first crate exists |
+| Reserving the names on a package registry (D-07) | When the first crate exists, which is now: the four crates of M1 are on the main branch. The project publishes nothing without the owner's word |
+| Whether the roadmap gets dates | Proposed in the review at the end of M1: at the end of M2 |
+| The policy for reporting vulnerabilities (D-11) | Before release 0.1.0 |
 | Publishing on a package registry | Asked for by itself, at the review of the first release |
 
 ## Maintenance
