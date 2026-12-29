@@ -20,32 +20,34 @@ This page says how gefe behaves when something is wrong, too large, too slow, or
 
 ## Fail closed
 
-| Situation | What happens | Never |
-|---|---|---|
-| A setting is invalid | The run does not start. The error names the field and the reason | A corrected or default value in its place |
-| A request is beyond the policy | The job is rejected, with every violation listed | A reduced job |
-| A file is malformed, too large, of an unknown version, or has an unknown field | The file is refused, with the place and the rule | A partial read |
-| A file is not a regular file | It is not opened | A read that waits, or follows a link |
-| A candidate cannot be mapped, is undefined, is over its budget, or lies outside its search space | The candidate is invalid and counted. The run goes on | A penalty value, or a protected result |
-| A value that is not finite appears in a fitness | The same | A fitness that is not finite |
-| No candidate can fit the limits of a configuration | The configuration is refused | A search that looks for one without end |
-| A gate cannot be run | No record is produced. In a job, a system fault: the job ends as `failed`. In a review, a refusal: the command names the gate and what it lacks. In the Rust API, the call that validates returns an error. A fit refuses, before it runs, a data file with too few rows for its split | A candidate that counts as validated |
-| A gate's dependency did not pass | The gate is `not_run`. The candidate is not validated | A pass |
-| A job is stopped before a candidate's gates ran | The candidate has no validation record, and is shown as not validated | A record with some gates missing |
-| The metrics of a candidate differ when they are computed again | A system fault | A result with either set of numbers |
-| A write fails, or the disk is full | A system fault. The runner writes nothing more, and no manifest: the directory reads as interrupted | A directory that reads as complete |
-| The process is ended while a job runs | The directory has no manifest, and reads as interrupted | A continued job |
-| A digest does not match | A file that a command was given is refused. A directory or a bundle does not verify | Use of the content |
-| A job directory has no manifest | It is not verified, shown, compared or reviewed. The command says that a job is at work there, or was interrupted | A reading of what is there so far as a result |
-| A bundle is not the one whose digest the receiving side stated | The check fails | A check of whatever arrived |
-| A result, a job or a bundle was made by a release of another version line, and the command would have to compute | The command refuses, and names both versions | A difference that reads as a fault or as tampering |
-| An event of a review was cut short | The file is passed over, and the next event names it with its digest | A review that is lost, or a file that is replaced |
-| The policy is not the one whose digest was stated | Nothing runs; the review is not opened; the check of the bundle fails | A warning |
-| A deadline has passed on the given date | The export is refused, and the check on receipt fails | Use with a note |
-| A candidate was changed | It is a new candidate, without a validation record | A status that is carried over |
-| The check of the floating-point environment sees a difference | A system fault. The run gives no result | Results from an environment that was seen to be changed |
-| The system refuses a thread | A system fault, with a message | A panic, or a run on fewer threads than was asked |
-| A panic | The command ends with the status of a system fault | A run that goes on |
+| Situation | What happens | Never | Requirement |
+|---|---|---|---|
+| A setting is invalid | The run does not start. The error names the field and the reason | A corrected or default value in its place | ENG-15 |
+| A request is beyond the policy | The job is rejected, with every violation listed | A reduced job | JOB-04, SAF-10 |
+| A file is malformed, too large, of an unknown version, or has an unknown field | The file is refused, with the place and the rule | A partial read | ART-10, JOB-06, SAF-24 |
+| A file is not a regular file | It is not opened | A read that waits, or follows a link | SAF-22 |
+| A candidate cannot be mapped, is undefined, is over its budget, or lies outside its search space | The candidate is invalid and counted. The run goes on | A penalty value, or a protected result | ENG-12, GP-05, SAF-19 |
+| A value that is not finite appears in a fitness | The same | A fitness that is not finite | ENG-11, ENG-12 |
+| No candidate can fit the limits of a configuration | The configuration is refused | A search that looks for one without end | ENG-15, SAF-22 |
+| A gate cannot be run | No record is produced. In a job, a system fault: the job ends as `failed`. In a review, a refusal: the command names the gate and what it lacks. In the Rust API, the call that validates returns an error. A fit refuses, before it runs, a data file with too few rows for its split | A candidate that counts as validated | GRD-05, SAF-10 |
+| A gate's dependency did not pass | The gate is `not_run`. The candidate is not validated | A pass | GRD-05, SAF-10 |
+| A job is stopped before a candidate's gates ran | The candidate has no validation record, and is shown as not validated | A record with some gates missing | GRD-04, REV-16 |
+| The metrics of a candidate differ when they are computed again | A system fault | A result with either set of numbers | EVL-05, SAF-19 |
+| A write fails, or the disk is full | A system fault. The runner writes nothing more, and no manifest: the directory reads as interrupted | A directory that reads as complete | JOB-09, SAF-19 |
+| The process is ended while a job runs | The directory has no manifest, and reads as interrupted | A continued job | JOB-09 |
+| A digest does not match | A file that a command was given is refused. A directory or a bundle does not verify | Use of the content | ART-07, REV-25, SAF-27 |
+| A job directory has no manifest | It is not verified, shown, compared or reviewed. The command says that a job is at work there, or was interrupted | A reading of what is there so far as a result | JOB-09, SAF-27 |
+| A bundle is not the one whose digest the receiving side stated | The check fails | A check of whatever arrived | REV-28 |
+| A result, a job or a bundle was made by a release of another version line, and the command would have to compute | The command refuses, and names both versions | A difference that reads as a fault or as tampering | ART-10, REP-16 |
+| An event of a review was cut short | The file is passed over, and the next event names it with its digest | A review that is lost, or a file that is replaced | REV-05, REV-25 |
+| The policy is not the one whose digest was stated | Nothing runs; the review is not opened; the check of the bundle fails | A warning | JOB-10 |
+| A deadline has passed on the given date | The export is refused, and the check on receipt fails | Use with a note | REV-13, REV-27 |
+| A candidate was changed | It is a new candidate, without a validation record | A status that is carried over | REV-02, REV-11 |
+| The check of the floating-point environment sees a difference | A system fault. The run gives no result | Results from an environment that was seen to be changed | REP-15 |
+| The system refuses a thread | A system fault, with a message | A panic, or a run on fewer threads than was asked | SAF-19 |
+| A panic | The command ends with the status of a system fault | A run that goes on | SAF-19, SAF-25, SAF-28 |
+
+The last column names the requirement rows that a row of this table serves. A test of such a row names one of them in the line above it, so the tests of a row are found by name on the page of [Traced Tests](../project/traced-tests.md), and a row without a test is seen there.
 
 ## Structural separation
 
