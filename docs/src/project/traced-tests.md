@@ -33,7 +33,7 @@ The tests of the gate scripts name what they show in the same way, with `# trace
 | Of 317 requirements, named by a test | 54 |
 | Of 49 threats, named by a test | 11 |
 | Of 12 invariants, named by a test | 12 |
-| Of 8 limits, named by a test | 8 |
+| Of 14 limits, named by a test | 8 |
 
 ## Requirements
 

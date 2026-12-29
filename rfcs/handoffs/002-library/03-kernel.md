@@ -1,0 +1,102 @@
+# Unit 002/03 — The kernel
+
+## Purpose
+
+The three changes of the kernel that the checks of the drivers need: a search names its seed, the sample has a purpose of its own, and an evaluator in front of another names the fault that it gives by itself. Afterwards a driver can choose the sample of a batch from the seed of the run, without an answer of the evaluator, and no result of any search has changed.
+
+## Background
+
+[ADR-0047](../../../docs/src/adr/0047-the-check-sample.md) decided the three points, and nothing of it is built. As the code stands:
+
+- `crates/gefe-core/src/search.rs`: the trait `Search` gives no seed. Its documentation holds the rules of the protocol and an example search, `Walk`. The tests have a small search, `Small`, in `crates/gefe-core/src/search/tests.rs`.
+- `crates/gefe-core/src/purpose.rs`: `Purpose` has six variants, with the labels 1 to 6. The label of a purpose is the number of its variant.
+- `crates/gefe-core/src/parts.rs`: `Evaluate` has `objectives` and `evaluate`. `Mapped` returns the fault of its mapping in the place of an evaluation. The forms of `Evaluate` for a reference and for a box pass both methods on.
+- `crates/gefe-engine/src/engine.rs`: `Engine` holds the root key of its seed, and no function returns the seed. The tests of the limits have a search of their own, `Asks`, in `crates/gefe-engine/src/limits/tests.rs`.
+
+No other type of the repository implements `Search`.
+
+## RFC and requirements
+
+- RFC 002, section "Changes of the kernel", with its point on the review of `Purpose`, and the point A8. ADR-0047, points 1 to 3 of its decision, and "How it could be misread".
+- Acceptance criteria 10 and 17 of M2, each in part: the method by which a candidate outside its space, or without a phenotype, is known as one for which the evaluator is not reached, and the seed and the purpose from which the sample is drawn. Units 05 to 07 show the criteria.
+- Requirement rows: EVL-07, EVL-10, EVL-11, REP-03, REP-10.
+- Records: [ADR-0004](../../../docs/src/adr/0004-core-abstraction.md), [ADR-0005](../../../docs/src/adr/0005-engine-control.md), [ADR-0006](../../../docs/src/adr/0006-random-numbers.md), [ADR-0043](../../../docs/src/adr/0043-root-keys-and-purposes.md), [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md).
+- Threat: TH-30.
+
+## What changes
+
+`crates/gefe-core/`: the modules `search`, `purpose` and `parts`, each with its tests and the examples of its documentation. `crates/gefe-engine/`: the module `engine`, by the seed that an engine keeps and returns, and the search `Asks` of the tests of `limits`. Every search that unit 01 left in `joint-tests`, where it left one. `CHANGELOG.md`.
+
+**Reviewed before the main branch: the change of `Purpose`.** The purposes are part of how keys are derived (RFC, "Changes of the kernel"; ADR-0029). The request names a commit that the main branch does not hold yet.
+
+## What must not change
+
+As in the README. Nothing else of the kernel's API changes. No stream of a search is drawn from another key than before: the engine derives its keys as it did, and the eight pinned files are not touched. The six labels that exist keep their numbers. `Evaluate` stays a trait that can be held as a trait object, and a closure through `minimize` or `maximize` stays an evaluator without a line more (EVL-07).
+
+## Required implementation
+
+1. **`Search::seed(&self) -> Seed`,** without a provided form. It returns the seed that the search was built with, and the same seed for as long as the search lives. `Engine` keeps the seed beside the root key that it makes of it. Every search of the tests and of the examples of the documentation gets the method.
+2. **`Purpose::CheckSample`,** with the label 7. The stream of the sample of a generation is `RootKey::from_seed(seed).for_purpose(Purpose::CheckSample).derive(generation).stream()`.
+3. **`Evaluate::fault_in_front(&self, candidate: &T) -> Option<Fault>`,** provided as `None`. The name stays (A8).
+   - `Mapped` returns the fault of its mapping, and where the mapping has a phenotype, what the evaluator behind returns for that phenotype.
+   - The forms of `Evaluate` for a reference and for a box pass the call on.
+   - `OneObjective`, which holds no other evaluator, leaves the method as it is provided.
+
+## Required tests
+
+- **`seed`** (`// trace: REP-03`): an engine returns the seed that it was built with, before its first batch and after several generations. The run of an engine is what it was: the tests of the engine pass as they are, but for what the new method adds.
+- **The seventh purpose** (`// trace: REP-10`): its label is 7; the six others keep theirs; the key of `CheckSample` differs from the key of each other purpose for the same seed. The test of the labels holds the list of the design, and is extended by the one line.
+- **`fault_in_front` of `Mapped` names the fault that `evaluate` gives** (`// trace: EVL-11`), as a property test: for generated genotypes, a mapping that has no phenotype for some of them, and an evaluator behind that gives faults of its own. A candidate with a fault in front has that fault as its evaluation. A candidate without one reaches the evaluator behind. Where the evaluator behind is itself in front of another, its answer is passed on.
+- **The generator of that test** (`// trace: VER-20`): a test counts what it makes, and fails without a genotype that has no phenotype, one that has, and one for which the evaluator behind names a fault in front.
+- **Each form that passes the call on** (`// trace: EVL-11`): a reference, a box, and a box of a trait object, each around an evaluator that names a fault in front. A form that did not pass it on would answer `None` without a sign, so each has a test of its own.
+- **The provided form:** an evaluator that holds no other, and a closure through `minimize`, answer `None` for every candidate.
+- **It is no early exit:** `step` calls `evaluate` for every candidate of a batch, whatever `fault_in_front` returns.
+- **The pinned runs are unchanged** (`// trace: REP-02 TH-30`): the tests of `joint-tests/src/pinned.rs` pass against the files as they are, in both builds and under the interpreter.
+- **What must not compile:** the example of the documentation of `Purpose` that matches without a last arm, with its twin, names the seventh variant.
+
+## Required documentation
+
+- `Search::seed`: that it names the seed that the search was built with; that a caller states a seed in one place, where the search is built; that nothing holds a search of a caller's own to the seed that it returns, and what follows where it draws from another. The rules of the protocol in the documentation of `Search` get the method.
+- `Purpose::CheckSample`: what it is used for, and that the label is part of the reproducibility promise.
+- `Evaluate::fault_in_front`: in its first lines, that it is no early exit and no way to save an evaluation; what `Some` and `None` say; that it is deterministic; that whatever holds an evaluator passes the call on, also a wrapper of a caller's own. It carries the limit that ADR-0047 names under "Consequences" for a wrapper that does not pass the call on: the RFC has it there until the owner has answered the third of its open questions.
+- `step`: nothing of its text is taken back. It makes no check evaluation, and asks no fault in front.
+
+## Acceptance criteria
+
+| Criterion | Shown by |
+|---|---|
+| 10 and 17, in part. An evaluator in front of another names the fault that it gives by itself, and that fault is its evaluation. A search names its seed, and the sample has a stream of its own | `python3 tools/gate.py test`: the tests traced as `EVL-11`, `REP-03` and `REP-10` |
+| No pinned run changes | `python3 tools/gate.py test`; `python3 tools/gate.py miri`, in the run of `long.yml` that is started by hand on the branch of the unit |
+| The core layer still builds without the standard library, and its documentation builds | `python3 tools/gate.py nostd`; `python3 tools/gate.py docs` |
+| The workspace is whole | `python3 tools/gate.py prepush`, and the run of `push.yml` on the three platforms |
+
+## Prohibited shortcuts
+
+As in the README, and: no provided form of `seed`; no seed that an engine computes back from a key; no kind of fault that is read to learn who gave a fault; no second name for `fault_in_front`; no pinned file that is written again.
+
+## Modules and boundaries
+
+As in the README. The three changes stay in the modules that hold the items today. `gefe-engine` gets nothing but the seed.
+
+## Compatibility
+
+As in the README. The traits `Search` and `Evaluate` change before any release. A search of a caller's own writes one more method. An evaluator that holds no other is written as before. `Purpose` is not exhaustive for code outside gefe, so a seventh variant breaks no match there.
+
+## Security
+
+Threat TH-30. A wrapper that does not pass `fault_in_front` on is taken as reached for every candidate: the check then holds only that the wrapper answers the same twice. Nothing in the kernel can find that, and the documentation of the method says so.
+
+## Known risks
+
+- The owner decides, before the RFC is accepted, whether the seed stays what the sample is drawn from, and whether the list of what the checks do not find gets a line for a wrapper. The unit is written for the proposals: the method `seed` is built, and the documentation carries the limit. Where the owner decides otherwise, the RFC changes first.
+- The plan's table of crates by milestone names `gefe-ga` alone as extended by M2. The RFC says under "Changes of the kernel" why `gefe-core` and `gefe-engine` change too: ADR-0047 adds them.
+- A test that counts the calls of an evaluator by wrapping it has to pass `fault_in_front` on, or a driver takes another sample for it than for the evaluator alone (ADR-0047, "Consequences"). The evaluators of today's tests that count their calls, each named `Counted`, hold no other evaluator. The tests of units 05 to 07 will write wrappers that do.
+- The tests of this unit run under the interpreter. Its two jobs have little room to their marks, which fail a job of `long.yml` from unit 02 on.
+
+## Required evidence
+
+As in the README, and: the last line of the gate `miri` for each target, with the number of pinned runs that passed and that none was ignored; the list of every type that implements `Search` or `Evaluate` in the repository, each with what the unit did to it.
+
+## Form of the review request
+
+As in the README. The request names a commit that the main branch does not hold yet.

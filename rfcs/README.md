@@ -35,7 +35,9 @@ These supplement RFC 000 and do not replace any part of it.
 
 ### Proposed
 
-None.
+| ID | Title | State |
+|----|-------|-------|
+| 002 | [Library](proposed/002-library.md) | Milestone M2. Proposed on 2026-12-30, with its handoff in [`handoffs/002-library/`](handoffs/002-library/README.md). It is accepted when the development team has read it and the owner has decided the five points that it lists for the owner. Work starts on the owner's word |
 
 ### Accepted
 
