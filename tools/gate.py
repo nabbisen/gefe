@@ -92,6 +92,9 @@ JUDGED_AGAIN = 3
 # the other gates Cargo took such a build for the build of the working copy, whose sources are
 # older, and the next gate tested a mutant (RFC 001, "Testing and verification").
 MUTANTS_BUILD = pathlib.PurePosixPath("target/mutants-build")
+# How a source tells the tool to make no mutant of a function: the path of an attribute, also
+# inside `cfg_attr`. The tool reads it as text, so it needs no crate of that name.
+MUTANTS_SKIP = re.compile(r"\bmutants\s*::\s*skip\b")
 # What a call of the gate `mutants` holds from its start to its end.
 MUTANTS_LOCK = pathlib.PurePosixPath("target/mutants.lock")
 # The configuration of the tool, and its one line that states how many mutants its patterns
@@ -1051,17 +1054,32 @@ class Gate:
         # wait: it would remove the records of the first, and the folder in which the first builds.
         # A mutant whose build fails so is named as one that does not build, and no test judges it.
         # The lock is held before anything is removed, and the system gives it back with its holder.
-        lock = heavy.Lock(self.root.joinpath(*MUTANTS_LOCK.parts))
-        if not lock.take():
+        place = self.root.joinpath(*MUTANTS_LOCK.parts)
+        if place.is_symlink():
+            raise Failed("%s is a link, and the gate does not follow it. Remove it" % MUTANTS_LOCK)
+        lock = heavy.Lock(place)
+        try:
+            held = lock.take()
+        except OSError as error:
+            raise Failed("%s is not opened: %s" % (MUTANTS_LOCK, error))
+        if not held:
             raise Failed("another call of the gate mutants is at work in this copy of the repository: it "
                          "holds %s. Nothing was removed, and nothing was run" % MUTANTS_LOCK)
         try:
-            self.mutants_alone()
+            self.mutants_alone([packages[name][0] for name in CORE_CRATES])
         finally:
             lock.give_back()
 
-    def mutants_alone(self):
-        """The gate `mutants`, where it holds its lock."""
+    def mutants_alone(self, folders):
+        """The gate `mutants`, where it holds its lock. `folders` are those of the crates that it mutates."""
+        # The tool makes no mutant of a function that a source marks so, with the configuration and
+        # without it: the count below does not see such a function. So no source marks one.
+        marked = marked_to_skip(self.root, folders)
+        if marked:
+            raise Failed("a source tells cargo-mutants to make no mutant of a function, with `mutants::skip`: %s. "
+                         "The count of what the configuration leaves out does not see such a function. A mutant "
+                         "for which no test is asked is named in %s, with its reason"
+                         % (shortly(marked), MUTANTS_SETTINGS))
         # The record of the runs that judged again, of an earlier call: what is found there after
         # this call is of this call.
         again = self.root / "target" / "mutants-again"
@@ -1674,6 +1692,28 @@ def emptied(folder):
             shutil.rmtree(folder)
         except OSError as error:
             raise Failed("%s is not removed: %s" % (folder, error))
+
+
+def marked_to_skip(root, folders):
+    """Where a Rust source of the crates in `folders` names `mutants::skip`: each as `file:line`.
+
+    The sources are read as text: a comment or a string that holds the path is named too, and a
+    path with a comment between its parts is not seen.
+    """
+    found = []
+    for folder in folders:
+        base = pathlib.Path(root).joinpath(*folder.parts)
+        for path in sorted(base.rglob("*.rs")):
+            inside = path.relative_to(base)
+            if inside.parts[0] in ("target", ".git") or not path.is_file():
+                continue
+            try:
+                text = path.read_bytes().decode("utf-8")
+            except (OSError, ValueError) as error:
+                raise Failed("%s is not read: %s" % (path.relative_to(root).as_posix(), error))
+            found += ["%s:%d" % (path.relative_to(root).as_posix(), text.count("\n", 0, one.start()) + 1)
+                      for one in MUTANTS_SKIP.finditer(text)]
+    return found
 
 
 def listed_mutants(text):

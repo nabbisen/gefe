@@ -1838,6 +1838,7 @@ class SmallDecisions(unittest.TestCase):
                       line.replace("ceiling 7", "ceiling \u0667"), line.replace("3 generations", "\u0663 generations"),
                       line.replace("21 evaluations", "\u0662\u0661 evaluations"), line.replace("length 10", "length \u0661\u0660"),
                       line.replace("objectives 1", "objectives \u0661"), line.replace("objectives 1", "objectives "),
+                      line.replace("length 10", "length "), line.replace("21 evaluations", " evaluations"),
                       line.replace("\n", "\x0cmore\n"), line.replace("\n", "\u2028more\n"),
                       line.replace("\n", "\rmore\n")):
             self.assertFalse(gate.stress_line(other, "population"), other)
@@ -1906,6 +1907,30 @@ class SmallDecisions(unittest.TestCase):
                 gate.stated_left_out(root)
             self.assertIn(".cargo/mutants.toml is not read: refused", str(raised.exception))
 
+    def test_the_places_that_tell_the_tool_to_skip_are_named_by_file_and_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            crate, other = pathlib.PurePosixPath("crates/one"), pathlib.PurePosixPath("crates/two")
+            put(root, "crates/one/src/lib.rs", "fn a() {}\n#[mutants::skip]\nfn b() {}\n\n#[cfg_attr(any(), mutants::skip)]\n")
+            put(root, "crates/one/src/b/c.rs", "// A doc that says mutants::skip is refused too.\n")
+            put(root, "crates/one/target/debug/built.rs", "#[mutants::skip]\n")
+            put(root, "crates/two/src/lib.rs", "#[mutants::skip]\n")
+            put(root, "crates/one/src/clean.rs", "fn mutants() {}\nfn skip() {}\n")
+            self.assertEqual(gate.marked_to_skip(root, [crate]),
+                             ["crates/one/src/b/c.rs:1", "crates/one/src/lib.rs:2", "crates/one/src/lib.rs:5"])
+            self.assertEqual(gate.marked_to_skip(root, [crate, other])[-1], "crates/two/src/lib.rs:1")
+            self.assertEqual(gate.marked_to_skip(root, []), [])
+            # A source that is not read is no source without the mark.
+            (root / "crates/one/src/bad.rs").write_bytes(b"fn a() {}\n// \xff\n")
+            with self.assertRaises(gate.Failed) as raised:
+                gate.marked_to_skip(root, [crate])
+            self.assertIn("crates/one/src/bad.rs is not read", str(raised.exception))
+
+    def test_no_source_of_this_repository_tells_the_tool_to_skip(self):
+        folders = [pathlib.PurePosixPath("crates") / name for name in gate.CORE_CRATES]
+        self.assertTrue(all((gate.ROOT / folder).is_dir() for folder in folders))
+        self.assertEqual(gate.marked_to_skip(gate.ROOT, folders), [])
+
     def test_the_configuration_of_this_repository_states_its_number(self):
         # Whether it is the right number is held by the gate `mutants`, which needs the tool.
         self.assertGreaterEqual(gate.stated_left_out(gate.ROOT), 0)
@@ -1955,8 +1980,20 @@ class Mutated(Recorded):
         self.envs = []        # the environment of each run of the tool
         self.leaves = False   # whether a run leaves a build behind, as the tool does
         self.builds = []      # what each run of the tool found in the folder of its builds
+        self.free = []        # whether the lock of the gate was to be had, at each list and each run
+
+    def packages(self):
+        # With a package that is not mutated, as the workspace has them.
+        return dict(super().packages(), **{"joint-tests": (pathlib.PurePosixPath("joint-tests"), set())})
+
+    def lock_is_free(self):
+        other = gate.heavy.Lock(self.root / "target" / "mutants.lock")
+        free = other.take()
+        other.give_back()
+        return free
 
     def mutant_names(self, command, configured):
+        self.free.append(self.lock_is_free())
         self.asked.append(([str(part) for part in command], configured))
         if self.listed is not None:
             names = list(self.listed)
@@ -1971,6 +2008,7 @@ class Mutated(Recorded):
         self.commands.append(command)
         self.timings.append(timing)
         self.envs.append(dict(self.env))
+        self.free.append(self.lock_is_free())
         build = self.root / "target" / "mutants-build"
         self.builds.append(sorted(path.relative_to(build).as_posix() for path in build.rglob("*"))
                            if build.exists() else None)
@@ -2410,7 +2448,11 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
         def an_earlier_call(one):
             put(one.root, "target/mutants-build/debug/the-build-of-an-earlier-call", "a build\n")
         for error in (PermissionError("a part may not be removed"), OSError("busy")):
-            refused = mock.patch.object(gate.shutil, "rmtree", side_effect=error)
+            def remove(folder, ignore_errors=False, error=error, **more):
+                # As the real one: with the option, what is not removed is passed over.
+                if not ignore_errors:
+                    raise error
+            refused = mock.patch.object(gate.shutil, "rmtree", side_effect=remove)
             ended, said, one = self.run_it(list(self.PASSES), before=an_earlier_call, patched=refused)
             self.assertEqual(ended, 1, said)
             self.assertEqual(one.commands, [])
@@ -2425,26 +2467,120 @@ class WhereTheToolBuildsAndWhatItLeavesOut(unittest.TestCase):
             one.first = gate.heavy.Lock(one.root / "target" / "mutants.lock")
             self.assertTrue(one.first.take())
             self.addCleanup(one.first.give_back)
+        for ci in (False, True):
+            with tempfile.TemporaryDirectory() as folder:
+                one = Mutated(workspace(folder), list(self.PASSES), ci=ci)
+                (one.root / "target").mkdir()
+                at_work(one)
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(one.call(), 1)
+                self.assertIn("gate mutants: another call of the gate mutants is at work in this copy of the "
+                              "repository: it holds target/mutants.lock. Nothing was removed, and nothing was run\n",
+                              said.getvalue())
+                self.assertIn("gate mutants: FAILED", said.getvalue().strip().splitlines()[-1])
+                # No list was asked for, no run was started, and both folders are as the first call has them.
+                self.assertEqual((one.asked, one.commands), ([], []))
+                for kept in ("target/mutants-build/debug/what-the-first-call-builds",
+                             "target/mutants-again/1/mutants.out/caught.txt"):
+                    self.assertTrue((one.root / kept).is_file(), kept)
+                # Once the first call has ended, the next one runs.
+                one.first.give_back()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(one.call(), 0)
+                self.assertEqual(len(one.commands), 1)
+        self.assertEqual(gate.MUTANTS_LOCK.as_posix(), "target/mutants.lock")
+
+    def test_a_call_holds_its_lock_through_its_lists_and_every_run(self):
+        runs = [(self.OUT, 45.0, {"caught": [self.A], "timeout": [self.B]}), (0, 0.0, {"caught": [self.B]})]
+        for ci, runs in ((False, runs), (True, list(self.PASSES))):
+            ended, said, one = self.run_it(list(runs), ci=ci)
+            self.assertEqual(ended, 0, said)
+            # Two lists, and then each run of the tool: at none of them was the lock to be had.
+            self.assertEqual(one.free, [False] * (2 + len(runs)))
+        # A call that fails gives it back too, which `run_it` asks after every call.
+        ended, said, one = self.run_it([(gate.MUTANTS_MISSED, 0.0, {"missed": [self.A]})])
+        self.assertEqual((ended, one.free), (1, [False, False, False]), said)
+
+    def test_a_target_without_the_folder_gets_it_with_the_lock(self):
         with tempfile.TemporaryDirectory() as folder:
             one = Mutated(workspace(folder), list(self.PASSES))
-            (one.root / "target").mkdir()
-            at_work(one)
-            said = io.StringIO()
-            with contextlib.redirect_stdout(said):
-                self.assertEqual(one.call(), 1)
-            self.assertIn("gate mutants: another call of the gate mutants is at work in this copy of the repository: "
-                          "it holds target/mutants.lock. Nothing was removed, and nothing was run\n", said.getvalue())
-            # No list was asked for, no run was started, and both folders are as the first call has them.
-            self.assertEqual((one.asked, one.commands), ([], []))
-            for kept in ("target/mutants-build/debug/what-the-first-call-builds",
-                         "target/mutants-again/1/mutants.out/caught.txt"):
-                self.assertTrue((one.root / kept).is_file(), kept)
-            # Once the first call has ended, the next one runs.
-            one.first.give_back()
+            self.assertFalse((one.root / "target").exists())
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(one.call(), 0)
-            self.assertEqual(len(one.commands), 1)
-        self.assertEqual(gate.MUTANTS_LOCK.as_posix(), "target/mutants.lock")
+            self.assertEqual(one.free, [False, False, False])
+
+    def test_a_lock_that_is_a_link_or_is_not_opened_fails_and_nothing_is_touched(self):
+        def a_link_to_nothing(root):
+            os.symlink(root / "elsewhere" / "made-by-the-gate", root / "target" / "mutants.lock")
+
+        def a_link_to_a_file(root):
+            put(root, "elsewhere/a-file", "as it was\n")
+            os.symlink(root / "elsewhere" / "a-file", root / "target" / "mutants.lock")
+
+        def a_folder(root):
+            (root / "target" / "mutants.lock").mkdir()
+
+        def a_target_that_is_a_file(root):
+            (root / "target").rmdir()
+            put(root, "target", "a file\n")
+
+        for state, expected in ((a_link_to_nothing, "target/mutants.lock is a link, and the gate does not follow it"),
+                                (a_link_to_a_file, "target/mutants.lock is a link, and the gate does not follow it"),
+                                (a_folder, "target/mutants.lock is not opened: "),
+                                (a_target_that_is_a_file, "target/mutants.lock is not opened: ")):
+            with tempfile.TemporaryDirectory() as folder:
+                one = Mutated(workspace(folder), list(self.PASSES))
+                (one.root / "target").mkdir()
+                try:
+                    state(one.root)
+                except (OSError, NotImplementedError) as error:
+                    if state in (a_link_to_nothing, a_link_to_a_file):
+                        continue  # a system that lets this user make no link
+                    raise error
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(one.call(), 1, state.__name__)
+                self.assertIn("gate mutants: %s" % expected, said.getvalue(), state.__name__)
+                self.assertIn("gate mutants: FAILED", said.getvalue().strip().splitlines()[-1])
+                self.assertEqual((one.asked, one.commands), ([], []), state.__name__)
+                self.assertFalse((one.root / "elsewhere" / "made-by-the-gate").exists())
+                if state is a_link_to_a_file:
+                    self.assertEqual((one.root / "elsewhere" / "a-file").read_text(encoding="utf-8"), "as it was\n")
+        with tempfile.TemporaryDirectory() as folder:
+            one = Mutated(workspace(folder), list(self.PASSES))
+            with mock.patch.object(gate.heavy.Lock, "take", side_effect=PermissionError("may not be opened")), \
+                    contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(one.call(), 1)
+            self.assertIn("gate mutants: target/mutants.lock is not opened: may not be opened\n", said.getvalue())
+            self.assertEqual((one.asked, one.commands), ([], []))
+
+    def test_a_source_that_tells_the_tool_to_skip_a_function_fails_before_a_list_is_asked_for(self):
+        marks = ("#[mutants::skip]\nfn one() {}\n",
+                 # The compiler passes over this one, in a crate that is no procedural macro, and the tool reads it.
+                 "#[cfg_attr(proc_macro, mutants::skip)]\nfn one() {}\n",
+                 "#[cfg_attr(test, mutants :: skip)]\nfn one() {}\n",
+                 "#[mutants::\n    skip]\nfn one() {}\n",
+                 "#[::mutants::skip]\nfn one() {}\n")
+        for mark in marks:
+            for crate in gate.CORE_CRATES:
+                def marked(one, crate=crate, mark=mark):
+                    put(one.root, "crates/%s/src/deep/inside.rs" % crate, "// A module.\n\n%s" % mark)
+                ended, said, one = self.run_it(list(self.PASSES), before=marked)
+                self.assertEqual(ended, 1, (mark, said))
+                self.assertEqual((one.asked, one.commands), ([], []))
+                self.assertIn("gate mutants: a source tells cargo-mutants to make no mutant of a function, with "
+                              "`mutants::skip`: crates/%s/src/deep/inside.rs:3. The count of what the configuration "
+                              "leaves out does not see such a function" % crate, said)
+
+        # What only looks like it, and a source of a package that is not mutated.
+        def not_marked(one):
+            put(one.root, "crates/gefe-core/src/near.rs",
+                "use my_mutants::skip;\nfn mutants_skip() {}\n// mutants: skip nothing, and mutants::skipped\n")
+            put(one.root, "joint-tests/src/marked.rs", "#[mutants::skip]\nfn one() {}\n")
+            put(one.root, "crates/gefe-core/notes.txt", "#[mutants::skip]\n")
+        ended, said, one = self.run_it(list(self.PASSES), before=not_marked)
+        self.assertEqual(ended, 0, said)
 
     def test_a_link_or_a_file_in_the_place_of_the_builds_fails_before_the_tool_runs(self):
         def a_file(one):
