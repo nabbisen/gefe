@@ -8,7 +8,7 @@ The parts that concern trust, limits, policy, gates, records and review were des
 
 ## Drivers
 
-Decided in [ADR-0005](../adr/0005-engine-control.md) and [ADR-0015](../adr/0015-parallel-evaluation.md). The checks that the two drivers of the library make on an evaluator are decided in [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), and what they need of a search and of an evaluator in [ADR-0047](../adr/0047-the-check-sample.md).
+Decided in [ADR-0005](../adr/0005-engine-control.md) and [ADR-0015](../adr/0015-parallel-evaluation.md). The checks that the two drivers of the library make on an evaluator are decided in [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), and what they need of a search and of an evaluator in [ADR-0047](../adr/0047-the-check-sample.md). The program design of the two drivers is [RFC 002](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md), the RFC of the milestone that builds them. Where this section is more exact than those records, it is so since that RFC was accepted.
 
 A driver is what calls `ask` and `tell` ([Core Model](core-model.md#the-search-protocol)). The core layer has the smallest one, `step`. The library `gefe` has the two that every entry point uses:
 
@@ -28,10 +28,12 @@ pub fn run<S, E, O>(
     evaluator: &E,
     limits: &Limits,
     options: &RunOptions,
+    answers: &[StatedAnswer<S::Genotype>],
     observe: O,
-) -> Result<Outcome, RunError>
+) -> Result<Outcome, RunError<S::Genotype>>
 where
     S: Search + ?Sized,
+    S::Genotype: Clone + Debug,
     E: Evaluate<S::Genotype> + ?Sized,
     O: FnMut(&GenerationReport);
 
@@ -41,34 +43,35 @@ pub fn run_parallel<S, E, O>(
     evaluator: &E,
     limits: &Limits,
     options: &RunOptions,
+    answers: &[StatedAnswer<S::Genotype>],
     threads: NonZeroUsize,
     observe: O,
-) -> Result<Outcome, RunError>
+) -> Result<Outcome, RunError<S::Genotype>>
 where
     S: Search + ?Sized,
-    S::Genotype: Sync,
+    S::Genotype: Clone + Debug + Sync,
     E: Evaluate<S::Genotype> + Sync + ?Sized,
     O: FnMut(&GenerationReport);
 ```
 
 Only the parallel form asks that the evaluator and the genotypes can be shared between threads. The two forms give the same outcome.
 
-A caller can also give a run **stated answers**: what the evaluator has to return for a candidate that the caller names, exactly or within a tolerance that is stated with it, or which of two candidates has to be the better. The form in which they are given is set in the RFC of the milestone that builds the drivers. It is not shown above.
+A caller can also give a run **stated answers**: what the evaluator has to return for a candidate that the caller names, exactly or within a tolerance that is stated with it, or which of two candidates has to be the better. They are an argument of their own, a slice of `StatedAnswer`, and no field of the options: the options know nothing of a genotype, so one value of them serves runs of different searches. Their number has a ceiling ([Table of Limits](../reference/limits.md)). A genotype is `Clone` and `Debug` because the error of a run holds the candidate that it is about, and prints it.
 
 ### The loop
 
-1. Before anything is evaluated, the driver compares the objectives of the evaluator with those of the search, and checks the limits against the search. A difference in the objectives, an evaluation limit below the size of the first batch, a generation limit that would keep more reports than the history may hold, and a number of threads above its ceiling are refused as configuration errors. The driver then checks the floating-point environment, and each worker does so before its first evaluation; an environment that the check sees as changed is a system fault ([ADR-0029](../adr/0029-code-policies.md)).
-2. The stated answers are evaluated and compared. When one differs, the run does not start, and the error shows the candidate, what was stated and what came back. The time limit holds over these evaluations as over any other: the driver looks at the stop request and the clock before each. A run that is stopped here ends as `stopped`, and has completed no generation.
+1. Before anything is evaluated, the driver reads the seed that the search names, once, and refuses what it cannot run. In this order, and the first that holds is the error: a search that has already completed a generation; a floating-point environment that the check sees as changed, which is a system fault ([ADR-0029](../adr/0029-code-policies.md)); objectives of the evaluator that differ from those of the search, which is an error of the protocol, as `step` has it; a time limit of zero or above its ceiling; a number of threads above its ceiling; a generation limit that would keep more reports than the history may hold; more stated answers than their ceiling; a stated answer with another number of values than the evaluator has objectives; a first batch that is empty; and an evaluation limit below the size of the first batch. The environment is checked before the search is first asked, because asking for the first batch draws it. Each worker checks it again before its first evaluation. A started search is refused because a driver could not hold the limits for it: a search does not give its last report. It is still the caller's, and `step` drives it on.
+2. The stated answers are evaluated and compared, one after another on the caller's thread, also by the driver that evaluates on threads. When one differs, the run does not start, and the error shows the candidate, what was stated and what came back. An answer differs also where the evaluator gives a fault for a candidate of it, and a pair where either of its candidates has one. A fitness with another number of values than the evaluator has objectives is an error of its own, since no `tell` sees these evaluations. The time limit holds over these evaluations as over any other: the driver looks at the stop request and the clock before each. A run that is stopped here ends as `stopped`, and has completed no generation.
 3. Before a batch: if a limit that the run counts holds, or the search has no further generation, the run ends as `completed` with that reason. Otherwise, if a stop was requested, it ends as `stopped` with `cancelled`; otherwise, if the time limit has passed, as `stopped` with `time_limit`.
-4. `ask` for the batch. After generation 0 the driver compares its size with the next batch that the last report announced, before anything of it is evaluated, and ends the run with an error where they differ: the evaluation limit was checked against the announced size, and a search with that defect would pass it.
-5. Evaluate the batch. In sequence: in order, and between two evaluations the driver looks at the stop request and the clock. On threads: each worker takes the next index from a shared counter and keeps its result with the index, and the driver then places every result by its index. Before taking an index, a worker looks at the stop request, at the clock, and at a flag of the driver's own.
-6. Evaluate a sample of the batch a second time, as part of the batch. The sample is taken among the candidates for which the evaluator is reached: a candidate that an evaluator in front answers alone, because its mapping has no phenotype for it or because it lies outside its space, is not taken, and the driver learns that from `fault_in_front` and not from an answer. In the first batch of a run the sample is the first such candidates in the order of the batch, up to a fixed, small number. In each later batch it is one: an index is drawn from the stream of the check sample for that generation, which is derived from the seed that the search names, and the candidate at that index is taken, or the next after it for which the evaluator is reached, the first of the batch following its last. A batch in which the evaluator is reached for no candidate has no second evaluation. The stop request and the clock are looked at before each candidate that this choice looks at. A candidate with a fault in front has to have that fault as its evaluation: another answer is a broken contract. With two or more threads the second evaluation runs on another thread than the first, and with one thread on the same. The stop request and the clock are looked at before it as before any evaluation. The whole answer is compared: every value bit for bit, or the same fault. A difference is a broken contract: the run ends with an error that shows the candidate and both answers, and that says how an evaluator which needs randomness derives it from the candidate. A panic in a check evaluation is a panic like any other. The fixed number is the same for every run of a version line, and the reference documentation states it.
-7. If the batch was cut short, it is abandoned: the run ends as `stopped`, with the state of the last completed generation.
+4. `ask` for the batch. After generation 0 the driver compares its size with the next batch that the last report announced, before anything of it is evaluated, and ends the run with an error where they differ: the evaluation limit was checked against the announced size, and a search with that defect would pass it. A batch that is empty where one is due is an error too. The driver tells such a search an empty list: where the search answers with a broken invariant, that is the error, and otherwise the error names the empty batch. Both errors are the driver's own. Those of the protocol for the same defects speak of a call that the caller of a driver never made. A run never returns an outcome with the status `completed` and no generation.
+5. Evaluate the batch. In sequence: the candidates of the sample of step 6 first, then those a second time, then the others in the order of the batch, and before each evaluation the driver looks at the stop request and the clock. So neither driver calls the evaluator in the order of the batch, and the documentation of each says so. On threads: the threads of a batch are started for that batch and joined before it is told, as many as were asked for, or as many as the batch has evaluations to make where that is fewer. The driver's own thread evaluates nothing of a batch. Each worker makes the evaluations of the sample that belong to it, then takes the next index from a shared counter, and keeps each result with its index; the driver then places every result by its index. Before each evaluation, a worker looks at the stop request, at the clock, and at a flag of the driver's own.
+6. Evaluate a sample of the batch a second time, as part of the batch. The sample is taken among the candidates for which the evaluator is reached: a candidate that an evaluator in front answers alone, because its mapping has no phenotype for it or because it lies outside its space, is not taken, and the driver learns that from `fault_in_front` and not from an answer. In the first batch of a run the sample is the first such candidates in the order of the batch, up to a fixed, small number, which is 8 as a provisional value. In each later batch it is one: an index is drawn from the stream of the check sample for that generation, which is derived from the seed that the search names, and the candidate at that index is taken, or the next after it for which the evaluator is reached, the first of the batch following its last. A batch in which the evaluator is reached for no candidate has no second evaluation. The stop request and the clock are looked at before each candidate that this choice looks at. A candidate with a fault in front has to have that fault as its evaluation: another answer is a broken contract. With two or more threads the second evaluation runs on another thread than the first, and with one thread on the same. The driver chooses the sample before the workers start, and gives the two evaluations of a candidate to two workers by its place in the sample, so this does not depend on the scheduler. The stop request and the clock are looked at before it as before any evaluation. The whole answer is compared: every value bit for bit, or the same fault. A difference is a broken contract: the run ends with an error that shows the candidate and both answers, and that says how an evaluator which needs randomness derives it from the candidate. A panic in a check evaluation is a panic like any other. The fixed number is the same for every run of a version line, and the reference documentation states it.
+7. When a batch does not end as usual, the driver decides after every worker is joined, and the first of these that holds is what the run returns: a panic of an evaluator, which is passed on; a thread that the system refused; a floating-point environment that a worker saw as changed; an answer that differs, also in a batch that was cut short, for every candidate that has both of its answers; and a batch that was cut short, which is abandoned: the run ends as `stopped`, with the state of the last completed generation. Nothing of an outcome depends on the scheduler.
 8. `tell` the evaluations. The report goes to the observer, and into the history if the history keeps it.
 
 The evaluations of steps 2 and 6 are **check evaluations**. They are not evaluations of the search: no report counts them, and they change nothing that the search computes. The driver counts them by themselves. The checks have no switch, and they make no difference between an evaluator of the caller's and one of gefe's own. `step`, the driver of the core layer, makes none: whoever drives a search by hand also checks by hand.
 
-Four points of the two checks were open as question Q-47, and [ADR-0047](../adr/0047-the-check-sample.md) decides them. A driver comes by the seed of the run from the search, which names it: no driver takes a seed. The sample has a stream of its own, of the purpose `CheckSample` in the [Core Model](core-model.md#who-draws-from-which-stream). A driver tells a fault of a mapping from a fault of the evaluator by asking the evaluator that it was given for the fault in front of a candidate, and reads no kind of fault for it. And a run that completed no generation states zero check evaluations, whatever was evaluated before it was stopped. That record also lists what it leaves to the RFC of the drivers: the name of `fault_in_front`, whether a stated answer can name a candidate with a fault in front, where the choice of the sample is made and how a second evaluation is handed to another thread, whether a driver takes a search that has already completed a generation, and what a driver does with a first batch that is empty. And it lists four points for the owner, where it touches ADR-0037 or a criterion of the plan.
+Four points of the two checks were open as question Q-47, and [ADR-0047](../adr/0047-the-check-sample.md) decides them. A driver comes by the seed of the run from the search, which names it: no driver takes a seed. The sample has a stream of its own, of the purpose `CheckSample` in the [Core Model](core-model.md#who-draws-from-which-stream). A driver tells a fault of a mapping from a fault of the evaluator by asking the evaluator that it was given for the fault in front of a candidate, and reads no kind of fault for it. And a run that completed no generation states zero check evaluations, whatever was evaluated before it was stopped. That record also lists what it leaves to the RFC of the drivers: the name of `fault_in_front`, whether a stated answer can name a candidate with a fault in front, where the choice of the sample is made and how a second evaluation is handed to another thread, whether a driver takes a search that has already completed a generation, and what a driver does with a first batch that is empty. [RFC 002](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md) decides each, and the steps above have what it decided. And the record lists four points for the owner, where it touches ADR-0037 or a criterion of the plan, which the owner decided ([ADR-0048](../adr/0048-what-the-checks-do-not-find.md)).
 
 ### What a driver guarantees
 
@@ -80,6 +83,7 @@ Four points of the two checks were open as question Q-47, and [ADR-0047](../adr/
 | An evaluator that answers differently for a candidate of the sample ends the run, and no outcome is produced | Step 6. The sample finds what it meets, and nothing else: the list of what the checks do not find is part of [ADR-0037](../adr/0037-evaluator-checks-and-isolation.md), with one line more from [ADR-0048](../adr/0048-what-the-checks-do-not-find.md) |
 | The number of check evaluations that an outcome states does not depend on the number of threads or on timing | The sample is chosen from the seed, the generation and the batch, so the threads change nothing. The outcome counts the check evaluations of completed generations, as it counts the evaluations of the search, so a batch that was cut short changes nothing. Those of the stated answers are counted with the first generation that the run completes, so a run that completed none states zero ([ADR-0047](../adr/0047-the-check-sample.md)) |
 | A stop never leaves half a generation | An abandoned batch is never told |
+| The limits are held for the whole run, and a caller cannot forget a check of them | The loop makes the check of the first batch and the check after each report itself |
 | A time limit is overrun by at most the evaluations in progress | The check before each evaluation, and before each candidate that the choice of the sample looks at. What bounds one evaluation is the budget of built-in evaluation. Nothing bounds one evaluation of a user's own code inside the process: that needs isolated evaluation, which is planned as a milestone of its own ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) |
 | A panic in an evaluator ends the run | In sequence, it passes through the driver. On threads, the worker that meets it raises the driver's flag, the other workers take no further work, all are joined, and the panic is passed on. The flag is not the caller's stop request, which the driver never sets |
 | The history is bounded | The check of step 1 |
@@ -92,17 +96,39 @@ Four points of the two checks were open as question Q-47, and [ADR-0047](../adr/
 |---|---|
 | `status` | `completed` or `stopped`. A run that a system fault ended returns an error, and has no outcome |
 | `stop_reason` | One of the seven identifiers |
+| `seed` | The seed that the search named when the run started, as the driver read it. For a search of gefe, which draws from the seed that it names, it is with the definition what repeats the run |
 | `generation` | The number of the last completed generation. Absent if the run was stopped before generation 0 was complete |
 | `evaluations` | Evaluations of the search in completed generations |
+| `faults` | The fault counts of the same evaluations, by kind: the sum over every report, also where the history keeps fewer |
 | `check_evaluations` | The check evaluations of the stated answers and of the completed generations. A check evaluation is a call of `evaluate`, on the evaluator that the driver was given, that is made for a check. Present also when it is zero. Like `evaluations`, it counts nothing of a batch that was abandoned, and it is zero for a run that completed no generation, also where stated answers were evaluated before the stop ([ADR-0047](../adr/0047-the-check-sample.md)) |
 | `stated_answers` | The number of answers that the caller stated. Present also when it is zero |
-| `history` | The reports that were kept |
+| `history` | The reports that were kept, and beside each the elapsed time of the run when it was made |
+| `elapsed` | The time from the start of the run to its end, by the driver's clock |
 
 The history keeps the report of generation 0, of every generation whose number is a multiple of the history step, and of the last completed generation. The step is 1 unless it is set, and it is part of the definition of a run. The number of reports that a history may hold has a maximum, which is also the most that a result file may contain.
 
 A stopped run is repeated exactly by running the same definition with the generation limit set to `generation`. A run that completed no generation has nothing to repeat.
 
+The times are no part of what two runs are compared by: two runs of one definition agree in everything but the times. They are kept beside the reports and never in one, and an outcome has no comparison of its own, which would have to leave them out without a sign or to call two equal runs different.
+
+Every count of evaluations in an outcome belongs to completed generations, and the documentation of each count says in its first line what a zero means: a run that was stopped before its first generation was complete states none, although it may have called the evaluator.
+
 The champion and the population are read from the search, which the caller still holds.
+
+### The error of a run
+
+A run that gives no outcome returns an error, or passes on the panic of an evaluator. An error that is about a candidate holds it, and its message prints it, cut after 200 characters: a genotype can be a million numbers long. The message says what to do. `Debug` of an error shows the name of its variant and its message, and no field by its name, because that is the form which a program prints that returns its error from `main`.
+
+In the words of [ADR-0008](../adr/0008-faults-and-errors.md), each error of a run is a system fault, of one of these kinds:
+
+| The error | Kind |
+|---|---|
+| A setting that is refused in step 1, of the run or of the builder | Invalid configuration |
+| A search that has completed a generation | Misuse of the protocol |
+| An error of the protocol that the driver passes on | The kind of that error |
+| A stated answer that differs, or whose fitness has another number of values; a second answer that differs; a fault in front that the evaluation does not give | Broken contract, of the evaluator |
+| A batch that is empty where one is due, or of another size than was announced | Broken contract, of the search |
+| A thread that the system refuses; a floating-point environment that the check sees as changed | System faults of the run layer, which that record's table does not list and which have their names here |
 
 ## Observation
 

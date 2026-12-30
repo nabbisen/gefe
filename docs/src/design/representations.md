@@ -17,7 +17,7 @@ Decided in [ADR-0013](../adr/0013-ga-genotypes-and-operators.md).
 | Real vector | `Vec<f64>` | None in the type |
 | Bit string | `Vec<bool>` | None |
 | Integer vector | `Vec<i64>` | None in the type |
-| Permutation | `Permutation` | Holds every index from 0 to its length, once each |
+| Permutation | `Permutation` | Holds every index from 0 to its length, once each, as `usize` |
 
 `Permutation` has private fields, constructors that check, and a `check()` method that tests call.
 
@@ -27,16 +27,20 @@ A space says once what the genotypes of a problem look like. It makes the parts 
 
 | Space | Declares | Makes |
 |---|---|---|
-| Real vector | Length; finite bounds for all positions or for each | An initializer that draws within the bounds; the mutations and the arithmetic crossover, which keep every value within the bounds |
+| Real vector | Length; finite bounds for all positions or for each | An initializer that draws within the bounds; the mutations, among them a Gaussian one whose width is a share of the bounds of each position, and the arithmetic crossover, which keep every value within the bounds |
 | Bit string | Length | An initializer; bit flip |
 | Integer vector | Length; bounds | An initializer; the mutations, which keep every value within the bounds |
-| Permutation | Length | An initializer that shuffles |
+| Permutation | Length | An initializer that shuffles; swap and inversion |
 
 A space is checked when it is built: a length of zero or above the maximum, bounds that are not finite, a lower bound above the upper one, or bounds whose difference is not a finite number are refused. The last was added with the RFC of the first milestone: a draw within the bounds multiplies by that difference. A bound of negative zero is stored as positive zero, so that two spaces with numerically equal bounds give the same bits. Every mutation is made from its space, bit flip included, and every part that a space made names its space, so that a builder can refuse parts of two spaces. A mutation leaves a genotype of another length than its space unchanged.
 
+The four spaces implement one trait, `Space`, with the genotype of the space and `contains`. Every initializer, crossover and mutation of `gefe-ga` implements `SpacePart` for the space of its genotype, and names through it the space that it was made from, or none, as one-point crossover and the order crossover do.
+
+**The bounds of a space are written as an inclusive range,** as in `RealSpace::new(10, -5.0..=5.0)` and `IntSpace::new(8, -50..=50)`, or as a list of ranges, one for each position. Three numbers in a row would compile in every order, and nothing would say that a length and a bound had changed places. The argument is taken through a sealed trait of `gefe-ga`, so that the second family of range types of the language can be added later and no caller changes a line. A range that is open at an end does not compile. A space gives the bounds of a position back as the pair of the lower and the upper one.
+
 Every space has a method `contains`, which says whether a genotype belongs to it: it has the declared length, and every number in it is finite and within its bounds. The facade evaluates a GA genotype through its space. A genotype outside the space is not given to the evaluator: it has the fault `infeasible`. No value that is not finite can therefore be part of a valid individual, or of a result.
 
-Every operator that gefe ships keeps a genotype inside its space, and property tests check it. The fault is there for an operator of the user's own, and its count shows in the first generation report.
+Every operator that gefe ships keeps a genotype inside its space, and property tests check it. The fault is there for an operator of the user's own, and its count shows in the report of the generation that made the genotype, which for an operator is generation 1 at the earliest.
 
 ### Operators
 
@@ -44,13 +48,33 @@ Every operator that gefe ships keeps a genotype inside its space, and property t
 |---|---|---|
 | One-point, two-point, uniform | Crossover | Any `Vec<T>` |
 | Arithmetic | Crossover | `Vec<f64>`, through a space |
-| Gaussian, uniform reset | Mutation | `Vec<f64>`, through a space |
+| Gaussian, Gaussian by a share of the bounds, uniform reset | Mutation | `Vec<f64>`, through a space |
 | Bit flip | Mutation | `Vec<bool>`, through a space |
 | Uniform reset, step | Mutation | `Vec<i64>`, through a space |
 | Order | Crossover | `Permutation` |
-| Swap, inversion | Mutation | `Permutation` |
+| Swap, inversion | Mutation | `Permutation`, through a space |
 
 An operator for vectors keeps the length. A pairing that is not in the table does not compile.
+
+### What an operator draws
+
+The order and the number of the calls that an operator makes on its stream are part of the reproducibility promise from the first release on, and the documentation of each item states them. The definitions of the operators for real vectors and bit strings are in the RFC of the first milestone. Those that the library's milestone adds are defined in [RFC 002](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md), and stand here as that RFC has them.
+
+`index(n)` is one call of `Rng::index` and `below(n)` one call of `Rng::below`; each can draw more than once, as the kernel defines it. `chance(p)` is one call of `Rng::chance`. A part is given a genotype of the length of its space: for another length it changes nothing and draws nothing. `n` is the length, and for an integer vector `lower` and `upper` are the bounds of a position and `count` the number of values within them.
+
+| Item | Definition |
+|---|---|
+| Initializer of an integer vector | For each position in order: the value `lower + below(count)` |
+| Uniform reset of an integer vector, `reset(per_position)` | For each position in order: `chance(per_position)`, and where it holds, the value `lower + below(count)` |
+| Step of an integer vector, `step(per_position, max_step)` | For each position in order: `chance(per_position)`. Where it holds, a value outside its bounds is first set to the nearer bound. Then, with `v` the value, `lo` the larger of `lower` and `v - max_step`, `hi` the smaller of `upper` and `v + max_step`, and `m = hi - lo`: where `m` is zero, nothing more is drawn. Otherwise `k = below(m)`, and the value becomes `lo + k`, or `lo + k + 1` where `lo + k` is not below `v`. Each other value within the step and the bounds has the same chance. No operation on a bound or on a value overflows |
+| Initializer of a permutation | The identity, shuffled with one call of `Rng::shuffle` |
+| Swap, `swap(per_genotype)` | For `n` of 1: nothing is drawn. Otherwise `chance(per_genotype)`, and where it holds: `i = index(n)`, `j = index(n - 1)`, and `j` is raised by one where it is not below `i`. The values at `i` and `j` change places |
+| Inversion, `inversion(per_genotype)` | For `n` of 1: nothing is drawn. Otherwise `chance(per_genotype)`, and where it holds: `start = index(n)`, `count = 2 + index(n - 1)`. The `count` values from position `start` on are put in reverse order. The permutation is taken as a ring: the run can go on from the last position to position 0, and then the two ends change places |
+| Order crossover | For `n` of 1, and for parents of two lengths: a copy of the first parent, and nothing is drawn. Otherwise `start = index(n)`, `count = 1 + index(n - 1)`, as two-point crossover draws them. The child takes the `count` values of the first parent from position `start` on, in place, on the ring. The other positions are filled in the order of the ring, from the position after the run, with the values of the second parent that the child does not have yet, in the order in which the second parent holds them from that same position on |
+| Arithmetic crossover of real vectors | For parents of two lengths: a copy of the first, and nothing is drawn. Otherwise one number `a` is drawn with one call of `Rng::unit`, for the whole child. For the values `x` and `y` of the two parents at a position, the value of the child is `x + a * (y - x)`, held within the two by the comparisons with which the real space holds a value within its bounds. Parents within the space give a child within it |
+| Gaussian mutation by a share of the bounds, `gaussian_share(per_position, share)` | The Gaussian mutation with a standard deviation of its own for each position: `share * (upper - lower)`, computed when the part is made. `share` is above zero and at most 1. The draws are those of the Gaussian mutation. A position whose bounds are one value keeps it |
+
+A swap and an inversion take a chance for a whole genotype, where a mutation of a vector takes one for each position: a permutation has no position that changes alone. The parameter is named `per_genotype` for that reason, beside the `per_position` of a vector. The run of a crossover or of an inversion is taken on the ring, as for two-point crossover: with two cut points on a line, the first and the last position would be part of a run far less often than the middle.
 
 ### Mapping
 

@@ -21,6 +21,21 @@ The checks of the limits on an amount of work are those of `Limits` in `gefe-eng
 
 **Each ceiling holds alone. A run at two ceilings is not thereby supported.** A population at its ceiling whose genotypes are at the ceiling of their length passes every constructor, and needs more memory than any machine has. gefe does not bound what two sizes need together. That memory is bounded by settings and not capped is [entry 2 of the Residual Risks](../project/residual-risks.md#2-memory-is-not-capped).
 
+## The limits that the library adds
+
+The milestone that builds the library adds the limits below ([RFC 002](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)). **None of them is built yet, and each value is provisional:** a stress run on each platform, or the measurement that the last column names, sets it before the first release. Each moves into the table above with its value when it is set.
+
+| Limit | Kind | Provisional value | Set by |
+|---|---|---:|---|
+| Threads of a run | Size | 1,024 | A stress run |
+| Reports that a history holds | Size | 65,536 | A stress run, with as many generations as fill it |
+| Stated answers of a run | Size | 1,024 | A stress run |
+| Time limit of a run | Amount of work | The largest count of nanoseconds in 64 bits | The arithmetic |
+| Stack of a worker thread | Size | 2 MiB | The stress run at the ceiling of threads. No setting changes it |
+| Candidates evaluated a second time in the first batch of a run | Amount of work | 8 | The RFC, and a measurement of what the checks cost |
+
+The length of an integer vector and of a permutation is held by the ceiling of a GA genotype, above.
+
 ## The stress runs
 
 A stress run sets one limit to its ceiling and every other setting to a base: a population of 100, generational with one elite, a tournament of 2, real vectors of length 10 within -5 and 5, one-point crossover at a chance of 0.9 with Gaussian mutation at a chance of 0.1 for each position and a `sigma` of 0.5, on the quadratic problem. The run for the offspring uses `Plus`, and the run for the objectives gives each of its objectives the value of the problem. Each run is driven through generations 0, 1 and 2, in a release build, as a process of its own.

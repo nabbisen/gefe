@@ -35,13 +35,13 @@ These supplement RFC 000 and do not replace any part of it.
 
 ### Proposed
 
-| ID | Title | State |
-|----|-------|-------|
-| 002 | [Library](proposed/002-library.md) | Milestone M2. Proposed on 2026-12-30, with its handoff in [`handoffs/002-library/`](handoffs/002-library/README.md). The owner decided the five points that it listed for the owner on 2026-12-30. The development team read it and named nine points, which it decides since 2026-12-30. It is accepted when the team has confirmed that nothing stops a unit. Work starts on the owner's word |
+None.
 
 ### Accepted
 
-None.
+| ID | Title | Milestone | Handoff |
+|----|-------|-----------|---------|
+| 002 | [Library](accepted/002-library.md) | M2 | [`handoffs/002-library/`](handoffs/002-library/README.md). Accepted on 2026-12-30: the owner decided the five points that were the owner's, and the development team read it twice and confirmed that nothing stops a unit. Work starts on the owner's word |
 
 ### Implemented
 

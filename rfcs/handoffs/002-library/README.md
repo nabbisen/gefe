@@ -1,6 +1,6 @@
 # Handoff for RFC 002 — Library
 
-**RFC.** [RFC 002, Library](../../proposed/002-library.md), proposed on 2026-12-30. **The RFC is proposed, and not accepted.** This handoff follows it and has no state of its own: it is written against the RFC as the commit that last changed this folder has it, and where the RFC changes before it is accepted, the handoff is brought into line after it. **Work starts on the owner's word, after the RFC is accepted.** No unit is worked on before.
+**RFC.** [RFC 002, Library](../../accepted/002-library.md), accepted on 2026-12-30. This handoff follows it and has no state of its own: it is written against the RFC as the commit that last changed this folder has it, and where the RFC changes, the RFC is changed first and the handoff is brought into line after it. **Work starts on the owner's word.** No unit is worked on before.
 
 **Who builds.** The development team builds each unit, and the architect reviews it, as [ADR-0035](../../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it. Where a unit cannot be built as written, the team asks, and the architect changes the RFC first.
 
@@ -10,7 +10,7 @@ A handoff says how to build and verify what the RFC decided. It decides nothing.
 
 ## What to read first
 
-1. [RFC 002](../../proposed/002-library.md), all of it. It is the program design of this milestone. Its section "What the units are told beyond the tables" holds what a builder would otherwise have to ask.
+1. [RFC 002](../../accepted/002-library.md), all of it. It is the program design of this milestone. Its section "What the units are told beyond the tables" holds what a builder would otherwise have to ask.
 2. [Execution](../../../docs/src/design/execution.md), section "Drivers": the loop in its eight steps, what a driver guarantees, and the outcome. The RFC says under "What this RFC adds to the design pages" where it is more exact than that page, in the points A1 to A12.
 3. [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md), [ADR-0037](../../../docs/src/adr/0037-evaluator-checks-and-isolation.md) and [ADR-0048](../../../docs/src/adr/0048-what-the-checks-do-not-find.md): the two checks of an evaluator, the sample, what an outcome counts, and the list of what the checks do not find, with its one line more.
 4. The [Core Model](../../../docs/src/design/core-model.md), as it stands after ADR-0047, and [Representations](../../../docs/src/design/representations.md), section "GA".
@@ -116,7 +116,7 @@ The four debts that the outcome of the first milestone gives to this one are in 
 
 ## What the architect does beside the units
 
-- Accepts the RFC when the development team has read it, its questions are answered, and no open question blocks a unit. Brings the design pages into line with its points A1 to A12 in the same change.
+- Accepted the RFC on 2026-12-30, when the development team had read it twice, its questions were answered, and no open question blocked a unit, and brought the design pages into line with its points A1 to A12 in the same change.
 - Keeps the generator of the documentation, which reads the trace lines and fills the test column of the matrix and the page of traced tests. Where it misreads a test that is written as the rules have it, that is the architect's to correct: report it, and do not bend the test.
 - Reviews each unit, runs the gates for it, and records the outcome in the table above.
 - Decides the provisional values on the measurements of units 01 and 10, and the request that a system refuses on the proposal of unit 01.
