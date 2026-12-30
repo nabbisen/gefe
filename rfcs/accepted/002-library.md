@@ -1,6 +1,6 @@
 # RFC 002 — Library
 
-**Status.** Accepted on 2026-12-30, as [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it: the owner decided the five points that were the owner's, the development team read it twice and confirmed that nothing stops a unit, and no open question blocks one. Work on its units starts on the owner's word.
+**Status.** Accepted on 2026-12-30, as [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it: the owner decided the five points that were the owner's, the development team read it twice and confirmed that nothing stops a unit, and no open question blocks one. Work on its units starts on the owner's word, which the owner gave on 2026-12-31.
 **Tracks.** Milestone M2, Library, of the [implementation plan](../../docs/src/project/implementation-plan.md#m2-library): the second and last milestone of phase 1, GA from Rust.
 **Touches.** The new crate `gefe`; the crates `gefe-core`, `gefe-engine` and `gefe-ga`; the packages of joint tests and of benchmarks; the checks and four gates; the README, the guide and the reference.
 

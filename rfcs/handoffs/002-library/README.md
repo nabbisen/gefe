@@ -1,6 +1,6 @@
 # Handoff for RFC 002 — Library
 
-**RFC.** [RFC 002, Library](../../accepted/002-library.md), accepted on 2026-12-30. This handoff follows it and has no state of its own: it is written against the RFC as the commit that last changed this folder has it, and where the RFC changes, the RFC is changed first and the handoff is brought into line after it. **Work starts on the owner's word.** No unit is worked on before.
+**RFC.** [RFC 002, Library](../../accepted/002-library.md), accepted on 2026-12-30. This handoff follows it and has no state of its own: it is written against the RFC as the commit that last changed this folder has it, and where the RFC changes, the RFC is changed first and the handoff is brought into line after it. **The owner gave the word to start on 2026-12-31.** Unit 01 is the check first: no other unit of the milestone starts before it is approved.
 
 **Who builds.** The development team builds each unit, and the architect reviews it, as [ADR-0035](../../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it. Where a unit cannot be built as written, the team asks, and the architect changes the RFC first.
 
