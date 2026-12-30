@@ -12,7 +12,7 @@ The crate `gefe` does not exist yet, and the kernel has neither `Search::seed`, 
 
 ## RFC and requirements
 
-- RFC 002: "The drivers", from "Steps 5 and 6 on threads" to "The clock"; "Limits", for the stack of a worker; "Testing and verification", "What cannot be tested"; "Alternatives", the rows on who evaluates the sample and on the walk; "What the units are told beyond the tables", the points on unit 01, on criterion 14 and on the variables of the environment; "Dependencies and risks"; "Open questions", the last two rows.
+- RFC 002: "The drivers", from "Steps 5 and 6 on threads" to "The clock"; "Limits", for the stack of a worker; "Testing and verification", "What cannot be tested"; "Alternatives", the rows on who evaluates the sample and on the walk; "What the units are told beyond the tables", the points on unit 01, on criterion 14 and on the variables of the environment; "Dependencies and risks"; "Open questions", its two rows.
 - The plan, "M2 Library", "Starts with", and rule 13 of "What holds for every milestone".
 - Rule E13 of the milestone.
 - Requirement rows: ENG-17, REP-06, EVL-11, SAF-25, TEL-08, for what the trials show of each.

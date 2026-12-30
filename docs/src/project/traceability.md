@@ -176,8 +176,8 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md) | Q-02 | M1 | DET | 5 |
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET | — |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
-| EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md) | D-08 | M2 | DET | — |
-| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md) | D-08, Q-47 | M2 | DET, PBT | — |
+| EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md), [0048](../adr/0048-what-the-checks-do-not-find.md) | D-08 | M2 | DET | — |
+| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md), [0048](../adr/0048-what-the-checks-do-not-find.md) | D-08, Q-47 | M2 | DET, PBT | — |
 
 ### SR: Symbolic regression
 

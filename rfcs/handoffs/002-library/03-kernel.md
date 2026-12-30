@@ -17,10 +17,10 @@ No other type of the repository implements `Search`.
 
 ## RFC and requirements
 
-- RFC 002, section "Changes of the kernel", with its point on the review of `Purpose`, and the point A8. ADR-0047, points 1 to 3 of its decision, and "How it could be misread".
+- RFC 002, section "Changes of the kernel", with its points on the review of `Purpose` and on what the trait says, and the point A8. ADR-0047, points 1 to 3 of its decision, and "How it could be misread".
 - Acceptance criteria 10 and 17 of M2, each in part: the method by which a candidate outside its space, or without a phenotype, is known as one for which the evaluator is not reached, and the seed and the purpose from which the sample is drawn. Units 05 to 07 show the criteria.
 - Requirement rows: EVL-07, EVL-10, EVL-11, REP-03, REP-10.
-- Records: [ADR-0004](../../../docs/src/adr/0004-core-abstraction.md), [ADR-0005](../../../docs/src/adr/0005-engine-control.md), [ADR-0006](../../../docs/src/adr/0006-random-numbers.md), [ADR-0043](../../../docs/src/adr/0043-root-keys-and-purposes.md), [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md).
+- Records: [ADR-0004](../../../docs/src/adr/0004-core-abstraction.md), [ADR-0005](../../../docs/src/adr/0005-engine-control.md), [ADR-0006](../../../docs/src/adr/0006-random-numbers.md), [ADR-0043](../../../docs/src/adr/0043-root-keys-and-purposes.md), [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md), [ADR-0048](../../../docs/src/adr/0048-what-the-checks-do-not-find.md).
 - Threat: TH-30.
 
 ## What changes
@@ -58,7 +58,8 @@ As in the README. Nothing else of the kernel's API changes. No stream of a searc
 
 - `Search::seed`: that it names the seed that the search was built with; that a caller states a seed in one place, where the search is built; that nothing holds a search of a caller's own to the seed that it returns, and what follows where it draws from another. The rules of the protocol in the documentation of `Search` get the method.
 - `Purpose::CheckSample`: what it is used for, and that the label is part of the reproducibility promise.
-- `Evaluate::fault_in_front`: in its first lines, that it is no early exit and no way to save an evaluation; what `Some` and `None` say; that it is deterministic; that whatever holds an evaluator passes the call on, also a wrapper of a caller's own. It carries the limit that ADR-0047 names under "Consequences" for a wrapper that does not pass the call on: the RFC has it there until the owner has answered the third of its open questions.
+- `Evaluate`, the trait itself, in its first lines: that an evaluator which stands in front of another passes `fault_in_front` on, and what follows where one does not. The sample can then fall on a candidate for which the evaluator behind is not reached, so the second check sees less than it says. No report changes by it, of an outcome only the count of check evaluations can, and no error is raised that would not be one. It also says why the method is provided: an evaluator that stands in front of nothing writes nothing.
+- `Evaluate::fault_in_front`: in its first lines, that it is no early exit and no way to save an evaluation; what `Some` and `None` say; that it is deterministic; that whatever holds an evaluator passes the call on, also a wrapper of a caller's own.
 - `step`: nothing of its text is taken back. It makes no check evaluation, and asks no fault in front.
 
 ## Acceptance criteria
@@ -88,7 +89,7 @@ Threat TH-30. A wrapper that does not pass `fault_in_front` on is taken as reach
 
 ## Known risks
 
-- The owner decides, before the RFC is accepted, whether the seed stays what the sample is drawn from, and whether the list of what the checks do not find gets a line for a wrapper. The unit is written for the proposals: the method `seed` is built, and the documentation carries the limit. Where the owner decides otherwise, the RFC changes first.
+- The owner decided on 2026-12-30 that the seed stays what the sample is drawn from, and that the list of what the checks do not find gets a line for an evaluator in front that does not pass the call on (ADR-0048). The unit builds both as the RFC has them: the method `seed`, and the first lines of the trait.
 - The plan's table of crates by milestone names `gefe-ga` alone as extended by M2. The RFC says under "Changes of the kernel" why `gefe-core` and `gefe-engine` change too: ADR-0047 adds them.
 - A test that counts the calls of an evaluator by wrapping it has to pass `fault_in_front` on, or a driver takes another sample for it than for the evaluator alone (ADR-0047, "Consequences"). The evaluators of today's tests that count their calls, each named `Counted`, hold no other evaluator. The tests of units 05 to 07 will write wrappers that do.
 - The tests of this unit run under the interpreter. Its two jobs have little room to their marks, which fail a job of `long.yml` from unit 02 on.

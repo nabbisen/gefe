@@ -26,7 +26,7 @@ Included:
 
 - `gefe`: the two drivers `run` and `run_parallel`, with run options, the stop handle, stated answers, the outcome with its history, and the error of a run; the evaluator that holds a GA genotype against its space; the builder `Ga` with a preset for each genotype; the prelude.
 - `gefe-core` and `gefe-engine`: the three changes of [ADR-0047](../../docs/src/adr/0047-the-check-sample.md): a search names its seed, a seventh purpose, and an evaluator in front of another names the fault that it gives by itself.
-- `gefe-ga`: integer vectors and permutations, with their spaces, initializers and operators; the arithmetic crossover; a Gaussian mutation whose width follows the bounds of each position, which the plan's first set does not name and the preset needs; a trait for spaces and one for the parts that a space makes.
+- `gefe-ga`: integer vectors and permutations, with their spaces, initializers and operators; the arithmetic crossover; a Gaussian mutation whose width follows the bounds of each position, which the plan's first set does not name and the preset needs; a trait for spaces and one for the parts that a space makes; the bounds of a space written as a range, also for the real vectors of M1.
 - Examples: one for each genotype, one with a mapping from a permutation to a domain type, and the one that drives the protocol by hand, which moves here from the package of joint tests.
 - Joint tests for the new genotypes and for the drivers on threads; benchmarks and stress runs for what the milestone adds.
 - The checks and the gates, for the new crate and for what the outcome of M1 left owing: under "Tools and gates".
@@ -67,10 +67,10 @@ Each point is something that the design left to this RFC, or that the design doe
 | A3 | A driver refuses a search that has completed a generation. For a batch that is empty where one is due, it passes on the error of the search | Execution, "The loop", steps 1 and 4 |
 | A4 | The order of step 1: the check of the floating-point environment comes before the search is first asked, because asking draws. Objectives that differ are an error of the protocol, as `step` has it, where the page says "configuration errors" | Execution, "The loop", step 1 |
 | A5 | Who evaluates the sample on threads, how many workers a batch starts, and what holds when two things end a batch at once | Execution, "The loop", steps 5 to 7 |
-| A6 | The outcome also carries the fault counts of the run and the elapsed time, and the history the elapsed time at each report that it keeps. The times are no part of what two runs are compared by | Execution, "The outcome" |
+| A6 | The outcome also carries the seed of the run, its fault counts and the elapsed time, and the history the elapsed time at each report that it keeps. The times are no part of what two runs are compared by | Execution, "The outcome" |
 | A7 | The error of a run holds the candidate that it is about. Two system faults of the run layer have a name: a thread that the system refuses, and a floating-point environment that the check sees as changed | Execution; Core Model, "Faults and errors" |
 | A8 | `fault_in_front` keeps its name | Core Model |
-| A9 | The traits `Space` and `SpacePart` of `gefe-ga`; the genotype `Permutation` over `usize`; the Gaussian mutation by a share of the bounds | Representations, "GA" |
+| A9 | The traits `Space` and `SpacePart` of `gefe-ga`; the genotype `Permutation` over `usize`; the Gaussian mutation by a share of the bounds; the bounds of a space written as a range | Representations, "GA" |
 | A10 | The definition of each operator that the milestone adds, to the draw | Representations, "GA" |
 | A11 | A ceiling for the number of stated answers | Execution; the table of limits |
 | A12 | A genotype outside its space shows in the report of the generation that made it, which for an operator is generation 1 at the earliest. Representations says "the first generation report" | Representations, "GA" |
@@ -100,11 +100,12 @@ The modules follow the layout of the kernel: `foo.rs` beside `foo/`, tests apart
 
 ### Changes of the kernel
 
-They are those of [ADR-0047](../../docs/src/adr/0047-the-check-sample.md), and nothing else of the kernel's API changes. The plan's table of crates by milestone names `gefe-ga` alone as extended by M2: these two crates are added by that record, which the plan asked for before this RFC.
+They are those of [ADR-0047](../../docs/src/adr/0047-the-check-sample.md), and nothing else of the API of `gefe-core` and `gefe-engine` changes. One thing of `gefe-ga` that M1 built changes its form, how a space takes its bounds: see "`gefe-ga`: two genotypes more". The plan's table of crates by milestone names `gefe-ga` alone as extended by M2: these two crates are added by that record, which the plan asked for before this RFC.
 
 - `Search::seed(&self) -> Seed`, without a provided form. `Engine` keeps the seed that it was built with. Every search of the repository's tests and joint tests gets the method.
 - `Purpose::CheckSample`, with the label 7.
 - `Evaluate::fault_in_front(&self, candidate: &T) -> Option<Fault>`, provided as `None`. `Mapped` returns the fault of its mapping, and where the mapping has a phenotype, what the evaluator behind returns for it. The forms of `Evaluate` for a reference and for a box pass the call on.
+- **The trait says it, and not only the method.** The documentation of `Evaluate` says in its first lines that an evaluator which stands in front of another passes `fault_in_front` on, and what follows where one does not: the sample can fall on a candidate for which the evaluator behind is not reached, so the second check sees less than it says. No report changes by it, of an outcome only the count of check evaluations can, and no error is raised that would not be one. This is why the method is provided: an evaluator that stands in front of nothing, which is nearly every one, writes nothing, and what is forgotten weakens a check and makes no result wrong.
 - **The name stays** (A8). It was looked at again beside `early_fault`, `refuses` and `fault_before`. Each of those reads as something that an evaluator does for its own candidates, which is the misreading that the record warns of. "In front" says where the evaluator stands, and the glossary has the term.
 - No pinned run changes: no stream of a search is drawn from another key than before. The unit that makes these changes shows it by the pinned files, which it does not touch.
 - The purposes are part of how keys are derived, so the change of `Purpose` is reviewed before it reaches the main branch ([ADR-0029](../../docs/src/adr/0029-code-policies.md)).
@@ -135,11 +136,17 @@ The four spaces implement `Space`, and every initializer, crossover and mutation
 
 **What is drawn.** In the tables below, `index(n)` is one call of `Rng::index` and `below(n)` one call of `Rng::below`; each can draw more than once, as the kernel defines it. `chance(p)` is one call of `Rng::chance`. A part is given a genotype of the length of its space: for another length it changes nothing and draws nothing, as the parts of M1 do. The order and the number of calls are part of the reproducibility promise from the first release on, and the documentation of each item states them.
 
+**Bounds are written as a range.** `IntSpace::new(length, bounds)` takes an inclusive range, as in `IntSpace::new(8, -50..=50)`, and `IntSpace::with_bounds` takes a `Vec` of them, one for each position. Three whole numbers in a row would compile in every order: `IntSpace::new(1, 10, 100)`, meant as 100 values between 1 and 10, would be a space of length 1, and nothing would say so. `RealSpace::new` and `RealSpace::with_bounds` of M1 take the same form, as in `RealSpace::new(10, -5.0..=5.0)`: two spaces of one crate are not written in two ways, and a range reads as what it is. What a space refuses, what it draws and every pinned run stay as they are. An end that is no finite number is refused first, as before, and then a range that is empty, with the refusal `Conflict` that M1 has for a lower bound above the upper one: a range whose start is above its end, and one that was iterated to its end, whose ends say nothing. The errors name `lower` and `upper` as M1 does, since they say which end is meant. Unit 04 changes the calls of M1 with it.
+
+The argument is `impl Bounds<i64>`, or `impl Bounds<f64>`: a sealed trait of `gefe-ga`, which `core::ops::RangeInclusive` implements, and nothing else in this milestone. A range that is open at an end, or that leaves its end out, does not compile, and the trait carries a message for that case which says how bounds are written. The trait is there for the long run. The language has a second family of range types, stable since Rust 1.95, and range syntax is planned to make those in a later edition: a signature that named the type of today would refuse the same text then. With a trait of its own, gefe adds the other type when its minimum Rust version allows, and no caller changes a line. The implementation takes the two ends out of the range by value: the ends of a range that was iterated over are not specified otherwise.
+
+A space gives the bounds of a position back as M1 does, as the pair of the lower and the upper one. A returned pair cannot be taken for anything else, and no range type of the language is fixed in a return value.
+
 **Integer vectors.** The genotype is `Vec<i64>`. With `lower` and `upper` the bounds of a position, `count` is the number of values within them.
 
 | Item | Definition |
 |---|---|
-| `IntSpace::new(length, lower, upper)`, `IntSpace::with_bounds(bounds)` | Refused: a length of zero or above `MAX_GENOTYPE_LENGTH`; a lower bound above the upper one; bounds whose `count` does not fit in 64 bits, which is the one pair of the smallest and the largest `i64` |
+| `IntSpace::new(length, lower..=upper)`, `IntSpace::with_bounds(bounds)` | Refused: a length of zero or above `MAX_GENOTYPE_LENGTH`; a lower bound above the upper one; bounds whose `count` does not fit in 64 bits, which is the one pair of the smallest and the largest `i64` |
 | `contains` | The declared length, and every value within its bounds |
 | `initializer()`, an `IntInit` | For each position in order: the value `lower + below(count)` |
 | `reset(per_position)`, an `IntReset` | For each position in order: `chance(per_position)`, and where it holds, the value `lower + below(count)` |
@@ -155,12 +162,12 @@ No operation on a bound or on a value overflows: `v - max_step` and `v + max_ste
 | `Permutation::identity(length) -> Result<Permutation, SpaceError>`, `as_slice()`, `len()`, `check()` | `check` says whether the invariant holds, for tests. No public item gives a mutable view |
 | `PermutationSpace::new(length)`, `contains` | Refused: a length of zero or above `MAX_GENOTYPE_LENGTH`. `contains`: the declared length |
 | `initializer()`, a `PermutationInit` | The identity, shuffled with one call of `Rng::shuffle` |
-| `swap(chance)`, a `PermutationSwap` | For `n` of 1: nothing is drawn. Otherwise `chance(chance)`, and where it holds: `i = index(n)`, `j = index(n - 1)`, and `j` is raised by one where it is not below `i`. The values at `i` and `j` change places |
-| `inversion(chance)`, a `PermutationInversion` | For `n` of 1: nothing is drawn. Otherwise `chance(chance)`, and where it holds: `start = index(n)`, `count = 2 + index(n - 1)`. The `count` values from position `start` on are put in reverse order. The permutation is taken as a ring: the run can go on from the last position to position 0, and then the two ends change places. The documentation says so in its first lines, for a problem in which the first and the last position mean something |
+| `swap(per_genotype)`, a `PermutationSwap` | For `n` of 1: nothing is drawn. Otherwise `chance(per_genotype)`, and where it holds: `i = index(n)`, `j = index(n - 1)`, and `j` is raised by one where it is not below `i`. The values at `i` and `j` change places |
+| `inversion(per_genotype)`, a `PermutationInversion` | For `n` of 1: nothing is drawn. Otherwise `chance(per_genotype)`, and where it holds: `start = index(n)`, `count = 2 + index(n - 1)`. The `count` values from position `start` on are put in reverse order. The permutation is taken as a ring: the run can go on from the last position to position 0, and then the two ends change places. The documentation says so in its first lines, for a problem in which the first and the last position mean something |
 | `OrderCrossover` | For `n` of 1, and for parents of two lengths: a copy of the first parent, and nothing is drawn. Otherwise `start = index(n)`, `count = 1 + index(n - 1)`, as two-point crossover draws them. The child takes the `count` values of the first parent from position `start` on, in place, on the ring. The other positions are filled in the order of the ring, from the position after the run, with the values of the second parent that the child does not have yet, in the order in which the second parent holds them from that same position on. For `n` of 2 the child is the first parent, whatever is drawn |
 
 - The run of a crossover or of an inversion is taken on the ring, as M1 takes it for two-point crossover: with two cut points on a line, the first and the last position would be part of a run far less often than the middle.
-- A swap and an inversion take a chance for a genotype, where a mutation of a vector takes one for each position: a permutation has no position that changes alone.
+- A swap and an inversion take a chance for a genotype, where a mutation of a vector takes one for each position: a permutation has no position that changes alone. The parameter is named `per_genotype` for that reason, beside the `per_position` of a vector: a caller who carries `1.0 / n` over from a vector reads the difference in the name.
 - A permutation stays a permutation under each of them, which a property test holds for generated parents and streams. One-point, two-point and uniform crossover are defined for `Vec<T>`, and a `Permutation` is none: applying one does not compile, and an example that must not compile shows it.
 
 **Arithmetic crossover.** `RealSpace::arithmetic()` makes an `ArithmeticCrossover`. For parents of two lengths: a copy of the first, and nothing is drawn. Otherwise one number `a` is drawn with one call of `Rng::unit`, for the whole child. For the values `x` and `y` of the first and the second parent at a position, the value of the child is `c = x + a * (y - x)`, held within the two: with `lo` as `x` and `hi` as `y` where `x <= y` holds, and the other way round where it does not, the value is `lo` where `c >= lo` does not hold, `hi` where `c > hi` holds, and `c` otherwise. These are the comparisons by which the real space holds a value within its bounds, written out. Rounding therefore does not put a child outside the bounds of parents that are within them, and parents within the space give a child within it. The rule also says what a zero of either sign and a parent that holds no number give, and the documentation states both.
@@ -220,20 +227,21 @@ impl<G> StatedAnswer<G> {
     /// stated.
     pub fn within(candidate: G, values: &[f64], tolerance: f64)
         -> Result<StatedAnswer<G>, ConfigError>;
-    /// The evaluator has to rank the first candidate before the second.
+    /// The evaluator has to give a fitness for each of the two candidates,
+    /// and to rank the first before the second.
     pub fn better(better: G, worse: G) -> StatedAnswer<G>;
 }
 ```
 
-`exactly` is `within` with a tolerance of zero. Four methods read what was stated, for whoever handles an error: `candidate(&self) -> &G`, the candidate of an answer or the better one of a pair; `other(&self) -> Option<&G>`, the second candidate of a pair; `values(&self) -> Option<&[f64]>` and `tolerance(&self) -> Option<f64>`, which are `None` for a pair.
+`exactly` is `within` with a tolerance of zero. A stated answer has no method that reads it. An error that is about one holds the candidates and what was stated in fields of its own, so no reader returns an `Option` for the form that it does not belong to.
 
 | Rule | |
 |---|---|
 | Refused when an answer is made | No value; more values than `MAX_OBJECTIVES`; a value or a tolerance that is not finite; a negative tolerance |
 | Refused in step 1 of a run | More answers than `MAX_STATED_ANSWERS` (A11). An answer with another number of values than the evaluator has objectives |
 | "The same number" | Equal as numbers: a stated zero is met by a zero of either sign. The tolerance is absolute, and one tolerance holds for each value of an answer by itself |
-| An answer of the first two forms, where the evaluator gives a fault | It differs |
-| `better` | The first has to come before the second by the order of the objectives. **A valid candidate comes before an invalid one, so the answer also holds where the second candidate has a fault**, and the documentation says so in its first lines. Two that tie, by their values or as two invalid ones, differ from what was stated |
+| An answer of any form, where the evaluator gives a fault for a candidate of it | It differs. An answer is stated about candidates that have values |
+| `better` | The first has to come before the second by the order of the objectives. Two that tie differ from what was stated. **A fault of either candidate differs too,** although the order of the kernel puts a valid candidate before an invalid one. Otherwise a second candidate that was mistyped, and lies outside its space, would meet the answer without the evaluator being asked about it, and a check that the caller wrote would say nothing. The error shows both evaluations. A caller who means to state that a candidate is invalid waits for the third form, which this RFC leaves out |
 | A fitness with another number of values than the evaluator has objectives | An error of the protocol, as `tell` gives it for a batch. The driver checks it for every check evaluation, which no `tell` sees |
 | A candidate with a fault in front | It is evaluated like any other, by `evaluate`, and its answer is compared like any other. This closes the open point of ADR-0047 |
 | The order | The answers are evaluated in the order of the slice, a pair in the order of its two candidates, and the driver looks at the stop request and the clock before each evaluation. The first answer that differs ends the checking, and is the error |
@@ -279,6 +287,7 @@ The loop is that of [Execution](../../docs/src/design/execution.md#the-loop), in
 
 - **The reports that a run keeps,** for a generation limit `L` and a step `s`: `L / s + 1`, and one more where `s` does not divide `L`. The division is that of whole numbers.
 - **The environment is checked before the search is first asked** (A4). Asking for the first batch draws it, and a caller who gets `FloatEnvironment` must not hold a search whose first batch was made in a changed environment.
+- **The seed is read once,** as the first thing of step 1, and the driver keeps it for the run: every sample is drawn from that value, and the outcome states it. ADR-0047 asks that a search names the same seed for its whole life. A search of the caller's own that does not cannot move the sample by it, and the seed in the outcome is the one that the samples were drawn from.
 - **Why a started search is refused** (A3). Before a batch, a driver asks `Limits::check` with the last report, and a search does not give its last report. A driver that took a started search would have to run one generation unchecked, or to guess. Refusing also makes "the first batch of a run" and "generation 0" the same thing for every run of a driver, so the rules of ADR-0047 need no second reading. The search is not lost: it is still the caller's, and `step` drives it on.
 - **An empty batch where one is due** (A3): the first batch, or a later one where the last report announced candidates. A search returns an empty batch when it asks for nothing more, and also after a check inside it failed. The driver tells such a search an empty list, and passes on the error that the search gives, which is `BrokenInvariant` for the second case. Where the search accepts the empty list, the error is `NothingAsked`. A run never returns an outcome with the status `completed` and no generation.
 - **A later batch of another size than the last report announced,** and not empty: `RunError::Protocol`, with the error of the kernel for the size of a batch.
@@ -325,6 +334,7 @@ pub struct Outcome { /* private */ }
 | Method | Returns |
 |---|---|
 | `status()`, `stop_reason()` | As the design has them |
+| `seed()` | The seed that the search named when the run started, as the driver read it (A6). For a search of gefe, which draws from the seed that it names, it is with the definition what repeats the run |
 | `generation()` | The number of the last completed generation, or `None` |
 | `evaluations()` | The evaluations of the search in completed generations |
 | `faults()` | The fault counts of the same evaluations, by kind (A6) |
@@ -333,6 +343,7 @@ pub struct Outcome { /* private */ }
 | `elapsed()` | The time from the start of the run to its end, by the driver's clock (A6) |
 
 - **The driver measures time for the run and for each generation,** as [ADR-0016](../../docs/src/adr/0016-observation-and-telemetry.md) decides. The times are kept beside the reports, never in one: a report is what two runs are compared by. The time of a generation is the difference of two entries, where the history keeps every report.
+- **What a count of zero means is said in the first line.** Every count of evaluations in an outcome belongs to completed generations. A run that was stopped before its first generation was completed states no evaluations and no check evaluations, although it may have called the evaluator, for stated answers and for a part of the first batch. The first line of the documentation of `check_evaluations()` says so. That of `stated_answers()` says that it is the number of answers that were stated, and that such a run may not have evaluated each. `generation()` is `None` for these runs and for no other.
 - **`Outcome` has no comparison of its own.** Two runs of one definition agree in everything but the times. A comparison that silently left them out would be a trap, and one that included them would call two equal runs different. A test compares the fields that it means. The value to compare two runs by is the result digest, which M3 builds.
 
 ### The errors
@@ -355,10 +366,13 @@ pub enum RunError<G> {
     Protocol(ProtocolError),
     /// A stated answer of a candidate with its values differs. The run
     /// did not start.
-    AnswerDiffers { place: usize, answer: StatedAnswer<G>, returned: Evaluation },
+    AnswerDiffers { place: usize, candidate: G, stated: Vec<f64>, tolerance: f64,
+                    returned: Evaluation },
     /// A stated answer of two candidates differs: the evaluator does not
-    /// rank the first before the second. The run did not start.
-    OrderDiffers { place: usize, answer: StatedAnswer<G>, returned: [Evaluation; 2] },
+    /// rank the first before the second, or gave a fault for one of them.
+    /// The run did not start.
+    OrderDiffers { place: usize, better: G, worse: G,
+                   returned_better: Evaluation, returned_worse: Evaluation },
     /// The evaluator gave another answer the second time.
     SecondAnswerDiffers { generation: u32, index: usize, candidate: G,
                           first: Evaluation, second: Evaluation },
@@ -386,7 +400,8 @@ pub enum GaError<G> {
 ```
 
 - **It holds the candidate** (A7), because the owner's decision asks that the error shows it. The message prints it with its `Debug` form, cut after 200 characters, which the documentation states: a genotype can be a million numbers long. The whole candidate is in the field. `RunError<G>` is an error of the standard library for a genotype that is `Debug`.
-- **Each message says what to do.** That of `SecondAnswerDiffers` says that an evaluator which needs randomness derives it from the candidate, as ADR-0037 asks.
+- **A variant holds what it is about in fields that are named,** and nothing that it could not fill. The two variants of a stated answer hold no `StatedAnswer` of either form, and the two evaluations of a pair are named by their candidate, and not by a place in an array.
+- **Each message says what to do.** That of `SecondAnswerDiffers` says that an evaluator which needs randomness derives it from the candidate, as ADR-0037 asks. That of `FloatEnvironment` says what the check looks at, as `gefe-math` documents it, that some code in the process changed it and gefe cannot say which, and that the run gave no outcome.
 - **`BuildError`** names the setting by the method of the builder that sets it, `population` or `crossover`, whatever the kernel calls the field, and holds the cause. `setting()` returns that name as a `&'static str`, and `cause()` a `&BuildCause`, an enumeration that can grow: `Config(ConfigError)`, `Space(SpaceError)`, `OtherSpace`. A part of a preset that `Ga::new` could not make has the setting `new`. No space that a constructor accepts gives one, which the property test of the presets holds: the error is there because the parts of a space are made through functions that can refuse.
 - **`GaError`** is what the two methods of the builder return that run a search. A driver that is called by itself builds nothing, and its error has no variant that it could never fill.
 - In the words of [ADR-0008](../../docs/src/adr/0008-faults-and-errors.md), each variant is a system fault, of this kind:
@@ -406,11 +421,12 @@ pub enum GaError<G> {
 use gefe::prelude::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let space = RealSpace::new(10, -5.0, 5.0)?;
+    let space = RealSpace::new(10, -5.0..=5.0)?;
     let sphere = minimize(|x: &Vec<f64>| x.iter().map(|v| v * v).sum::<f64>());
+    let origin = StatedAnswer::exactly(vec![0.0; 10], &[0.0])?;
 
-    let finished = Ga::new(space, sphere).generations(200).run(Seed(42))?;
-
+    let ga = Ga::new(space, sphere).answer(origin);
+    let finished = ga.through_generation(200).run(Seed(42))?;
     match finished.champion() {
         Some(best) => println!("{:?}", best.evaluation()),
         None => println!("no valid candidate"),
@@ -419,7 +435,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-This is the example of the README, in fourteen lines. The test that counts them counts every line of the block, also an empty one, and the block hides none.
+This is the example of the README, in fifteen lines, which is what criterion 1 allows. The test that counts them counts every line of the block, also an empty one, and the block hides none.
+
+**It states an answer.** The first program that a user copies shows the one check on whether a fitness function is right, in one line, with a value that nobody has to invent: the sphere at the origin. ADR-0037 does not require an answer, and neither does the builder. The example shows the habit. Should the block not fit into fifteen lines as the formatter writes it, unit 08 asks before it shortens anything.
 
 **The types.**
 
@@ -464,8 +482,18 @@ pub struct Started<S: GaSpace, E, V: Variation<S>> {
     pub answers: Vec<StatedAnswer<S::Genotype>>,
 }
 
-/// A run that has ended: its outcome, and the search.
-pub struct FinishedRun<S: GaSpace, V: Variation<S>> { /* private */ }
+impl<S: GaSpace, E, V: Variation<S>> Started<S, E, V> {
+    /// Runs the search with `run`, with everything that the builder made.
+    /// The search stays here, after an outcome and after an error.
+    pub fn run(&mut self, observe: impl FnMut(&GenerationReport))
+        -> Result<Outcome, RunError<S::Genotype>>;
+    /// The same with `run_parallel`.
+    pub fn run_parallel(&mut self, threads: NonZeroUsize, observe: impl FnMut(&GenerationReport))
+        -> Result<Outcome, RunError<S::Genotype>>;
+}
+
+/// A run that has ended: its outcome, and what `start` had made.
+pub struct FinishedRun<S: GaSpace, E, V: Variation<S>> { /* private */ }
 ```
 
 **The methods.** "For every `V`" is the block of the builder with any variation, and "for `Parts`" the block that exists only while the variation is a crossover and a mutation.
@@ -474,22 +502,22 @@ pub struct FinishedRun<S: GaSpace, V: Variation<S>> { /* private */ }
 |---|---|---|
 | `Ga::new(space, evaluator)` | `V` as the preset | The preset of the space. It makes the parts of the preset from the space, and returns the builder: what it could not make it keeps, and what starts a run returns it |
 | `population(usize)`, `scheme(Scheme)`, `ties(Ties)`, `tournament(usize)` | Every `V` | Settings of the engine, as plain values |
-| `generations(u32)`, `evaluations(u64)`, `stagnation(u32)`, `target(f64)` | Every `V` | The limits that a run counts. `generations(200)` is the number of the last generation: generation 0 and 200 rounds of variation |
+| `through_generation(u32)`, `evaluations(u64)`, `stagnation(u32)`, `target(f64)` | Every `V` | The limits that a run counts, each under the name that `Limits` has for it. `through_generation(200)` is the number of the last generation: generation 0 and 200 rounds of variation. It is no count, which is why the kernel does not call it one, and the builder gives the same thing no second name |
 | `time_limit(Duration)`, `stop(&Stop)`, `history_step(u32)` | Every `V` | The run options. A step of zero is refused at the end |
 | `answer(StatedAnswer)` | Every `V` | Adds a stated answer |
 | `crossover(part, chance: f64)` | `Parts<C, M>` | Another crossover, which is a `SpacePart` of the space, with its chance as a plain number. The type becomes `Parts<C2, M>` |
 | `mutation(part)` | `Parts<C, M>` | Another mutation, which is a `SpacePart` of the space. The type becomes `Parts<C, M2>` |
-| `variation(vary)` | `Parts<C, M>` | A whole variation of the caller's own, in the place of both. The type becomes `Whole<W>`, which has neither `crossover` nor `mutation`: a chain that sets one of them after it does not compile. One that set them before it compiles, and `variation` replaces them, which its documentation says in its first lines |
-| `run(seed)`, `run_parallel(seed, threads: NonZeroUsize)` | Every `V` | Builds the search with the seed, and runs it to a stop. `Result<FinishedRun, GaError>` |
-| `start(seed)` | Every `V` | Builds the search and the evaluator. `Result<Started, BuildError>`. Nothing that was set is lost: the limits, the options and the answers are in what it returns, and a caller passes them to a driver, with an observer, or drives the protocol by hand |
+| `variation(vary)` | `Parts<C, M>` | A whole variation of the caller's own, in the place of both. The type becomes `Whole<W>`, which has neither `crossover` nor `mutation`: a chain that sets one of them after it does not compile. A chain that set one of them before it compiles, and is refused when the run is started: a `BuildError` for `variation`, whose cause is `BuildCause::Config` with the kernel's `ConfigError::Conflict`, for the field `variation` with the earlier method: `crossover` where that was called, and `mutation` otherwise. The builder remembers that the method was called, and not what it was given: a part that equals the preset is refused like any other, which a test holds. No part that a caller set is dropped without a sign |
+| `run(seed)`, `run_parallel(seed, threads: NonZeroUsize)` | Every `V` | Builds the search with the seed, and runs it to a stop: `start(seed)`, and then `Started::run` or `Started::run_parallel` with an observer that does nothing. `Result<FinishedRun, GaError>` |
+| `start(seed)` | Every `V` | Builds the search and the evaluator. `Result<Started, BuildError>`. Nothing that was set is lost: the limits, the options and the answers are in what it returns. `Started::run(observe)` and `Started::run_parallel(threads, observe)` pass all of it to the driver, so a caller who wants an observer does not write the six arguments of a driver by hand, and cannot leave the answers out on the way. They take what `start` returned by reference, as a driver takes a search: after an outcome and after an error the search and the evaluator are still the caller's. A second call is what a second call of a driver on the same search is: refused as a started search where the first completed a generation, and otherwise the same run from its beginning, because a search that is asked again before it was told gives the batch that is pending. The fields are public for a caller who drives the protocol by hand |
 
 1. **The seed is the argument of what starts a run, and has no default.** A program that leaves it out does not compile. It is stated once: the builder makes the search with it, and the driver reads it from the search ([ADR-0047](../../docs/src/adr/0047-the-check-sample.md)).
-2. **Every preset is bounded.** The generation limit and every size have a value, and no method removes one.
-3. **Nothing is checked before the end.** A setter takes a plain value and returns the builder, so that a search reads as one chain. `run`, `run_parallel` and `start` check what the builder makes: the engine, the selection, the parts, the limits and the options, in the order of the table above. The error is a `BuildError` for the first setting that cannot be used. What a driver refuses, a time limit of zero or a history that would be too long, comes from the driver as the driver gives it, through `run` and `run_parallel`. `start` runs no driver, and does not see it.
+2. **Every preset is bounded.** The generation limit and every size have a value, and no method removes one. A limit that a caller adds stands beside the generation limit of the preset, and does not replace it: a run with `evaluations(1_000_000)` and nothing else ends with generation 100, as `completed`, with the generation limit as its reason. `evaluations`, `stagnation`, `target` and `time_limit` say so in the first line of their documentation, and name `through_generation` as what moves that limit.
+3. **Nothing is checked before the end.** A setter takes a plain value and returns the builder, so that a search reads as one chain. `run`, `run_parallel` and `start` check what the builder makes: the engine, the selection, the parts, the limits and the options, in the order of the table above. The error is a `BuildError` for the first setting that cannot be used. What a driver refuses, a time limit of zero or a history that would be too long, comes from the driver as the driver gives it, through `run` and `run_parallel`. `start` runs no driver, and does not see it. One refusal is the builder's own although a driver has it too: an evaluation limit below the population. A driver names it by the first batch, a word that a caller of the builder never wrote. The builder gives a `BuildError` for `evaluations`, whose cause is `BuildCause::Config` with `ConfigError::Conflict`, for the field `evaluations` with `population`. A limit that equals the population is accepted, as the driver accepts it.
 4. **A part of another space is refused.** A crossover or a mutation names the space that it was made from, and the builder compares it with its own: `BuildError`, for `crossover` or `mutation`. A part of `gefe-ga` that needs no space names none and is taken.
 5. **`Unbound(part)`** wraps a crossover or a mutation of the caller's own, which was made from no space, so that the builder takes it. The word is written where such a part is passed, and a reader sees that the builder does not hold this part against the space. A whole variation is of the caller's own by its nature, and needs no wrapper: `variation` says in its first lines that the builder does not hold it against the space. What such a part makes outside the space is not evaluated: it has the fault `infeasible`, and the report of its generation counts it (A12).
 6. **A part of `gefe-ga` with other settings** is made from the space before the builder takes the space, with the kernel's own types: `let mutation = space.gaussian_share(Probability::new(0.2)?, 0.05)?;`. The builder shortens the first search, and not every search.
-7. **`FinishedRun`** has `outcome()`, `seed()`, `champion()`, `population()`, and `into_search()` for a caller who goes on by hand. It is not called a result: a result is the artifact of M3.
+7. **`FinishedRun`** has `outcome()`, `champion()`, `population()`, and `into_parts(self) -> (Outcome, Started<S, E, V>)` for a caller who goes on by hand, which gives the outcome and what `start` had made: the search as the run left it, and the evaluator as the builder made it, behind its space. A caller who went on with the search and a bare evaluator would lose that guard without a sign. The seed is in the outcome. Where `Ga::run` returns an error, the search is not given back: a caller who wants it after an error takes `start`. It is not called a result: a result is the artifact of M3.
 8. **A mapping** needs no method. `Mapped { mapping, evaluator }` is an evaluator of the genotype, and is passed as one.
 
 **The presets,** as provisional values. With `n` the length of the space:
@@ -523,6 +551,7 @@ pub struct FinishedRun<S: GaSpace, V: Variation<S>> { /* private */ }
 
 - **Why 8.** One second evaluation finds an evaluator that counts its calls or keeps a value in its thread. Where a second answer differs from the first once in four times, a sample of 8 meets a difference nine times in ten, and every later generation adds one. The number is small beside a population of 100, and it is paid once in a run.
 - **Why the history and the stated answers start low.** A ceiling can be raised later without breaking a program, and cannot be lowered. Both are fixed with release 0.1.0, before the file of a result exists: the most that a result file may contain is the number of the history, and M3 designs its file for it. Unit 10 states the size of 65,536 reports in memory, so that the RFC of M3 starts from a number.
+- **The stack of a worker is said where a caller meets it.** An evaluator that needs more stack than a worker has ends the process, without a message of gefe's, although the same evaluator may work in `run` on the caller's thread. The documentation of `run_parallel` and of `Ga::run_parallel` states the size and this consequence in its first lines, and the page of the guide on limits repeats it.
 - A value that fails its stress run on one platform is lowered for all three, as in M1.
 
 ### Tools and gates
@@ -544,7 +573,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 - **Joint tests.** The determinism tests run every genotype in sequence and on 1, 2, 3 and 8 threads, and on more threads than a batch has items. Known optima over integer vectors and over permutations. Pinned runs for the two new genotypes, and with them a test of the text that a pinned file is made of, which holds a report that says that the champion improved: the second debt of M1. The same search driven by a driver and by hand with `step`.
 - **No environment variable reaches a run.** The test starts a program of the joint tests as a process of its own, with the variables that the standard library reads set for that process, and compares what it prints. A test cannot set a variable of its own process without `unsafe`.
 - **Under the interpreter,** for a big-endian and for a 32-bit target: the tests of `gefe`, which G2 brings into the gate, and the pinned runs of the joint tests as before. The tests of the drivers on threads are among them, on two threads and with short runs. A test on more threads, a property test and a stress test is made smaller there or left out, by the rule of the handoff, and the review request of the unit names each: the two marks hold from G1 on.
-- **Examples,** in `gefe`: `real`, `bits`, `integers`, `permutation`, `mapping`, `step`. CI compiles and runs each. Each states an answer of its problem. The example of the README is a documentation test of the crate, counted in lines by a test.
+- **Examples,** in `gefe`: `real`, `bits`, `integers`, `permutation`, `mapping`, `step`. CI compiles and runs each. Each states an answer of its problem. The example `step` drives the protocol by hand, where no driver checks an answer: it makes the same check itself, before its loop, by evaluating a candidate whose value is known and comparing, and says in a comment that a driver does this for a caller. The example of the README is a documentation test of the crate, counted in lines by a test.
 - **Benchmarks:** the pass that builds a report as a share of the engine's time for a generation; evaluation on threads beside evaluation in sequence, for evaluators of three stated costs; the check evaluations as a share of the time of a run.
 
 ### What the units are told beyond the tables
@@ -559,7 +588,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 - **The rule of the sample and the fixed number** are stated in three places: the documentation of `run`, by unit 06; the table of limits, by unit 10; and the page on what reproducibility promises, by unit 11.
 - **The table of platform differences** gets what the milestone finds about threads and their stacks with unit 07, which builds them. Unit 01 gives its findings in its review request.
 - **Known optima.** Over integer vectors: the sum of the squared distances to a stated target, for a length of 8 within -50 and 50, whose optimum is 0. Over permutations: the number of pairs that are out of order, for a length of 10, whose optimum is 0. Each is run with the preset of its genotype under each of the three schemes, from seeds that the unit pins, with the generation limit that the unit states.
-- **Pinned runs.** Two definitions for each of the two new genotypes, of the size of those of M1 and run as those are, by the loop of the tests with `step`. Between its two definitions a genotype uses each of its mutations: for integer vectors, uniform crossover with uniform reset under `Generational`, and with the step mutation under `Plus`; for permutations, order crossover with swap under `Generational`, and with inversion under `Comma`. The other settings are those of the definitions of M1, and the review of the pinned files reads the numbers that the unit chose. a pinned file holds what the kernel computes, and the test of a driver beside `step` shows that a driver gives the same.
+- **Pinned runs.** Two definitions for each of the two new genotypes, of the size of those of M1 and run as those are, by the loop of the tests with `step`. Between its two definitions a genotype uses each of its mutations: for integer vectors, uniform crossover with uniform reset under `Generational`, and with the step mutation under `Plus`; for permutations, order crossover with swap under `Generational`, and with inversion under `Comma`. The other settings are those of the definitions of M1, and the review of the pinned files reads the numbers that the unit chose. A pinned file holds what the kernel computes, and the test of a driver beside `step` shows that a driver gives the same.
 - **The variables of the environment.** Unit 01 reads in the source of the standard library, for the version of the gates, which variables it reads on the paths that a run takes, and names them in its review request. The test of unit 09 sets each of them, and the one for the stack size of a thread in any case.
 
 ## Alternatives
@@ -586,6 +615,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 ## Compatibility
 
 - Nothing was released, so no user is broken. The traits `Search` and `Evaluate` change as ADR-0047 has it, before the first release.
+- One signature of M1 changes: `RealSpace::new` and `RealSpace::with_bounds` take their bounds as a range. Nothing that a space refuses or draws changes with it.
 - `gefe` is the crate that users name. The name is held on the registry by the owner. Every package keeps `publish = false`, and nothing of this milestone publishes.
 - From 0.1.0 on, the draws of every operator, the presets, the rule of the sample and the values of the limits are part of what a version line promises. Who evaluates what on threads is not: it changes no result, and a later driver may do it otherwise.
 - The minimum Rust version stays 1.89 unless a unit shows a need, which is then looked at as ADR-0036 has it.
@@ -603,12 +633,12 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 
 **What fails closed.** A setting beyond a ceiling, a started search, an answer that differs, a second answer that differs, a refused thread and a changed floating-point environment each end the run with an error and without an outcome.
 
-**What a user has to know,** and the guide says on the page about a fitness function of one's own: such code is trusted, and what that means for time and for memory; gefe checks what it returns, by a sample; the list of what the checks do not find, from ADR-0037, and that an evaluator which wraps another has to pass `fault_in_front` on; a time limit is overrun by the evaluations in progress; and what to do when a run does not end.
+**What a user has to know,** and the guide says on the page about a fitness function of one's own: such code is trusted, and what that means for time and for memory; gefe checks what it returns, by a sample; the list of what the checks do not find, from ADR-0037 with the line of ADR-0048, that an evaluator which wraps another has to pass `fault_in_front` on; a time limit is overrun by the evaluations in progress; and what to do when a run does not end.
 
 ## Testing and verification
 
 - **Property-based.** Every initializer and operator of the two new genotypes, the arithmetic crossover and the Gaussian mutation by a share keep a genotype in its space. `fault_in_front` of `Mapped` and of `InSpace` names the fault that `evaluate` gives. A preset runs for every space. The count of check evaluations of a run is the one that its batches give, for generated definitions. A run stopped at generation `n` equals a run limited to `n`.
-- **Deterministic.** Each row of the tables under "Options" and "The drivers", and each point of step 7. A stop request at every look of a short run. A time limit on the test's clock. Each case of criterion 17. Each form that passes `fault_in_front` on. Invariant 8 of the Core Model on threads, which M1 left to this milestone.
+- **Deterministic.** Each row of the tables under "Options" and "The drivers", and each point of step 7. Each refusal of the builder, with the setting that its error names: among them a whole variation after a crossover or a mutation, and an evaluation limit below the population. A pair of stated candidates of which one has a fault. A stop request at every look of a short run. A time limit on the test's clock. Each case of criterion 17. Each form that passes `fault_in_front` on. Invariant 8 of the Core Model on threads, which M1 left to this milestone.
 - **Regression.** Pinned runs for the two new genotypes; the pinned runs of M1 unchanged.
 - **Smoke.** The examples, and the example of the README.
 - **Stress.** The three new ceilings; a stop at every point; a population in which every candidate is invalid; a long run in which the engine and the outcome hold no more than their configuration allows.
@@ -637,10 +667,10 @@ The criteria of the milestone. The plan holds the full text of each, and it is t
 | 13 | The stress tests that need only the library | `gate.py stress`, and the stress tests of `gefe` |
 | 14 | The pass that builds a report is at most 5% of the engine's time for a generation | `gate.py bench`, and the page of measurements |
 | 15 | Parallel evaluation beside evaluation in sequence, for three costs | The same, and the guide |
-| 16 | Stated answers are evaluated before the first generation, and an answer that differs starts no run. Each bundled problem states its own | Tests of `gefe`: `run`. For the last sentence, see "Open questions" |
+| 16 | Stated answers are evaluated before the first generation, and an answer that differs starts no run. In M2 each example states an answer of its problem | Tests of `gefe`: `run`; the examples, and the example of the README. For the last sentence, see "Decided by the owner" |
 | 17 | An evaluator that gives another answer the second time is found in the first batch, and each case of the record has a test | Tests of `gefe`: `run`, in sequence and on threads |
 | 18 | The check evaluations change nothing that the search computes, and their cost is measured | The joint test against the same search driven with `step`; `gate.py bench` |
-| 19 | The two counts of the outcome | Tests of `gefe`: `run`, in sequence and on threads. For the last sentence, see "Open questions" |
+| 19 | The two counts of the outcome | Tests of `gefe`: `run`, in sequence and on threads. For the last sentence, see "Decided by the owner" |
 | E1 | Whole, on the three platforms; a difference between them is in the table of platform differences | `push.yml` on the commit that the outcome names; the table, with what unit 01 finds about threads and their stacks |
 | E2 | Rules | `gate.py rules`, `deny`, `nostd`, with the crate `gefe` in the checks (G2) |
 | E3 | Tests from the design: every invariant, limit, fail-closed row and answer to a threat that M2 builds has a test that names it | The trace lines, the matrix, and the page of traced tests, for the six threats of "Security and operation" and the limits of "Limits" |
@@ -662,7 +692,7 @@ The criteria of the milestone. The plan holds the full text of each, and it is t
 | 01 | The check first: the design of the drivers is read against working code, in the package of joint tests. Threads through the builder with a fixed stack, and a request that the system refuses; the driver's flag and a panic that is passed on; the check of the floating-point environment in a worker; who evaluates the sample, in the two arrangements; the walk of the sample, measured with a mapping that often has no phenotype; what starting the threads of a batch costs; a first reading of criterion 14 | — | E13 |
 | 02 | The gates: the marks of the interpreter (G1); the crate `gefe` as an empty library, in the checks and in the gates (G2) | 01 | E2; the fifth debt of M1 |
 | 03 | The kernel: `Search::seed`, `Purpose::CheckSample`, `Evaluate::fault_in_front` | 02 | 10 and 17, in part |
-| 04 | `gefe-ga`: integer vectors, permutations, arithmetic crossover, the Gaussian mutation by a share, `Space`, `SpacePart` | 02 | 11 |
+| 04 | `gefe-ga`: integer vectors, permutations, arithmetic crossover, the Gaussian mutation by a share, `Space`, `SpacePart`; bounds as a range, also for `RealSpace` | 03 | 11 |
 | 05 | `gefe`: the types and what they refuse. `RunOptions`, `Stop`, `StatedAnswer`, `Outcome`, `History`, the errors, `InSpace`; the exports of the facade | 03, 04 | 10 |
 | 06 | `gefe`: the driver `run`, with the loop and the two checks | 05 | 4, 5, 6, 7, 9, 16, 17, 19, each in sequence; the first debt of M1 |
 | 07 | `gefe`: `run_parallel`, with its tests under the interpreter; the table of platform differences | 06 | 6, 7, 8, 17 on threads; 3, 4, 5 and 19 on threads, for one genotype; invariant 8 on threads |
@@ -672,7 +702,7 @@ The criteria of the milestone. The plan holds the full text of each, and it is t
 | 11 | The guide: a first search; genotypes and operators; limits and stopping; what reproducibility promises; a fitness function of one's own | 10 | E8 |
 | 12 | Mutation testing on what the milestone built or changed, and what it finds (G4) | 11 | E5 |
 
-- **Who builds, and who reads.** The development team builds each unit, and the architect reviews it, as [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it. Units 03 and 04 can be built side by side.
+- **Who builds, and who reads.** The development team builds each unit, and the architect reviews it, as [ADR-0035](../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it. Unit 04 follows unit 03: both change code of M1 that the joint tests and the benchmarks call, and one after the other they do not meet in a file.
 - Units 02, 10 and 12 change things that are reviewed before they reach the main branch, as the table of "Tools and gates" names them. Their review requests name a commit that the main branch does not hold yet. So do the change of `Purpose` in unit 03 and the pinned files of unit 09.
 - No other unit changes anything under `tools/` or under `.github/`. Where one finds that it has to, that change is reviewed first in the same way, and the review request says so.
 - No other unit starts before 01 is approved, as the plan has it for a check first. The code of unit 01 is in the package of joint tests, of which the interpreter runs the pinned runs alone, so G1 still comes before any test that the interpreter runs. A difference that unit 01 finds changes the record through an ADR, and this RFC after it, before the unit that builds the point starts.
@@ -681,7 +711,7 @@ The criteria of the milestone. The plan holds the full text of each, and it is t
 ## Dependencies and risks
 
 - **Other RFCs.** RFC 001, which is implemented.
-- **Open decisions.** None of the design questions blocks M2: Q-47 is answered. Four points of ADR-0047 and one of this RFC are the owner's, under "Open questions".
+- **Open decisions.** None of the design questions blocks M2: Q-47 is answered. The five points that were the owner's are decided, under "Open questions".
 - **Third-party crates.** None at run time. `proptest` for the tests of `gefe`, at the version that the kernel uses.
 - **R-17, R-35: scope and pace.** M1 took fifteen days with eleven units. M2 has twelve, of which six build code that users call.
 - **R-02, R-26: the platforms differ.** Threads, their stacks and a refused thread are where they differ most. Unit 01 runs on the three platforms before anything is built on it. A request for a stack that no system grants may end the process on one platform where it returns an error on another: that was not looked at.
@@ -694,17 +724,26 @@ The criteria of the milestone. The plan holds the full text of each, and it is t
 
 ## Open questions
 
-The first five are the owner's. The owner decides the first four before this RFC is accepted, and the fifth with the RFC of M3. Each has a proposal, and the units are written for it.
+Two are open, and both are the architect's. Neither blocks a unit.
 
 | Question | Who decides | Blocks |
 |---|---|---|
-| The last sentence of criterion 19. With ADR-0047 it holds for a run that completed a generation and was not stopped inside a batch: a run that was stopped among the stated answers called the evaluator, and states zero. Proposed: the criterion is read so, and its test says so | The owner | The acceptance of this RFC |
-| The last sentence of criterion 16, "Each bundled problem states its own". The plan brings the bundled problems with M3. Proposed: in M2 each example states an answer of its problem, and the RFC of M3 carries the sentence for the bundled problems | The owner | The acceptance of this RFC |
-| "For whatever reason" in ADR-0037, and a line for its list of what the checks do not find, as ADR-0047 names them. Proposed: the list gets the line | The owner | The acceptance of this RFC. Until then the documentation of the method and the guide carry the limit |
-| "From the seed" in ADR-0037, which is what `Search::seed` is needed for. Proposed: it stays, and unit 03 builds ADR-0047 | The owner | The acceptance of this RFC |
-| The sentence of a summary in ADR-0037, for a run that completed no generation, as ADR-0047 names it. M2 prints no summary. Proposed: the RFC of M3 carries it | The owner | Nothing in M2 |
 | The stack size of a worker, the ceilings, the fixed number, the presets, and which of the two arrangements evaluates the sample | The architect, on the measurements of units 01 and 10 | Nothing: the provisional values are built with |
 | The exact request that a system refuses, for the test of a refused thread | The architect, on the proposal of unit 01, for each platform | Nothing |
+
+### Decided by the owner
+
+Five points were the owner's. The owner decided each on 2026-12-30 as it was proposed, and asked that each be held once more against what a user can misread and against a mistake that passes without a sign. What that reading added stands in the last column.
+
+| Point | Decision | What goes with it |
+|---|---|---|
+| The last sentence of criterion 19 | It holds for a run that completed a generation and was not stopped inside a batch. A run that completed none states zero check evaluations, as [ADR-0047](../../docs/src/adr/0047-the-check-sample.md) has it | The plan's criterion says so in its own text. The first line of the documentation of each count says what zero means: see "The outcome" |
+| The last sentence of criterion 16, on the bundled problems | In M2 each example states an answer of its problem. The bundled problems come with M3, and state theirs there | The plan holds the sentence as a criterion of M3, so that it does not rest on a memory. The example of the README states an answer too |
+| "For whatever reason" in ADR-0037 | It holds where each evaluator in front says so, and the list of what the checks do not find gets a line for one that does not pass the call on ([ADR-0048](../../docs/src/adr/0048-what-the-checks-do-not-find.md)) | The trait `Evaluate` says it in its first lines, and not only its method: see "Changes of the kernel". The guide carries the line with the list |
+| "From the seed" in ADR-0037 | It stays. A search names its seed | A driver reads the seed once, and the outcome states it: see "The drivers" and "The outcome" |
+| The sentence of a summary in ADR-0037, for a run that completed no generation | The RFC of M3 words it. M2 prints no summary | The plan's criterion of M3 on that sentence asks for it by name, and ADR-0048 records what the sentence must not say |
+
+**What the same reading changed in this RFC,** beyond the five points: a pair of stated candidates differs where either has a fault; a whole variation after a crossover or a mutation is refused, and not taken in their place; the builder names its generation limit as the kernel does; `Started` runs itself, and a finished run gives its evaluator back; an error of a stated answer holds its own fields; the outcome states the seed; the bounds of a space are written as a range; and a chance for a whole genotype is named as one. Each is in its section above.
 
 ## Outcome
 

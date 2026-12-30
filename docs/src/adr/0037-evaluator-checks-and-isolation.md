@@ -6,6 +6,7 @@
 - **Requirements:** EVL-04, EVL-05, EVL-06, EVL-07, EVL-10, EVL-11, JOB-08
 - **Related:** D-08, D-12; [ADR-0004](0004-core-abstraction.md), [ADR-0005](0005-engine-control.md), [ADR-0006](0006-random-numbers.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0018](0018-dependencies-and-features.md), [ADR-0022](0022-limits.md), [ADR-0029](0029-code-policies.md), [ADR-0031](0031-milestones.md), [ADR-0036](0036-platforms-and-rust-version.md), [ADR-0038](0038-residual-risk-ledger.md); [Residual Risks](../project/residual-risks.md)
 - **Supersedes in part:** [ADR-0005](0005-engine-control.md) and [ADR-0022](0022-limits.md): what the evaluation limit bounds, and what a result states about evaluations. The limit bounds the evaluations of the search. A run calls its evaluator more often than that, by its check evaluations, which are counted and stated by themselves
+- **Superseded in part by:** [ADR-0048](0048-what-the-checks-do-not-find.md): the list of what the checks do not find has one line more; "for whatever reason" holds where each evaluator in front says so; and "the bundled problems state theirs" holds from the release that brings bundled problems
 
 ## Context
 

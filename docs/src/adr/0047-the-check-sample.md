@@ -6,7 +6,7 @@
 - **Answers:** Q-47
 - **Requirements:** EVL-07, EVL-10, EVL-11, REP-03, REP-10
 - **Supersedes in part:** [ADR-0004](0004-core-abstraction.md): the trait `Evaluate` gets one method. [ADR-0005](0005-engine-control.md): the trait `Search` gets one method. [ADR-0006](0006-random-numbers.md): rule 5, by which the engine derives the keys of a search; a driver derives one too. [ADR-0043](0043-root-keys-and-purposes.md): the purposes are seven. Everything else of those records stands
-- **Related:** [ADR-0008](0008-faults-and-errors.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0037](0037-evaluator-checks-and-isolation.md); [Core Model](../design/core-model.md#who-draws-from-which-stream); [Execution](../design/execution.md#the-loop)
+- **Related:** [ADR-0008](0008-faults-and-errors.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0037](0037-evaluator-checks-and-isolation.md), [ADR-0048](0048-what-the-checks-do-not-find.md), which holds the owner's decisions on the open points of this record; [Core Model](../design/core-model.md#who-draws-from-which-stream); [Execution](../design/execution.md#the-loop)
 
 ## Context
 

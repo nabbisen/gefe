@@ -1,18 +1,18 @@
 # Handoff for RFC 002 — Library
 
-**RFC.** [RFC 002, Library](../../proposed/002-library.md), proposed on 2026-12-30. **The RFC is proposed, and not accepted.** This handoff follows it and has no state of its own: it was written against the RFC as the commit that first holds this folder has it, and where the RFC changes before it is accepted, the handoff is brought into line after it. **Work starts on the owner's word, after the RFC is accepted.** No unit is worked on before.
+**RFC.** [RFC 002, Library](../../proposed/002-library.md), proposed on 2026-12-30. **The RFC is proposed, and not accepted.** This handoff follows it and has no state of its own: it is written against the RFC as the commit that last changed this folder has it, and where the RFC changes before it is accepted, the handoff is brought into line after it. **Work starts on the owner's word, after the RFC is accepted.** No unit is worked on before.
 
 **Who builds.** The development team builds each unit, and the architect reviews it, as [ADR-0035](../../../docs/src/adr/0035-rfcs-handoffs-and-reviews.md) has it. Where a unit cannot be built as written, the team asks, and the architect changes the RFC first.
 
 A handoff says how to build and verify what the RFC decided. It decides nothing. Where it disagrees with the RFC, the RFC holds.
 
-**Five points of the RFC are the owner's,** under its "Open questions". The owner decides the first four before the RFC is accepted, and the fifth with the RFC of the next milestone. Each has a proposal, and the units are written for the proposal. Where the owner decides otherwise, the RFC changes first, and the unit after it.
+**Five points of the RFC were the owner's, and are decided.** The owner decided each on 2026-12-30, as it was proposed ([ADR-0048](../../../docs/src/adr/0048-what-the-checks-do-not-find.md)). The RFC has them under "Decided by the owner", each with what goes with it, and the units are written for the decisions. Two points are still open, under "Open questions": both are the architect's, and neither blocks a unit.
 
 ## What to read first
 
 1. [RFC 002](../../proposed/002-library.md), all of it. It is the program design of this milestone. Its section "What the units are told beyond the tables" holds what a builder would otherwise have to ask.
 2. [Execution](../../../docs/src/design/execution.md), section "Drivers": the loop in its eight steps, what a driver guarantees, and the outcome. The RFC says under "What this RFC adds to the design pages" where it is more exact than that page, in the points A1 to A12.
-3. [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md) and [ADR-0037](../../../docs/src/adr/0037-evaluator-checks-and-isolation.md): the two checks of an evaluator, the sample, and what an outcome counts.
+3. [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md), [ADR-0037](../../../docs/src/adr/0037-evaluator-checks-and-isolation.md) and [ADR-0048](../../../docs/src/adr/0048-what-the-checks-do-not-find.md): the two checks of an evaluator, the sample, what an outcome counts, and the list of what the checks do not find, with its one line more.
 4. The [Core Model](../../../docs/src/design/core-model.md), as it stands after ADR-0047, and [Representations](../../../docs/src/design/representations.md), section "GA".
 5. The [Safety Design](../../../docs/src/design/safety.md) and the [Threat Model](../../../docs/src/design/threat-model.md), for threads, panics and the floating-point environment. The [Testing Strategy](../../../docs/src/design/testing.md).
 6. The [Implementation Plan](../../../docs/src/project/implementation-plan.md): "What holds for every milestone", and "M2 Library" with its nineteen criteria. The text of a criterion there is the text that counts.
@@ -30,7 +30,7 @@ A unit refers to these parts with "As in the README", and names only what it add
 - **What must not change:**
   - The design and the plan: everything under `docs/src/adr/`, `docs/src/design/` and `docs/src/project/`, but for the pages that a unit names; `docs/tools/`; `rfcs/`; `ROADMAP.md`. They are the architect's. The design pages are brought into line with the points A1 to A12 of the RFC by the architect, in the change that accepts the RFC.
   - The two generated pages are the exception: `docs/src/project/traceability.md` and `docs/src/project/traced-tests.md` change with the tests. They are never edited by hand. Run `python3 docs/tools/generate.py .` after a change to a traced test, and commit what it wrote in the same commit.
-  - A public item, a limit, an error, an order of draws or an acceptance criterion otherwise than the RFC has it. Of the kernel's API nothing changes but the three points of [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md), which unit 03 builds.
+  - A public item, a limit, an error, an order of draws or an acceptance criterion otherwise than the RFC has it. Of the API of `gefe-core` and `gefe-engine` nothing changes but the three points of [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md), which unit 03 builds. One thing of `gefe-ga` that the first milestone built changes its form, how a space takes its bounds, which unit 04 builds.
   - Anything under `tools/` or under `.github/`, the lints of the workspace, `clippy.toml`, `deny.toml`, and `.cargo/mutants.toml`, but for the four changes of the RFC's table "Tools and gates": G1 and G2 in unit 02, G3 in unit 10, G4 in unit 12. Each of those is reviewed before it reaches the main branch. Unit 01 adds its measurements to the package of benchmarks, which the gate `bench` runs as it is. Where another unit finds that it has to change one of these files, it stops that part and asks: such a change is reviewed first in the same way, and the review request says so.
   - No source that the tool of mutation testing mutates holds the word `mutants`: the gate refuses it. A mutant for which no test is asked is named in `.cargo/mutants.toml`, with its reason, by unit 12.
   - A pinned file. The eight files of the first milestone under `joint-tests/pinned/` are changed by no unit: no stream of a search is drawn from another key than before. A new pinned file is not changed once the architect has reviewed it.
@@ -50,7 +50,7 @@ A unit refers to these parts with "As in the README", and names only what it add
   - Every public item is exported from the root of its crate. `gefe` is the one crate that exports an item of another, under the name that the item has there, and it adds no second name for any.
   - `gefe-engine` and `gefe-ga` do not depend on each other, also not for tests or examples. Tests that need both without `gefe` are in `joint-tests`. Nothing depends on `joint-tests` or on `benches`.
   - Tests live beside the code: `src/foo.rs` with `src/foo/tests.rs` (CON-03).
-- **Compatibility:** Nothing is released, so nothing changes for a user, and every package keeps `publish = false`. What this milestone fixes for every later one, from release 0.1.0 on: the draws of every operator, the presets, the rule of the sample, and the values of the limits. They are built exactly as the RFC defines them. Who evaluates what on threads is no part of that promise: it changes no result. The minimum Rust version stays 1.89: a unit that would need a later one stops and asks.
+- **Compatibility:** Nothing is released, so nothing changes for a user, and every package keeps `publish = false`. What this milestone fixes for every later one, from release 0.1.0 on: the draws of every operator, the presets, the rule of the sample, and the values of the limits. They are built exactly as the RFC defines them. Before that release, the traits `Search` and `Evaluate` change as ADR-0047 has it, and one signature of the first milestone changes: a real space takes its bounds as a range. Who evaluates what on threads is no part of that promise: it changes no result. The minimum Rust version stays 1.89: a unit that would need a later one stops and asks.
 - **Security:** The table of threats of the RFC, under "Security and operation", says what M2 builds against each, and what fails closed. The repository is public: no host name, account name, home directory, address or secret reaches a committed file, also not inside the output of a command that a page quotes.
 - **Tests:**
   - A test names what it shows, in a line directly above it: `// trace: ENG-16 INV-08 TH-29`. The rules for these lines are those of RFC 001, under "Tests, and how they are traced", and the generator of the documentation holds them: it fails on a name that does not exist, on a line above a helper, above a test that is ignored or that a flag can leave out (a test that the interpreter alone leaves out, by `#[cfg_attr(miri, ignore)]`, keeps its line), or with an empty line below it. A limit is named by its trace name in the RFC's table "Limits", as `LIM-threads`. A fail-closed row is named by a requirement row of its line in the table "Fail closed" of the [Safety Design](../../../docs/src/design/safety.md#fail-closed). Where a unit writes a test "(`// trace: …`)", those names are owed. Further names that fit are welcome. This is how rules E3 and E10 of the milestone are met, unit by unit.
@@ -93,14 +93,14 @@ A value that the RFC calls provisional is built with as it stands: the stack siz
 
 ## Units
 
-In their order. **A unit is started when the table below has each unit that it depends on as on the main branch, and from the newest commit of that branch.** Units 03 and 04 can be built side by side. **Unit 01 is the check first** (rule 13 of the plan, E13 of the milestone): no other unit starts before it is approved. Its review request holds the records that were read, the code that tried them, and each difference that was found, or the statement that none was. A difference that it finds changes the record through an ADR, and the RFC after it, before the unit that builds the point starts. The architect fills in the outcome at once after the review of each unit, with any condition.
+In their order. **A unit is started when the table below has each unit that it depends on as on the main branch, and from the newest commit of that branch.** No two units are built side by side. Unit 04 follows unit 03: both change code of the first milestone that the joint tests and the benchmarks call, and one after the other they do not meet in a file. **Unit 01 is the check first** (rule 13 of the plan, E13 of the milestone): no other unit starts before it is approved. Its review request holds the records that were read, the code that tried them, and each difference that was found, or the statement that none was. A difference that it finds changes the record through an ADR, and the RFC after it, before the unit that builds the point starts. The architect fills in the outcome at once after the review of each unit, with any condition.
 
 | Unit | File | Depends on | Outcome of the review |
 |---|---|---|---|
 | 002/01 The check first | [01-check-first.md](01-check-first.md) | — | — |
 | 002/02 The gates | [02-gates.md](02-gates.md) | 01 | — |
 | 002/03 The kernel | [03-kernel.md](03-kernel.md) | 02 | — |
-| 002/04 `gefe-ga` | [04-ga.md](04-ga.md) | 02 | — |
+| 002/04 `gefe-ga` | [04-ga.md](04-ga.md) | 03 | — |
 | 002/05 `gefe`: the types | [05-types.md](05-types.md) | 03, 04 | — |
 | 002/06 `gefe`: the driver `run` | [06-run.md](06-run.md) | 05 | — |
 | 002/07 `gefe`: `run_parallel` | [07-run-parallel.md](07-run-parallel.md) | 06 | — |
@@ -116,7 +116,7 @@ The four debts that the outcome of the first milestone gives to this one are in 
 
 ## What the architect does beside the units
 
-- Puts to the owner the points of the RFC that are the owner's, and accepts the RFC when the development team has read it, its questions are answered, and no open question blocks a unit. Brings the design pages into line with its points A1 to A12 in the same change.
+- Accepts the RFC when the development team has read it, its questions are answered, and no open question blocks a unit. Brings the design pages into line with its points A1 to A12 in the same change.
 - Keeps the generator of the documentation, which reads the trace lines and fills the test column of the matrix and the page of traced tests. Where it misreads a test that is written as the rules have it, that is the architect's to correct: report it, and do not bend the test.
 - Reviews each unit, runs the gates for it, and records the outcome in the table above.
 - Decides the provisional values on the measurements of units 01 and 10, and the request that a system refuses on the proposal of unit 01.
