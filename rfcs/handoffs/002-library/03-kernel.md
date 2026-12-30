@@ -19,7 +19,7 @@ No other type of the repository implements `Search`.
 
 ## RFC and requirements
 
-- RFC 002, section "Changes of the kernel", with its points on the review of `Purpose`, on what the trait says, on fault counts that can be added and on what `Debug` shows of an error, and the point A8. "The errors", the point "`Debug` shows the message", for the form and its reason. ADR-0047, points 1 to 3 of its decision, and "How it could be misread".
+- RFC 002, section "Changes of the kernel", with its points on the review of `Purpose`, on what the trait says, on fault counts that can be added, on what `Debug` shows of an error and on what `Search::tell` says of an empty batch, and the point A8. "The errors", the point "`Debug` shows the message", for the form and its reason. ADR-0047, points 1 to 3 of its decision, and "How it could be misread".
 - Acceptance criteria 10 and 17 of M2, each in part: the method by which a candidate outside its space, or without a phenotype, is known as one for which the evaluator is not reached, and the seed and the purpose from which the sample is drawn. Units 05 to 07 show the criteria.
 - Requirement rows: EVL-07, EVL-10, EVL-11, REP-03, REP-10, and of the rows that are met again: ENG-12, ENG-14.
 - Records: [ADR-0004](../../../docs/src/adr/0004-core-abstraction.md), [ADR-0005](../../../docs/src/adr/0005-engine-control.md), [ADR-0006](../../../docs/src/adr/0006-random-numbers.md), [ADR-0043](../../../docs/src/adr/0043-root-keys-and-purposes.md), [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md), [ADR-0048](../../../docs/src/adr/0048-what-the-checks-do-not-find.md).
@@ -33,7 +33,7 @@ No other type of the repository implements `Search`.
 
 ## What must not change
 
-As in the README. Beside the three points of ADR-0047, exactly these of the public API of `gefe-core` change: `FaultCounts::none()` becomes public, `FaultCounts::checked_add` is new, and `Debug` of `ConfigError` and of `ProtocolError` is written by hand. Nothing else of the kernel's API changes: the variants, the fields, the `Display` and the comparison of the two errors stay as they are, and so does every other method of `FaultCounts`. No stream of a search is drawn from another key than before: the engine derives its keys as it did, and the eight pinned files are not touched. A report holds the fault counts of its own batch as before, and gets no running total of them: that would change the text that a pinned file is made of. The six labels that exist keep their numbers. `Evaluate` stays a trait that can be held as a trait object, and a closure through `minimize` or `maximize` stays an evaluator without a line more (EVL-07).
+As in the README. Beside the three points of ADR-0047, exactly these of the public API of `gefe-core` change: the value of `FaultCounts` with every count at zero becomes public, under the name `FaultCounts::zero()`, `FaultCounts::checked_add` is new, and `Debug` of `ConfigError` and of `ProtocolError` is written by hand. Nothing else of the kernel's API changes: the variants, the fields, the `Display` and the comparison of the two errors stay as they are, and so does every other method of `FaultCounts`. No stream of a search is drawn from another key than before: the engine derives its keys as it did, and the eight pinned files are not touched. A report holds the fault counts of its own batch as before, and gets no running total of them: that would change the text that a pinned file is made of. The six labels that exist keep their numbers. `Evaluate` stays a trait that can be held as a trait object, and a closure through `minimize` or `maximize` stays an evaluator without a line more (EVL-07).
 
 ## Required implementation
 
@@ -43,8 +43,8 @@ As in the README. Beside the three points of ADR-0047, exactly these of the publ
    - `Mapped` returns the fault of its mapping, and where the mapping has a phenotype, what the evaluator behind returns for that phenotype.
    - The forms of `Evaluate` for a reference and for a box pass the call on.
    - `OneObjective`, which holds no other evaluator, leaves the method as it is provided.
-4. **Fault counts can be added** (A8). `FaultCounts::none()` becomes public. `FaultCounts::checked_add(&self, other: &FaultCounts) -> Option<FaultCounts>` is new: the counts of both, kind by kind, or `None` where their total would pass 64 bits.
-5. **What `Debug` shows of an error** (A8). For `ConfigError` and for `ProtocolError`, `Debug` is written by hand, in the form that the RFC gives under "The errors": the name of the variant, a colon, and the text of `Display`.
+4. **Fault counts can be added** (A8). The value with every count at zero becomes public, under the name `FaultCounts::zero()`: the first milestone has it inside the crate as `none()`, which would stand beside a method that returns `None` for something else, so it is renamed, with every use of it in the crate. `FaultCounts::checked_add(&self, other: &FaultCounts) -> Option<FaultCounts>` is new: the counts of both, kind by kind, or `None` where their total would pass 64 bits.
+5. **What `Debug` shows of an error** (A8). For `ConfigError` and for `ProtocolError`, `Debug` is written by hand, in the form that the RFC gives under "The errors": the variant as a caller writes it in a `match`, with its type, as in `ConfigError::Zero`, then a colon, one space, and the text of `Display`. The type is part of it, because `Zero` and `Conflict` are variants of two errors of the kernel.
 
 ## Required tests
 
@@ -57,8 +57,8 @@ As in the README. Beside the three points of ADR-0047, exactly these of the publ
 - **It is no early exit:** `step` calls `evaluate` for every candidate of a batch, whatever `fault_in_front` returns.
 - **The pinned runs are unchanged** (`// trace: REP-02 TH-30`): the tests of `joint-tests/src/pinned.rs` pass against the files as they are, in both builds and under the interpreter.
 - **What must not compile:** the example of the documentation of `Purpose` that matches without a last arm, with its twin, names the seventh variant.
-- **Fault counts are added** (`// trace: ENG-12`): the sum of two values has, for each kind, the sum of the two counts; `none()` added to a value gives that value, on either side; a count at the largest value of 64 bits and a zero of the same kind give a sum, and the same count and a one give `None`, for each kind by itself; two values whose kinds each fit and whose total does not give `None`; the total of every sum that was given fits; neither value is changed by the call.
-- **`Debug` of the two errors** (`// trace: ENG-14`): for each variant of `ConfigError` and of `ProtocolError`, `Debug` gives the name of the variant, a colon, and the text that `Display` gives for the same value.
+- **Fault counts are added** (`// trace: ENG-12`): the sum of two values has, for each kind, the sum of the two counts; `zero()` added to a value gives that value, on either side; a count at the largest value of 64 bits and a zero of the same kind give a sum, and the same count and a one give `None`, for each kind by itself; two values whose kinds each fit and whose total does not give `None`; the total of every sum that was given fits; neither value is changed by the call.
+- **`Debug` of the two errors** (`// trace: ENG-14`): for each variant of `ConfigError` and of `ProtocolError`, `Debug` gives the variant with its type, as in `ConfigError::Zero` and `ProtocolError::BrokenInvariant`, a colon, one space, and the text that `Display` gives for the same value.
 
 ## Required documentation
 
@@ -67,8 +67,9 @@ As in the README. Beside the three points of ADR-0047, exactly these of the publ
 - `Evaluate`, the trait itself, in its first lines: that an evaluator which stands in front of another passes `fault_in_front` on, and what follows where one does not. The sample can then fall on a candidate for which the evaluator behind is not reached, so the second check sees less than it says. No report changes by it, of an outcome only the count of check evaluations can, and no error is raised that would not be one. It also says why the method is provided: an evaluator that stands in front of nothing writes nothing.
 - `Evaluate::fault_in_front`: in its first lines, that it is no early exit and no way to save an evaluation; what `Some` and `None` say; that it is deterministic; that whatever holds an evaluator passes the call on, also a wrapper of a caller's own.
 - `step`: nothing of its text is taken back. It makes no check evaluation, and asks no fault in front.
-- `FaultCounts`: the sentences of the type that say that its counts are those of one batch, and that the check of a batch makes them and nothing else, change with the two functions: a value is the counts of one batch, or the sum of several. `none()` and `checked_add`: what each gives, when `checked_add` gives `None`, and an example that sums the counts of two reports.
-- `ConfigError` and `ProtocolError`: what `Debug` shows, and why: a `main` that returns its error prints it with `Debug`, and so do `unwrap` and `expect`.
+- `FaultCounts`: the sentences of the type that say that its counts are those of one batch, and that the check of a batch makes them and nothing else, change with the two functions: a value is the counts of one batch, or the sum of several. `zero()` and `checked_add`: what each gives, when `checked_add` gives `None`, and an example that sums the counts of two reports.
+- `ConfigError` and `ProtocolError`: that `Debug` shows the message, and why: a `main` that returns its error prints it with `Debug`, and so do `unwrap` and `expect`; and that the fields are read by matching.
+- `Search::tell`: one sentence more, that a driver of the library tells an empty list to a search that gave an empty batch where one was due, to learn whether the search is broken. The author of a search of their own reads there of a call that they would otherwise not expect.
 
 ## Acceptance criteria
 
@@ -82,7 +83,7 @@ As in the README. Beside the three points of ADR-0047, exactly these of the publ
 
 ## Prohibited shortcuts
 
-As in the README, and: no provided form of `seed`; no seed that an engine computes back from a key; no kind of fault that is read to learn who gave a fault; no second name for `fault_in_front`; no pinned file that is written again; no addition of fault counts that wraps or saturates; no running total of faults in a report; no derived `Debug` on an error beside the one written by hand, and no second text of a message for it.
+As in the README, and: no provided form of `seed`; no seed that an engine computes back from a key; no kind of fault that is read to learn who gave a fault; no second name for `fault_in_front`; no pinned file that is written again; no addition of fault counts that wraps or saturates; no `none()` left beside `zero()`; no running total of faults in a report; no derived `Debug` on an error beside the one written by hand, and no second text of a message for it.
 
 ## Modules and boundaries
 
@@ -100,7 +101,7 @@ Threat TH-30. A wrapper that does not pass `fault_in_front` on is taken as reach
 
 - The owner decided on 2026-12-30 that the seed stays what the sample is drawn from, and that the list of what the checks do not find gets a line for an evaluator in front that does not pass the call on (ADR-0048). The unit builds both as the RFC has them: the method `seed`, and the first lines of the trait.
 - **`total()` of a sum.** `checked_add` gives `None` where the total of the result would pass 64 bits, as the RFC has it, and not only where one kind would. So the total of every value that the public API made fits, and `total()` stays the plain sum that it is. A test adds two values whose kinds each fit and whose total does not, and gets `None`.
-- **The form of `Debug`** is the RFC's, to the character: the name of the variant, a colon, one space, and the text of `Display`. Units 04, 05 and 08 write the same form. The request shows one line of each variant.
+- **The form of `Debug`** is the RFC's, to the character: the variant as a caller writes it in a `match`, with its type, as in `ConfigError::Zero`, then a colon, one space, and the text of `Display`. Units 04, 05 and 08 write the same form. The request shows one line of each variant.
 - The plan's table of crates by milestone names `gefe-ga` alone as extended by M2. The RFC says under "Changes of the kernel" why `gefe-core` and `gefe-engine` change too: ADR-0047 adds them.
 - A test that counts the calls of an evaluator by wrapping it has to pass `fault_in_front` on, or a driver takes another sample for it than for the evaluator alone (ADR-0047, "Consequences"). The evaluators of today's tests that count their calls, each named `Counted`, hold no other evaluator. The tests of units 05 to 07 will write wrappers that do.
 - The tests of this unit run under the interpreter. Its two jobs have little room to their marks, which fail a job of `long.yml` from unit 02 on.

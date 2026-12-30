@@ -23,7 +23,7 @@ The checks of the limits on an amount of work are those of `Limits` in `gefe-eng
 
 ## The limits that the library adds
 
-The milestone that builds the library adds the limits below ([RFC 002](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)). **None of them is built yet, and each value is provisional:** a stress run on each platform, or the measurement that the last column names, sets it before the first release. Each moves into the table above with its value when it is set.
+The milestone that builds the library adds the limits below ([RFC 002](https://github.com/nabbisen/gefe/blob/main/rfcs/README.md)). **None of them is built yet, and each value is provisional:** a stress run on each platform, the measurement that the last column names, or the arithmetic sets it before the first release. Each moves into the table above with its value when it is set.
 
 | Limit | Kind | Provisional value | Set by |
 |---|---|---:|---|
@@ -31,7 +31,7 @@ The milestone that builds the library adds the limits below ([RFC 002](https://g
 | Reports that a history holds | Size | 65,536 | A stress run, with as many generations as fill it |
 | Stated answers of a run | Size | 1,024 | A stress run |
 | Time limit of a run | Amount of work | The largest count of nanoseconds in 64 bits | The arithmetic |
-| Stack of a worker thread | Size | 2 MiB | The stress run at the ceiling of threads. No setting changes it |
+| Stack of a worker thread, and of the thread of the stated answers | Size | 2 MiB | The stress run at the ceiling of threads. No setting changes it |
 | Candidates evaluated a second time in the first batch of a run | Amount of work | 8 | The RFC, and a measurement of what the checks cost |
 
 The length of an integer vector and of a permutation is held by the ceiling of a GA genotype, above.
