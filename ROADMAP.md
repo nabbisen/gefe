@@ -144,7 +144,7 @@ Seven questions of the design are open. Five are answered by an ADR before the R
 | RFC | Milestone | State |
 |---|---|---|
 | [001 Kernel](rfcs/done/001-kernel.md) | M1 | Implemented, and unreleased. Accepted on 2026-12-15. Units 01 to 07 were built by the architect ([ADR-0041](docs/src/adr/0041-architect-builds-the-foundation.md)), and units 08 to 11 by the development team from 2026-12-22. The milestone ended on 2026-12-29, and the RFC has its outcome |
-| [002 Library](rfcs/accepted/002-library.md) | M2 | Accepted on 2026-12-30, with its [handoff](rfcs/handoffs/002-library/README.md). The owner decided the five points that it listed for the owner. The development team read it twice: it named nine points and then three, which the RFC decides, and confirmed that nothing stops a unit. The development team builds its twelve units, and the architect reviews each. No unit is started yet |
+| [002 Library](rfcs/accepted/002-library.md) | M2 | Accepted on 2026-12-30, with its [handoff](rfcs/handoffs/002-library/README.md). The owner decided the five points that it listed for the owner. The development team read it twice: it named nine points and then three, which the RFC decides, and confirmed that nothing stops a unit. A second read at the acceptance changed it once more, and the team read that too, with the same result. The development team builds its twelve units, and the architect reviews each. No unit is started yet |
 
 **Open technical debt.** Nine items of M1. The outcome of [RFC 001](rfcs/done/001-kernel.md) has each in full, with its unit. None is a defect that is known in the four crates.
 

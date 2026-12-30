@@ -10,7 +10,7 @@ A handoff says how to build and verify what the RFC decided. It decides nothing.
 
 ## What to read first
 
-1. [RFC 002](../../accepted/002-library.md), all of it. It is the program design of this milestone. Its section "What the units are told beyond the tables" holds what a builder would otherwise have to ask. Its last subsection, "What a second read at the acceptance changed", names what changed after the development team last read the RFC: the team reads it before the unit that it concerns, and says so where it stops one.
+1. [RFC 002](../../accepted/002-library.md), all of it. It is the program design of this milestone. Its section "What the units are told beyond the tables" holds what a builder would otherwise have to ask. Its last subsection, "What a second read at the acceptance changed", names what changed after the RFC was accepted. The development team read that too, and found nothing that stops a unit.
 2. [Execution](../../../docs/src/design/execution.md), section "Drivers": the loop in its eight steps, what a driver guarantees, and the outcome. The RFC says under "What this RFC adds to the design pages" where it is more exact than that page, in the points A1 to A12.
 3. [ADR-0047](../../../docs/src/adr/0047-the-check-sample.md), [ADR-0037](../../../docs/src/adr/0037-evaluator-checks-and-isolation.md) and [ADR-0048](../../../docs/src/adr/0048-what-the-checks-do-not-find.md): the two checks of an evaluator, the sample, what an outcome counts, and the list of what the checks do not find, with its one line more.
 4. The [Core Model](../../../docs/src/design/core-model.md), as it stands after ADR-0047, and [Representations](../../../docs/src/design/representations.md), section "GA".
