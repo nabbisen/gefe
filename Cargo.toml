@@ -8,6 +8,7 @@ members = [
     "crates/gefe-core",
     "crates/gefe-engine",
     "crates/gefe-ga",
+    "crates/gefe",
     "joint-tests",
     "benches",
 ]

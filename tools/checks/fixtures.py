@@ -20,6 +20,7 @@ BASE = {
     "gefe-core": {"folder": "crates/gefe-core", "dependencies": ["gefe-math"]},
     "gefe-engine": {"folder": "crates/gefe-engine", "dependencies": ["gefe-core"]},
     "gefe-ga": {"folder": "crates/gefe-ga", "dependencies": ["gefe-core"]},
+    "gefe": {"folder": "crates/gefe", "dependencies": ["gefe-math", "gefe-core", "gefe-engine", "gefe-ga"]},
     "joint-tests": {"folder": "joint-tests", "dependencies": ["gefe-core", "gefe-engine", "gefe-ga"]},
     "benches": {"folder": "benches", "dependencies": ["gefe-math"]},
 }

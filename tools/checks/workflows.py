@@ -314,9 +314,9 @@ STATED = re.compile(r"\d+\.\d+|\b(stable|beta|nightly)\b")
 # and `versions` checks nothing.
 GATES = ("fmt", "lint", "test", "nostd", "msrv", "rules", "deny", "docs", "stress", "miri", "latest")
 # The targets of the interpreter, as `tools/gate.py` names them. A job of a
-# workflow runs one of them: the two together take longer than a job of the
-# interpreter may (RFC 001, "CI"). An option is a whole word here, with its
-# value, so that no value is read that this list does not hold.
+# workflow runs one of them: the two together take longer than the mark of a run
+# allows, which the gate holds with `--ci` (RFC 001, "CI"). An option is a whole
+# word here, with its value, so that no value is read that this list does not hold.
 MIRI_TARGETS = ("s390x-unknown-linux-gnu", "i686-unknown-linux-gnu")
 TARGET = "--target="
 GATE_OPTIONS = {"--fresh": ("test",), **{TARGET + target: ("miri",) for target in MIRI_TARGETS}}

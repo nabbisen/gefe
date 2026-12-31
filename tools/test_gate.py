@@ -236,9 +236,9 @@ class ChangedPackages(unittest.TestCase):
         self.assertEqual(self.changed(), (set(), False))
 
     def test_a_file_of_a_package_changes_it_and_what_depends_on_it(self):
-        self.assertEqual(self.changed("crates/gefe-ga/src/lib.rs"), ({"gefe-ga", "joint-tests"}, False))
+        self.assertEqual(self.changed("crates/gefe-ga/src/lib.rs"), ({"gefe-ga", "gefe", "joint-tests"}, False))
         self.assertEqual(self.changed("crates/gefe-core/src/rng.rs"),
-                         ({"gefe-core", "gefe-engine", "gefe-ga", "joint-tests"}, False))
+                         ({"gefe-core", "gefe-engine", "gefe-ga", "gefe", "joint-tests"}, False))
         self.assertEqual(self.changed("crates/gefe-math/src/sqrt.rs")[0], self.ALL)
 
     def test_a_package_that_nothing_depends_on_changes_alone(self):
@@ -246,7 +246,7 @@ class ChangedPackages(unittest.TestCase):
         self.assertEqual(self.changed("benches/src/lib.rs"), ({"benches"}, False))
 
     def test_a_manifest_of_a_package_changes_it_and_asks_for_the_check_of_the_dependencies(self):
-        self.assertEqual(self.changed("crates/gefe-ga/Cargo.toml"), ({"gefe-ga", "joint-tests"}, True))
+        self.assertEqual(self.changed("crates/gefe-ga/Cargo.toml"), ({"gefe-ga", "gefe", "joint-tests"}, True))
 
     def test_anything_under_tools_changes_every_package(self):
         self.assertEqual(self.changed("tools/gate.py"), (self.ALL, False))
@@ -895,7 +895,7 @@ class BeforeAPush(unittest.TestCase):
         # In lines, git writes such a name in another form, which would be the name of no package.
         put(self.root, "crates/gefe-ga/src/caf\u00e9.rs", "//! A module.\n")
         fixtures.commit(self.root, "a module")
-        self.assertIn(("test", ["gefe-ga", "joint-tests"]), plan(self.root))
+        self.assertIn(("test", ["gefe", "gefe-ga", "joint-tests"]), plan(self.root))
 
     def test_a_change_to_a_document_runs_the_gates_of_the_whole(self):
         put(self.root, "docs/src/page.md", "A page.\n")
@@ -906,8 +906,16 @@ class BeforeAPush(unittest.TestCase):
         put(self.root, "crates/gefe-ga/src/lib.rs", "//! Changed.\n")
         fixtures.commit(self.root, "a change")
         self.assertEqual(plan(self.root), [("fmt", None), ("rules", None), ("docs", None),
-                                           ("lint", ["gefe-ga", "joint-tests"]),
-                                           ("test", ["gefe-ga", "joint-tests"]), ("nostd", None)])
+                                           ("lint", ["gefe", "gefe-ga", "joint-tests"]),
+                                           ("test", ["gefe", "gefe-ga", "joint-tests"]), ("nostd", None)])
+
+    # trace: QLT-09
+    def test_a_change_to_the_library_does_not_build_for_the_target_without_the_standard_library(self):
+        put(self.root, "crates/gefe/src/lib.rs", "//! Changed.\n")
+        fixtures.commit(self.root, "a change")
+        self.assertEqual(plan(self.root), [("fmt", None), ("rules", None), ("docs", None),
+                                           ("lint", ["gefe"]),
+                                           ("test", ["gefe"])])
 
     def test_a_change_to_a_helper_package_does_not_build_for_the_target_without_the_standard_library(self):
         put(self.root, "benches/src/lib.rs", "//! Changed.\n")
@@ -933,7 +941,7 @@ class BeforeAPush(unittest.TestCase):
         fixtures.commit(self.root, "one")
         put(self.root, "benches/src/lib.rs", "//! Changed.\n")
         fixtures.commit(self.root, "two")
-        self.assertIn(("test", ["benches", "gefe-ga", "joint-tests"]), plan(self.root))
+        self.assertIn(("test", ["benches", "gefe", "gefe-ga", "joint-tests"]), plan(self.root))
 
     def test_a_tree_with_a_change_that_is_not_committed_is_refused(self):
         put(self.root, "crates/gefe-ga/src/lib.rs", "//! Changed, and not committed.\n")
@@ -966,8 +974,8 @@ class BeforeAPush(unittest.TestCase):
         fixtures.git(self.root, "mv", "crates/gefe-ga/src/crossover.rs", "docs/crossover.md")
         fixtures.commit(self.root, "the module moves under the documents")
         found = plan(self.root)
-        self.assertIn(("lint", ["gefe-ga", "joint-tests"]), found)
-        self.assertIn(("test", ["gefe-ga", "joint-tests"]), found)
+        self.assertIn(("lint", ["gefe", "gefe-ga", "joint-tests"]), found)
+        self.assertIn(("test", ["gefe", "gefe-ga", "joint-tests"]), found)
 
     def test_a_push_of_a_tag_with_a_message_counts_as_its_commit(self):
         put(self.root, "benches/src/lib.rs", "//! Changed.\n")
@@ -1304,6 +1312,7 @@ class EveryGate(unittest.TestCase):
         packages = fixtures.base()
         del packages["gefe-ga"]
         packages["joint-tests"]["dependencies"].remove("gefe-ga")
+        packages["gefe"]["dependencies"].remove("gefe-ga")
         with tempfile.TemporaryDirectory() as folder:
             root = fixtures.repository(fixtures.write(folder, packages))
             put(root, "tools/versions", (HERE / "versions").read_text(encoding="utf-8"))
@@ -1376,6 +1385,23 @@ def host_of_the_compiler():
     """The platform that the compiler builds for where nothing else is said."""
     said = subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=True).stdout
     return re.search(r"^host: (\S+)$", said, re.M).group(1)
+
+
+class TheCratesOfTheGates(unittest.TestCase):
+    """Which crates each gate that names a set runs on."""
+
+    def test_the_library_stands_beside_the_crates_of_the_core_layer_and_is_none_of_them(self):
+        self.assertEqual(gate.CORE_CRATES, ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga"))
+        self.assertEqual(gate.CHECKED_CRATES, ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga", "gefe"))
+
+    # trace: QLT-09
+    def test_the_build_without_the_standard_library_is_of_the_four_and_not_of_the_library(self):
+        with tempfile.TemporaryDirectory() as folder:
+            one = Recorded("nostd", workspace(folder))
+            with contextlib.redirect_stdout(io.StringIO()):
+                one.nostd()
+        self.assertEqual(one.commands, [["cargo", "build", "--locked", "--target", "thumbv7em-none-eabihf",
+                                         "-p", "gefe-math", "-p", "gefe-core", "-p", "gefe-engine", "-p", "gefe-ga"]])
 
 
 class SettingsFromOutside(unittest.TestCase):
@@ -1702,7 +1728,7 @@ class Recorded(gate.Gate):
         return []
 
     def packages(self):
-        return {name: (pathlib.PurePosixPath("crates") / name, set()) for name in gate.CORE_CRATES}
+        return {name: (pathlib.PurePosixPath("crates") / name, set()) for name in gate.CHECKED_CRATES}
 
     def quietly(self, command, env, *, started=None):
         return self.run(command)
@@ -1759,9 +1785,9 @@ class EveryCallOfCargo(unittest.TestCase):
             self.assertEqual(command[:4], ["cargo", "miri", "test", "--locked"], command)
             for kind in kinds:
                 kinds[kind] += kind in command
-        # Two targets; five packages with one test program each; two lists for each program. The one test
-        # of each of the four crates is run, and that of the helper package is no pinned run.
-        self.assertEqual(kinds, {"--list": 20, "--exact": 8, "--doc": 2})
+        # Two targets; six packages with one test program each; two lists for each program. The one test
+        # of each of the five crates is run, and that of the helper package is no pinned run.
+        self.assertEqual(kinds, {"--list": 24, "--exact": 10, "--doc": 2})
 
     def test_every_question_about_the_workspace_takes_the_lock_file_as_it_is(self):
         # The scripts ask Cargo about the workspace in three places. A question without the
@@ -1953,8 +1979,9 @@ class SmallDecisions(unittest.TestCase):
             self.assertIn(expected, str(raised.exception), text)
 
     def test_no_source_of_the_crates_of_this_repository_holds_the_word(self):
-        # The gate reads the sources that the tool names. Without the tool: every Rust source of the four crates.
-        files = sorted(path.relative_to(gate.ROOT).as_posix() for name in gate.CORE_CRATES
+        # The gate reads the sources that the tool names. Without the tool: every Rust source of the crates
+        # that it mutates.
+        files = sorted(path.relative_to(gate.ROOT).as_posix() for name in gate.CHECKED_CRATES
                        for path in (gate.ROOT / "crates" / name).rglob("*.rs"))
         self.assertGreater(len(files), 20)
         self.assertEqual(gate.marked_to_skip(gate.ROOT, files), [])
@@ -2288,10 +2315,17 @@ class AMutantOutOfTimeInAPause(unittest.TestCase):
         self.assertEqual(ended, 1, said)
         self.assertIn("name 1 mutants, and the tool did not say how many it found", said)
 
+    def test_the_tool_is_asked_for_the_whole_of_each_crate_and_of_the_library(self):
+        _, said, one = self.run_it([(0, 0.0, {"caught": [self.A]})])
+        self.assertEqual(one.commands[0], [
+            "cargo", "mutants", "--package", "gefe-math", "--package", "gefe-core", "--package", "gefe-engine",
+            "--package", "gefe-ga", "--package", "gefe", "--cargo-arg=--locked", "--no-shuffle", "--colors", "never",
+            "--output", "target"], said)
+
     def test_a_crate_that_the_workspace_does_not_have_fails_before_the_tool_runs(self):
-        for absent in gate.CORE_CRATES:
+        for absent in gate.CHECKED_CRATES:
             def without(one):
-                one.packages = lambda: {name: None for name in gate.CORE_CRATES if name != absent}
+                one.packages = lambda: {name: None for name in gate.CHECKED_CRATES if name != absent}
             ended, said, one = self.run_it([(0, 0.0, {"caught": [self.A]})], before=without)
             self.assertEqual(ended, 1, said)
             self.assertEqual(one.commands, [])
@@ -3008,6 +3042,7 @@ class Scripted(Recorded):
         self.calls = []
         self.barrier = None
         self.peaks = {}
+        self.seconds = {}    # how long a test took: by its name, or by its target and name
 
     def test_programs(self, package):
         return self.programs.get(package, [["--lib"]])
@@ -3045,7 +3080,8 @@ class Scripted(Recorded):
             if self.barrier is not None:
                 self.barrier.wait()
             status, output = self.wrote.get((target, name), self.wrote.get(name, (0, PASSED_ALONE % name)))
-            return child.Outcome(status, 0.0, self.peaks.get(name, 1), output, False)
+            took = self.seconds.get((target, name), self.seconds.get(name, 0.0))
+            return child.Outcome(status, took, self.peaks.get(name, 1), output, False)
         status, output = self.examples.get(target, (0, EXAMPLES))
         return child.Outcome(status, 0.0, 1, output, False)
 
@@ -3187,9 +3223,10 @@ class TheInterpreterGate(unittest.TestCase):
                       % gate.MIRI_TARGETS[1], one.notes)
 
     def test_a_package_of_the_four_without_a_test_program_fails_the_gate(self):
-        one = self.gate_with({"gefe-math": ["a"]}, programs={"gefe-core": []})
-        _, error = self.run_it(one)
-        self.assertIn("the package gefe-core has no test program", error)
+        for package in ("gefe-core", "gefe"):
+            one = self.gate_with({"gefe-math": ["a"]}, programs={package: []})
+            _, error = self.run_it(one)
+            self.assertIn("the package %s has no test program" % package, error)
 
     def test_a_test_of_the_helper_package_outside_a_module_of_pinned_runs_is_not_run(self):
         names = ["pinned::run", "deep::pinned::more::run", "known_optima::sphere", "unpinned::x", "pinned",
@@ -3366,7 +3403,7 @@ class TheInterpreterGate(unittest.TestCase):
     def test_every_process_gets_the_flag_for_the_plain_code_and_a_test_writes_nothing_while_it_runs(self):
         one = self.gate_with({"gefe-core": ["a"]})
         self.run_it(one)
-        self.assertGreaterEqual(len(one.calls), 2 * (5 * 2 + 1 + 1))
+        self.assertGreaterEqual(len(one.calls), 2 * (6 * 2 + 1 + 1))
         for call in one.calls:
             self.assertEqual(call["env"]["RUSTFLAGS"], '--cfg chacha20_backend="soft"', call["command"])
             self.assertTrue(call["capture"], call["command"])
@@ -3419,7 +3456,7 @@ class TheInterpreterGate(unittest.TestCase):
                 self.run_it(one)
             for call in pool.call_args_list:
                 self.assertEqual(call.kwargs, {"max_workers": expected})
-            self.assertEqual(pool.call_count, 2 * 5)
+            self.assertEqual(pool.call_count, 2 * 6)
 
     def test_several_tests_run_at_a_time(self):
         # Each test waits for a second one that runs beside it. One at a time, none would come.
@@ -3638,8 +3675,8 @@ class TheInterpreterGate(unittest.TestCase):
     def test_the_test_programs_of_this_repository_are_those_of_its_files(self):
         one = gate.Gate("miri", root=gate.ROOT, offline=True, ci=True)
         one.env = gate.environment(dict(os.environ), one.versions["rust"], jobs=None, offline=True, root=gate.ROOT)
-        for package in (*gate.CORE_CRATES, "joint-tests", "benches"):
-            folder = gate.ROOT / ("crates" if package in gate.CORE_CRATES else "") / package
+        for package in (*gate.CHECKED_CRATES, "joint-tests", "benches"):
+            folder = gate.ROOT / ("crates" if package in gate.CHECKED_CRATES else "") / package
             self.assertTrue((folder / "Cargo.toml").is_file(), folder)
             expected = [["--lib"]]
             expected += [["--test", file.stem] for file in sorted((folder / "tests").glob("*.rs"))]
@@ -3784,6 +3821,139 @@ class TheInterpreterGate(unittest.TestCase):
             self.assertIsNone(error, said)
             self.assertIn("`python3 tools/heavy.py -- python3 tools/gate.py miri --target=%s`" % target, said)
         self.assertEqual(gate.heavy.UNDER_GUARD, "GEFE_UNDER_THE_GUARD")
+
+    def clock_of(self, *runs):
+        """A clock for the gate, by which the run for each target in turn takes the given seconds."""
+        looks = []
+        for number, took in enumerate(runs):
+            looks += [100000.0 * number, 100000.0 * number + took]
+        return iter(looks).__next__
+
+    def test_a_run_above_its_mark_fails_the_gate_with_ci_and_one_at_its_mark_passes(self):
+        first, second = gate.MIRI_TARGETS
+        mark = 90 * 60
+        for ci in (True, False):
+            one = self.gate_with({"gefe-core": ["a"]}, ci=ci)
+            one.clock = self.clock_of(mark, mark)
+            said, error = self.run_it(one)
+            self.assertIsNone(error, said)
+            for above, at, targets in ((first, second, (mark + 0.5, mark)), (second, first, (mark, mark + 0.5))):
+                one = self.gate_with({"gefe-core": ["a"]}, ci=ci)
+                one.clock = self.clock_of(*targets)
+                said, error = self.run_it(one)
+                self.assertEqual(error, "the run for %s took 5400.5 s, above its mark of 90 minutes" % above
+                                 if ci else None, said)
+                self.assertIn("the run for %s took 5400.5 s" % above, one.notes)
+                self.assertIn("the run for %s took 5400.0 s" % at, one.notes)
+
+    def test_a_test_above_its_mark_fails_the_gate_with_ci_and_one_at_its_mark_passes(self):
+        first, second = gate.MIRI_TARGETS
+        tests = {"gefe-core": ["a", "b"], "gefe": ["c"], "joint-tests": ["pinned::d"]}
+        mark = 30 * 60
+        for ci in (True, False):
+            one = self.gate_with(tests, ci=ci)
+            one.seconds = {"a": mark, "b": mark, "c": mark, "pinned::d": mark}
+            said, error = self.run_it(one)
+            self.assertIsNone(error, said)
+            # A test of a crate, one of the library and a pinned run, for one target each.
+            for name, package in (("b", "gefe-core"), ("c", "gefe"), ("pinned::d", "joint-tests")):
+                one = self.gate_with(tests, ci=ci)
+                one.seconds = {"a": mark, (second, name): mark + 0.5}
+                said, error = self.run_it(one)
+                self.assertEqual(error, "above the mark of 30 minutes for one test: 1, %s (%s -p %s --lib) at 1800.5 s"
+                                 % (name, second, package) if ci else None, said)
+                self.assertIn("the longest test took 1800.5 s, %s (%s -p %s --lib)" % (name, second, package),
+                              one.notes)
+
+    def test_five_of_the_tests_above_the_mark_are_named_and_all_are_counted(self):
+        names = ["t%d" % number for number in range(6)]
+        one = self.gate_with({"gefe-core": names}, ci=True)
+        one.targets = gate.MIRI_TARGETS[:1]
+        one.seconds = {name: 1900.0 for name in names}
+        _, error = self.run_it(one)
+        self.assertTrue(error.startswith("above the mark of 30 minutes for one test: 6, "), error)
+        self.assertEqual(error.count(" at 1900.0 s"), 5)
+        self.assertTrue(error.endswith(" and more"), error)
+
+    def test_the_tests_that_failed_and_the_marks_that_were_passed_are_both_named(self):
+        one = self.gate_with({"gefe-core": ["a", "b"]}, ci=True, wrote={"a": (101, "")})
+        one.targets = gate.MIRI_TARGETS[:1]
+        one.clock = self.clock_of(6000.0)
+        one.seconds = {"b": 2000.0}
+        _, error = self.run_it(one)
+        self.assertTrue(error.startswith("1 tests did not pass"), error)
+        self.assertIn("; the run for %s took 6000.0 s, above its mark of 90 minutes; above the mark of 30 minutes"
+                      % gate.MIRI_TARGETS[0], error)
+
+    def test_the_marks_are_named_with_a_failure_that_ends_the_run_of_a_target(self):
+        one = self.gate_with({"gefe-math": ["m"], "gefe-core": ["a"]}, ci=True,
+                             lists={("gefe-core", False): (101, "")})
+        one.clock = self.clock_of(6000.0)
+        one.seconds = {"m": 2000.0}
+        _, error = self.run_it(one)
+        self.assertIn("ended with status 101; and before that, the run for %s took 6000.0 s, above its mark of 90 "
+                      "minutes; above the mark of 30 minutes for one test: 1, m (" % gate.MIRI_TARGETS[0], error)
+
+    def last_line_of(self, one):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), mock.patch.object(gate.child, "run", one.child_run):
+            status = one.call()
+        return status, said.getvalue().strip().splitlines()[-1]
+
+    def test_the_last_line_names_the_time_of_the_run_and_of_its_longest_test(self):
+        first, second = gate.MIRI_TARGETS
+        for ci in (True, False):
+            for wrote, ended in (({}, 0), ({"b": (101, "")}, 1)):
+                one = self.gate_with({"gefe-math": ["a"], "gefe-core": ["b", "c"]}, ci=ci, wrote=wrote)
+                one.clock = self.clock_of(12.0, 34.5)
+                one.seconds = {(first, "a"): 1.0, (first, "b"): 7.0, (first, "c"): 2.0,
+                               (second, "a"): 9.0, (second, "b"): 3.0, (second, "c"): 2.0}
+                status, last = self.last_line_of(one)
+                self.assertEqual(status, ended, last)
+                self.assertIn(" | the run for %s took 12.0 s | the longest test took 7.0 s, b (%s -p gefe-core --lib) | "
+                              % (first, first), last)
+                self.assertIn(" | the run for %s took 34.5 s | the longest test took 9.0 s, a (%s -p gefe-math --lib) | "
+                              % (second, second), last)
+
+    def test_the_last_line_names_the_time_of_a_run_that_ended_before_a_test(self):
+        one = self.gate_with({"gefe-math": ["a"]}, lists={("gefe-math", False): (101, "")})
+        one.clock = self.clock_of(3.0)
+        status, last = self.last_line_of(one)
+        self.assertEqual(status, 1, last)
+        self.assertIn(" | the run for %s took 3.0 s | no test was timed for %s | " % ((gate.MIRI_TARGETS[0],) * 2), last)
+
+    def test_the_marks_are_two_numbers_and_stand_below_what_ends_a_job_and_a_test(self):
+        self.assertEqual(gate.MIRI_RUN_MARK_SECONDS, 90 * 60)
+        self.assertEqual(gate.MIRI_TEST_MARK_SECONDS, 30 * 60)
+        # The workflow's own limit of the job is held beside the hour in the self-tests of the workflows.
+        self.assertGreater(gate.MIRI_TEST_SECONDS, gate.MIRI_TEST_MARK_SECONDS)
+        # The time of a run is that of the clock that never goes back.
+        self.assertIs(self.gate_with({}).clock, time.monotonic)
+
+    def test_the_tests_of_the_library_run_and_the_examples_of_its_documentation_do_not(self):
+        one = self.gate_with({"gefe": ["g"]})
+        said, error = self.run_it(one)
+        self.assertIsNone(error, said)
+        self.assertEqual(self.exact(one), [(target, "gefe", "g") for target in gate.MIRI_TARGETS])
+        calls = [c for c in one.commands if "--doc" in c]
+        self.assertEqual(len(calls), len(gate.MIRI_TARGETS))
+        for call in calls:
+            self.assertEqual([call[at + 1] for at, word in enumerate(call) if word == "-p"],
+                             ["gefe-math", "gefe-core", "gefe-engine", "gefe-ga"])
+
+    def test_a_workspace_without_the_library_fails_the_gate(self):
+        one = self.gate_with({})
+        answer = {"workspace_members": [], "packages": []}
+        for name in (*gate.CORE_CRATES, "joint-tests"):
+            identity = "%s 0.1.0" % name
+            answer["workspace_members"].append(identity)
+            answer["packages"].append({"id": identity, "name": name,
+                                       "targets": [{"kind": ["lib"], "name": name, "test": True}]})
+        # The gate's own reading of what cargo says, in the place of the stand-in's.
+        one.test_programs = lambda package: gate.Gate.test_programs(one, package)
+        with mock.patch.object(gate.Gate, "workspace", return_value=answer):
+            _, error = self.run_it(one)
+        self.assertEqual(error, "the workspace has no package gefe, so its tests cannot run")
 
     def test_the_last_line_names_the_largest_memory_of_one_test(self):
         one = self.gate_with({"gefe-math": ["a", "b"], "gefe-core": ["c"]})

@@ -12,11 +12,13 @@
     deny      advisories, licenses, sources and bans
     docs      the documentation: its tools, its generated pages, the book, the API
     stress    each stress run by itself, through the guard
-    miri      the tests under the interpreter, for a big-endian and a 32-bit target,
-              each test in a process of its own; with --target=TARGET, for that one
+    miri      the tests of the four crates and of gefe, and the pinned runs, under
+              the interpreter, for a big-endian and a 32-bit target, each test in a
+              process of its own; with --target=TARGET, for that one; with --ci, a
+              time above its mark fails
     latest    the tests with the newest stable compiler that is installed (a notice)
     prepush   the gate before a push
-    mutants   mutation testing of the four crates, through the guard
+    mutants   mutation testing of the four crates and of gefe, through the guard
     bench     the benchmark programs, through the guard
     versions  prints what tools/versions holds; with a name, that one value
 
@@ -76,9 +78,14 @@ import heavy  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# The crates of the core layer that exist (ADR-0002). `nostd`, `miri` and
-# `mutants` run on exactly these, and fail when one is missing.
+# The crates of the core layer that exist (ADR-0002). `nostd` runs on exactly
+# these, and fails when one is missing. The gate before a push plans it where one
+# of them changed, and `miri` runs the examples of their documentation.
 CORE_CRATES = ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga")
+# The crates whose tests `miri` runs and that `mutants` mutates: those of the core
+# layer, and `gefe`, the first of the run layer. Each of the two gates fails when
+# one is missing.
+CHECKED_CRATES = (*CORE_CRATES, "gefe")
 
 # What cargo-mutants writes and says. Its lists name each mutant of a run once, by its outcome.
 # It ends with 2 where a mutant was missed, and with 3 where one ran out of time.
@@ -122,6 +129,13 @@ MIRI_FLAGS = '--cfg chacha20_backend="soft"'
 # (see `Awake`): in the first whole run the slowest test took 44 minutes by
 # the clock, and the guard had held the gate for 61 of every 100 seconds.
 MIRI_TEST_SECONDS = 60 * 60
+# The two marks of the interpreter, for a run of the gate for one target and for
+# one test: half of the limit of the job and half of the hour above (RFC 001,
+# "CI"; RFC 002, "Tools and gates"). With --ci a time above its mark fails the
+# gate. Without it nothing is compared: the guard holds a developer's machine
+# still, and other work runs on it.
+MIRI_RUN_MARK_SECONDS = 90 * 60
+MIRI_TEST_MARK_SECONDS = 30 * 60
 # The gate looks at the clock this often while it waits for its tests, and a
 # stretch between two looks that is longer than `MIRI_LOOK_SECONDS` was not
 # spent running. A hold of the guard therefore counts for that much, and not
@@ -669,6 +683,7 @@ class Gate:
         self.env = None
         self.notes = []           # what the last line adds
         self.asked_workspace = None  # what cargo says about the workspace, once it was asked
+        self.clock = time.monotonic  # by which the gate `miri` takes the time of a run
         self.largest = 0          # the largest resident memory of one process of a test under the interpreter
 
     # -- the toolchain ------------------------------------------------------
@@ -1049,7 +1064,7 @@ class Gate:
         self.tool("cargo-mutants", "cargo-mutants", ["cargo", "mutants", "--version"])
         # The tool only warns of a package that the workspace does not have, and ends with 0.
         packages = self.packages()
-        absent = [name for name in CORE_CRATES if name not in packages]
+        absent = [name for name in CHECKED_CRATES if name not in packages]
         if absent:
             raise Failed("the workspace has no package %s, so nothing of it is mutated" % ", ".join(absent))
         # One call of this gate at a time in one copy of the repository, and the second does not
@@ -1080,7 +1095,7 @@ class Gate:
         emptied(again)
         # The tool ends with 0 only where no mutant was missed and none ran out of time. A mutant
         # that changes nothing is named in the tool's configuration, with the reason beside it.
-        command = ["cargo", "mutants", *sum((["--package", name] for name in CORE_CRATES), []),
+        command = ["cargo", "mutants", *sum((["--package", name] for name in CHECKED_CRATES), []),
                    "--cargo-arg=--locked", "--no-shuffle", "--colors", "never"]
         # The tool makes no mutant of a function that a source marks with `mutants::skip`, with the
         # configuration and without it: the count below does not see such a function. So no source
@@ -1234,46 +1249,77 @@ class Gate:
                 "cores at the usual priority, whatever the temperature. On a developer's machine it is started "
                 "as `python3 tools/heavy.py -- python3 tools/gate.py miri%s`"
                 % ("" if self.targets == MIRI_TARGETS else " --target=%s" % self.targets[0]))
+        over = []      # the marks that were passed, which are compared with --ci alone
         try:
             for target in self.targets:
                 base = ["cargo", "miri", "test", "--locked", "--target", target]
                 passed = ignored = 0
-                for package in CORE_CRATES:
-                    programs = self.test_programs(package)
-                    if not programs:
-                        # Its library is a test program, with or without a test in it.
-                        raise Failed("the package %s has no test program, so nothing of it would run" % package)
-                    for program in programs:
-                        counted = self.each_in_a_process([*base, "-p", package, *program], env, failures)
-                        passed, ignored = passed + counted[0], ignored + counted[1]
-                # The examples of the documentation, which are small, in one call.
-                asked = self.run([*base, "--doc", *sum((["-p", name] for name in CORE_CRATES), [])], env=env,
-                                 what="the examples of the documentation under the interpreter for %s" % target)
-                examples = examples_passed(asked.output, CORE_CRATES)
-                if examples is None:
-                    raise Failed("the examples of the documentation did not all run for %s: a heading "
-                                 "`Doc-tests` with a result that says ok is expected for each of %s"
-                                 % (target, ", ".join(CORE_CRATES)))
-                ran = left_out = 0
-                for program in self.test_programs("joint-tests"):
-                    counted = self.each_in_a_process([*base, "-p", "joint-tests", *program], env, failures,
-                                                     only=is_pinned_run)
-                    ran, left_out = ran + counted[0], left_out + counted[1]
-                self.notes.append("%s: %d tests passed, %d ignored, %d examples, %d pinned runs, "
-                                  "%d pinned runs ignored" % (target, passed, ignored, examples, ran, left_out))
-                if not failures:
-                    pinned_runs(ran, left_out, len(files), target)
+                began, times = self.clock(), []
+                try:
+                    for package in CHECKED_CRATES:
+                        programs = self.test_programs(package)
+                        if not programs:
+                            # Its library is a test program, with or without a test in it.
+                            raise Failed("the package %s has no test program, so nothing of it would run" % package)
+                        for program in programs:
+                            counted = self.each_in_a_process([*base, "-p", package, *program], env, failures,
+                                                             times=times)
+                            passed, ignored = passed + counted[0], ignored + counted[1]
+                    # The examples of the documentation, which are small, in one call. Those of gefe are
+                    # whole searches, and run on the three platforms without the interpreter.
+                    asked = self.run([*base, "--doc", *sum((["-p", name] for name in CORE_CRATES), [])], env=env,
+                                     what="the examples of the documentation under the interpreter for %s" % target)
+                    examples = examples_passed(asked.output, CORE_CRATES)
+                    if examples is None:
+                        raise Failed("the examples of the documentation did not all run for %s: a heading "
+                                     "`Doc-tests` with a result that says ok is expected for each of %s"
+                                     % (target, ", ".join(CORE_CRATES)))
+                    ran = left_out = 0
+                    for program in self.test_programs("joint-tests"):
+                        counted = self.each_in_a_process([*base, "-p", "joint-tests", *program], env, failures,
+                                                         only=is_pinned_run, times=times)
+                        ran, left_out = ran + counted[0], left_out + counted[1]
+                    self.notes.append("%s: %d tests passed, %d ignored, %d examples, %d pinned runs, "
+                                      "%d pinned runs ignored" % (target, passed, ignored, examples, ran, left_out))
+                    if not failures:
+                        pinned_runs(ran, left_out, len(files), target)
+                finally:
+                    over += self.timed(target, self.clock() - began, times)
         except Failed as failed:
-            if failures:
-                raise Failed("%s; and before that, %s" % (failed, did_not_pass(failures)))
+            if failures or over:
+                raise Failed("%s; and before that, %s" % (failed, unmet(failures, over)))
             raise
         finally:
             # What the system reports for a call that was waited for: the largest of its processes, which
             # is the interpreter, and no sum. It is no number of the addresses of the program in it.
             self.notes.append("the largest resident memory of one process of a test: %d MiB"
                               % (self.largest // 2 ** 20))
-        if failures:
-            raise Failed(did_not_pass(failures))
+        if failures or over:
+            raise Failed(unmet(failures, over))
+
+    def timed(self, target, seconds, times):
+        """Name the two times of one target in the last line, and return the marks that are passed.
+
+        `seconds` is the time of the run for the target, and `times` holds, for each test that ran in a
+        process of its own, its seconds and its name. Both are times by the clock on the wall, as the
+        machine took them. A mark is compared with `--ci` alone.
+        """
+        self.notes.append("the run for %s took %.1f s" % (target, seconds))
+        if times:
+            self.notes.append("the longest test took %.1f s, %s" % max(times))
+        else:
+            self.notes.append("no test was timed for %s" % target)
+        if not self.ci:
+            return []
+        over = []
+        if seconds > MIRI_RUN_MARK_SECONDS:
+            over.append("the run for %s took %.1f s, above its mark of %d minutes"
+                        % (target, seconds, MIRI_RUN_MARK_SECONDS // 60))
+        above = ["%s at %.1f s" % (name, took) for took, name in times if took > MIRI_TEST_MARK_SECONDS]
+        if above:
+            over.append("above the mark of %d minutes for one test: %d, %s"
+                        % (MIRI_TEST_MARK_SECONDS // 60, len(above), shortly(above)))
+        return over
 
     def quietly(self, command, env, *, started=None):
         """Run a command whose output is read here and shown only where it failed."""
@@ -1304,16 +1350,17 @@ class Gate:
                          "do not agree" % what)
         return names
 
-    def each_in_a_process(self, program, env, failures, only=None):
+    def each_in_a_process(self, program, env, failures, only=None, times=None):
         """Run each test of one test program in a process of its own.
 
         `program` is the call of cargo that selects the program, and `only`
         says which of its tests are meant, where not all are. Returns how
-        many tests passed and how many are ignored, and adds each test that
-        did not pass to `failures`. Several run at a time: half the cores of
-        a developer's machine, and all of them with --ci. This method lowers
-        no priority and watches no temperature: on a developer's machine the
-        whole gate is started through the guard (RFC 001, "Gates").
+        many tests passed and how many are ignored, adds each test that
+        did not pass to `failures`, and the time and the name of each that
+        ran to `times`, where that is given. Several run at a time: half the
+        cores of a developer's machine, and all of them with --ci. This method
+        lowers no priority and watches no temperature: on a developer's machine
+        the whole gate is started through the guard (RFC 001, "Gates").
 
         The list call builds the program. A call for one test that builds
         anything fails: the tree or a setting changed during the run.
@@ -1379,6 +1426,8 @@ class Gate:
                 for future in done:
                     name, (outcome, ended) = waiting.pop(future), future.result()
                     self.largest = max(self.largest, outcome.peak or 0)
+                    if times is not None:
+                        times.append((outcome.seconds, "%s (%s)" % (name, what)))
                     if outcome.status == 0 and not ended and not built_again(outcome.output) \
                             and one_test_passed(outcome.output, name):
                         passed += 1
@@ -1580,6 +1629,11 @@ def did_not_pass(failures):
     """The tests that did not pass under the interpreter, as the last message of the gate names them."""
     return ("%d tests did not pass under the interpreter, each in a process of its own: %s%s"
             % (len(failures), "; ".join(failures[:5]), "; and more" if len(failures) > 5 else ""))
+
+
+def unmet(failures, over):
+    """What the gate `miri` did not hold, as its last message says it: the tests and the marks."""
+    return "; ".join(([did_not_pass(failures)] if failures else []) + over)
 
 
 def is_pinned_run(name):

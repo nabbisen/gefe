@@ -55,7 +55,7 @@ jobs:
         run: python3 tools/gate.py test --fresh --ci
 
   # The interpreter, in a job for each of its targets: the two together passed
-  # the time at which a job is made shorter (RFC 001, "CI").
+  # the mark of a run, above which `--ci` now fails the gate (RFC 001, "CI").
   miri:
     name: miri for ${{ matrix.target }}
     strategy:

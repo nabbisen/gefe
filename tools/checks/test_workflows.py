@@ -1206,6 +1206,8 @@ class TheWorkflowsAreThoseOfTheDesign(unittest.TestCase):
         limit = int(self.trees["long.yml"]["jobs"][jobs.pop()]["timeout-minutes"])
         # And half an hour for the copy, the toolchain and the build.
         self.assertGreaterEqual(limit, gate.MIRI_TEST_SECONDS // 60 + 30)
+        # A job that ends at the mark of a run or before it could not be failed by the gate for its time.
+        self.assertGreater(limit * 60, gate.MIRI_RUN_MARK_SECONDS)
 
     def test_the_job_of_the_stress_runs_outlasts_what_its_gate_allows(self):
         # The gate ends a run that takes too long and says which. A job that ends first says nothing.

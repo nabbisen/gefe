@@ -63,11 +63,12 @@ class DependencyRules(unittest.TestCase):
         self.one(packages, "benches -> joint-tests (normal)", "helper")
 
     def test_a_workspace_without_a_crate_that_the_rules_name_is_refused(self):
-        for gone in ("gefe-ga", "benches"):
+        for gone in ("gefe-ga", "gefe", "benches"):
             packages = fixtures.base()
             del packages[gone]
             if gone == "gefe-ga":
                 packages["joint-tests"]["dependencies"].remove("gefe-ga")
+                packages["gefe"]["dependencies"].remove("gefe-ga")
             self.one(packages, gone, "the workspace does not have it")
 
     def test_a_package_that_the_rules_do_not_know_is_refused(self):
@@ -89,6 +90,40 @@ class DependencyRules(unittest.TestCase):
         packages = fixtures.base()
         packages["gefe-core"]["dev-dependencies"] = ['proptest = { version = "1", default-features = false }']
         self.assertEqual(found(packages), [])
+
+    def test_the_library_depends_on_the_four_crates_of_the_core_layer(self):
+        packages = fixtures.base()
+        self.assertEqual(packages["gefe"]["dependencies"], ["gefe-math", "gefe-core", "gefe-engine", "gefe-ga"])
+        self.assertEqual(found(packages), [])
+
+    def test_a_crate_of_the_core_layer_does_not_depend_on_the_library(self):
+        for name in ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga"):
+            for section, kind in (("dependencies", "normal"), ("dev-dependencies", "dev"),
+                                  ("build-dependencies", "build")):
+                packages = fixtures.base()
+                # Without the edges of the library to it, which would make a cycle.
+                packages["gefe"]["dependencies"] = []
+                packages[name].setdefault(section, []).append("gefe")
+                self.one(packages, "%s -> gefe (%s)" % (name, kind), "ADR-0002")
+
+    def test_a_third_party_crate_is_no_run_time_dependency_of_the_library(self):
+        packages = fixtures.base()
+        packages["gefe"]["dependencies"].append('proptest = { version = "1", default-features = false }')
+        self.one(packages, "gefe -> proptest (normal)", "dev only")
+        packages = fixtures.base()
+        packages["gefe"]["dependencies"].append('serde = { version = "1", default-features = false }')
+        self.one(packages, "gefe -> serde (normal)", "not an admitted")
+
+    def test_the_library_does_not_depend_on_a_helper_package(self):
+        packages = fixtures.base()
+        packages["gefe"]["dev-dependencies"] = ["joint-tests"]
+        self.one(packages, "gefe -> joint-tests (dev)", "helper")
+
+    def test_a_helper_package_may_depend_on_the_library(self):
+        for helper in ("joint-tests", "benches"):
+            packages = fixtures.base()
+            packages[helper]["dependencies"].append("gefe")
+            self.assertEqual(found(packages), [], helper)
 
 
 if __name__ == "__main__":
