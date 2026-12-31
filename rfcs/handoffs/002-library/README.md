@@ -66,7 +66,7 @@ A unit refers to these parts with "As in the README", and names only what it add
 - **Commits:** Each commit names its unit in its message, as `002/NN`. No commit message holds one of the service's words for skipping a run.
 - **Gates:** `python3 tools/gate.py prepush` passes for every commit that is pushed.
 - **Heavy runs:** A stress run, the benchmarks, mutation testing and the tests under the interpreter are heavy runs on a developer's machine: one at a time, and with the duration and the peak temperature in the review request. The gates `stress`, `bench` and `mutants` call the guard by themselves and are started plainly. The gate `miri` is started through the guard as a whole: `python3 tools/heavy.py -- python3 tools/gate.py miri`. The gate `mutants` builds in a folder of its own, and a second call of it in the same working copy is refused while the first is at work.
-- **Platforms:** A criterion that names every platform is shown by the run of `push.yml` on the commit that the request names, on Linux, macOS and Windows. Machines for macOS are scarce on the service: few pushes, and none in a burst. The units are merged one at a time.
+- **Platforms:** A criterion that names every platform is shown by the run of `push.yml` on the commit that the request names, on Linux, macOS and Windows. Machines for macOS are scarce on the service: few pushes, and none in a burst. The units reach the main branch one at a time.
 - **Required evidence:** For each check, the command as it was run and its output. For a gate, its last line is enough where it passed: it names the gate, the result, the commit and the compiler. Where a gate failed on the way, the request says so, with what was changed. A check that was not run is listed as not run, with the reason. Nothing is reported as passed that was not executed on the commit that the request names (rule E11).
 - **Records:** A page that records a measurement or a run names the commit that it was taken on, and that is a commit which the main branch holds once the unit is there: the newest commit with code of the unit, with the page in a commit after it. Where the commits of a unit are made anew, their names change, and the record is taken anew.
 - **Lines changed on purpose:** Before a review is asked, the builder changes the code of the unit in one place at a time, a comparison, a bound, a count, an order of draws or an order of checks, and sees that a test fails; then the change is undone. A change that no test notices is a missing test, or a line that does nothing. The request says how many were tried, and names each that no test noticed.
@@ -97,7 +97,7 @@ In their order. **A unit is started when the table below has each unit that it d
 
 | Unit | File | Depends on | Outcome of the review |
 |---|---|---|---|
-| 002/01 The check first | [01-check-first.md](01-check-first.md) | — | — |
+| 002/01 The check first | [01-check-first.md](01-check-first.md) | — | Approved on 2026-12-31, on `5ec275a`, in one round. No point of the design was found that cannot be built as written. The RFC has what the unit found, under "What the check first found": each handle is joined; a worker catches a panic at the evaluation; the request that a system refuses; the arrangement of the table stays. One change beyond the unit, a watch in the harness of the benchmarks, was accepted |
 | 002/02 The gates | [02-gates.md](02-gates.md) | 01 | — |
 | 002/03 The kernel | [03-kernel.md](03-kernel.md) | 02 | — |
 | 002/04 `gefe-ga` | [04-ga.md](04-ga.md) | 03 | — |
@@ -119,5 +119,5 @@ The four debts that the outcome of the first milestone gives to this one are in 
 - Accepted the RFC on 2026-12-30, when the development team had read it twice, its questions were answered, and no open question blocked a unit, and brought the design pages into line with its points A1 to A12 in the same change.
 - Keeps the generator of the documentation, which reads the trace lines and fills the test column of the matrix and the page of traced tests. Where it misreads a test that is written as the rules have it, that is the architect's to correct: report it, and do not bend the test.
 - Reviews each unit, runs the gates for it, and records the outcome in the table above.
-- Decides the provisional values on the measurements of units 01 and 10, and the request that a system refuses on the proposal of unit 01.
+- Decides the provisional values on the measurements of units 01 and 10, and the request that a system refuses on the proposal of unit 01. Decided on 2026-12-31, with the review of unit 01: the request, and the arrangement of the second evaluations. The values wait for unit 10.
 - Writes the outcome of the milestone into the RFC when every unit is approved. The release 0.1.0, its review and the policy for reporting vulnerabilities are no part of this handoff.

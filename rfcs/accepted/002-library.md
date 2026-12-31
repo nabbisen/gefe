@@ -311,7 +311,13 @@ The sample is chosen by the driver before the workers start, by the rule of ADR-
 
 So a second evaluation is an item of its batch, no step in sequence follows the batch, and with two or more workers it is made on another thread than the first, whatever the scheduler does. With one worker, and in `run`, the one takes its items in the same order. So `run` does not call the evaluator in the order of the batch either: the candidates of the sample come first, then those again, then the others (A5). The documentation of `run` says so in its first lines, for an evaluator that prints or counts. Every result is placed by the index of its candidate. The evaluation that is told to the search, and that an error names as the first, is the one of the first list, whichever was made earlier in time.
 
-Before each item, a worker looks at the stop request, at the clock, and at the driver's flag. A worker that meets a panic raises the flag. A thread that the system refuses raises it too, and the workers that were started are joined. Each worker checks the floating-point environment before its first item, and raises the flag where the check sees a change.
+Before each item, a worker looks at the stop request, at the clock, and at the driver's flag, and it looks before it takes an index from the counter, as ADR-0015 has it. A worker that meets a panic raises the flag. A thread that the system refuses raises it too, and the workers that were started are joined. Each worker checks the floating-point environment before its first item, and raises the flag where the check sees a change.
+
+**Each thread is joined by its handle** (found by unit 01). The end of a scope waits for the closures of its threads, and not for the destructors of their thread-local values, which can still be running when the scope has returned. The join of a handle waits for those too. So the driver joins every handle of a batch before it decides anything about the batch, and the handle of the thread of the stated answers before the first batch is evaluated, and leaves no thread to the end of its scope. When a batch is told, and when `run_parallel` returns, no code of the evaluator runs on a thread that the driver started.
+
+**A worker catches a panic where it is met,** around the one evaluation, so that the item is known: without that, the driver could not pass on the panic of the item which comes first. The worker keeps what the panic carried, raises the flag, and starts no further item. The driver passes the panic on with `resume_unwind`, after every handle is joined. The panic hook has then run once, on the worker, and does not run a second time. A panic is turned into nothing else, and nothing that was evaluated in that batch is used. What a panic of a later item carried is dropped. In `run` nothing is caught: a panic passes through the driver.
+
+**The threads have names:** `gefe-worker` for a worker of a batch, and `gefe-answers` for the thread of the stated answers. A panic message names the thread that it was met on, and so do a debugger and a profiler: with a name, each says that the thread is one of gefe's and not of the caller's making. The names are no part of what a version line promises.
 
 **Step 7, when a batch does not end as usual** (A5). The driver decides after every worker is joined, and the first of these that holds is what the run returns:
 
@@ -324,7 +330,7 @@ Before each item, a worker looks at the stop request, at the clock, and at the d
 
 In `run` the same order holds. Nothing of an outcome depends on the scheduler. Three things of an error can: which of two panics was met before the flag stopped the other, whether a worker met a panic before a refused thread stopped it, and whether a batch that a stop cut short had already met a difference.
 
-**This arrangement is what the first unit tries,** with the other points that the plan names for it. It is a design that was read, and not run. A plainer one, in which the first worker makes every first evaluation of the sample and the second worker every second one, is tried beside it: it puts eight evaluations in sequence on one thread, which bounds the first batch of a run on many threads.
+**This arrangement was tried by the first unit,** with the other points that the plan names for it, beside a plainer one, in which the first worker makes every first evaluation of the sample and the second worker every second one. Both can be built as written, and on 1, 2, 3 and 8 workers both gave the evaluations that the batch gives in sequence, on the three platforms. For a sample of one candidate, which is that of every later batch, the two are the same. They differ in the first batch alone, and **the arrangement of the table stays.** With eight workers or more, the answers of eight pairs of threads are compared, where the plainer one compares those of one pair, so an evaluator that depends on its thread is met on more threads. And it puts two evaluations of the sample in sequence on a thread, where the plainer one puts eight.
 
 **The clock.** The driver reads the elapsed time from a clock that it holds behind a private trait, and the check of the floating-point environment through a private function in the same way. The tests of the crate drive a run on a clock of their own, and give a worker the values of a changed environment. No public item takes either: a time limit on a clock of the caller's would be one more way to make a run depend on something that no definition names.
 
@@ -559,7 +565,7 @@ pub struct FinishedRun<S: GaSpace, E, V: Variation<S>> { /* private */ }
 | History, `gefe::MAX_HISTORY`, a `usize` | `LIM-history` | Size | 65,536 reports | A stress run on each platform, with as many generations as fill it |
 | Stated answers, `gefe::MAX_STATED_ANSWERS`, a `usize` | `LIM-stated-answers` | Size | 1,024 | A stress run on each platform (A11) |
 | Time limit, `gefe::MAX_TIME_LIMIT`, a `Duration` | `LIM-time-limit` | Amount of work | The largest count of nanoseconds in 64 bits | The arithmetic. The driver compares the elapsed time with the limit and adds nothing, so no value overflows. The ceiling is what a 64-bit field of a later record holds. One nanosecond more can be written, and is refused |
-| Stack of a worker, `gefe::WORKER_STACK`, a `usize` of bytes | `LIM-worker-stack` | Size | 2 MiB | The value that the standard library is known to use where none is given, which unit 01 reads in its source for the three platforms. The stress run at the ceiling of threads holds it. No setting changes it: an evaluator that needs a deeper stack runs with `run`, on a thread of the caller's own making |
+| Stack of a worker, `gefe::WORKER_STACK`, a `usize` of bytes | `LIM-worker-stack` | Size | 2 MiB | The value that the standard library uses where none is given, which unit 01 read in its source at the version of the gates: 2 MiB on Linux, on macOS and on Windows. The stress run at the ceiling of threads holds it. No setting changes it: an evaluator that needs a deeper stack runs with `run`, on a thread of the caller's own making |
 | Candidates evaluated a second time in the first batch, `gefe::FIRST_BATCH_CHECKS`, a `usize` | `LIM-first-batch-checks` | Amount of work | 8 | This RFC (A2), and the measurement of criterion 18 |
 | Integer vectors, permutations | `LIM-genotype-length`, of M1 | Size | `MAX_GENOTYPE_LENGTH`, as it is | The stress run of M1 holds a vector of eight bytes for each position. A test holds that the two new genotypes take no more |
 
@@ -593,7 +599,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 ### What the units are told beyond the tables
 
 - **Where a lint is silenced.** One place in `gefe` reads a clock: the private module of the clock under `run`, with an `#[expect]` and the reason of [ADR-0029](../../docs/src/adr/0029-code-policies.md). No other place of the crate is named here: a further one is a question to the architect.
-- **Unit 01** keeps the code that tries the design as tests in the package of joint tests. Its three measurements are programs of the package of benchmarks, which has the one place where a clock is read and which the gate `bench` runs as it is: the walk of the sample, the start of the threads of a batch, and the first reading of criterion 14. Each stays as a benchmark of unit 10 where it fits.
+- **Unit 01** keeps the code that tries the design as tests in the package of joint tests. Its three measurements are programs of the package of benchmarks, which has the one place where a clock is read and which the gate `bench` runs as it is: the walk of the sample, the start of the threads of a batch, and the first reading of criterion 14. Unit 10 keeps the last two: no benchmark of a driver measures the start of the threads by itself, and the reading of criterion 14 calls the two functions of the kernel as they are. It removes the walk, which carries a copy of the rule of its own, and whose figures are under "What the check first found".
 - **Criterion 14.** The pass that builds a report is the two functions of `gefe-core` that build one, for generation 0 and for a later generation. The benchmark calls each by itself on a population of each of the three sizes of M1, and sets its time against the engine's own time for a generation at that size, as the page of measurements has it since M1. The share is the first divided by the second.
 - **Criteria 15 and 18.** The three costs are evaluators that call the square root of `gefe-math` 16, 1,024 and 65,536 times for a candidate. A cost is stated as that number, and the page gives the time of one evaluation beside it, as measured.
 - **The facade.** Unit 05 exports the items of the four crates at the root of `gefe`. Unit 08 adds the prelude.
@@ -603,7 +609,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 - **The table of platform differences** gets what the milestone finds about threads and their stacks with unit 07, which builds them. Unit 01 gives its findings in its review request.
 - **Known optima.** Over integer vectors: the sum of the squared distances to a stated target, for a length of 8 within -50 and 50, whose optimum is 0. Over permutations: the number of pairs that are out of order, for a length of 10, whose optimum is 0. Each is run with the preset of its genotype under each of the three schemes, from seeds that the unit pins, with the generation limit that the unit states.
 - **Pinned runs.** Two definitions for each of the two new genotypes, of the size of those of M1 and run as those are, by the loop of the tests with `step`. Between its two definitions a genotype uses each of its mutations: for integer vectors, uniform crossover with uniform reset under `Generational`, and with the step mutation under `Plus`; for permutations, order crossover with swap under `Generational`, and with inversion under `Comma`. The other settings are those of the definitions of M1, and the review of the pinned files reads the numbers that the unit chose. A pinned file holds what the kernel computes, and the test of a driver beside `step` shows that a driver gives the same.
-- **The variables of the environment.** Unit 01 reads in the source of the standard library, for the version of the gates, which variables it reads on the paths that a run takes, and names them in its review request. The test of unit 09 sets each of them, and the one for the stack size of a thread in any case.
+- **The variables of the environment.** Unit 01 reads in the source of the standard library, for the version of the gates, which variables it reads on the paths that a run takes, and names them in its review request. They are three: `RUST_MIN_STACK`, which is read where a thread is started without a size, and no thread of gefe's is; `RUST_BACKTRACE`, which the panic hook reads, and the hook for a failed allocation; and `RUST_LIB_BACKTRACE`, which only the capture of a backtrace reads. The test of unit 09 sets each of them, and the one for the stack size of a thread in any case.
 
 ## Alternatives
 
@@ -616,7 +622,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 | One error type for the builder and for the drivers | `start` runs nothing, and a driver builds nothing: each would have variants that it can never fill |
 | The preset of a real vector with `gaussian`, at a width from the narrowest bounds | Under "`gefe-ga`: two genotypes more" |
 | The time of a generation left to the caller's observer | The builder has no observer, and ADR-0016 has the driver measure it |
-| The first worker makes every first evaluation of the sample, the second worker every second one | Plainer. Eight evaluations run in sequence on one thread, whatever the number of threads. Unit 01 tries both |
+| The first worker makes every first evaluation of the sample, the second worker every second one | Plainer. Eight evaluations run in sequence on one thread, whatever the number of threads, and one pair of threads alone compares its answers. Unit 01 built both, and the arrangement of the table stays: under "The drivers" |
 | As many workers as threads were asked for, also for a small batch | A run on a thousand threads with a batch of ten would start a thousand threads for each generation, and would fail on a refused thread that it did not need |
 | The walk of the sample in a worker | The driver would wait for nothing. Who makes which evaluation would then not be known when the workers start. Unit 01 measures the walk in the driver with a mapping that often has no phenotype, and the stop rule of ADR-0047 bounds it |
 | A pool of threads for the whole run | Under "Scope": left out, and measured by criterion 15 |
@@ -658,7 +664,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 - **Stress.** The three new ceilings; a stop at every point; a population in which every candidate is invalid; a long run in which the engine and the outcome hold no more than their configuration allows.
 - **Generators** are measured, and each expected value names its reference or is labeled as pinned, as in M1.
 - **Measurements,** each held against its target or allowance: criterion 14 against 5%, with a first reading in unit 01, because it is the one target of the milestone and measures code of M1; criteria 15 and 18 are measured and stated, and have no target; the presets against the default allowance; the stress runs against the stress allowance.
-- **What cannot be tested.** A changed floating-point environment is tested with the values that it gives, because gefe's tests do not change the environment. A thread that the system refuses is tested by a request that no system grants, if unit 01 finds one for each platform that returns an error and does not end the process. Where it finds none for a platform, the path is tested by a private function that takes the result of the request, and the review request says so.
+- **What cannot be tested.** A changed floating-point environment is tested with the values that it gives, because gefe's tests do not change the environment. A thread that the system refuses is tested by a request that no system grants, which unit 01 found: a stack of a quarter of the address space, `1 << (usize::BITS - 2)` bytes. On Linux, on macOS and on Windows it returns an error and ends no process. The test holds that an error came back, and not which: Linux and macOS answer that a resource is lacking, and Windows that a parameter is wrong. The size is a whole number of pages, so the standard library does not round it: the largest `usize` is not used, because the rounding would pass the end of the type. The test with the request is for a target with pointers of 64 bits: with 32 bits the same expression is 1 GiB, which a system may grant. Under the interpreter of the gates the request is granted, on both of its targets, also on the one with pointers of 64 bits: the review of unit 01 tried it. So the test with the request is left out there. Beside the request, the path is tested by a private function that takes the result of the request: it is the test of the path where no request is refused, and of a refused thread at a place that the request cannot reach alone.
 
 ## Acceptance criteria
 
@@ -729,11 +735,11 @@ The criteria of the milestone. The plan holds the full text of each, and it is t
 - **Open decisions.** None of the design questions blocks M2: Q-47 is answered. The five points that were the owner's are decided, under "Open questions".
 - **Third-party crates.** None at run time. `proptest` for the tests of `gefe`, at the version that the kernel uses.
 - **R-17, R-35: scope and pace.** M1 took fifteen days with eleven units. M2 has twelve, of which six build code that users call.
-- **R-02, R-26: the platforms differ.** Threads, their stacks and a refused thread are where they differ most. Unit 01 runs on the three platforms before anything is built on it. A request for a stack that no system grants may end the process on one platform where it returns an error on another: that was not looked at.
+- **R-02, R-26: the platforms differ.** Threads, their stacks and a refused thread are where they differ most. Unit 01 ran on the three platforms before anything was built on it. A request for a stack that no system grants returns an error on each, of another kind on Windows than on the two others, and ends no process. Not tried: a system that is out of threads, and a floating-point environment that was really changed.
 - **The interpreter and threads.** A job of the interpreter takes about an hour on the slowest machine that was seen, against a mark of 90 minutes. Unit 02 makes the mark hold, and units 03 to 09 keep what they add under it short.
-- **The target of criterion 14 was never measured.** It measures code of M1. Unit 01 reads it first, so that a miss is known while the milestone has time for it.
+- **The target of criterion 14 has a first reading.** It measures code of M1, and unit 01 read it first: 0.5% to 0.8% of the engine's own time for a generation, at the three sizes, against a target of 5%. Unit 10 measures it for the record.
 - **Hosted machines for macOS are scarce.** A push to the main branch asks for 25 jobs, six of them on macOS, and a job has waited more than an hour. The units are merged one at a time.
-- **Who evaluates the sample was not run.** If unit 01 finds that neither arrangement can be built as written, ADR-0037's "on another thread" needs another one, by an ADR.
+- **Who evaluates the sample was run by unit 01.** Both arrangements can be built as written, and "on another thread" of ADR-0037 holds in each.
 - **Two ceilings are fixed with 0.1.0 before the file of a result exists:** the history and the stated answers. They start low for that reason, and the RFC of M3 is held to them.
 - **The API is the first that users see.** A name that is wrong costs more after 0.1.0 than before. The review of unit 08 reads every public name against the glossary, and the release review of phase 1 reads the whole API again.
 
@@ -743,8 +749,10 @@ Two are open, and both are the architect's. Neither blocks a unit.
 
 | Question | Who decides | Blocks |
 |---|---|---|
-| The stack size of a worker, the ceilings, the fixed number, the presets, and which of the two arrangements evaluates the sample | The architect, on the measurements of units 01 and 10 | Nothing: the provisional values are built with |
-| The exact request that a system refuses, for the test of a refused thread | The architect, on the proposal of unit 01, for each platform | Nothing |
+| The stack size of a worker, the ceilings, the fixed number and the presets | The architect, on the measurements of unit 10 | Nothing: the provisional values are built with |
+| Whether `run_parallel` asks that a genotype can be sent to a thread, beside shared. The check first showed that the workers of a batch do not need it, and that a pool would. A bound can be dropped after a release without breaking a program, and cannot be added | The architect, with the measurement of criterion 15 in unit 10, before the release review of the phase | Nothing: the bounds of this RFC are built with |
+
+Two were decided on the check first, on 2026-12-31. The arrangement of the table under "Steps 5 and 6 on threads" evaluates the sample. And the request that a system refuses is a stack of `1 << (usize::BITS - 2)` bytes, the same on the three platforms, under "Testing and verification".
 
 ### Decided by the owner
 
@@ -777,6 +785,27 @@ The RFC was accepted on that confirmation. A second reader, who had written none
 - **`Search::tell`** says in its documentation that a driver tells an empty list to a search which gave an empty batch where one was due.
 
 Three things that the same read proposed were not taken. One error for a fitness of another width in a batch and in a stated answer: in a batch the kernel's check stays the one check, and the search gives the batch again. A derived form of `Debug` behind the alternate flag: two forms of one trait would be one more thing to explain, and the fields are public. A second reader on `BuildError` for the other setting of a conflict: the message names it, the error can get the method later without breaking a program, and no caller has asked to match on it.
+
+### What the check first found
+
+Unit 01 tried the design of the drivers against working code, as the commit `5ec275a` has it, on Linux, macOS and Windows. No point of the design was found that cannot be built as written. What it found, and what was decided on it:
+
+- **A scope does not wait for the end of its threads.** Each handle is joined ("Steps 5 and 6 on threads").
+- **The item of a panic is known only where the panic is caught,** so a worker catches it around the evaluation, and the driver passes it on. The threads of a driver get names (the same place). The names were not part of what the unit tried.
+- **The request that a system refuses** is the same on the three platforms, and the kind of the error is not ("Testing and verification").
+- **Both arrangements of the second evaluations can be built,** and the one of the table stays ("The drivers").
+- **The stack of a thread where no size is given** is 2 MiB on the three platforms, which is the provisional value of `WORKER_STACK`. A thread of gefe's states its size, so the variable `RUST_MIN_STACK` does not reach it.
+- **The bounds of `run_parallel` hold:** a genotype that can be shared between threads and not sent to one is evaluated by the workers and by the thread of the stated answers.
+
+Three measurements, on the builder's machine alone: an AMD Ryzen 9 9950X with 16 cores and 32 threads, under Linux, with other work beside it, on 2026-12-31. A figure is compared only with one that was taken beside it.
+
+| Measured | Figure | What follows |
+|---|---|---|
+| The walk of the sample, for each candidate that it looks at | About 20 ns, nearly all of it the look at the stop request and at the clock. A walk that finds no candidate in a batch of 1,000 takes 20.6 µs, which is 6.8% of the engine's own time for a generation of that size; in a batch of 10,000, 205 µs and 6.3% | The rule stays: a look before each candidate. Such a batch evaluates nothing. The walk of a later batch in which one candidate in a hundred has a phenotype takes 4 µs |
+| Starting and joining the threads of a batch | 17 µs for one thread, 80 µs for 8, 148 µs for 16, 372 µs for 32, 14.6 ms for 1,024: between 9 and 17 µs for each thread | Beside an evaluator that costs less than a microsecond this is more than the evaluations of a small batch: the engine's own time for a generation of 1,000 is 304 µs. A pool stays out of this milestone ("Scope"). The bounds that the unit tried give one more reason: in code that the code policies admit, threads that outlive a batch cannot borrow it, so a pool would copy each batch and ask that a genotype can be sent to a thread, where the workers of a batch ask only that it can be shared. Whether the signature asks for that now is under "Open questions". Criterion 15 measures from which cost of a batch a run on threads pays, and the guide says it |
+| Criterion 14, a first reading: the pass that builds a report | 0.5% to 0.8% of the engine's own time for a generation, at 100, 1,000 and 10,000 | Under the target of 5%. Unit 10 measures it for the record |
+
+Not tried by the unit: a floating-point environment that was really changed, which needs code that the code policies exclude; a system that is out of threads; and the measurements on macOS and on Windows.
 
 ## Outcome
 

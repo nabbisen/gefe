@@ -10,7 +10,7 @@ The limits of the milestone get their numbers, and its measurements are taken an
 - **The benchmarks.** The package `benches` has the programs `engine`, `math` and `rng`, and a harness in `benches/src/harness.rs` that reads the clock in one reviewed place: 3 runs to warm up, 11 under the clock, the median with its spread. `python3 tools/gate.py bench` runs every program of the package.
 - **The pages.** `docs/src/reference/limits.md` has the limits of the first milestone and its stress runs. `docs/src/project/measurements.md` has the first measurements, among them the engine's own time at populations of 100, 1,000 and 10,000.
 - The outcome of the first milestone left as its third debt: the page of measurements rounds its percentages against gefe, by a point at most, and does not say so.
-- Unit 01 left three programs in the package of benchmarks: the walk of the sample, the start of the threads of a batch, and a first reading of criterion 14. Each stays as a benchmark of this unit where it fits. Since unit 09 the package of joint tests depends on `gefe`.
+- Unit 01 left three programs in the package of benchmarks: the walk of the sample, the start of the threads of a batch, and a first reading of criterion 14. The architect decided with the review of unit 01 which stay: `thread_start` and `report` stay, and `walk` is removed by this unit, because it carries a copy of the rule of its own, and the RFC has its figures under "What the check first found". Since unit 09 the package of joint tests depends on `gefe`.
 
 ## RFC and requirements
 
@@ -24,7 +24,7 @@ The limits of the milestone get their numbers, and its measurements are taken an
 
 - The stress runs of the three new ceilings: the program of the stress runs, `joint-tests/src/bin/stress.rs`, with its tests; `tools/gate.py` with `tools/test_gate.py`; `.github/workflows/long.yml`, and `tools/checks/workflows.py` with `tools/checks/test_workflows.py`, as far as G3 needs them.
 - `crates/gefe/`: the stress tests of the library, as tests of the crate.
-- `benches/`: the manifest, by `gefe`; the programs of the three measurements, and of the three of unit 01 what stays.
+- `benches/`: the manifest, by `gefe`; the programs of the three measurements; of the three of unit 01, `thread_start` and `report` stay and `walk` is removed, with its row in the table of `benches/src/lib.rs`.
 - `docs/src/reference/limits.md` and `docs/src/project/measurements.md`. In `docs/src/project/development.md`, what the page says today of the gate `stress` and its job, and nothing else.
 - The manifest of the workspace and `Cargo.lock`, where they change. `CHANGELOG.md`.
 

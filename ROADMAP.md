@@ -62,7 +62,7 @@ The first cut had five phases. Its first phase is now two, so that the first rel
 | Phase | Milestone | Afterwards, one can | Size | State |
 |---|---|---|---|---|
 | 1. GA from Rust | M1 Kernel | Run a genetic algorithm from Rust, one generation at a time, and get the same run from the same seed on every platform | Large | Done on 2026-12-29, and unreleased. [RFC 001](rfcs/done/001-kernel.md) has the outcome |
-| | M2 Library | Start a search in a few lines, run it to a stop on one thread or several, limit its time and stop it from outside | Medium | In work since 2026-12-31. [RFC 002](rfcs/accepted/002-library.md) is its program design |
+| | M2 Library | Start a search in a few lines, run it to a stop on one thread or several, limit its time and stop it from outside | Medium | In work since 2026-12-31. [RFC 002](rfcs/accepted/002-library.md) is its program design. Unit 01 of twelve, the check of the design against working code, is approved since 2026-12-31 |
 | 2. Experiments from the command line | M3 Results and the experiment command | Run a bundled GA sample with one command, read its summary, keep its result file, and repeat it | Large | Planned |
 | 3. Tree GP and symbolic regression | M4 Expression language | Build, evaluate, print, read and normalize expressions, with a cost that is known beforehand | Large | Planned |
 | | M5 Tree GP and symbolic regression | Fit a formula to data in memory from Rust, and get a front of candidates | Large | Planned |
