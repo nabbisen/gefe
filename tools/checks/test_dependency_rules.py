@@ -3,6 +3,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -95,6 +96,12 @@ class DependencyRules(unittest.TestCase):
         packages = fixtures.base()
         self.assertEqual(packages["gefe"]["dependencies"], ["gefe-math", "gefe-core", "gefe-engine", "gefe-ga"])
         self.assertEqual(found(packages), [])
+
+    def test_an_edge_that_the_table_of_the_run_layer_does_not_name_is_refused(self):
+        # Every edge that the library could have to a crate of gefe is allowed today, so the table is
+        # made narrower here.
+        with mock.patch.dict(dependency_rules.RUN_LAYER, {"gefe": {"gefe-math", "gefe-core", "gefe-engine"}}):
+            self.one(fixtures.base(), "gefe -> gefe-ga (normal)", "ADR-0002")
 
     def test_a_crate_of_the_core_layer_does_not_depend_on_the_library(self):
         for name in ("gefe-math", "gefe-core", "gefe-engine", "gefe-ga"):

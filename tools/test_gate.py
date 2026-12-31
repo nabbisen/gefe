@@ -3906,13 +3906,13 @@ class TheInterpreterGate(unittest.TestCase):
             for wrote, ended in (({}, 0), ({"b": (101, "")}, 1)):
                 one = self.gate_with({"gefe-math": ["a"], "gefe-core": ["b", "c"]}, ci=ci, wrote=wrote)
                 one.clock = self.clock_of(12.0, 34.5)
-                one.seconds = {(first, "a"): 1.0, (first, "b"): 7.0, (first, "c"): 2.0,
-                               (second, "a"): 9.0, (second, "b"): 3.0, (second, "c"): 2.0}
+                one.seconds = {(first, "a"): 1.0, (first, "b"): 9.0, (first, "c"): 2.0,
+                               (second, "a"): 7.0, (second, "b"): 3.0, (second, "c"): 2.0}
                 status, last = self.last_line_of(one)
                 self.assertEqual(status, ended, last)
-                self.assertIn(" | the run for %s took 12.0 s | the longest test took 7.0 s, b (%s -p gefe-core --lib) | "
+                self.assertIn(" | the run for %s took 12.0 s | the longest test took 9.0 s, b (%s -p gefe-core --lib) | "
                               % (first, first), last)
-                self.assertIn(" | the run for %s took 34.5 s | the longest test took 9.0 s, a (%s -p gefe-math --lib) | "
+                self.assertIn(" | the run for %s took 34.5 s | the longest test took 7.0 s, a (%s -p gefe-math --lib) | "
                               % (second, second), last)
 
     def test_the_last_line_names_the_time_of_a_run_that_ended_before_a_test(self):
