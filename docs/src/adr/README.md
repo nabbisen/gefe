@@ -81,3 +81,5 @@ New ADRs start from the [template](template.md).
 | [0046](0046-what-starts-a-gate.md) | A gate starts with an event that can change its result | Accepted | Owner |
 | [0047](0047-the-check-sample.md) | The check sample: its seed, its candidates, and its count | Accepted | Architect |
 | [0048](0048-what-the-checks-do-not-find.md) | The checks of an evaluator: one more thing that they do not find, and four readings | Accepted | Owner |
+| [0049](0049-the-validation-record-outside-a-job.md) | The validation record outside a job: who produced it, and by whose gates | Accepted | Architect |
+| [0050](0050-room-for-isolated-evaluation.md) | Room for isolated evaluation: what the formats and the words mean until it exists | Accepted | Architect |

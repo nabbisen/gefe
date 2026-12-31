@@ -59,7 +59,7 @@ Every decision that the startup stages put to the owner is taken. The points at 
 | Q-42 | How a report is made: the command, the format, the content of each view, what a report can show for a result of an earlier version line, and what it shows of a candidate that a review added by an edit | M10 |
 | Q-45 | Evaluation in a worker process: how a program offers its evaluator to a worker, the protocol between the two processes, the limits on each platform within the code policies and the dependency rules or by a stated exception, whether the runner of a job runs under the same supervisor, and what a governed job with an evaluator of the user's own promises ([ADR-0037](../adr/0037-evaluator-checks-and-isolation.md)) | M12 |
 
-Q-47 is answered since 2026-12-30, by [ADR-0047](../adr/0047-the-check-sample.md). The other five are open.
+Q-47 is answered since 2026-12-30, by [ADR-0047](../adr/0047-the-check-sample.md). Q-44 and Q-46 are answered since 2026-12-31, by [ADR-0049](../adr/0049-the-validation-record-outside-a-job.md) and [ADR-0050](../adr/0050-room-for-isolated-evaluation.md). The other three are open.
 
 ## Workspace
 
@@ -297,7 +297,7 @@ The library that users depend on: a search in a few lines, run to a stop, bounde
 |---|---|
 | Purpose | The whole path of an experiment, for the simplest kind of candidate: defined, run, validated, recorded, summarized and repeated |
 | First shows | The result format, and the experiment command with its options, its caps and its exit statuses |
-| Needs before it starts | The answers to questions Q-44 and Q-46 |
+| Needs before it starts | The answers to questions Q-44 and Q-46: given on 2026-12-31 ([ADR-0049](../adr/0049-the-validation-record-outside-a-job.md), [ADR-0050](../adr/0050-room-for-isolated-evaluation.md)) |
 | At its end, one can | Run a bundled GA sample with one command, read its summary, keep its result file, and repeat it |
 | Release | 0.2.0 |
 | Leaves out | Data files, expressions, anything governed |
@@ -306,7 +306,7 @@ The library that users depend on: a search in a few lines, run to a stop, bounde
 
 The rest of the path of an experiment: a result as a file, its validation record, its summary, and the command that a newcomer runs.
 
-**Depends on** the answer to question Q-44: what a validation record names as its producer, and in the place of a policy, when the experiment command or the library made it. An ADR answers it before the RFC of M3 is written.
+**Depends on** the answer to question Q-44: what a validation record names as its producer, and in the place of a policy, when the experiment command or the library made it. [ADR-0049](../adr/0049-the-validation-record-outside-a-job.md) answers it since 2026-12-31. [ADR-0050](../adr/0050-room-for-isolated-evaluation.md) answers question Q-46 since the same day, and the result format takes its rules.
 
 **Starts with** a check of the formats and of reading and writing against working code, on all three operating systems: the reader that refuses a repeated key and counts what it builds, creation that fails if a name exists, the test for a regular file, and the canonical encoding ([ADR-0017](../adr/0017-artifacts-and-persistence.md), [ADR-0018](../adr/0018-dependencies-and-features.md)). The check also covers the running of a gate with its validation record ([ADR-0024](../adr/0024-validation-gates.md)), and the surface of the command: its exit statuses and its panic hook ([ADR-0019](../adr/0019-entry-points-and-jobs.md), [ADR-0029](../adr/0029-code-policies.md)). Stage S3 tried the file facilities on Linux only.
 
@@ -922,7 +922,7 @@ When the milestones of the plan are done, or when no substantial theme remains, 
 | Phase 5 holds four milestones, three of them large. It is the longest stretch between two releases, and it shows the most at once (R-17) | Each of its milestones is accepted by itself, and starts with a check of its design against working code. The owner sees the state at the end of each. The four are one release by two decisions: a job is never released without its review, and review never without the views ([ADR-0039](../adr/0039-reports-with-review.md)) |
 | Three platforms with the same gates cost more machine time, and the hosted service was not looked at (R-37) | The properties and the cost are found out before the workflows are written. A gate that examines the code and not a platform runs once ([ADR-0036](../adr/0036-platforms-and-rust-version.md)) |
 | An open decision is taken differently from what the plan assumes | The table of assumptions names the milestones that change |
-| Six points of the design are open (Q-42 to Q-47). Two were found only by a reading of the plan, two by the owner's question about a user's own code, and one by a reading after the owner's decision | Each has the RFC before which it is answered by an ADR. The check that starts a milestone is where a further gap of this kind is met. Q-47 is answered since 2026-12-30 ([ADR-0047](../adr/0047-the-check-sample.md)) |
+| Six points of the design are open (Q-42 to Q-47). Two were found only by a reading of the plan, two by the owner's question about a user's own code, and one by a reading after the owner's decision | Each has the RFC before which it is answered by an ADR. The check that starts a milestone is where a further gap of this kind is met. Q-47 is answered since 2026-12-30 ([ADR-0047](../adr/0047-the-check-sample.md)), and Q-44 and Q-46 since 2026-12-31 ([ADR-0049](../adr/0049-the-validation-record-outside-a-job.md), [ADR-0050](../adr/0050-room-for-isolated-evaluation.md)) |
 | Governed execution reaches users only with the fifth release, which also waits for the reports | The four GP forms are released before it, and a job is never released without its review. The owner can ask for an earlier release of jobs alone, and decides then that those jobs stay without review |
 
 ## Changing the plan

@@ -174,9 +174,13 @@ Releases with the same first two numbers, a *version line* such as `0.3`, comput
 
 Limits on a candidate, such as its maximum size, the maximum complexity and the budget of one evaluation, decide which candidates are valid. They belong to the definition. The limits of the run decide only how far it goes.
 
+How a run was carried out belongs to the environment part, which is shown and not compared: the number of threads, and where the evaluator ran once isolated evaluation exists. Two runs of the same definition that completed the same generation have the same result digest, however their batches were evaluated. No field is reserved for isolated evaluation: behind a result of a format version before it, gefe called the evaluator in the process that ran the search, and no worker process of gefe took part ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
+
 A part of a definition is either one that gefe ships, recorded by its identifier and its settings, or `custom`: code of the caller's own, recorded by the name the caller gave it. gefe cannot tell whether two custom parts of one name are the same code.
 
-`produced_by` is what a file says about itself. It is not evidence: gefe signs nothing, and anyone can write a file. A result counts as the result of a job only inside a job directory that verifies ([ADR-0026](../adr/0026-audit-integrity.md)).
+`produced_by` is what a file says about itself. It is not evidence: gefe signs nothing, and anyone can write a file. A result counts as the result of a job only inside a job directory that verifies ([ADR-0026](../adr/0026-audit-integrity.md)). Whether code of the caller's own took part in a run is read from the definition, which names every custom part, and never from this field.
+
+A validation record names its producer in the same words, and in a result it is the producer of the result. A record of a job names the policy by its digest. A record of the library or of the experiment command names no policy, and nothing stands in that place ([ADR-0049](../adr/0049-the-validation-record-outside-a-job.md)).
 
 A candidate in a result:
 
@@ -209,7 +213,8 @@ A reader in `gefe-artifact` refuses a document when:
 - its format name or version is not one the reader knows;
 - it has a field, or an identifier in a closed list, that the format does not define;
 - a required field is missing, or a value has the wrong type or is out of range;
-- a digest, an identity or a text that it stores differs from the one that the reader computes from its content.
+- a digest, an identity or a text that it stores differs from the one that the reader computes from its content;
+- a validation record in a result names another producer than the result, or another policy; holds other gates, versions or parameters than the validation part lists; lacks a built-in gate that applies to the form of its candidate; holds a gate of the caller's own where the library did not produce it; or, in a format version that has the fields, names a domain or held-out rows where it holds no gate that reads them, or lacks what a gate that it holds reads ([ADR-0049](../adr/0049-the-validation-record-outside-a-job.md)).
 
 The error names the place in the document and the rule. It does not repeat the content.
 

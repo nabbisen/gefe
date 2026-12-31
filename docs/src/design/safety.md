@@ -213,6 +213,7 @@ Decided in [ADR-0024](../adr/0024-validation-gates.md).
 
 - Seven gates in a fixed order: `structure`, `defined`, `range`, `rules`, `holdout`, `outliers`, `extrapolation`. The first two are built in, and `holdout` is required for a problem with data.
 - An outcome is `pass`, `fail` or `not_run`. A candidate is validated when it has a validation record in which every gate passed.
+- A record names who produced it: the library, the experiment command, a job or a review. Only a record of a job or of a review names a policy, by its digest, and an output takes the word "validated" from such a record alone ([ADR-0049](../adr/0049-the-validation-record-outside-a-job.md)).
 - No gate can be skipped. A gate that cannot be run never counts as passed: in a job it is a system fault, in a review a refusal. A record is whole or absent.
 - Each gate reads stated rows and points, and the record of the gates names them. No gate measures error on the validation set.
 - The held-out rows of a governed job are those of the file that the policy names. They judge a candidate. Whoever chooses between candidates or between jobs by them has used them for that choice, and gefe counts neither jobs nor reviews.

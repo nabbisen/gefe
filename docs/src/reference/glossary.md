@@ -113,12 +113,14 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Unit of work | A change within a milestone that is handed over and reviewed by itself, and leaves the project whole |
 | Valid | Of an individual: it has a fitness |
 | Validated | Of a candidate: it passed every gate that was set for it, which its validation record shows gate by gate. Outputs that say "validated" name the policy and the gates |
-| Validation record | For one candidate: the outcome and the report of every gate, with the policy, the domain and the held-out rows that were used. Whole, or absent |
+| Validation record | For one candidate: the outcome and the report of every gate, with who produced the record, and with the domain and the held-out rows where it holds a gate that reads them. A record of a job or of a review names the policy, by its digest. Whole, or absent |
 | Validation set | Rows of data kept from the search and used to compare candidates afterwards. Not to be confused with validation by gates |
 | Variation | Making a child genotype from parent genotypes: crossover, mutation, or both |
 | Verdict | The recorded decision of a reviewer on one candidate |
-| Verified | Of a job directory: it holds exactly the files that its manifest names and the lock file, each named file has the digest given and is a valid document of its format, its events are linked without a gap from a first that names the request and the policy, its files are those of the state in which the job ended, and for a job with a result the validation records in the result are those in the events. Of a bundle: it holds exactly the files that its manifest names, each with the digest given. Of a review: its events are linked, and the first names the job and the policy. It says that the files agree with each other. It does not say who made them, or that the job came to a result |
+| Verified | Of a job directory: it holds exactly the files that its manifest names and the lock file, each named file has the digest given and is a valid document of its format, its events are linked without a gap from a first that names the request and the policy, its files are those of the state in which the job ended, and for a job with a result the validation records in the result are those in the events, and name the policy of the first event as the result does. Of a bundle: it holds exactly the files that its manifest names, each with the digest given. Of a review: its events are linked, the first names the job and the policy, and every validation record that the review produced names that policy. It says that the files agree with each other. It does not say who made them, or that the job came to a result |
 | Version line | The first two numbers of a release, such as `0.3`: releases of one line compute the same results, only the latest line gets fixes, and a build between two releases has its whole version text as its line |
+| Worker | A thread that evaluates a part of a batch, in the driver on threads. In a public name, an identifier, an output and the reference it is never short for a worker process |
+| Worker process | A process in which isolated evaluation runs an evaluator. Written in both words wherever a name or an output is fixed |
 
 "Score" is not a term of gefe.
 
@@ -147,6 +149,8 @@ Each list is part of the persistent formats. Adding or changing an identifier is
 
 A run that a system fault ended has no status and no result.
 
+The two statuses answer one question: whether the run ended by itself. A stop reason that a later format adds has one of the two, and no third status is added ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
+
 ### Fault kinds
 
 | Identifier | The candidate has no fitness because |
@@ -156,6 +160,8 @@ A run that a system fault ended has no status and no result.
 | `budget` | Its evaluation would cost more than the budget |
 | `limit` | It is larger than a size limit |
 | `infeasible` | It is outside what the problem allows: outside its search space, or refused by a constraint of the evaluator |
+
+A fault is to follow from the candidate and the definition alone: the same candidate under the same definition has the same fault on every machine. gefe's own parts keep this, and an evaluator of the caller's own is trusted to. An evaluation that is ended from outside, for its time, its memory or a crash, is never the fault of its candidate ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
 
 ### Gate outcomes
 
@@ -188,6 +194,17 @@ The state of a job is not the status of its run. A job can be `stopped` after a 
 | `job` | By governed execution, under the policy whose digest the result names |
 
 The identifier is what a result file says about itself. It is not evidence of how the file came to be.
+
+### Who produced a validation record
+
+| Identifier | Meaning | Names a policy |
+|---|---|---|
+| `library` | Through the Rust API, when the caller asked for validation. The caller set the gates and their parameters | No |
+| `experiment` | By the experiment command, with its preset gates | No |
+| `job` | By governed execution, with the gates of the policy of the job | By its digest |
+| `review` | By a review of a job, with the gates of the policy of that job | By its digest |
+
+The first three are the identifiers of the list above, with the same meaning. A record in a result has the producer of the result. A record names a policy only in the forms `job` and `review`, and nothing stands in that place in the other two ([ADR-0049](../adr/0049-the-validation-record-outside-a-job.md)).
 
 ### Candidate forms
 

@@ -2,7 +2,7 @@
 
 This is gefe's development plan: where the project stands, what comes next, and in what order. The architect maintains it and the owner authorizes it. An item marked **Proposed** does not yet have the owner's authorization.
 
-Last updated: 2026-12-30.
+Last updated: 2026-12-31.
 
 ## Current position
 
@@ -48,7 +48,7 @@ A phase is the work up to one release. It is cut so that what is costly to chang
 | Phase | First shows | At its end, one can | Needs before it starts | Release |
 |---|---|---|---|---|
 | 1. GA from Rust | The Rust API | Run a seeded, bounded genetic algorithm from Rust, alike on Linux, macOS and Windows, with gefe's checks on one's own fitness function | The owner's word that work may start. The answer to Q-47, before its second milestone: given on 2026-12-30 | 0.1.0 |
-| 2. Experiments from the command line | The result format, and a command | Run a bundled sample with one command, read its summary, keep its result, and repeat it | The answers to Q-44 and Q-46 | 0.2.0 |
+| 2. Experiments from the command line | The result format, and a command | Run a bundled sample with one command, read its summary, keep its result, and repeat it | The answers to Q-44 and Q-46: given on 2026-12-31 | 0.2.0 |
 | 3. Tree GP and symbolic regression | The text form of an expression, and the reading of a data file | Fit a formula to data, from Rust and from the command line, and see which checks each candidate passed | — | 0.3.0 |
 | 4. More GP representations | The format of a grammar | Search with each of the four GP forms | — | 0.4.0 |
 | 5. Governed execution and review | The policy file and the job file; the job directory and its records; the report; the bundle | Write a policy, run a governed job under it, produce the seven views of its result as a file, review it, and hand its result over with a bundle that the receiving side checks | The answer to Q-43. The answer to Q-42, before its third milestone | 0.5.0 |
@@ -139,7 +139,7 @@ Four entries are for a time, and each comes back to the owner at a stated point:
 
 One RFC for each milestone, with the milestone's title, and one handoff for it with a file for each unit of work ([ADR-0035](docs/src/adr/0035-rfcs-handoffs-and-reviews.md)). An RFC is written one milestone ahead: the RFC of M1 when the plan is authorized, each later one while the milestone before it is under review. Work on a milestone starts on the owner's word, when its handoff is ready. Numbers are given when an RFC is written, so the planned RFCs are listed here by milestone, and in the [RFC index](rfcs/README.md) by number once they exist.
 
-Seven questions of the design are open. Five are answered by an ADR before the RFC that needs it is written: what a validation record names when no job made it (Q-44) and what isolated evaluation needs of the formats (Q-46), before M3; bundled problems in a job (Q-43), before M8; reports (Q-42), before M10; evaluation in a worker process (Q-45), before M12. Two belong to work that is not planned in detail: the design of the viewer (Q-40) and external listeners (Q-41).
+Five questions of the design are open. What a validation record names when no job made it (Q-44) and what isolated evaluation needs of the formats (Q-46) were needed before M3, and are answered since 2026-12-31 ([ADR-0049](docs/src/adr/0049-the-validation-record-outside-a-job.md), [ADR-0050](docs/src/adr/0050-room-for-isolated-evaluation.md)); three points of the second bind the design of isolated evaluation, which the owner decided, and the record lists them for the owner. Three are answered by an ADR before the RFC that needs it is written: bundled problems in a job (Q-43), before M8; reports (Q-42), before M10; evaluation in a worker process (Q-45), before M12. Two belong to work that is not planned in detail: the design of the viewer (Q-40) and external listeners (Q-41).
 
 | RFC | Milestone | State |
 |---|---|---|

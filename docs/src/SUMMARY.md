@@ -73,6 +73,8 @@
   - [ADR-0046: A gate starts with an event that can change its result](adr/0046-what-starts-a-gate.md)
   - [ADR-0047: The check sample: its seed, its candidates, and its count](adr/0047-the-check-sample.md)
   - [ADR-0048: The checks of an evaluator: one more thing that they do not find, and four readings](adr/0048-what-the-checks-do-not-find.md)
+  - [ADR-0049: The validation record outside a job: who produced it, and by whose gates](adr/0049-the-validation-record-outside-a-job.md)
+  - [ADR-0050: Room for isolated evaluation: what the formats and the words mean until it exists](adr/0050-room-for-isolated-evaluation.md)
   - [Template](adr/template.md)
 
 # Project

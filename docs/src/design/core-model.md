@@ -194,6 +194,8 @@ pub enum Fault {
 
 A `Fault` is the reason one candidate has no fitness. It carries no text and no payload: it is counted by kind.
 
+A fault is to follow from the candidate and the definition alone, so that the same candidate has the same fault on every machine and at every speed. gefe's own parts keep this, and an evaluator of the caller's own is trusted to. An evaluation that is ended from outside, for its time, its memory or a crash, is never the fault of its candidate, and no kind is added for it ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
+
 Everything else that can go wrong is an error: a typed enumeration in the crate that raises it, implementing `core::error::Error`. A variant can get a further field in a later version, so another crate builds an error of `gefe-core` through a function of the error type, and reads one without naming every field. The errors of this layer:
 
 | Error | Raised by | Variants say |
@@ -594,6 +596,8 @@ pub enum Status { Completed, Stopped }
 `StopReason::status()` gives the status of a reason by this table, so no driver pairs the two by hand.
 
 A system fault ends a run with an error. Such a run has no status, no stop reason and no result.
+
+The two statuses answer one question: whether the run ended by itself, or was ended from outside. `Status` is exhaustive and stays so. A stop reason that is added has one of the two ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
 
 ## Validation vocabulary
 
