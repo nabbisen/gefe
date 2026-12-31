@@ -653,7 +653,7 @@ G1 comes before any unit adds a test that the interpreter runs. The threads of t
 
 **What fails closed.** A setting beyond a ceiling, a started search, a stated answer that differs or whose fitness has another number of values, a second answer that differs, a fault in front that the evaluation does not give, a batch that is empty where one is due or of another size than was announced, a refused thread and a changed floating-point environment each end the run with an error and without an outcome.
 
-**What a user has to know,** and the guide says on the page about a fitness function of one's own: such code is trusted, and what that means for time and for memory; gefe checks what it returns, by a sample; the list of what the checks do not find, from ADR-0037 with the line of ADR-0048, that an evaluator which wraps another has to pass `fault_in_front` on; a time limit is overrun by the evaluations in progress; and what to do when a run does not end.
+**What a user has to know,** and the guide says on the page about a fitness function of one's own: such code is trusted, and what that means for time and for memory; gefe checks what it returns, by a sample; the list of what the checks do not find, from ADR-0037 with the line of ADR-0048, that an evaluator which wraps another has to pass `fault_in_front` on; a time limit is overrun by the evaluations in progress; what to do when a run does not end; and that an evaluator does not decide an answer by a clock: a candidate that is refused because its evaluation took too long has a fault that depends on the machine, no check finds it, and such a candidate is refused by a cost that is counted ([ADR-0051](../../docs/src/adr/0051-an-evaluation-that-was-ended.md)).
 
 ## Testing and verification
 

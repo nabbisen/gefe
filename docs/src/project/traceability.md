@@ -172,7 +172,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | EVL-03 | Time limit per evaluation | A3§3, A5§3, B6 | S3 | [0022](../adr/0022-limits.md) | Q-25 | — | — | — |
 | EVL-04 | Pure evaluators | A3§3, B2 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | D-08 | M4 | INS | — |
 | EVL-05 | Deterministic fitness | B3 | S2 | [0009](../adr/0009-numerics.md), [0037](../adr/0037-evaluator-checks-and-isolation.md) | Q-13 | M1+ | PBT | 2 |
-| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md), [0050](../adr/0050-room-for-isolated-evaluation.md) | D-08, Q-25, Q-45, Q-46 | M12 | — | — |
+| EVL-06 | Isolation of foreign evaluators | A3§3, B3, B6, B12 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md), [0050](../adr/0050-room-for-isolated-evaluation.md), [0051](../adr/0051-an-evaluation-that-was-ended.md) | D-08, Q-25, Q-45, Q-46 | M12 | — | — |
 | EVL-07 | User fitness functions | B8, C4.1 | S2 | [0004](../adr/0004-core-abstraction.md), [0013](../adr/0013-ga-genotypes-and-operators.md), [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md) | Q-02 | M1 | DET | 5 |
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET | — |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
@@ -219,7 +219,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | JOB-05 | No relaxation field | T3, A6§2, A7§2 | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | STA, INS | — |
 | JOB-06 | Validated requests | A3§3, A7§4 | S3 | [0023](../adr/0023-policy.md) | Q-22 | M8 | PBT, FUZ | — |
 | JOB-07 | Job records | A7§1, A7§4 | S2 | [0019](../adr/0019-entry-points-and-jobs.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-22 | M9 | DET | — |
-| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md), [0050](../adr/0050-room-for-isolated-evaluation.md) | D-08, Q-22, Q-45, Q-46 | M12 | — | — |
+| JOB-08 | Worker isolation | A2§1, A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md), [0037](../adr/0037-evaluator-checks-and-isolation.md), [0050](../adr/0050-room-for-isolated-evaluation.md), [0051](../adr/0051-an-evaluation-that-was-ended.md) | D-08, Q-22, Q-45, Q-46 | M12 | — | — |
 | JOB-09 | Consistent after interruption | from A3§2 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-22 | M9 | DET, STR | — |
 | JOB-10 | Policy identity | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8+ | DET, PBT | — |
 | JOB-11 | No defaults in governed files | — | S3 | [0023](../adr/0023-policy.md) | Q-26 | M8 | PBT, DET | — |
@@ -236,7 +236,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET | 1 |
 | REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0049](../adr/0049-the-validation-record-outside-a-job.md) | Q-18 | M3 | DET | — |
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
-| REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md), [0050](../adr/0050-room-for-isolated-evaluation.md) | D-03 | M1+ | DOC, DET | 8 |
+| REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md), [0050](../adr/0050-room-for-isolated-evaluation.md), [0051](../adr/0051-an-evaluation-that-was-ended.md) | D-03 | M1+ | DOC, DET | 8 |
 | REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md), [0043](../adr/0043-root-keys-and-purposes.md), [0047](../adr/0047-the-check-sample.md) | Q-03 | M1+ | DET | 35 |
 | REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03, Q-16 | M1 | DET | 11 |
 | REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
@@ -271,7 +271,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ART-07 | Identity by hash | A10§2 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0026](../adr/0026-audit-integrity.md) | Q-18, Q-29 | M3+ | DET | — |
 | ART-08 | Write once | A3§3 | S3 | [0026](../adr/0026-audit-integrity.md) | Q-29 | M3+ | DET | — |
 | ART-09 | Standard packaging | A2§4 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0027](../adr/0027-handoff.md) | Q-18, Q-30 | M9+ | DET | — |
-| ART-10 | Format rules | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0049](../adr/0049-the-validation-record-outside-a-job.md), [0050](../adr/0050-room-for-isolated-evaluation.md) | Q-18 | M3 | DET, PBT | — |
+| ART-10 | Format rules | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0049](../adr/0049-the-validation-record-outside-a-job.md), [0050](../adr/0050-room-for-isolated-evaluation.md), [0051](../adr/0051-an-evaluation-that-was-ended.md) | Q-18 | M3 | DET, PBT | — |
 | ART-11 | Stable machine output | — | S2 | [0003](../adr/0003-vocabulary.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | M3 | DET | — |
 | ART-12 | No data in artifacts | — | S3 | [0024](../adr/0024-validation-gates.md), [0027](../adr/0027-handoff.md) | Q-18, Q-27 | M3+ | PBT, INS | — |
 | ART-13 | Readable by its own reader | — | S3 | [0022](../adr/0022-limits.md) | Q-18, Q-25 | M3+ | PBT, DET | — |
@@ -402,7 +402,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-18 | Least privilege | A3§3 | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08 | L | INS | — |
 | SAF-19 | Fault classes | S0 §6 | S2 | [0008](../adr/0008-faults-and-errors.md) | Q-05 | M1+ | PBT, DET | 34 |
 | SAF-20 | Exact guarantee | S0 §6 | S3 | [0021](../adr/0021-trust-boundaries.md) | Q-21 | M8+ | DOC | — |
-| SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md), [0050](../adr/0050-room-for-isolated-evaluation.md) | Q-25 | M1+ | DOC, PBT | 1 |
+| SAF-21 | Limits and their enforcement | S0 §5 | S3 | [0022](../adr/0022-limits.md), [0050](../adr/0050-room-for-isolated-evaluation.md), [0051](../adr/0051-an-evaluation-that-was-ended.md) | Q-25 | M1+ | DOC, PBT | 1 |
 | SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-32 | M1+ | PBT, FUZ | 27 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |

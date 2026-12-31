@@ -61,6 +61,8 @@ Every decision that the startup stages put to the owner is taken. The points at 
 
 Q-47 is answered since 2026-12-30, by [ADR-0047](../adr/0047-the-check-sample.md). Q-44 and Q-46 are answered since 2026-12-31, by [ADR-0049](../adr/0049-the-validation-record-outside-a-job.md) and [ADR-0050](../adr/0050-room-for-isolated-evaluation.md). The other three are open.
 
+The owner decided on 2026-12-31, on three points that ADR-0050 listed because they bind the design of isolated evaluation: the first changed, and the other two with additions ([ADR-0051](../adr/0051-an-evaluation-that-was-ended.md)). They show in the criteria 1 and 3 of M12, and in what the record that answers question Q-45 has to say.
+
 ## Workspace
 
 One repository, one Cargo workspace, one version for all crates ([ADR-0018](../adr/0018-dependencies-and-features.md)).
@@ -703,9 +705,9 @@ The list below is what the requirements and [ADR-0037](../adr/0037-evaluator-che
 
 **Accepted when.**
 
-1. An evaluator that never returns is ended after its time for one evaluation, on each supported platform. The run ends in order: with a status and a reason of its own, a whole number of generations, and nothing that reads as a completed result.
+1. An evaluator that never returns is ended after its time for one evaluation, on each supported platform. The run ends in order: with the status `stopped` and a stop reason of its own, a whole number of generations, and nothing that reads as a completed result. The outcome names the candidate whose evaluation was ended, and the limit ([ADR-0051](../adr/0051-an-evaluation-that-was-ended.md)).
 2. Memory: on each supported platform, the reference says what limits the memory of a worker, as the answer to question Q-45 has it, and a test shows it where gefe sets the limit. Where gefe sets none, the table of platform differences says so, and says what a user can set from outside ([ADR-0036](../adr/0036-platforms-and-rust-version.md)).
-3. A worker that crashes, or that is ended from outside, does not take the run's records with it. The run ends in order and says why. No job directory is left in a state that verifies as complete.
+3. A worker that crashes, or that is ended from outside, does not take the run's records with it. The run ends with an error that names the reason, and gives no result. No job directory is left in the state `completed`, or with a result.
 4. The same definition gives the same result digest with workers as without, for every genotype and every GP form, and with any number of workers.
 5. The checks inside the process hold across the boundary: the stated answers, and the sample that is evaluated twice.
 6. Whatever a worker sends is read by a bounded, strict reader, which does not panic on any bytes: as property tests and as a fuzz target. Nothing that a worker sends can widen a limit.

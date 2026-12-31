@@ -176,9 +176,11 @@ Limits on a candidate, such as its maximum size, the maximum complexity and the 
 
 How a run was carried out belongs to the environment part, which is shown and not compared: the number of threads, and where the evaluator ran once isolated evaluation exists. Two runs of the same definition that completed the same generation have the same result digest, however their batches were evaluated. No field is reserved for isolated evaluation: behind a result of a format version before it, gefe called the evaluator in the process that ran the search, and no worker process of gefe took part ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
 
+Whatever says that two results have the same result digest also says where the two differ in two parts that the digest does not cover: the environment part, and the limits of the run. In the environment part those are the full version of gefe, the target platform, the number of threads and, once it exists, where the evaluator ran with the limits that isolation held. The start time and the durations differ between any two runs, and are not listed as differences. A command that sets one of these itself, as `repeat` sets the limits of the run that it makes, says what it set, and lists the rest. Such a difference changes no exit status ([ADR-0051](../adr/0051-an-evaluation-that-was-ended.md)).
+
 A part of a definition is either one that gefe ships, recorded by its identifier and its settings, or `custom`: code of the caller's own, recorded by the name the caller gave it. gefe cannot tell whether two custom parts of one name are the same code.
 
-`produced_by` is what a file says about itself. It is not evidence: gefe signs nothing, and anyone can write a file. A result counts as the result of a job only inside a job directory that verifies ([ADR-0026](../adr/0026-audit-integrity.md)). Whether code of the caller's own took part in a run is read from the definition, which names every custom part, and never from this field.
+`produced_by` is what a file says about itself. It is not evidence: gefe signs nothing, and anyone can write a file. The same holds for every part of a result: the result digest shows that the parts which it covers agree with each other, and nothing else ([ADR-0051](../adr/0051-an-evaluation-that-was-ended.md)). A result counts as the result of a job only inside a job directory that verifies ([ADR-0026](../adr/0026-audit-integrity.md)). Whether code of the caller's own took part in a run is read from the definition, which names every custom part, and never from this field.
 
 A validation record names its producer in the same words, and in a result it is the producer of the result. A record of a job names the policy by its digest. A record of the library or of the experiment command names no policy, and nothing stands in that place ([ADR-0049](../adr/0049-the-validation-record-outside-a-job.md)).
 
@@ -349,10 +351,10 @@ admitted -> running -> validating -> completed
 | `running` | The search is going |
 | `validating` | The search has ended; the gates are running |
 | `completed` | The search ended by itself: by a limit that it counts, or because it had no further generation. Every candidate has its validation record |
-| `stopped` | The job was ended from outside: by its time limit, or by a stop request. The last event says which |
+| `stopped` | The job was ended by its time limit, or on a stop request. The last event says which |
 | `failed` | A system fault |
 
-A job whose search a stop request ended goes from `running` to `stopped`, and validates nothing. Every other job whose search has ended enters `validating`, where the request is read before each candidate, the first included. A system fault ends a job as `failed` from the moment its directory exists, also before admission is complete.
+A job whose search a stop request ended goes from `running` to `stopped`, and validates nothing. A job whose search `completed`, or was ended by `time_limit`, enters `validating`, where the request is read before each candidate, the first included. A system fault ends a job as `failed` from the moment its directory exists, also before admission is complete.
 
 The state of a job is not the status of its run. The result holds the status and the stop reason of the run, which say how the search ended ([Core Model](core-model.md#how-a-run-ends)). The records hold the state of the job. A stop request that is seen during validation ends the job as `stopped` and leaves the run as the search ended it ([ADR-0024](../adr/0024-validation-gates.md)).
 

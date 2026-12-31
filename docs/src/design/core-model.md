@@ -194,7 +194,7 @@ pub enum Fault {
 
 A `Fault` is the reason one candidate has no fitness. It carries no text and no payload: it is counted by kind.
 
-A fault is to follow from the candidate and the definition alone, so that the same candidate has the same fault on every machine and at every speed. gefe's own parts keep this, and an evaluator of the caller's own is trusted to. An evaluation that is ended from outside, for its time, its memory or a crash, is never the fault of its candidate, and no kind is added for it ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
+A fault is to follow from the candidate and the definition alone, so that the same candidate has the same fault on every machine and at every speed. gefe's own parts keep this, and an evaluator of the caller's own is trusted to. An evaluation that is ended, for its time, for its memory or because its process died, ends its run, and is never counted under one of these kinds ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)). A run that goes on past such a candidate is deferred: it comes only by a decision of the owner, under the four conditions of [ADR-0051](../adr/0051-an-evaluation-that-was-ended.md).
 
 Everything else that can go wrong is an error: a typed enumeration in the crate that raises it, implementing `core::error::Error`. A variant can get a further field in a later version, so another crate builds an error of `gefe-core` through a function of the error type, and reads one without naming every field. The errors of this layer:
 
@@ -597,7 +597,7 @@ pub enum Status { Completed, Stopped }
 
 A system fault ends a run with an error. Such a run has no status, no stop reason and no result.
 
-The two statuses answer one question: whether the run ended by itself, or was ended from outside. `Status` is exhaustive and stays so. A stop reason that is added has one of the two ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
+The two statuses answer one question: whether the run ended by itself, at a place that follows from its definition and its counted limits alone, or gefe ended it before its search ended, on a stop request or by a limit that the run does not count. `Status` is exhaustive and stays so. A stop reason that is added has one of the two ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)). A rule that reads a stop reason names the ones that it holds for: a reason that is added is under no rule by its likeness to another ([ADR-0051](../adr/0051-an-evaluation-that-was-ended.md)).
 
 ## Validation vocabulary
 

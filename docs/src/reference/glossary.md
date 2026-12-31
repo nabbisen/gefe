@@ -65,7 +65,7 @@ Identifiers in `code form` are the fixed values that machines read. They are nev
 | Individual | A candidate as a member of a population, with the engine's record of it: identifier, generation of birth, parents, evaluation |
 | Interrupted | Of a job directory: it has no manifest, and no runner is working in it. It is what a reader concludes; no job records it as a state |
 | Invalid | Of an individual: it has a fault in place of a fitness |
-| Isolated evaluation | Evaluation in a worker process, which gefe can end when an evaluation does not return. A driver that a caller chooses. Planned as a milestone of its own |
+| Isolated evaluation | Evaluation in a worker process. gefe can end an evaluation that does not return, and the run ends with it. A driver that a caller chooses. Planned as a milestone of its own |
 | Job | One governed execution under a policy: admission, a search, and validation. Its records and its result are in a job directory |
 | Limit | A value that a user sets and that bounds a run or a candidate. A limit on a size always has a value. A limit that only ends a search can be left unused, but for the generation limit |
 | Manifest | The list of the files of a directory with their file digests. Written last; its presence means the directory is complete. In a job directory it names every file but the lock file, which is empty and which nobody reads |
@@ -145,11 +145,11 @@ Each list is part of the persistent formats. Adding or changing an identifier is
 | Identifier | Meaning |
 |---|---|
 | `completed` | The run ended by itself: by a limit that it counts, or because its search had no further generation. One of the first five stop reasons |
-| `stopped` | The run was ended from outside: `cancelled` or `time_limit`. Its result is valid as far as it goes |
+| `stopped` | gefe ended the run before its search ended, on a stop request or by a limit that the run does not count: `cancelled` or `time_limit`. Where it ends does not follow from the definition and the counted limits alone. Its result is valid as far as it goes |
 
 A run that a system fault ended has no status and no result.
 
-The two statuses answer one question: whether the run ended by itself. A stop reason that a later format adds has one of the two, and no third status is added ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
+The two statuses answer one question: whether the run ended by itself, at a place that follows from its definition and its counted limits alone. A stop reason that a later format adds has one of the two, and no third status is added ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md), [ADR-0051](../adr/0051-an-evaluation-that-was-ended.md)).
 
 ### Fault kinds
 
@@ -161,7 +161,7 @@ The two statuses answer one question: whether the run ended by itself. A stop re
 | `limit` | It is larger than a size limit |
 | `infeasible` | It is outside what the problem allows: outside its search space, or refused by a constraint of the evaluator |
 
-A fault is to follow from the candidate and the definition alone: the same candidate under the same definition has the same fault on every machine. gefe's own parts keep this, and an evaluator of the caller's own is trusted to. An evaluation that is ended from outside, for its time, its memory or a crash, is never the fault of its candidate ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)).
+A fault is to follow from the candidate and the definition alone: the same candidate under the same definition has the same fault on every machine. gefe's own parts keep this, and an evaluator of the caller's own is trusted to. An evaluation that is ended, for its time, for its memory or because its process died, ends its run, and is never counted under one of these kinds ([ADR-0050](../adr/0050-room-for-isolated-evaluation.md)). A run that goes on past such a candidate is deferred, and comes only by a decision of the owner, under the four conditions of [ADR-0051](../adr/0051-an-evaluation-that-was-ended.md).
 
 ### Gate outcomes
 
@@ -180,7 +180,7 @@ A fault is to follow from the candidate and the definition alone: the same candi
 | `running` | The search is going |
 | `validating` | The search has ended, and the gates are running |
 | `completed` | The search ended by itself: by a limit that it counts, or because it had no further generation. Every candidate has its validation record |
-| `stopped` | The job was ended from outside. By `time_limit`: the time limit ended the search, and the gates then ran on every candidate. By `cancelled`: a stop request was seen, during the search or during validation |
+| `stopped` | The job was ended by its time limit or on a stop request. By `time_limit`: the time limit ended the search, and the gates then ran on every candidate. By `cancelled`: a stop request was seen, during the search or during validation |
 | `failed` | A system fault |
 
 The state of a job is not the status of its run. A job can be `stopped` after a run that `completed`: a stop request ended its validation. A result holds the status of the run, and the records hold the state of the job with what ended it. A job that is at work is in the state that its last event names; a job directory without a manifest in which no runner is at work reads as interrupted, which is no state.

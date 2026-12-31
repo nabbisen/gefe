@@ -75,6 +75,7 @@
   - [ADR-0048: The checks of an evaluator: one more thing that they do not find, and four readings](adr/0048-what-the-checks-do-not-find.md)
   - [ADR-0049: The validation record outside a job: who produced it, and by whose gates](adr/0049-the-validation-record-outside-a-job.md)
   - [ADR-0050: Room for isolated evaluation: what the formats and the words mean until it exists](adr/0050-room-for-isolated-evaluation.md)
+  - [ADR-0051: An evaluation that was ended: what stays possible, what the run says, and what holds the claim](adr/0051-an-evaluation-that-was-ended.md)
   - [Template](adr/template.md)
 
 # Project

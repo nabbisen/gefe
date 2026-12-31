@@ -4,6 +4,7 @@
 - **Date:** 2026-12-31
 - **Decision owner:** Architect. Three points of it touch what the owner decided on isolated evaluation, and are listed under "Open points" for the owner
 - **Answers:** Q-46
+- **Superseded in part by:** [ADR-0051](0051-an-evaluation-that-was-ended.md), the owner's decision on the three open points: in rule 2, "for good" and "no later design" give way to four conditions under which a later design may come; rules 3 and 4 hold with additions; rule 6 names one place more; and the meaning of `stopped` is worded anew
 - **Requirements:** EVL-06, JOB-08, ART-10, REP-09, SAF-21
 - **Related:** [ADR-0005](0005-engine-control.md), [ADR-0008](0008-faults-and-errors.md), [ADR-0015](0015-parallel-evaluation.md), [ADR-0017](0017-artifacts-and-persistence.md), [ADR-0021](0021-trust-boundaries.md), [ADR-0023](0023-policy.md), [ADR-0026](0026-audit-integrity.md), [ADR-0037](0037-evaluator-checks-and-isolation.md); [Core Model](../design/core-model.md#how-a-run-ends); [Execution](../design/execution.md#a-result)
 
