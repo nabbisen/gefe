@@ -14,6 +14,7 @@
 //! | `pinned` | Each pinned run against its file under `pinned/` |
 //! | `determinism` | A run gives the same however it is driven |
 //! | `fresh_pass` | The marker of the pass with fresh seeds |
+//! | `trial` | Trials of the design of the drivers, which are no code of gefe |
 //!
 //! The example `step`, under `examples/`, drives a search by hand. The program
 //! `stress`, under `src/bin/`, is the stress runs of the ceilings.
@@ -32,5 +33,7 @@ mod known_optima;
 mod pinned;
 #[cfg(test)]
 mod problems;
+#[cfg(test)]
+mod trial;
 #[cfg(test)]
 mod written;

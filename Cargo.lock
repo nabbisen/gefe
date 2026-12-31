@@ -108,6 +108,7 @@ dependencies = [
  "gefe-core",
  "gefe-engine",
  "gefe-ga",
+ "gefe-math",
 ]
 
 [[package]]

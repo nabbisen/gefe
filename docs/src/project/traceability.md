@@ -177,7 +177,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | EVL-08 | Common metrics | A5§3, B4, B11 | S4 | [0031](../adr/0031-milestones.md) | Q-14 | M5 | DET | — |
 | EVL-09 | Bounded by construction | S0 §6 | S2 | [0010](../adr/0010-expression-language.md), [0022](../adr/0022-limits.md) | Q-13, Q-25 | M4 | PBT | — |
 | EVL-10 | Stated answers | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md), [0048](../adr/0048-what-the-checks-do-not-find.md) | D-08 | M2 | DET | — |
-| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md), [0048](../adr/0048-what-the-checks-do-not-find.md) | D-08, Q-47 | M2 | DET, PBT | — |
+| EVL-11 | Asked twice | — | S4 | [0037](../adr/0037-evaluator-checks-and-isolation.md), [0047](../adr/0047-the-check-sample.md), [0048](../adr/0048-what-the-checks-do-not-find.md) | D-08, Q-47 | M2 | DET, PBT | 1 |
 
 ### SR: Symbolic regression
 
@@ -233,7 +233,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | REP-03 | Explicit generator | B5, C1.3 | S2 | [0006](../adr/0006-random-numbers.md), [0043](../adr/0043-root-keys-and-purposes.md), [0047](../adr/0047-the-check-sample.md) | Q-03 | M1 | STA, INS | 12 |
 | REP-04 | No ambient generator | C1.3, C1.5 (RSK-05), C3.3 | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | M1 | STA | 2 |
 | REP-05 | Seed always known | A3§3, A4§1, A5§1 | S2 | [0019](../adr/0019-entry-points-and-jobs.md) | Q-21 | M3 | DET | — |
-| REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET | — |
+| REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET | 1 |
 | REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0049](../adr/0049-the-validation-record-outside-a-job.md) | Q-18 | M3 | DET | — |
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
 | REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md), [0050](../adr/0050-room-for-isolated-evaluation.md) | D-03 | M1+ | DOC, DET | 8 |
@@ -406,7 +406,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | SAF-22 | No panic from input | — | S3 | [0029](../adr/0029-code-policies.md), [0045](../adr/0045-first-parent-of-a-variation.md) | Q-32 | M1+ | PBT, FUZ | 27 |
 | SAF-23 | Escaped output | — | S3 | [0029](../adr/0029-code-policies.md) | Q-18 | M3+ | PBT | — |
 | SAF-24 | Bounded parsers | — | S3 | [0020](../adr/0020-data-input.md), [0022](../adr/0022-limits.md) | Q-23 | M3+ | PBT, FUZ | — |
-| SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | — |
+| SAF-25 | Panic in supplied code | — | S3 | [0021](../adr/0021-trust-boundaries.md) | D-08, Q-24 | M2 | DET, STR | 3 |
 | SAF-26 | Checked sizes | — | S3 | [0029](../adr/0029-code-policies.md) | Q-32 | M1+ | STA, PBT | 8 |
 | SAF-27 | Evidence is a job directory | — | S3 | [0021](../adr/0021-trust-boundaries.md), [0025](../adr/0025-review-model.md) | Q-24, Q-28 | M9+ | PBT, DET | — |
 | SAF-28 | Exit status fails closed | — | S3 | [0029](../adr/0029-code-policies.md) | Q-21, Q-32 | M3+ | SMK, DET | — |

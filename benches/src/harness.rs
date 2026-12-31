@@ -111,15 +111,39 @@ pub fn measure<E>(
     })
 }
 
-/// How long one call of `work` took, in nanoseconds, and what it returned.
+/// A watch on the monotonic clock, for a workload that looks at the clock
+/// while it is at work, as a driver does before each evaluation.
+#[derive(Debug, Clone, Copy)]
+pub struct Watch(Instant);
+
+impl Watch {
+    /// A watch that starts now.
+    #[must_use]
+    pub fn start() -> Watch {
+        Watch(now())
+    }
+
+    /// The nanoseconds since the watch started. Each call reads the clock.
+    #[must_use]
+    pub fn nanoseconds(&self) -> u128 {
+        now().duration_since(self.0).as_nanos()
+    }
+}
+
+/// The monotonic clock.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place of the benchmarks that reads the monotonic clock (RFC 001, \"The workspace\")"
 )]
+fn now() -> Instant {
+    Instant::now()
+}
+
+/// How long one call of `work` took, in nanoseconds, and what it returned.
 fn timed<T>(work: &mut impl FnMut() -> T) -> (u128, T) {
-    let start = Instant::now();
+    let watch = Watch::start();
     let done = work();
-    (start.elapsed().as_nanos(), done)
+    (watch.nanoseconds(), done)
 }
 
 /// Writes the measurements of one benchmark: a table, and then one line of
