@@ -41,7 +41,7 @@ None.
 
 | ID | Title | Milestone | Handoff |
 |----|-------|-----------|---------|
-| 002 | [Library](accepted/002-library.md) | M2 | [`handoffs/002-library/`](handoffs/002-library/README.md). Accepted on 2026-12-30: the owner decided the five points that were the owner's, and the development team read it twice and confirmed that nothing stops a unit. In work since 2026-12-31, on the owner's word. Unit 01 of twelve is approved since 2026-12-31 |
+| 002 | [Library](accepted/002-library.md) | M2 | [`handoffs/002-library/`](handoffs/002-library/README.md). Accepted on 2026-12-30: the owner decided the five points that were the owner's, and the development team read it twice and confirmed that nothing stops a unit. In work since 2026-12-31, on the owner's word. Units 01 and 02 of twelve are approved, the second since 2027-01-01 |
 
 ### Implemented
 
