@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::format;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::string::String;
@@ -12,7 +12,7 @@ use crate::generators::{at_least, count, evaluation, objectives, ties};
 use crate::property_config::check;
 use crate::{
     BatchCounts, Direction, Evaluate, Evaluation, Fault, Fitness, GenerationReport, Id, Individual,
-    MAX_OBJECTIVES, Objective, Objectives, ProtocolError, Ranking, Ties,
+    MAX_OBJECTIVES, Objective, Objectives, ProtocolError, Ranking, Seed, Ties,
 };
 
 // ---------------------------------------------------------------------------
@@ -81,6 +81,11 @@ impl Search for Small {
 
     fn objectives(&self) -> &Objectives {
         &self.objectives
+    }
+
+    fn seed(&self) -> Seed {
+        // It draws nothing, and every search has a seed.
+        Seed(0)
     }
 
     fn ask(&mut self) -> &[u64] {
@@ -370,6 +375,51 @@ fn step_refuses_another_name_or_direction_with_the_index_of_the_first() {
     let evaluator = Listed::new(&objectives_of(&ours), &[fit(&[1.0, 2.0, 3.0])]);
     assert!(step(&mut search, &evaluator).is_ok());
     assert_eq!(search.asked, 1);
+}
+
+/// An evaluator that names a fault in front for every third candidate, and
+/// records its calls.
+struct Thirds {
+    seen: RefCell<Vec<u64>>,
+    asked_in_front: Cell<u32>,
+}
+
+impl Evaluate<u64> for Thirds {
+    fn objectives(&self) -> Objectives {
+        objectives_of(&[("error", MIN)])
+    }
+
+    fn evaluate(&self, candidate: &u64) -> Evaluation {
+        self.seen.borrow_mut().push(*candidate);
+        if candidate.is_multiple_of(3) {
+            Err(Fault::Limit)
+        } else {
+            fit(&[1.0])
+        }
+    }
+
+    fn fault_in_front(&self, candidate: &u64) -> Option<Fault> {
+        self.asked_in_front.set(self.asked_in_front.get() + 1);
+        candidate.is_multiple_of(3).then_some(Fault::Limit)
+    }
+}
+
+// trace: EVL-11
+#[test]
+fn step_calls_evaluate_for_every_candidate_whatever_is_named_in_front() {
+    let (mut search, _) = one_objective();
+    let evaluator = Thirds {
+        seen: RefCell::new(Vec::new()),
+        asked_in_front: Cell::new(0),
+    };
+    for _ in 0..2 {
+        let report = step(&mut search, &evaluator).unwrap();
+        // The candidate with the fault in front has its fault from `evaluate`.
+        assert_eq!(report.batch().faults().get(Fault::Limit), 1);
+    }
+    assert_eq!(*evaluator.seen.borrow(), [0, 1, 2, 3, 4, 5]);
+    // And `step` asks no fault in front.
+    assert_eq!(evaluator.asked_in_front.get(), 0);
 }
 
 /// An evaluator that panics at one candidate.

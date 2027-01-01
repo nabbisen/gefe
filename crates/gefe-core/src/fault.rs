@@ -57,14 +57,16 @@ impl Fault {
     }
 }
 
-/// How many candidates of one batch had each kind of fault.
+/// How many candidates had each kind of fault.
 ///
-/// A report of a generation holds these counts, so that failing candidates
-/// are seen: a search in which most candidates are undefined shows it in its
-/// first report.
+/// A report of a generation holds these counts of its batch, so that failing
+/// candidates are seen: a search in which most candidates are undefined shows
+/// it in its first report.
 ///
-/// The counts are made by the check of a batch,
-/// [`BatchCounts::check`](crate::BatchCounts::check), and by nothing else.
+/// A value is the counts of one batch, which the check of a batch makes,
+/// [`BatchCounts::check`](crate::BatchCounts::check), or the sum of several,
+/// which [`checked_add`](FaultCounts::checked_add) makes.
+/// [`zero`](FaultCounts::zero) is where a sum starts.
 ///
 /// # Examples
 ///
@@ -89,8 +91,9 @@ pub struct FaultCounts {
     // until it has its count here, in `get` and in `iter`.
     //
     // The counts are those of the candidates of one batch, each counted
-    // once. Their sum is at most the size of that batch, so it does not
-    // overflow. What makes these counts keeps that.
+    // once, or the sum of several such values. Their total fits in 64 bits: a
+    // batch is a slice, and `checked_add` refuses a sum whose total would not
+    // fit. What makes these counts keeps that.
     mapping: u64,
     undefined: u64,
     budget: u64,
@@ -99,8 +102,21 @@ pub struct FaultCounts {
 }
 
 impl FaultCounts {
-    /// The counts of a batch in which no candidate has a fault yet.
-    pub(crate) fn none() -> FaultCounts {
+    /// Every kind at zero: the counts of no candidate, and where a sum of
+    /// counts starts.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use gefe_core::{Fault, FaultCounts};
+    ///
+    /// let zero = FaultCounts::zero();
+    /// assert_eq!(zero.total(), 0);
+    /// assert_eq!(zero.get(Fault::Budget), 0);
+    /// assert_eq!(zero.checked_add(&zero), Some(FaultCounts::zero()));
+    /// ```
+    #[must_use]
+    pub fn zero() -> FaultCounts {
         FaultCounts {
             mapping: 0,
             undefined: 0,
@@ -122,6 +138,66 @@ impl FaultCounts {
             Fault::Limit => self.limit += 1,
             Fault::Infeasible => self.infeasible += 1,
         }
+    }
+
+    /// The counts of both: for each kind, the count of `self` and that of
+    /// `other`, added.
+    ///
+    /// `None` where the [total](FaultCounts::total) of the result would pass
+    /// 18,446,744,073,709,551,615, the largest number of 64 bits: also where
+    /// each kind by itself would fit. So the total of every sum that is given
+    /// fits. Neither value is changed.
+    ///
+    /// A report has the counts of its own batch, and no running total of
+    /// them. Whoever wants the faults of a run adds the counts of every
+    /// report.
+    ///
+    /// # Examples
+    ///
+    /// The faults of the first two generations of a search:
+    ///
+    /// ```
+    /// use gefe_core::{BatchCounts, Fault, FaultCounts, Fitness, GenerationReport, Id};
+    /// use gefe_core::{Individual, Objective, Objectives, Ranking, Ties};
+    ///
+    /// let objectives = Objectives::single(Objective::minimize("error")?);
+    ///
+    /// // Generation 0: one candidate of two has a fault.
+    /// let evaluations = [Fitness::new(&[3.0]), Err(Fault::Budget)];
+    /// let batch = BatchCounts::check(&objectives, &["a", "b"], &evaluations)?;
+    /// let best = Individual::new(Id::new(0), 0, &[], "a", Fitness::new(&[3.0]));
+    /// let population = Ranking::sort(&objectives, Ties::Older, vec![best]);
+    /// let first = GenerationReport::first(batch, &population, population.first(), 2)?;
+    ///
+    /// // Generation 1: both of its candidates have one.
+    /// let evaluations = [Err(Fault::Budget), Err(Fault::Mapping)];
+    /// let batch = BatchCounts::check(&objectives, &["c", "d"], &evaluations)?;
+    /// let second = first.next(batch, &population, population.first(), 0)?;
+    ///
+    /// let mut faults = FaultCounts::zero();
+    /// for report in [&first, &second] {
+    ///     faults = faults
+    ///         .checked_add(report.batch().faults())
+    ///         .ok_or("more faults than 64 bits can count")?;
+    /// }
+    /// assert_eq!(faults.get(Fault::Budget), 2);
+    /// assert_eq!(faults.get(Fault::Mapping), 1);
+    /// assert_eq!(faults.total(), 3);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn checked_add(&self, other: &FaultCounts) -> Option<FaultCounts> {
+        let sum = FaultCounts {
+            mapping: self.mapping.checked_add(other.mapping)?,
+            undefined: self.undefined.checked_add(other.undefined)?,
+            budget: self.budget.checked_add(other.budget)?,
+            limit: self.limit.checked_add(other.limit)?,
+            infeasible: self.infeasible.checked_add(other.infeasible)?,
+        };
+        // The kinds fit, and their total has to fit too.
+        sum.iter()
+            .try_fold(0_u64, |total, (_, count)| total.checked_add(count))?;
+        Some(sum)
     }
 
     /// The number of candidates with the fault `fault`.

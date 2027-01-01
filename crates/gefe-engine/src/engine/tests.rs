@@ -845,6 +845,36 @@ fn refused(population: usize, scheme: Scheme, parents: usize) -> Option<ConfigEr
     plain
 }
 
+// trace: REP-03
+#[test]
+fn an_engine_returns_the_seed_that_it_was_built_with() {
+    for seed in [0, 7, u64::MAX] {
+        let mut settings = plain(4, GENERATIONAL);
+        settings.seed = seed;
+        // With a collector: before the first batch, with a batch pending, and
+        // after each of several generations.
+        let mut engine = settings.engine();
+        assert_eq!(engine.seed(), Seed(seed));
+        assert!(!engine.ask().is_empty());
+        assert_eq!(engine.seed(), Seed(seed));
+        for _ in 0..3 {
+            step(&mut engine, &Evaluator(&settings)).unwrap();
+            assert_eq!(engine.seed(), Seed(seed));
+        }
+        // And without a collector.
+        let without = Engine::new(
+            settings.config(),
+            settings.objectives(),
+            Seed(seed),
+            Fresh { len: settings.len },
+            settings.tournament(),
+            settings.variation(),
+        )
+        .unwrap();
+        assert_eq!(without.seed(), Seed(seed));
+    }
+}
+
 // trace: ENG-15 SAF-26
 #[test]
 fn an_engine_is_refused_for_each_setting_of_the_table_with_the_field() {

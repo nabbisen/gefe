@@ -148,7 +148,7 @@ impl BatchCounts {
         let directions = Directions::of(objectives);
         let width = directions.count();
         let mut valid = 0_u64;
-        let mut faults = FaultCounts::none();
+        let mut faults = FaultCounts::zero();
         let mut best: Option<&Fitness> = None;
         for (index, evaluation) in evaluations.iter().enumerate() {
             match evaluation {

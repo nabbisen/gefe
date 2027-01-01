@@ -4,7 +4,7 @@ use std::vec::Vec;
 
 use gefe_core::{
     BatchCounts, ConfigError, Direction, Evaluation, Fitness, GenerationReport, Id, Individual,
-    Objective, Objectives, ProtocolError, Ranking, Search, StopReason, Ties,
+    Objective, Objectives, ProtocolError, Ranking, Search, Seed, StopReason, Ties,
 };
 
 use super::{Limits, Seen};
@@ -80,6 +80,11 @@ impl Search for Asks {
 
     fn objectives(&self) -> &Objectives {
         &self.objectives
+    }
+
+    fn seed(&self) -> Seed {
+        // It draws nothing, and every search has a seed.
+        Seed(0)
     }
 
     fn ask(&mut self) -> &[u8] {

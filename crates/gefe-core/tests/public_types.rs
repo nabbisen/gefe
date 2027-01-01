@@ -429,6 +429,7 @@ fn a_purpose_as_a_number_is_its_label() {
     assert_eq!(Purpose::Caller as u64, 4);
     assert_eq!(Purpose::DomainPoints as u64, 5);
     assert_eq!(Purpose::TestVectors as u64, 6);
+    assert_eq!(Purpose::CheckSample as u64, 7);
 }
 
 /// What a search of a caller's own does with the vocabulary, from another

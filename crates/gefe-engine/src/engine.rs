@@ -167,6 +167,8 @@ pub struct Engine<G, I, S, V, C = ()> {
     ties: Ties,
     sizes: Sizes,
     objectives: Objectives,
+    /// The seed that the engine was built with.
+    seed: Seed,
     root: RootKey,
     init: I,
     select: S,
@@ -321,6 +323,7 @@ where
             sizes,
             population: Ranking::empty(&objectives),
             objectives,
+            seed,
             root: RootKey::from_seed(seed),
             init,
             select,
@@ -424,6 +427,10 @@ where
 
     fn objectives(&self) -> &Objectives {
         &self.objectives
+    }
+
+    fn seed(&self) -> Seed {
+        self.seed
     }
 
     fn ask(&mut self) -> &[G] {

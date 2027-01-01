@@ -36,14 +36,15 @@ fn stream_of(seed: u64) -> Rng {
         .stream()
 }
 
-/// The six purposes with their labels, as the design numbers them.
-const PURPOSES: [(Purpose, u64); 6] = [
+/// The seven purposes with their labels, as the design numbers them.
+const PURPOSES: [(Purpose, u64); 7] = [
     (Purpose::Initialization, 1),
     (Purpose::Variation, 2),
     (Purpose::DataSplit, 3),
     (Purpose::Caller, 4),
     (Purpose::DomainPoints, 5),
     (Purpose::TestVectors, 6),
+    (Purpose::CheckSample, 7),
 ];
 
 /// The words of a seed as a key: its low half, its high half, and zeros.

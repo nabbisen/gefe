@@ -131,6 +131,20 @@ pub trait Mapping<G: ?Sized> {
 
 /// Evaluates a candidate, and states what is optimized.
 ///
+/// **An evaluator that stands in front of another passes
+/// [`fault_in_front`](Evaluate::fault_in_front) on:** one that holds another
+/// evaluator, and answers some candidates by itself or hands them on, as a
+/// wrapper does that counts calls. Where one does not, it is taken to reach
+/// the evaluator behind for every candidate. The sample that a driver
+/// evaluates a second time can then fall on a candidate for which the
+/// evaluator behind is not reached, so that check sees less than it says. No
+/// report changes by it, of an outcome only the count of check evaluations
+/// can, and no error is raised that would not be one.
+///
+/// The method has a provided form, which returns `None`, because an evaluator
+/// that stands in front of no other, which is nearly every one, then writes
+/// nothing.
+///
 /// The common evaluator is a function that returns one number, made into an
 /// evaluator by [`minimize`] or [`maximize`]. No evaluator exists without a
 /// direction.
@@ -183,6 +197,35 @@ pub trait Evaluate<T: ?Sized> {
     /// The fitness of `candidate`, with one value for each objective, or the
     /// fault for which it has none.
     fn evaluate(&self, candidate: &T) -> Evaluation;
+
+    /// The fault that this evaluator gives `candidate` by itself, without
+    /// reaching the evaluator that it stands in front of.
+    ///
+    /// **It is no early exit, and no way to save an evaluation:** whoever
+    /// drives a search calls [`evaluate`](Evaluate::evaluate) for every
+    /// candidate, whatever this method returns.
+    ///
+    /// | Result | Meaning |
+    /// |---|---|
+    /// | `Some(fault)` | `evaluate` returns this fault for the candidate, and the evaluator behind is not reached |
+    /// | `None` | The evaluator behind is reached, or there is none behind |
+    ///
+    /// **It is deterministic,** like `evaluate`: the same candidate gives the
+    /// same result every time.
+    ///
+    /// **Whatever holds an evaluator passes the call on,** also a wrapper of a
+    /// caller's own: for a candidate that it hands on, it returns what the
+    /// evaluator behind returns. [`Mapped`], a reference and a box do.
+    ///
+    /// An evaluator that stands in front of no other leaves the method as it
+    /// is provided. That it refuses a candidate by a constraint of its own,
+    /// or meets a value that is not a finite number, changes nothing: it was
+    /// reached, and its fault is its answer.
+    fn fault_in_front(&self, candidate: &T) -> Option<Fault> {
+        // The provided form reads no candidate.
+        let _ = candidate;
+        None
+    }
 }
 
 /// Chooses a parent from a ranking.
@@ -338,6 +381,10 @@ impl<C: ?Sized, T: Evaluate<C> + ?Sized> Evaluate<C> for &T {
     fn evaluate(&self, candidate: &C) -> Evaluation {
         (**self).evaluate(candidate)
     }
+
+    fn fault_in_front(&self, candidate: &C) -> Option<Fault> {
+        (**self).fault_in_front(candidate)
+    }
 }
 
 impl<T: Select + ?Sized> Select for &T {
@@ -399,6 +446,10 @@ impl<C: ?Sized, T: Evaluate<C> + ?Sized> Evaluate<C> for Box<T> {
 
     fn evaluate(&self, candidate: &C) -> Evaluation {
         (**self).evaluate(candidate)
+    }
+
+    fn fault_in_front(&self, candidate: &C) -> Option<Fault> {
+        (**self).fault_in_front(candidate)
     }
 }
 
@@ -518,6 +569,11 @@ impl<F> fmt::Debug for OneObjective<F> {
 /// fails, its fault is the evaluation of the candidate, and the evaluator
 /// is not called. The objectives are those of the evaluator.
 ///
+/// It stands in front of its evaluator:
+/// [`fault_in_front`](Evaluate::fault_in_front) is the fault of the mapping,
+/// and for a genotype with a phenotype what the evaluator returns for that
+/// phenotype. The mapping is run by each of the two methods.
+///
 /// Both parts are public fields: the type has nothing to check.
 ///
 /// # Examples
@@ -545,6 +601,11 @@ impl<F> fmt::Debug for OneObjective<F> {
 /// };
 /// assert_eq!(evaluator.evaluate(&[true, false, true]).unwrap().values(), [5.0]);
 /// assert_eq!(evaluator.evaluate(&[]), Err(Fault::Mapping));
+///
+/// // The mapping has no phenotype for an empty genotype, so the evaluator of
+/// // numbers is not reached for it.
+/// assert_eq!(evaluator.fault_in_front(&[]), Some(Fault::Mapping));
+/// assert_eq!(evaluator.fault_in_front(&[true]), None);
 /// ```
 #[derive(Debug, Clone)]
 pub struct Mapped<M, E> {
@@ -561,5 +622,12 @@ impl<G: ?Sized, M: Mapping<G>, E: Evaluate<M::Phenotype>> Evaluate<G> for Mapped
 
     fn evaluate(&self, genotype: &G) -> Evaluation {
         self.evaluator.evaluate(&self.mapping.phenotype(genotype)?)
+    }
+
+    fn fault_in_front(&self, genotype: &G) -> Option<Fault> {
+        match self.mapping.phenotype(genotype) {
+            Ok(phenotype) => self.evaluator.fault_in_front(&phenotype),
+            Err(fault) => Some(fault),
+        }
     }
 }
