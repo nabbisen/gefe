@@ -216,7 +216,7 @@ python3 tools/heavy.py --timing -- COMMAND ARGUMENT
 |---|---|
 | The dependency rules | Every edge between two packages of the workspace is one that [ADR-0002](../adr/0002-workspace-layout.md) allows: normal, build and development dependencies alike. A crate from outside is one that was admitted, for the use that was admitted |
 | The manifests | Exact versions and paths between gefe's crates; no default features of a dependency; no build script; no procedural macro; no Cargo feature; every package inherits the lints of the workspace and is not published |
-| The built tree | Each crate of the core layer is built, outside tests, with packages of the workspace only. The reference of the math functions, `libm`, is built without any feature: a tree in which another crate asks for one is refused |
+| The built tree | Each crate of the core layer, and `gefe`, is built, outside tests, with packages of the workspace only. The reference of the math functions, `libm`, is built without any feature: a tree in which another crate asks for one is refused |
 | The lock file | It is committed, it agrees with the manifests, and reading the workspace does not change it |
 | The workflows | Actions of the host, pinned to a commit; a token that only reads; a runner named by its version; no version of a toolchain or tool; no step that checks something without `tools/gate.py`; no step that may fail without failing the run. The check holds lists of what a workflow may hold, and refuses everything else: see below |
 | The pinned files | A commit that adds, changes or removes a file under `joint-tests/pinned/` adds a line to the changelog that names the file, with its folder where it has one. A file that moves is named under both names. A line that the changelog held before is no line that was added. A merge is one change against its first parent. What a machine has set for colours, renames, signatures or a program that compares changes nothing of what the check finds. It reads the history as it is stored, refuses a copy in which a file gives a commit other parents, and does not ask the summary of the history that git keeps in a file |
@@ -304,7 +304,7 @@ fn the_root_of_a_square_is_the_number() {
 
 ## Dependencies of development
 
-The four crates have no dependency at run time. A crate that tests use is admitted by a record ([ADR-0018](../adr/0018-dependencies-and-features.md), [ADR-0030](../adr/0030-supply-chain.md)), taken without its default features, and entered here by the unit that adds it: its exact version, the features that are switched on with the reason for each, and the tree of packages that it brings.
+The four crates of the core layer and `gefe` have no dependency at run time from outside the workspace. A crate that tests use is admitted by a record ([ADR-0018](../adr/0018-dependencies-and-features.md), [ADR-0030](../adr/0030-supply-chain.md)), taken without its default features, and entered here by the unit that adds it: its exact version, the features that are switched on with the reason for each, and the tree of packages that it brings.
 
 | Crate | Version | Features | Packages that it brings | Used by |
 |---|---|---|---|---|

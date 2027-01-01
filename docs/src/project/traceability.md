@@ -95,7 +95,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | ARC-08 | Additive features | C1.2, C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M3 | STA | — |
 | ARC-09 | Only needed dependencies | A7§3 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07, Q-20 | M3+ | STA | — |
 | ARC-10 | Independent representations | C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0012](../adr/0012-linear-grammar-graph-gp.md) | Q-07 | M5 | STA | — |
-| ARC-11 | Facade crate | C1.2, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M2 | INS | — |
+| ARC-11 | Facade crate | C1.2, C3.1 | S2 | [0002](../adr/0002-workspace-layout.md), [0018](../adr/0018-dependencies-and-features.md) | Q-07 | M2 | INS | 2 |
 
 ### ENG: Evolutionary engine
 
@@ -446,7 +446,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | QLT-01 | Performance targets | T0, T4, T6 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | — | BEN | — |
 | QLT-02 | Low overhead | C2.4 (NFR-PERF-01), C3.3 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M1+ | BEN | — |
 | QLT-03 | Measured claims | S0 §6 | S4 | [0032](../adr/0032-measurement-and-allowances.md) | Q-35 | M1+ | BEN | — |
-| QLT-04 | Minimal dependencies | T0 | S2 | [0018](../adr/0018-dependencies-and-features.md), [0042](../adr/0042-reference-of-the-generator.md) | Q-20 | M1+ | STA | 8 |
+| QLT-04 | Minimal dependencies | T0 | S2 | [0018](../adr/0018-dependencies-and-features.md), [0042](../adr/0042-reference-of-the-generator.md) | Q-20 | M1+ | STA | 10 |
 | QLT-05 | Pure Rust | A4§2, B12 | S2 | [0009](../adr/0009-numerics.md), [0018](../adr/0018-dependencies-and-features.md) | Q-20 | M1+ | STA | — |
 | QLT-06 | Named dependencies | B3, B4, B6, B7, B8, C1.3 | S2 | [0018](../adr/0018-dependencies-and-features.md) | Q-20 | — | — | — |
 | QLT-07 | No default features | C1.3, C1.5 (RSK-03) | S2 | [0018](../adr/0018-dependencies-and-features.md), [0030](../adr/0030-supply-chain.md) | Q-20 | M1+ | STA | 2 |

@@ -33,8 +33,9 @@ class BuiltTree(unittest.TestCase):
             root = fixtures.write(inside, packages)
             fixtures.lock(root)
             problems = built_tree.problems(root)
-        # Every crate of the core layer is built with the math crate, and so with what it brings.
-        self.assertEqual(len(problems), 4, problems)
+        # Every crate of the core layer is built with the math crate, and so is the library: each is
+        # built with what that crate brings.
+        self.assertEqual(len(problems), 5, problems)
         for problem in problems:
             self.assertIn("outside v1.0.0", problem)
             self.assertIn("no package of the workspace", problem)
@@ -110,6 +111,35 @@ class BuiltTree(unittest.TestCase):
             root = fixtures.write(folder, fixtures.base())
             with self.assertRaises(workspace.CheckError):
                 built_tree.problems(root)
+
+
+# trace: TH-32 QLT-04 ARC-11
+class BuiltTreeOfTheLibrary(unittest.TestCase):
+    def problems_where(self, section):
+        """The problems of a workspace in which the library alone names a package from outside, in `section`."""
+        with tempfile.TemporaryDirectory() as folder:
+            outside = pathlib.Path(folder) / "outside"
+            (outside / "src").mkdir(parents=True)
+            (outside / "Cargo.toml").write_text(
+                '[package]\nname = "outside"\nversion = "1.0.0"\nedition = "2024"\n', encoding="utf-8")
+            (outside / "src" / "lib.rs").write_text("", encoding="utf-8")
+            packages = fixtures.base()
+            packages["gefe"][section] = packages["gefe"].get(section, []) + [
+                'outside = { path = "../../../outside", version = "=1.0.0" }']
+            inside = pathlib.Path(folder) / "inside"
+            inside.mkdir()
+            root = fixtures.write(inside, packages)
+            fixtures.lock(root)
+            return built_tree.problems(root)
+
+    def test_a_library_that_is_built_with_a_package_from_outside_is_refused(self):
+        problems = self.problems_where("dependencies")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertTrue(problems[0].startswith("gefe: is built with outside v1.0.0"), problems[0])
+        self.assertIn("no package of the workspace", problems[0])
+
+    def test_what_only_the_tests_of_the_library_use_is_not_in_its_built_tree(self):
+        self.assertEqual(self.problems_where("dev-dependencies"), [])
 
 
 if __name__ == "__main__":

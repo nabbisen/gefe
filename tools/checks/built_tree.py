@@ -1,6 +1,7 @@
-"""The built tree: what each crate of the core layer is built with, outside tests.
+"""The built tree: what each crate of the core layer and of the run layer is built with, outside tests.
 
-It is packages of the workspace only (ADR-0002, rule 1; ADR-0030).
+It is packages of the workspace only (ADR-0002, rule 1; ADR-0018; ADR-0030).
+The crates are those of the two tables of the dependency rules.
 
 And what a reference of the tests is built with: no feature. The reference of
 the math functions has a feature that lets it use a routine of the processor.
@@ -14,7 +15,7 @@ Standard library only.
 """
 import json
 
-from dependency_rules import CORE_LAYER
+from dependency_rules import CORE_LAYER, RUN_LAYER
 from workspace import cargo, load
 
 # The references that are built without any feature.
@@ -43,7 +44,7 @@ def with_features(metadata):
 def problems(root):
     packages, _ = load(root)
     found = []
-    for name in sorted(CORE_LAYER):
+    for name in sorted({**CORE_LAYER, **RUN_LAYER}):
         if name not in packages:
             # The check of the dependency rules reports a crate that is missing.
             continue
