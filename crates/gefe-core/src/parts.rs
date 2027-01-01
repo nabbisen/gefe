@@ -132,14 +132,15 @@ pub trait Mapping<G: ?Sized> {
 /// Evaluates a candidate, and states what is optimized.
 ///
 /// **An evaluator that stands in front of another passes
-/// [`fault_in_front`](Evaluate::fault_in_front) on:** one that holds another
-/// evaluator, and answers some candidates by itself or hands them on, as a
-/// wrapper does that counts calls. Where one does not, it is taken to reach
-/// the evaluator behind for every candidate. The sample that a driver
-/// evaluates a second time can then fall on a candidate for which the
-/// evaluator behind is not reached, so that check sees less than it says. No
-/// report changes by it, of an outcome only the count of check evaluations
-/// can, and no error is raised that would not be one.
+/// [`fault_in_front`](Evaluate::fault_in_front) on.** It stands in front
+/// where it holds another evaluator and hands candidates on to it: whether it
+/// answers some by itself, as [`Mapped`] does, or none, as a wrapper that
+/// counts calls does. Where such an evaluator does not pass the call on, it
+/// is taken to reach the evaluator behind for every candidate. The sample
+/// that a driver evaluates a second time can then fall on a candidate for
+/// which the evaluator behind is not reached, so that check sees less than it
+/// says. No report changes by it, of an outcome only the count of check
+/// evaluations can, and no error is raised that would not be one.
 ///
 /// The method has a provided form, which returns `None`, because an evaluator
 /// that stands in front of no other, which is nearly every one, then writes
