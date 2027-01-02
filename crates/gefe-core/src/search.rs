@@ -47,12 +47,11 @@ mod tests;
 ///    [`SearchEnded`](crate::StopReason::SearchEnded), or with
 ///    [`TargetReached`](crate::StopReason::TargetReached) where the target
 ///    was reached in that generation.
-/// 5. **A search has its objectives and its seed from the start,** and
-///    neither changes. An evaluator states its objectives too. The safe way
-///    to build a search is from the objectives that its evaluator states.
-///    [`step`], and every driver of gefe, compares the two before anything is
-///    evaluated, and refuses a difference. [`seed`](Search::seed) returns the
-///    seed that the search was built with.
+/// 5. **A search has its objectives from the start,** and they do not
+///    change. An evaluator states its own. The safe way to build a search is
+///    from the objectives that its evaluator states. [`step`], and every
+///    driver of gefe, compares the two before anything is evaluated, and
+///    refuses a difference.
 /// 6. **The evaluator is called once for each candidate** of a batch by
 ///    [`step`]. Drivers of gefe can call it more often, to check it, and
 ///    say so.
@@ -69,6 +68,11 @@ mod tests;
 ///    meets a failed check there returns an empty batch, and its next `tell`
 ///    returns the error. From then on the search is broken: `ask` returns an
 ///    empty batch, and every `tell` returns the same error.
+/// 9. **A search names the seed that it was built with,** and the same one
+///    for as long as it lives: [`seed`](Search::seed) returns it. Every
+///    search has one, also a search that draws nothing. A driver of gefe
+///    draws from it what it draws for a run, and takes no seed from its
+///    caller.
 ///
 /// So an empty batch means that the search asks for nothing more: it has
 /// completed its last generation, or it is broken. Its `tell` says which.
