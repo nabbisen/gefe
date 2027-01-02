@@ -51,10 +51,10 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | PRN-09 | Critical evaluation | T0 | — | — | — | — | INS | — |
 | PRN-10 | General purpose | T0, TP | — | [0014](../adr/0014-symbolic-regression.md) | — | — | INS | — |
 | PRN-11 | Lightweight core | T2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | M1 | STA, INS | — |
-| PRN-12 | No over-engineering | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
+| PRN-12 | No over-engineering | T4 | S4 | [0031](../adr/0031-milestones.md), [0052](../adr/0052-the-schedule-past-the-viewer.md) | Q-34 | — | INS | — |
 | PRN-13 | Simple structure | RULES-G | — | [0002](../adr/0002-workspace-layout.md) | — | — | INS | — |
 | PRN-14 | Quality attributes | T0 | — | — | — | — | INS | — |
-| PRN-15 | Order of safety work | A3§4 | S3 | [0021](../adr/0021-trust-boundaries.md), [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
+| PRN-15 | Order of safety work | A3§4 | S3 | [0021](../adr/0021-trust-boundaries.md), [0031](../adr/0031-milestones.md), [0052](../adr/0052-the-schedule-past-the-viewer.md) | Q-34 | — | INS | — |
 | PRN-16 | Data is the boundary | A8§2, A8§4 | S2 | [0002](../adr/0002-workspace-layout.md), [0017](../adr/0017-artifacts-and-persistence.md) | Q-18 | — | INS | — |
 | PRN-17 | Start small, split later | A2§6, C1.2 | S2 | [0002](../adr/0002-workspace-layout.md) | Q-07 | — | INS | — |
 
@@ -69,12 +69,12 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | CON-05 | Language of documents | RULES-G | — | — | — | — | DOC | — |
 | CON-06 | Documentation layout | RULES-G | — | — | — | — | DOC | — |
 | CON-07 | Planning records | RULES-G, RFC-000 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md) | — | — | INS | — |
-| CON-08 | Release tags | RULES-R, ROLES | — | [0034](../adr/0034-releases-and-distribution.md) | — | — | INS | — |
-| CON-09 | No irreversible external action | T0, TP | — | [0034](../adr/0034-releases-and-distribution.md) | — | — | INS | — |
+| CON-08 | Release tags | RULES-R, ROLES | — | [0034](../adr/0034-releases-and-distribution.md), [0052](../adr/0052-the-schedule-past-the-viewer.md) | — | — | INS | — |
+| CON-09 | No irreversible external action | T0, TP | — | [0034](../adr/0034-releases-and-distribution.md), [0052](../adr/0052-the-schedule-past-the-viewer.md) | — | — | INS | — |
 | CON-10 | Startup gate | T0, TP | — | — | — | — | INS | — |
 | CON-11 | Decisions on record | T0, T2, A2q | S2 | — | — | — | INS | — |
 | CON-12 | Evidence | T6, TP, ROLES | — | [0028](../adr/0028-testing-strategy.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0041](../adr/0041-architect-builds-the-foundation.md) | — | — | INS | — |
-| CON-13 | Whole snapshots | T5, T8, TP | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0038](../adr/0038-residual-risk-ledger.md) | — | — | INS | — |
+| CON-13 | Whole snapshots | T5, T8, TP | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0038](../adr/0038-residual-risk-ledger.md), [0052](../adr/0052-the-schedule-past-the-viewer.md) | — | — | INS | — |
 | CON-14 | No silent change | T5 | — | [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0041](../adr/0041-architect-builds-the-foundation.md) | — | — | INS | — |
 | CON-15 | Release duties | RULES-G | S4 | [0034](../adr/0034-releases-and-distribution.md) | Q-37 | — | INS | — |
 | CON-16 | Traceability | ROLES | — | [0031](../adr/0031-milestones.md), [0035](../adr/0035-rfcs-handoffs-and-reviews.md), [0041](../adr/0041-architect-builds-the-foundation.md) | — | — | INS | — |
@@ -236,7 +236,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | REP-06 | Parallel determinism | C2.4 (NFR-DET-01), C3.3 | S2 | [0015](../adr/0015-parallel-evaluation.md) | Q-16 | M2 | DET | 1 |
 | REP-07 | Run record | A3§3, A9§1, A10§2, B7 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0049](../adr/0049-the-validation-record-outside-a-job.md) | Q-18 | M3 | DET | — |
 | REP-08 | Seeded standard generators | B3, B5, C2.4 (NFR-DET-01) | S2 | [0006](../adr/0006-random-numbers.md) | Q-03 | — | — | — |
-| REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md), [0050](../adr/0050-room-for-isolated-evaluation.md), [0051](../adr/0051-an-evaluation-that-was-ended.md) | D-03 | M1+ | DOC, DET | 8 |
+| REP-09 | Reproducibility promise | S0 §5 | S2 | [0017](../adr/0017-artifacts-and-persistence.md), [0034](../adr/0034-releases-and-distribution.md), [0050](../adr/0050-room-for-isolated-evaluation.md), [0051](../adr/0051-an-evaluation-that-was-ended.md), [0052](../adr/0052-the-schedule-past-the-viewer.md) | D-03 | M1+ | DOC, DET | 8 |
 | REP-10 | Named, portable generator | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0042](../adr/0042-reference-of-the-generator.md), [0043](../adr/0043-root-keys-and-purposes.md), [0047](../adr/0047-the-check-sample.md) | Q-03 | M1+ | DET | 35 |
 | REP-11 | Streams per logical unit | S0 §6 | S2 | [0006](../adr/0006-random-numbers.md), [0015](../adr/0015-parallel-evaluation.md), [0043](../adr/0043-root-keys-and-purposes.md) | Q-03, Q-16 | M1 | DET | 11 |
 | REP-12 | Count-based replay | S0 §6 | S2 | [0005](../adr/0005-engine-control.md) | Q-06 | M2 | DET | — |
@@ -421,7 +421,7 @@ The owner authorized the plan with decision D-13 on 2026-12-15, and confirmed it
 | VER-03 | Tests over proofs | A1q | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | — | INS | — |
 | VER-04 | Tests per milestone | T5 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | M1+ | INS | — |
 | VER-05 | Acceptance criteria | T4 | S4 | [0031](../adr/0031-milestones.md) | Q-34 | — | INS | — |
-| VER-06 | Release review | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md) | Q-37 | — | INS | — |
+| VER-06 | Release review | T6 | S4 | [0034](../adr/0034-releases-and-distribution.md), [0038](../adr/0038-residual-risk-ledger.md), [0052](../adr/0052-the-schedule-past-the-viewer.md) | Q-37 | — | INS | — |
 | VER-07 | Properties | A1§1, A1§4, B2, B3, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | PBT | 5 |
 | VER-08 | Regression tests | A1§4, B10 | S3 | [0028](../adr/0028-testing-strategy.md) | Q-31 | M1+ | REG | 14 |
 | VER-09 | Smoke tests in CI | A1§4, A7§3, B10 | S3 | [0028](../adr/0028-testing-strategy.md), [0033](../adr/0033-ci-and-gates.md) | Q-31, Q-36 | M1+ | SMK | 3 |

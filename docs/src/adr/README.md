@@ -84,3 +84,4 @@ New ADRs start from the [template](template.md).
 | [0049](0049-the-validation-record-outside-a-job.md) | The validation record outside a job: who produced it, and by whose gates | Accepted | Architect |
 | [0050](0050-room-for-isolated-evaluation.md) | Room for isolated evaluation: what the formats and the words mean until it exists | Accepted | Architect |
 | [0051](0051-an-evaluation-that-was-ended.md) | An evaluation that was ended: what stays possible, what the run says, and what holds the claim | Accepted | Owner |
+| [0052](0052-the-schedule-past-the-viewer.md) | The schedule past the viewer, and version 1 by the owner's decision | Proposed | Owner |

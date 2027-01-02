@@ -76,6 +76,7 @@
   - [ADR-0049: The validation record outside a job: who produced it, and by whose gates](adr/0049-the-validation-record-outside-a-job.md)
   - [ADR-0050: Room for isolated evaluation: what the formats and the words mean until it exists](adr/0050-room-for-isolated-evaluation.md)
   - [ADR-0051: An evaluation that was ended: what stays possible, what the run says, and what holds the claim](adr/0051-an-evaluation-that-was-ended.md)
+  - [ADR-0052: The schedule past the viewer, and version 1 by the owner's decision](adr/0052-the-schedule-past-the-viewer.md)
   - [Template](adr/template.md)
 
 # Project

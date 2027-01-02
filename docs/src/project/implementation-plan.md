@@ -907,6 +907,8 @@ The reports come with governed execution, in release 0.5.0, by the owner's decis
 
 When the milestones of the plan are done, or when no substantial theme remains, the architect reports that to the owner, and the two plan the next stretch together.
 
+**Proposed on 2027-01-02,** after the owner asked for a schedule that reaches further: a stretch of seven phases after the viewer, each with its theme, what it needs, and the rows of the requirements and the deferred items that it draws on. None of it is in this plan. A phase of it enters the plan by the owner's decision, and gets its milestones and criteria then ([ADR-0052](../adr/0052-the-schedule-past-the-viewer.md), and the [roadmap](https://github.com/nabbisen/gefe/blob/main/ROADMAP.md)). The same record holds the owner's word on version 1: the step from version 0 to version 1 is not determined mechanically, and requires the owner's clear confirmation and decision.
+
 ## Risks of the plan
 
 | Risk | Answer |
