@@ -49,7 +49,7 @@ As in the README. Beside the three points of ADR-0047, exactly these of the publ
 ## Required tests
 
 - **`seed`** (`// trace: REP-03`): an engine returns the seed that it was built with, before its first batch and after several generations. The run of an engine is what it was: the tests of the engine pass as they are, but for what the new method adds.
-- **The seventh purpose** (`// trace: REP-10`): its label is 7; the six others keep theirs; the key of `CheckSample` differs from the key of each other purpose for the same seed. The test of the labels holds the list of the design, and is extended by the one line.
+- **The seventh purpose** (`// trace: REP-10`): its label is 7; the six others keep theirs; the key of `CheckSample` differs from the key of each other purpose for the same seed. The test of the labels holds the list of the design, and is extended by the one line. **The known answers get its first draw:** the test of `rng` that holds the first draw of each purpose for the seed 42 gets a seventh line. The number is computed from the definition in the Core Model by an implementation that is neither the crate nor the reference of its tests, as the comment above the known answers has it for the six. The review computes it once more, with an implementation of its own, and the two are compared.
 - **`fault_in_front` of `Mapped` names the fault that `evaluate` gives** (`// trace: EVL-11`), as a property test: for generated genotypes, a mapping that has no phenotype for some of them, and an evaluator behind that gives faults of its own. A candidate with a fault in front has that fault as its evaluation. A candidate without one reaches the evaluator behind. Where the evaluator behind is itself in front of another, its answer is passed on.
 - **The generator of that test** (`// trace: VER-20`): a test counts what it makes, and fails without a genotype that has no phenotype, one that has, and one for which the evaluator behind names a fault in front.
 - **Each form that passes the call on** (`// trace: EVL-11`): a reference, a box, and a box of a trait object, each around an evaluator that names a fault in front. A form that did not pass it on would answer `None` without a sign, so each has a test of its own.
@@ -62,7 +62,7 @@ As in the README. Beside the three points of ADR-0047, exactly these of the publ
 
 ## Required documentation
 
-- `Search::seed`: that it names the seed that the search was built with; that a caller states a seed in one place, where the search is built; that nothing holds a search of a caller's own to the seed that it returns, and what follows where it draws from another. The rules of the protocol in the documentation of `Search` get the method.
+- `Search::seed`: that it names the seed that the search was built with; that a caller states a seed in one place, where the search is built; that nothing holds a search of a caller's own to the seed that it returns, and what follows where it draws from another. The rules of the protocol in the documentation of `Search` get the method as a rule of its own, the ninth, as the Core Model has it. Rule 5, on the objectives, stays as it is: "the two" that a driver compares there are the objectives of the search and those of the evaluator, and a seed in the same rule would let them be read as the objectives and the seed.
 - `Purpose::CheckSample`: what it is used for, and that the label is part of the reproducibility promise.
 - `Evaluate`, the trait itself, in its first lines: that an evaluator which stands in front of another passes `fault_in_front` on, and what follows where one does not. The sample can then fall on a candidate for which the evaluator behind is not reached, so the second check sees less than it says. No report changes by it, of an outcome only the count of check evaluations can, and no error is raised that would not be one. It also says why the method is provided: an evaluator that stands in front of nothing writes nothing.
 - `Evaluate::fault_in_front`: in its first lines, that it is no early exit and no way to save an evaluation; what `Some` and `None` say; that it is deterministic; that whatever holds an evaluator passes the call on, also a wrapper of a caller's own.
@@ -108,7 +108,7 @@ Threat TH-30. A wrapper that does not pass `fault_in_front` on is taken as reach
 
 ## Required evidence
 
-As in the README, and: the last line of the gate `miri` for each target, with the number of pinned runs that passed and that none was ignored; the list of every type that implements `Search` or `Evaluate` in the repository, each with what the unit did to it; one line of `Debug` for each variant of the two errors.
+As in the README, and: the last line of the gate `miri` for each target, with the number of pinned runs that passed and that none was ignored; the list of every type that implements `Search` or `Evaluate` in the repository, each with what the unit did to it; one line of `Debug` for each variant of the two errors; the known answer of the seventh purpose, with what computed it.
 
 ## Form of the review request
 

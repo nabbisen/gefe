@@ -108,6 +108,28 @@ fn each_message_is_the_one_that_is_written_here() {
     }
 }
 
+// trace: ENG-14
+#[test]
+fn debug_of_each_variant_is_its_name_with_its_type_a_colon_and_the_message() {
+    let named = [
+        "ConfigError::Zero",
+        "ConfigError::Empty",
+        "ConfigError::AboveCeiling",
+        "ConfigError::OutOfRange",
+        "ConfigError::NotFinite",
+        "ConfigError::Conflict",
+        "ConfigError::InvalidName",
+        "ConfigError::DuplicateName",
+    ];
+    for (error, named) in one_of_each().iter().zip(named) {
+        let message = error.to_string();
+        assert_eq!(
+            std::format!("{error:?}"),
+            std::format!("{named}: {message}")
+        );
+    }
+}
+
 #[test]
 fn a_message_names_what_the_variant_carries() {
     let above = ConfigError::above_ceiling("offspring", 1_000_000).to_string();
@@ -245,6 +267,27 @@ fn each_message_of_the_protocol_is_the_one_that_is_written_here() {
     ];
     for (error, message) in one_of_each_of_the_protocol().iter().zip(messages) {
         assert_eq!(error.to_string(), message);
+    }
+}
+
+// trace: ENG-14
+#[test]
+fn debug_of_each_variant_of_the_protocol_is_its_name_with_its_type_a_colon_and_the_message() {
+    let named = [
+        "ProtocolError::NothingAsked",
+        "ProtocolError::BatchSize",
+        "ProtocolError::FitnessWidth",
+        "ProtocolError::ObjectiveCount",
+        "ProtocolError::ObjectiveMismatch",
+        "ProtocolError::NoFurtherGeneration",
+        "ProtocolError::BrokenInvariant",
+    ];
+    for (error, named) in one_of_each_of_the_protocol().iter().zip(named) {
+        let message = error.to_string();
+        assert_eq!(
+            std::format!("{error:?}"),
+            std::format!("{named}: {message}")
+        );
     }
 }
 

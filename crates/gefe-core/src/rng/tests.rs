@@ -36,14 +36,15 @@ fn stream_of(seed: u64) -> Rng {
         .stream()
 }
 
-/// The six purposes with their labels, as the design numbers them.
-const PURPOSES: [(Purpose, u64); 6] = [
+/// The seven purposes with their labels, as the design numbers them.
+const PURPOSES: [(Purpose, u64); 7] = [
     (Purpose::Initialization, 1),
     (Purpose::Variation, 2),
     (Purpose::DataSplit, 3),
     (Purpose::Caller, 4),
     (Purpose::DomainPoints, 5),
     (Purpose::TestVectors, 6),
+    (Purpose::CheckSample, 7),
 ];
 
 /// The words of a seed as a key: its low half, its high half, and zeros.
@@ -282,7 +283,9 @@ fn the_key_of_a_purpose_is_the_first_eight_words_of_the_block_of_its_label() {
 // the block function with 8 rounds, the four domains, and the labels. That
 // implementation gave the published block of a key of zeros, which a test of
 // the block function holds. It is not in the repository. A reviewer computed
-// every number below once more, with an implementation of their own.
+// every number below once more, with an implementation of their own. The
+// first draw of the seventh purpose came later, by another implementation of
+// the same kind, and was reviewed in the same way.
 //
 // They are the reproducibility promise in numbers. The tests above compare
 // gefe with the reference, through the interface of the reference. These do
@@ -348,6 +351,7 @@ fn the_first_draw_of_each_purpose_is_the_known_one() {
         (Purpose::Caller, 0x79b1_8a2f_0c2f_efb7),
         (Purpose::DomainPoints, 0x93d3_3d90_ab61_6f97),
         (Purpose::TestVectors, 0x509a_fbfe_d14a_be73),
+        (Purpose::CheckSample, 0x5de0_279e_28c8_2f0d),
     ];
     let root = RootKey::from_seed(Seed(42));
     for (purpose, first) in known {

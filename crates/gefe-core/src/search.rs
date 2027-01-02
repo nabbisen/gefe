@@ -3,7 +3,7 @@
 use alloc::vec::Vec;
 
 use crate::report::wide;
-use crate::{Evaluate, Evaluation, GenerationReport, Individual, Objectives, ProtocolError};
+use crate::{Evaluate, Evaluation, GenerationReport, Individual, Objectives, ProtocolError, Seed};
 
 #[cfg(test)]
 mod tests;
@@ -68,6 +68,11 @@ mod tests;
 ///    meets a failed check there returns an empty batch, and its next `tell`
 ///    returns the error. From then on the search is broken: `ask` returns an
 ///    empty batch, and every `tell` returns the same error.
+/// 9. **A search names the seed that it was built with,** and the same one
+///    for as long as it lives: [`seed`](Search::seed) returns it. Every
+///    search has one, also a search that draws nothing. A driver of gefe
+///    draws from it what it draws for a run, and takes no seed from its
+///    caller.
 ///
 /// So an empty batch means that the search asks for nothing more: it has
 /// completed its last generation, or it is broken. Its `tell` says which.
@@ -107,11 +112,12 @@ mod tests;
 /// ```
 /// use gefe_core::{
 ///     BatchCounts, Evaluate, Evaluation, GenerationReport, Id, Individual, Objectives,
-///     ProtocolError, Ranking, Search, Ties, minimize, step,
+///     ProtocolError, Ranking, Search, Seed, Ties, minimize, step,
 /// };
 ///
 /// struct Walk {
 ///     objectives: Objectives,
+///     seed: Seed,
 ///     population: Ranking<i32>,
 ///     pending: Vec<i32>,
 ///     last: Option<GenerationReport>,
@@ -120,8 +126,9 @@ mod tests;
 /// }
 ///
 /// impl Walk {
-///     fn new(objectives: Objectives) -> Walk {
+///     fn new(objectives: Objectives, seed: Seed) -> Walk {
 ///         Walk {
+///             seed,
 ///             population: Ranking::empty(&objectives),
 ///             pending: Vec::new(),
 ///             last: None,
@@ -143,6 +150,10 @@ mod tests;
 ///
 ///     fn objectives(&self) -> &Objectives {
 ///         &self.objectives
+///     }
+///
+///     fn seed(&self) -> Seed {
+///         self.seed
 ///     }
 ///
 ///     fn ask(&mut self) -> &[i32] {
@@ -220,9 +231,10 @@ mod tests;
 /// }
 ///
 /// // The square of a number, to be minimized. The search is built from the
-/// // objectives that the evaluator states.
+/// // objectives that the evaluator states. It draws nothing, and has a seed
+/// // all the same.
 /// let evaluator = minimize(|number: &i32| f64::from(number * number));
-/// let mut search = Walk::new(evaluator.objectives());
+/// let mut search = Walk::new(evaluator.objectives(), Seed(1));
 ///
 /// let mut report = step(&mut search, &evaluator)?;
 /// assert_eq!(report.generation(), 0);
@@ -246,6 +258,19 @@ pub trait Search {
     /// the same for as long as the search exists.
     fn objectives(&self) -> &Objectives;
 
+    /// The seed of the run: the one that this search was built with. The same
+    /// for as long as the search lives.
+    ///
+    /// A caller states a seed in one place, where the search is built. No
+    /// driver of gefe takes one: what a driver draws for a run, it draws from
+    /// this seed. So every search has a seed, also one that draws nothing.
+    ///
+    /// Nothing holds a search of a caller's own to the seed that it returns.
+    /// One that draws from another seed runs as any other, and what a driver
+    /// draws for it then follows the seed that it names, and not the seed of
+    /// its own draws. No result of the search changes by that.
+    fn seed(&self) -> Seed;
+
     /// The candidates that await evaluation: the pending batch.
     ///
     /// Prepares a batch if none is pending. An empty batch means that the
@@ -254,6 +279,9 @@ pub trait Search {
 
     /// Takes the evaluations of the pending batch, in its order, and
     /// completes one generation.
+    ///
+    /// A driver of gefe also tells an empty list to a search that gave an
+    /// empty batch where one was due, to learn whether the search is broken.
     ///
     /// # Errors
     ///
@@ -293,8 +321,9 @@ pub trait Search {
 ///
 /// # What `step` does not do
 ///
-/// - **It makes no check evaluation.** The drivers of gefe evaluate some
-///   candidates a second time, to see whether the evaluator gives the same
+/// - **It makes no check evaluation,** and asks no evaluator for a
+///   [fault in front](Evaluate::fault_in_front). The drivers of gefe evaluate
+///   some candidates a second time, to see whether the evaluator gives the same
 ///   answer twice, as its [contract](Evaluate) demands. `step` calls the
 ///   evaluator once for each candidate and trusts the answer. Whoever drives
 ///   a search with `step` has those checks to make, or to do without.

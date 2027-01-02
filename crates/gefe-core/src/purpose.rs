@@ -17,6 +17,7 @@ mod tests;
 /// | [`Caller`](Purpose::Caller) | 4 | The seed of the run | Whatever the caller derives | Anything that a caller's own code needs |
 /// | [`DomainPoints`](Purpose::DomainPoints) | 5 | The identity of a candidate | — | The points at which a declared domain is checked |
 /// | [`TestVectors`](Purpose::TestVectors) | 6 | The identity of a candidate | — | The inputs of the test vectors of a candidate |
+/// | [`CheckSample`](Purpose::CheckSample) | 7 | The seed of the run | Generation | Choosing the candidate of a batch that a driver evaluates a second time |
 ///
 /// **Code of a caller takes [`Caller`](Purpose::Caller).** Its results then
 /// never depend on a draw that gefe makes, and gefe's never on one of the
@@ -52,7 +53,7 @@ mod tests;
 ///     match purpose {
 ///         Purpose::Caller => true,
 ///         Purpose::Initialization | Purpose::Variation | Purpose::DataSplit => false,
-///         Purpose::DomainPoints | Purpose::TestVectors => false,
+///         Purpose::DomainPoints | Purpose::TestVectors | Purpose::CheckSample => false,
 ///     }
 /// }
 /// ```
@@ -66,7 +67,7 @@ mod tests;
 ///     match purpose {
 ///         Purpose::Caller => true,
 ///         Purpose::Initialization | Purpose::Variation | Purpose::DataSplit => false,
-///         Purpose::DomainPoints | Purpose::TestVectors => false,
+///         Purpose::DomainPoints | Purpose::TestVectors | Purpose::CheckSample => false,
 ///         _ => false,
 ///     }
 /// }
@@ -88,6 +89,11 @@ pub enum Purpose {
     DomainPoints = 5,
     /// The inputs of the test vectors of a candidate.
     TestVectors = 6,
+    /// Choosing the candidate of a batch that a driver of gefe evaluates a
+    /// second time, to see whether the evaluator gives the same answer
+    /// twice. The key below it is that of a generation. The label, 7, is part
+    /// of the reproducibility promise.
+    CheckSample = 7,
 }
 
 impl Purpose {

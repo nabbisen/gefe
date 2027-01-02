@@ -2,9 +2,13 @@ use core::cell::Cell;
 use std::boxed::Box;
 use std::vec::Vec;
 
+use proptest::prelude::{Strategy, prop_assert_eq};
+
 use super::{
     Collect, Crossover, Evaluate, Init, Mapped, Mapping, Mutate, Select, Vary, maximize, minimize,
 };
+use crate::generators::{at_least, count, fault};
+use crate::property_config::check;
 use crate::{Direction, Evaluation, Fault, Fitness, Id, Individual, Objective, Objectives};
 use crate::{Purpose, Rank, Ranking, RankingView, Rng, RootKey, Seed, Ties};
 
@@ -483,4 +487,195 @@ fn a_box_of_a_part_is_a_part_and_does_the_same() {
     drop(offered(boxed, &three_ranked()));
     let numbers: Vec<u64> = ids.iter().map(|id| id.get()).collect();
     assert_eq!(numbers, [1, 2, 0]);
+}
+
+// ---------------------------------------------------------------------------
+// The fault in front
+
+/// A genotype that says what is wrong with it at each of three places: at the
+/// mapping of the evaluator in front, at the mapping of the one behind it, and
+/// at the evaluator that is reached last.
+type Wrong = (Option<Fault>, Option<Fault>, Option<Fault>);
+
+/// Has no phenotype where the first place names a fault.
+struct Outer;
+
+impl Mapping<Wrong> for Outer {
+    type Phenotype = (Option<Fault>, Option<Fault>);
+
+    fn phenotype(&self, genotype: &Wrong) -> Result<Self::Phenotype, Fault> {
+        genotype.0.map_or(Ok((genotype.1, genotype.2)), Err)
+    }
+}
+
+/// Has no phenotype where the second place names a fault.
+struct Inner;
+
+impl Mapping<(Option<Fault>, Option<Fault>)> for Inner {
+    type Phenotype = Option<Fault>;
+
+    fn phenotype(
+        &self,
+        genotype: &(Option<Fault>, Option<Fault>),
+    ) -> Result<Self::Phenotype, Fault> {
+        genotype.0.map_or(Ok(genotype.1), Err)
+    }
+}
+
+/// An evaluator that holds no other: it gives the fault that the candidate
+/// names, or a fitness, and counts its calls.
+struct Last(Cell<u32>);
+
+impl Evaluate<Option<Fault>> for Last {
+    fn objectives(&self) -> Objectives {
+        Objectives::single(Objective::minimize("error").unwrap())
+    }
+
+    fn evaluate(&self, candidate: &Option<Fault>) -> Evaluation {
+        self.0.set(self.0.get() + 1);
+        candidate.map_or(Fitness::new(&[1.0]), Err)
+    }
+}
+
+/// Genotypes with a fault at each place in two cases of five, of any kind.
+fn wrong() -> impl Strategy<Value = Wrong> {
+    let place = || proptest::option::weighted(0.4, fault());
+    (place(), place(), place())
+}
+
+// trace: EVL-11
+#[test]
+fn a_fault_in_front_of_a_mapped_evaluator_is_what_it_gives_without_reaching_what_is_behind() {
+    check(0x0b00_0001, 2_000, &wrong(), |genotype| {
+        let last = Last(Cell::new(0));
+        // The evaluator behind the first mapping stands in front of another.
+        let evaluator = Mapped {
+            mapping: Outer,
+            evaluator: Mapped {
+                mapping: Inner,
+                evaluator: &last,
+            },
+        };
+        let in_front = evaluator.fault_in_front(&genotype);
+        prop_assert_eq!(in_front, genotype.0.or(genotype.1));
+        prop_assert_eq!(last.0.get(), 0);
+
+        let evaluation = evaluator.evaluate(&genotype);
+        if let Some(fault) = in_front {
+            prop_assert_eq!(evaluation, Err(fault));
+            prop_assert_eq!(last.0.get(), 0);
+        } else {
+            prop_assert_eq!(evaluation, genotype.2.map_or(Fitness::new(&[1.0]), Err));
+            prop_assert_eq!(last.0.get(), 1);
+        }
+        Ok(())
+    });
+}
+
+// Under the interpreter a count is of 32 cases and is compared with nothing,
+// so this test would hold nothing there.
+// trace: VER-20
+#[test]
+#[cfg_attr(miri, ignore)]
+fn the_generator_of_genotypes_makes_some_without_a_phenotype_and_faults_at_each_place() {
+    let strategy = wrong();
+    at_least(
+        count(0x0b00_0002, &strategy, |case| case.0.is_some()),
+        690,
+        "a genotype without a phenotype",
+    );
+    at_least(
+        count(0x0b00_0003, &strategy, |case| case.0.is_none()),
+        1_090,
+        "a genotype with a phenotype",
+    );
+    at_least(
+        count(0x0b00_0004, &strategy, |case| {
+            case.0.is_none() && case.1.is_some()
+        }),
+        380,
+        "one for which the evaluator behind names a fault in front",
+    );
+    at_least(
+        count(0x0b00_0005, &strategy, |case| {
+            case.0.is_none() && case.1.is_none() && case.2.is_some()
+        }),
+        200,
+        "one that reaches the last evaluator, which gives it a fault",
+    );
+    at_least(
+        count(0x0b00_0006, &strategy, |case| {
+            case.0.is_none() && case.1.is_none() && case.2.is_none()
+        }),
+        340,
+        "one with a fitness",
+    );
+}
+
+/// An evaluator that names a fault in front for the odd numbers: what a form
+/// that passes the call on has to pass on.
+struct Odd;
+
+impl Evaluate<u64> for Odd {
+    fn objectives(&self) -> Objectives {
+        Objectives::single(Objective::minimize("error").unwrap())
+    }
+
+    fn evaluate(&self, candidate: &u64) -> Evaluation {
+        self.fault_in_front(candidate)
+            .map_or(Fitness::new(&[0.0]), Err)
+    }
+
+    fn fault_in_front(&self, candidate: &u64) -> Option<Fault> {
+        (!candidate.is_multiple_of(2)).then_some(Fault::Limit)
+    }
+}
+
+/// What an evaluator of the given form names in front of an odd and of an
+/// even number.
+fn in_front<E: Evaluate<u64>>(evaluator: E) -> [Option<Fault>; 2] {
+    [evaluator.fault_in_front(&3), evaluator.fault_in_front(&4)]
+}
+
+// trace: EVL-11
+#[test]
+fn a_reference_to_an_evaluator_passes_the_fault_in_front_on() {
+    assert_eq!(in_front::<&Odd>(&Odd), [Some(Fault::Limit), None]);
+}
+
+// trace: EVL-11
+#[test]
+fn a_box_of_an_evaluator_passes_the_fault_in_front_on() {
+    assert_eq!(
+        in_front::<Box<Odd>>(Box::new(Odd)),
+        [Some(Fault::Limit), None]
+    );
+}
+
+// trace: EVL-11
+#[test]
+fn a_box_of_a_trait_object_passes_the_fault_in_front_on() {
+    let boxed: Box<dyn Evaluate<u64>> = Box::new(Odd);
+    assert_eq!(in_front(boxed), [Some(Fault::Limit), None]);
+}
+
+// trace: EVL-11
+#[test]
+fn an_evaluator_that_holds_no_other_names_no_fault_in_front() {
+    // A closure through `minimize` and through `maximize`, also for the
+    // candidates that it gives a fault.
+    let reciprocal = minimize(|x: &f64| 1.0 / *x);
+    assert_eq!(reciprocal.evaluate(&0.0), Err(Fault::Undefined));
+    for candidate in [0.0, 1.0, -2.5, f64::NAN, f64::INFINITY] {
+        assert_eq!(reciprocal.fault_in_front(&candidate), None);
+        assert_eq!(maximize(|x: &f64| *x).fault_in_front(&candidate), None);
+    }
+    // An evaluator of a caller's own that writes the two methods that it has
+    // to write. The provided one calls neither.
+    let calls = Cell::new(0);
+    let counted = Counted(&calls);
+    for candidate in [0, 1, 1_000] {
+        assert_eq!(counted.fault_in_front(&candidate), None);
+    }
+    assert_eq!(calls.get(), 0);
 }

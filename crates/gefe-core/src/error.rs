@@ -65,6 +65,21 @@ mod tests;
 /// assert_eq!(field_of(&ConfigError::zero("population")), "population");
 /// ```
 ///
+/// # Printed with `Debug`
+///
+/// `Debug` shows the variant with its type, a colon, and the message:
+///
+/// ```
+/// use gefe_core::ConfigError;
+///
+/// let error = ConfigError::zero("population");
+/// assert_eq!(format!("{error:?}"), format!("ConfigError::Zero: {error}"));
+/// ```
+///
+/// A `main` that returns its error prints it with `Debug`, and so do `unwrap`
+/// and `expect`: whoever reads that line needs the message, which says what to
+/// do. What the error holds is read by matching.
+///
 /// # Making an error
 ///
 /// Each variant has a function that makes it, named like the variant in lower
@@ -79,7 +94,7 @@ mod tests;
 /// let error = ConfigError::above_ceiling("population", 1_000_000);
 /// assert!(matches!(error, ConfigError::AboveCeiling { ceiling: 1_000_000, .. }));
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
     /// A number that has to be at least one is zero.
@@ -318,6 +333,23 @@ impl ConfigError {
     }
 }
 
+/// The variant with its type, as a `match` names it, a colon, and the message.
+impl fmt::Debug for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let variant = match self {
+            ConfigError::Zero { .. } => "ConfigError::Zero",
+            ConfigError::Empty { .. } => "ConfigError::Empty",
+            ConfigError::AboveCeiling { .. } => "ConfigError::AboveCeiling",
+            ConfigError::OutOfRange { .. } => "ConfigError::OutOfRange",
+            ConfigError::NotFinite { .. } => "ConfigError::NotFinite",
+            ConfigError::Conflict { .. } => "ConfigError::Conflict",
+            ConfigError::InvalidName { .. } => "ConfigError::InvalidName",
+            ConfigError::DuplicateName { .. } => "ConfigError::DuplicateName",
+        };
+        write!(f, "{variant}: {self}")
+    }
+}
+
 impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -411,6 +443,21 @@ impl core::error::Error for ConfigError {}
 /// assert!(is_a_defect_of_the_search(&ProtocolError::broken_invariant("counts add up")));
 /// ```
 ///
+/// # Printed with `Debug`
+///
+/// `Debug` shows the variant with its type, a colon, and the message:
+///
+/// ```
+/// use gefe_core::ProtocolError;
+///
+/// let error = ProtocolError::batch_size(100, 99);
+/// assert_eq!(format!("{error:?}"), format!("ProtocolError::BatchSize: {error}"));
+/// ```
+///
+/// A `main` that returns its error prints it with `Debug`, and so do `unwrap`
+/// and `expect`: whoever reads that line needs the message, which says what to
+/// do. What the error holds is read by matching.
+///
 /// # Making an error
 ///
 /// Each variant has a function that makes it, named like the variant in lower
@@ -424,7 +471,7 @@ impl core::error::Error for ConfigError {}
 /// let error = ProtocolError::batch_size(100, 99);
 /// assert!(matches!(error, ProtocolError::BatchSize { expected: 100, got: 99, .. }));
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ProtocolError {
     /// `tell` was called, and no batch had been asked for.
@@ -643,6 +690,22 @@ impl ProtocolError {
     #[must_use]
     pub fn broken_invariant(check: &'static str) -> ProtocolError {
         ProtocolError::BrokenInvariant { check }
+    }
+}
+
+/// The variant with its type, as a `match` names it, a colon, and the message.
+impl fmt::Debug for ProtocolError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let variant = match self {
+            ProtocolError::NothingAsked => "ProtocolError::NothingAsked",
+            ProtocolError::BatchSize { .. } => "ProtocolError::BatchSize",
+            ProtocolError::FitnessWidth { .. } => "ProtocolError::FitnessWidth",
+            ProtocolError::ObjectiveCount { .. } => "ProtocolError::ObjectiveCount",
+            ProtocolError::ObjectiveMismatch { .. } => "ProtocolError::ObjectiveMismatch",
+            ProtocolError::NoFurtherGeneration => "ProtocolError::NoFurtherGeneration",
+            ProtocolError::BrokenInvariant { .. } => "ProtocolError::BrokenInvariant",
+        };
+        write!(f, "{variant}: {self}")
     }
 }
 
